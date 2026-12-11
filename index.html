@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scraps — Paper-Cutout Artillery</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="lib/phaser.min.js"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Turn Banner -->
+  <div id="turn-banner" class="paper-card">
+    <div id="banner-team" class="banner-team">TURN</div>
+    <div id="banner-name" class="banner-name">Biscuit the Capybara</div>
+  </div>
+
+  <!-- Airstrike Targeting Hint -->
+  <div id="airstrike-hint" class="paper-card hidden">
+    Click anywhere on the battlefield (or press Space) to call Paper Airplane Airstrike!
+  </div>
+
+  <!-- In-Game Paper-Cutout HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="hud-top">
+      <!-- Team A (Coral / Left) -->
+      <div class="paper-card team-panel left">
+        <div class="team-header">
+          <span id="hud-teama-name" class="team-tag teamA">Team Origami (Human)</span>
+          <div id="teama-pips" class="team-pips"></div>
+        </div>
+        <div class="hp-track">
+          <div id="teama-hp-fill" class="hp-fill teamA" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- Center Clock + Wind -->
+      <div class="hud-center-cluster">
+        <div id="timer-card" class="paper-card timer-card">
+          <span id="timer-label" class="timer-label">TURN</span>
+          <span id="timer-value" class="timer-value">45</span>
+        </div>
+
+        <div class="paper-card wind-card" title="Wind affects rockets and light projectiles">
+          <div id="wind-pinwheel" class="pinwheel">
+            <svg viewBox="0 0 28 28" width="24" height="24">
+              <polygon points="14,14 14,2 21,9" fill="#D65A47" />
+              <polygon points="14,14 26,14 19,21" fill="#E7B14A" />
+              <polygon points="14,14 14,26 7,19" fill="#2E6F8E" />
+              <polygon points="14,14 2,14 9,7" fill="#6D9C60" />
+              <circle cx="14" cy="14" r="2.6" fill="#FAF4E6" />
+            </svg>
+          </div>
+          <div class="wind-meta">
+            <span id="wind-label" class="wind-title">WIND CALM</span>
+            <div class="wind-bar-wrap">
+              <div class="wind-center-mark"></div>
+              <div id="wind-fill" class="wind-fill" style="left: 50%; width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Team B (Teal / Right) + Utility Buttons -->
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:7px;">
+        <div class="paper-card team-panel right">
+          <div class="team-header">
+            <span id="hud-teamb-name" class="team-tag teamB">Team Collage (CPU • Medium)</span>
+            <div id="teamb-pips" class="team-pips"></div>
+          </div>
+          <div class="hp-track">
+            <div id="teamb-hp-fill" class="hp-fill teamB" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="hud-utils">
+          <button id="btn-pause" class="icon-btn" title="Pause match (Esc)">Pause</button>
+          <button id="btn-skip" class="icon-btn" title="Skip current turn (Tab)">Skip Turn</button>
+          <button id="btn-mute" class="icon-btn" title="Toggle sound effects">Sound: On</button>
+          <button id="btn-newmap" class="icon-btn" title="Start a fresh match on a new random map">New Map</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom 5-Weapon Paper Arsenal Bar -->
+    <div class="hud-bottom">
+      <div id="weapon-desc" class="weapon-desc-pill">
+        <strong>Paper Rocket:</strong> Classic wind-driven rocket. Hold Space to charge power and blast foes airborne.
+      </div>
+      <div class="paper-card arsenal-dock">
+        <div class="active-scrap-badge">
+          <span id="active-species" class="badge-species">CAPYBARA</span>
+          <span id="active-name" class="badge-name teamA">Biscuit</span>
+        </div>
+        <div id="weapon-slots" class="weapon-slots"></div>
+      </div>
+      <div class="controls-bar">
+        <span><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> Walk</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> / <kbd>W</kbd><kbd>S</kbd> Aim</span>
+        <span><kbd>Enter</kbd> Jump</span>
+        <span><kbd>Q</kbd> Backflip</span>
+        <span><kbd>Space</kbd> Hold &amp; Fire</span>
+        <span><kbd>1</kbd>–<kbd>5</kbd> Weapons</span>
+        <span><kbd>Esc</kbd> Pause</span>
+        <span>Drag Pan • Scroll Zoom</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Modal -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="paper-card title-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="title-kicker" id="phaser-version-badge">Phaser 4 • Paper-Cutout Artillery</div>
+      <h1>Scraps</h1>
+      <p class="title-sub">
+        4v4 turn-based paper-cutout artillery featuring 10 animal Scraps, custom hats, scarves &amp; shades, destructible cardboard worlds, and career team stats!
+      </p>
+
+      <!-- Matchup Selector: Pick any 2 Saved Teams -->
+      <div class="matchup-grid">
+        <div class="setup-box teama-box">
+          <div class="setup-box-head">
+            <label for="select-team-a" class="setup-label teamA">Team 1 (Coral)</label>
+            <span id="teama-record" class="record-pill">0W – 0L</span>
+          </div>
+          <select id="select-team-a" class="paper-select"></select>
+          <div id="teama-summary" class="team-mini-summary">Human • Capybara, Giraffe, Dog, Cat</div>
+        </div>
+
+        <div class="matchup-vs">VS</div>
+
+        <div class="setup-box teamb-box">
+          <div class="setup-box-head">
+            <label for="select-team-b" class="setup-label teamB">Team 2 (Teal)</label>
+            <span id="teamb-record" class="record-pill">0W – 0L</span>
+          </div>
+          <select id="select-team-b" class="paper-select"></select>
+          <div id="teamb-summary" class="team-mini-summary">CPU (Medium) • Fox, Bear, Zebra, Armadillo</div>
+        </div>
+      </div>
+
+      <!-- 10-Animal Roster Strip -->
+      <div class="species-strip">
+        <span class="species-chip">Capybara</span>
+        <span class="species-chip">Giraffe</span>
+        <span class="species-chip">Dog</span>
+        <span class="species-chip">Cat</span>
+        <span class="species-chip">Orangutan</span>
+        <span class="species-chip">Sloth</span>
+        <span class="species-chip">Zebra</span>
+        <span class="species-chip">Armadillo</span>
+        <span class="species-chip">Fox</span>
+        <span class="species-chip">Bear</span>
+      </div>
+
+      <div class="theme-picker" id="theme-picker">
+        <span class="theme-picker-label">Paper Diorama:</span>
+        <button class="theme-pill active" data-theme="random">Random Map</button>
+        <button class="theme-pill" data-theme="meadow">Meadow</button>
+        <button class="theme-pill" data-theme="autumn">Autumn</button>
+        <button class="theme-pill" data-theme="coastal">Alpine</button>
+      </div>
+
+      <div class="title-cta-row">
+        <button id="btn-start-match" class="primary-btn">Start Scraps Match</button>
+        <button id="btn-manage-teams" class="secondary-btn">Customize Teams &amp; Stats</button>
+      </div>
+
+      <div class="title-controls-note">
+        45-second turns • Shared Rocket &amp; Grenade + 3 unique weapons per Scrap • Customize hats, shades &amp; scarves!
+      </div>
+    </div>
+  </div>
+
+  <!-- Team Manager, Scrap Customizer & Career Statistics Modal -->
+  <div id="teams-modal" class="modal-backdrop hidden">
+    <div class="paper-card teams-manager-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="tm-header">
+        <div>
+          <div class="title-kicker">Team Roster, Scrap Wardrobe &amp; Career Stats</div>
+          <h2>Customize Teams &amp; Scraps</h2>
+        </div>
+        <button id="btn-close-teams" class="secondary-btn">Done</button>
+      </div>
+
+      <div class="tm-body">
+        <!-- Saved Teams List -->
+        <div class="tm-sidebar">
+          <button id="btn-create-team" class="primary-btn tm-create-btn">+ Create New Team</button>
+          <div id="tm-team-list" class="tm-team-list"></div>
+        </div>
+
+        <!-- Selected Team Config + Scrap Wardrobe Customizer + Stats -->
+        <div class="tm-detail">
+          <div class="tm-editor-card">
+            <div class="tm-section-head">
+              <h3>Team Settings</h3>
+              <button type="button" id="btn-tm-randomize" class="mini-craft-btn">Randomize Team</button>
+            </div>
+
+            <div class="tm-field-row">
+              <div class="tm-field grow">
+                <label for="tm-name-input">Team Name</label>
+                <input id="tm-name-input" class="paper-input" type="text" maxlength="24" placeholder="Enter team name..." />
+              </div>
+
+              <div class="tm-field">
+                <label>Control Type</label>
+                <div class="pill-group" id="tm-type-group">
+                  <button type="button" class="choice-pill active" data-type="human">Human</button>
+                  <button type="button" class="choice-pill" data-type="cpu">Computer</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="tm-field" id="tm-skill-row">
+              <label>Computer AI Skill</label>
+              <div class="pill-group" id="tm-skill-group">
+                <button type="button" class="choice-pill" data-skill="easy">Easy</button>
+                <button type="button" class="choice-pill active" data-skill="medium">Medium</button>
+                <button type="button" class="choice-pill" data-skill="hard">Hard</button>
+              </div>
+            </div>
+
+            <!-- 4-Scrap Wardrobe Customizer with Live Preview -->
+            <div class="scrap-customizer">
+              <div class="tm-section-head">
+                <span class="tm-subhead" style="margin:0;">Squad Scraps &amp; Accessories</span>
+                <button type="button" id="btn-tm-rand-look" class="mini-craft-btn">Randomize Look</button>
+              </div>
+
+              <div class="scrap-slot-tabs" id="tm-scrap-tabs">
+                <button type="button" class="scrap-tab active" data-slot="0">Scrap 1</button>
+                <button type="button" class="scrap-tab" data-slot="1">Scrap 2</button>
+                <button type="button" class="scrap-tab" data-slot="2">Scrap 3</button>
+                <button type="button" class="scrap-tab" data-slot="3">Scrap 4</button>
+              </div>
+
+              <div class="scrap-preview-grid">
+                <div class="scrap-preview-box">
+                  <canvas id="scrap-preview-canvas" width="160" height="160"></canvas>
+                  <div id="scrap-preview-weapons" class="scrap-preview-weapons"></div>
+                </div>
+
+                <div class="scrap-fields-grid">
+                  <div class="tm-field">
+                    <label for="tm-scrap-name">Scrap Name</label>
+                    <input id="tm-scrap-name" class="paper-input-sm left-align" type="text" maxlength="14" placeholder="Name..." />
+                  </div>
+                  <div class="tm-field">
+                    <label for="tm-scrap-species">Animal Type (10)</label>
+                    <select id="tm-scrap-species" class="paper-select-sm"></select>
+                  </div>
+                  <div class="tm-field">
+                    <label for="tm-acc-hat">Hat</label>
+                    <select id="tm-acc-hat" class="paper-select-sm"></select>
+                  </div>
+                  <div class="tm-field">
+                    <label for="tm-acc-eyewear">Sunglasses / Eyewear</label>
+                    <select id="tm-acc-eyewear" class="paper-select-sm"></select>
+                  </div>
+                  <div class="tm-field">
+                    <label for="tm-acc-neckwear">Scarf / Neckwear</label>
+                    <select id="tm-acc-neckwear" class="paper-select-sm"></select>
+                  </div>
+                  <div class="tm-field">
+                    <label for="tm-acc-extra">Extra Accessory</label>
+                    <select id="tm-acc-extra" class="paper-select-sm"></select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tm-editor-actions">
+              <button id="btn-tm-save" class="primary-btn tm-save-btn">Save Team</button>
+              <span id="tm-save-status" class="tm-save-status"></span>
+              <button id="btn-tm-delete" class="danger-btn">Delete Team</button>
+            </div>
+          </div>
+
+          <!-- Career Statistics Panel -->
+          <div class="tm-stats-card">
+            <div class="tm-section-head">
+              <h3>Career Statistics</h3>
+              <button type="button" id="btn-tm-reset-stats" class="mini-craft-btn">Reset Stats</button>
+            </div>
+
+            <div class="tm-stat-grid">
+              <div class="stat-box">
+                <div id="tm-stat-wins" class="stat-num">0</div>
+                <div class="stat-lbl">Wins</div>
+              </div>
+              <div class="stat-box">
+                <div id="tm-stat-losses" class="stat-num">0</div>
+                <div class="stat-lbl">Losses</div>
+              </div>
+              <div class="stat-box">
+                <div id="tm-stat-kills" class="stat-num">0</div>
+                <div class="stat-lbl">Total Kills</div>
+              </div>
+              <div class="stat-box">
+                <div id="tm-stat-drowns" class="stat-num">0</div>
+                <div class="stat-lbl">Drownings</div>
+              </div>
+            </div>
+
+            <div class="tm-weapon-kills-wrap">
+              <div class="tm-subhead">Kills by Weapon &amp; Water</div>
+              <div id="tm-weapon-kills-list" class="tm-weapon-kills-list">
+                <span class="tm-empty-note">No eliminations recorded yet.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal (Escape) -->
+  <div id="pause-modal" class="modal-backdrop hidden">
+    <div class="paper-card pause-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="title-kicker">Match Paused</div>
+      <h2>Take a Breather</h2>
+      <p class="title-sub">Press <strong>Esc</strong> anytime to jump right back into the diorama.</p>
+      <div class="pause-actions">
+        <button id="btn-resume" class="primary-btn">Resume Match</button>
+        <button id="btn-pause-newmap" class="secondary-btn">Restart (New Map)</button>
+        <button id="btn-pause-title" class="secondary-btn">Back to Title Screen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Scrapbook Modal -->
+  <div id="gameover-modal" class="modal-backdrop hidden">
+    <div class="paper-card victory-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div id="gameover-kicker" class="title-kicker">Match Complete</div>
+      <h2 id="gameover-title">Team Origami Wins!</h2>
+      <p id="gameover-sub" class="title-sub">A crisp victory on Meadow Diorama.</p>
+
+      <div class="victory-stats">
+        <div class="stat-box">
+          <div id="stat-turns" class="stat-num">0</div>
+          <div class="stat-lbl">Turns</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-teama-dmg" class="stat-num">0</div>
+          <div id="stat-teama-lbl" class="stat-lbl">Team 1 Dmg</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-teamb-dmg" class="stat-num">0</div>
+          <div id="stat-teamb-lbl" class="stat-lbl">Team 2 Dmg</div>
+        </div>
+      </div>
+
+      <div id="gameover-kills-summary" class="gameover-kills-summary"></div>
+
+      <div class="gameover-actions">
+        <button id="btn-play-again" class="primary-btn">Play Again (New Map)</button>
+        <button id="btn-gameover-teams" class="secondary-btn">Teams &amp; Career Stats</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

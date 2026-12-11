@@ -1,0 +1,1126 @@
+import {
+  WORLD_W,
+  WORLD_H,
+  WATER_Y,
+  MAX_WIND,
+  TURN_DURATION,
+  RETREAT_DURATION,
+  TEAMS,
+  MAP_THEMES,
+} from './constants.js';
+import {
+  generateEnvironmentAndFxTextures,
+  buildDioramaBackdrop,
+  buildPaperOceanWaves,
+} from '../art/envArt.js';
+import { generateWeaponAndProjectileTextures } from '../art/weaponArt.js';
+import { buildScrapPoseTextures } from '../art/scrapRenderer.js';
+import { TerrainArtRenderer } from '../art/terrainArt.js';
+import { TerrainPhysics } from './terrainPhysics.js';
+import { Scrap } from './scrap.js';
+import { WeaponSystem } from './projectiles.js';
+import { AIController } from './ai.js';
+import { PaperMarineLife } from './marineLife.js';
+import { teamStore } from './teamStore.js';
+import { sfx } from '../audio/sfx.js';
+
+/**
+ * Main Phaser 4 Battle Scene for Scraps.
+ * Orchestrates functional gameplay (turn state machine, input, camera, scoring)
+ * while delegating all procedural art rendering cleanly to src/art/*.
+ */
+export class BattleScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'BattleScene' });
+    this.hudCallbacks = null;
+    this.selectedThemeId = 'random';
+    const { teamA, teamB } = teamStore.getMatchup();
+    this.slotConfigs = {
+      teamA: { ...teamA, slotId: 'teamA', isAI: teamA.type === 'cpu' },
+      teamB: { ...teamB, slotId: 'teamB', isAI: teamB.type === 'cpu' },
+    };
+  }
+
+  setHudCallbacks(callbacks) {
+    this.hudCallbacks = callbacks;
+  }
+
+  create() {
+    // Generate shared procedural paper-cutout art assets once at boot
+    generateEnvironmentAndFxTextures(this);
+    generateWeaponAndProjectileTextures(this);
+
+    this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
+    this.cameras.main.setBackgroundColor('#E8E4DA');
+
+    // Keyboard controls (enableCapture = false so HTML inputs work natively!)
+    this.keys = this.input.keyboard.addKeys(
+      {
+        left: Phaser.Input.Keyboard.KeyCodes.LEFT,
+        right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+        up: Phaser.Input.Keyboard.KeyCodes.UP,
+        down: Phaser.Input.Keyboard.KeyCodes.DOWN,
+        a: Phaser.Input.Keyboard.KeyCodes.A,
+        d: Phaser.Input.Keyboard.KeyCodes.D,
+        w: Phaser.Input.Keyboard.KeyCodes.W,
+        s: Phaser.Input.Keyboard.KeyCodes.S,
+        space: Phaser.Input.Keyboard.KeyCodes.SPACE,
+        enter: Phaser.Input.Keyboard.KeyCodes.ENTER,
+        backspace: Phaser.Input.Keyboard.KeyCodes.BACKSPACE,
+        q: Phaser.Input.Keyboard.KeyCodes.Q,
+        tab: Phaser.Input.Keyboard.KeyCodes.TAB,
+        one: Phaser.Input.Keyboard.KeyCodes.ONE,
+        two: Phaser.Input.Keyboard.KeyCodes.TWO,
+        three: Phaser.Input.Keyboard.KeyCodes.THREE,
+        four: Phaser.Input.Keyboard.KeyCodes.FOUR,
+        five: Phaser.Input.Keyboard.KeyCodes.FIVE,
+        esc: Phaser.Input.Keyboard.KeyCodes.ESC,
+      },
+      false
+    );
+
+    this.isPaused = false;
+    this.input.keyboard.on('keydown-ESC', () => {
+      if (this.matchRunning && this.phase !== 'TITLE' && this.phase !== 'GAME_OVER') {
+        this.togglePause();
+      }
+    });
+
+    window.addEventListener('focusin', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) {
+        this.input.keyboard.enabled = false;
+      }
+    });
+    window.addEventListener('focusout', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) {
+        this.input.keyboard.enabled = true;
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (
+        ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'].includes(
+          e.code
+        )
+      ) {
+        e.preventDefault();
+      }
+    });
+
+    this.isDraggingCam = false;
+    this.dragMoved = false;
+    this.manualCamTimer = 0;
+    this.camTargetX = WORLD_W / 2;
+    this.camTargetY = 740;
+    this.targetZoom = 1.05;
+
+    this.input.on('pointerdown', (pointer) => {
+      sfx.unlock();
+      if (this.isPaused) return;
+      this.isDraggingCam = true;
+      this.dragMoved = false;
+      this.dragStartX = pointer.x;
+      this.dragStartY = pointer.y;
+      this.camStartScrollX = this.cameras.main.scrollX;
+      this.camStartScrollY = this.cameras.main.scrollY;
+    });
+
+    this.input.on('pointermove', (pointer) => {
+      if (this.isDraggingCam && pointer.isDown) {
+        const dx = pointer.x - this.dragStartX;
+        const dy = pointer.y - this.dragStartY;
+        if (Math.hypot(dx, dy) > 6) {
+          this.dragMoved = true;
+          this.manualCamTimer = 2.6;
+          const zoom = this.cameras.main.zoom || 1;
+          this.cameras.main.scrollX = this.camStartScrollX - dx / zoom;
+          this.cameras.main.scrollY = this.camStartScrollY - dy / zoom;
+        }
+      }
+    });
+
+    this.input.on('pointerup', (pointer) => {
+      const wasClick = this.isDraggingCam && !this.dragMoved;
+      this.isDraggingCam = false;
+      if (wasClick && this.matchRunning && !this.isPaused) {
+        this._handleCanvasClick(pointer);
+      }
+    });
+
+    this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
+      if (this.isPaused) return;
+      const cam = this.cameras.main;
+      const minZoom = Math.max(0.55, cam.width / WORLD_W, cam.height / WORLD_H);
+      this.targetZoom = Phaser.Math.Clamp(this.targetZoom - dy * 0.0006, minZoom, 1.4);
+    });
+
+    this.scale.on('resize', () => this._updateDefaultZoom());
+
+    this.matchRunning = false;
+    this.phase = 'TITLE';
+    this.bgObjects = [];
+    this.waterLayers = [];
+    this.hangingClouds = [];
+    this.particles = [];
+    this.scraps = [];
+    this.terrainPhysics = null;
+    this.terrainArt = null;
+    this.weapons = null;
+    this.ai = null;
+    this.marineLife = null;
+
+    this._setupMatch('random', false);
+  }
+
+  _updateDefaultZoom() {
+    const cam = this.cameras.main;
+    if (!cam) return;
+    const minZoom = Math.max(0.55, cam.width / WORLD_W, cam.height / WORLD_H);
+    this.targetZoom = Phaser.Math.Clamp(this.targetZoom, minZoom, 1.4);
+  }
+
+  togglePause() {
+    this.setPaused(!this.isPaused);
+  }
+
+  setPaused(paused) {
+    if (!this.matchRunning && paused) return;
+    this.isPaused = !!paused;
+    if (this.tweens) {
+      if (this.isPaused) this.tweens.pauseAll();
+      else this.tweens.resumeAll();
+    }
+    if (this.hudCallbacks?.onPauseChange) {
+      this.hudCallbacks.onPauseChange(this.isPaused);
+    }
+  }
+
+  returnToTitle() {
+    this.setPaused(false);
+    this._setupMatch(this.selectedThemeId, false);
+  }
+
+  startMatch(options = {}) {
+    sfx.unlock();
+    this.setPaused(false);
+    if (typeof options === 'string') {
+      this.selectedThemeId = options;
+    } else if (options.themeId) {
+      this.selectedThemeId = options.themeId;
+    }
+
+    const { teamA, teamB } = teamStore.getMatchup();
+    const tA = options.teamA || teamA;
+    const tB = options.teamB || teamB;
+    this.slotConfigs = {
+      teamA: { ...tA, slotId: 'teamA', isAI: tA.type === 'cpu' },
+      teamB: { ...tB, slotId: 'teamB', isAI: tB.type === 'cpu' },
+    };
+    this._setupMatch(this.selectedThemeId, true);
+  }
+
+  _pickTheme(themeId) {
+    if (themeId && themeId !== 'random' && MAP_THEMES[themeId]) {
+      return MAP_THEMES[themeId];
+    }
+    const keys = Object.keys(MAP_THEMES);
+    return MAP_THEMES[keys[Math.floor(Math.random() * keys.length)]];
+  }
+
+  _clearMatch() {
+    for (const obj of this.bgObjects) obj.destroy();
+    this.bgObjects = [];
+    for (const wl of this.waterLayers) wl.img.destroy();
+    this.waterLayers = [];
+    this.hangingClouds = [];
+    for (const p of this.particles) {
+      if (p.sprite) p.sprite.destroy();
+    }
+    this.particles = [];
+    for (const s of this.scraps) s.destroy();
+    this.scraps = [];
+    if (this.terrainArt) {
+      this.terrainArt.destroy();
+      this.terrainArt = null;
+    }
+    this.terrainPhysics = null;
+    if (this.weapons) {
+      this.weapons.destroy();
+      this.weapons = null;
+    }
+    if (this.airstrikePreview) {
+      this.airstrikePreview.destroy();
+      this.airstrikePreview = null;
+    }
+    if (this.windLeaves) {
+      for (const l of this.windLeaves) l.destroy();
+      this.windLeaves = [];
+    }
+    if (this.marineLife) {
+      this.marineLife.destroy();
+      this.marineLife = null;
+    }
+  }
+
+  _setupMatch(themeId, activePlay) {
+    this._clearMatch();
+
+    this.theme = this._pickTheme(themeId);
+    const backdrop = buildDioramaBackdrop(this, this.theme);
+    this.bgObjects = backdrop.bgObjects;
+    this.sunObj = backdrop.sunObj;
+    this.hangingClouds = backdrop.hangingClouds;
+
+    // Decoupled terrain physics + procedural cardboard terrain art
+    const seed = Math.floor(Math.random() * 999999);
+    this.terrainPhysics = new TerrainPhysics(seed);
+    this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
+
+    this.waterLayers = buildPaperOceanWaves(this, this.theme);
+    this.marineLife = new PaperMarineLife(this);
+
+    this.windLeaves = [];
+    for (let i = 0; i < 28; i++) {
+      const leaf = this.add
+        .image(Math.random() * WORLD_W, 100 + Math.random() * (WATER_Y - 220), 'fx_confetti')
+        .setScale(0.55 + Math.random() * 0.45)
+        .setTint(0xfaf3e3)
+        .setAlpha(0.55)
+        .setDepth(26);
+      leaf.phase = Math.random() * Math.PI * 2;
+      this.windLeaves.push(leaf);
+    }
+
+    // Spawn 4 Team A Scraps + 4 Team B Scraps with custom species & accessories!
+    const spawnPts = this.terrainPhysics.findSpawnPoints(8);
+    const slotASpots = [0, 2, 4, 6];
+    const slotBSpots = [1, 3, 5, 7];
+    if (Math.random() < 0.5) {
+      for (let i = 0; i < 4; i++) {
+        const tmp = slotASpots[i];
+        slotASpots[i] = slotBSpots[i];
+        slotBSpots[i] = tmp;
+      }
+    }
+
+    const cfgA = this.slotConfigs.teamA;
+    const cfgB = this.slotConfigs.teamB;
+
+    this.scraps = [];
+    for (let idx = 0; idx < 4; idx++) {
+      const mA = cfgA.scraps[idx];
+      const mB = cfgB.scraps[idx];
+      const aPt = spawnPts[slotASpots[idx]];
+      const bPt = spawnPts[slotBSpots[idx]];
+
+      // Procedurally generate customized textures for each Scrap (species + team color + accessories)
+      const prefA = `scrap_teamA_${idx}`;
+      buildScrapPoseTextures(this, prefA, mA.species, TEAMS.teamA, mA.accessories);
+      this.scraps.push(
+        new Scrap(this, {
+          id: `teamA_${idx}`,
+          teamId: 'teamA',
+          isAI: cfgA.isAI,
+          species: mA.species,
+          name: mA.name,
+          accessories: mA.accessories,
+          texturePrefix: prefA,
+          x: aPt.x,
+          y: aPt.y,
+          facing: aPt.x < WORLD_W / 2 ? 1 : -1,
+        })
+      );
+
+      const prefB = `scrap_teamB_${idx}`;
+      buildScrapPoseTextures(this, prefB, mB.species, TEAMS.teamB, mB.accessories);
+      this.scraps.push(
+        new Scrap(this, {
+          id: `teamB_${idx}`,
+          teamId: 'teamB',
+          isAI: cfgB.isAI,
+          species: mB.species,
+          name: mB.name,
+          accessories: mB.accessories,
+          texturePrefix: prefB,
+          x: bPt.x,
+          y: bPt.y,
+          facing: bPt.x < WORLD_W / 2 ? 1 : -1,
+        })
+      );
+    }
+
+    this.weapons = new WeaponSystem(this);
+    this.ai = new AIController(this, cfgB.aiSkill || 'medium');
+    this.airstrikePreview = this.add.graphics().setDepth(47);
+
+    this.turnNumber = 0;
+    this.currentTeamId = 'teamB';
+    this.teamTurnIndex = { teamA: -1, teamB: -1 };
+    this.activeScrap = null;
+    this.turnTimer = TURN_DURATION;
+    this.lastTickSecond = 6;
+    this.retreatTimer = 0;
+    this.settleTimer = 0;
+    this.introTimer = 0;
+    this.shotsRemainingThisTurn = 1;
+    this.wind = 0;
+    this.matchLog = {
+      teamA: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
+      teamB: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
+    };
+    this.matchStats = {
+      turns: 0,
+      themeName: this.theme.name,
+    };
+
+    const cam = this.cameras.main;
+    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, 0.96, 1.18);
+    cam.setZoom(this.targetZoom);
+    cam.centerOn(WORLD_W / 2, 740);
+
+    if (activePlay) {
+      this.matchRunning = true;
+      this._beginNextTurn();
+    } else {
+      this.matchRunning = false;
+      this.phase = 'TITLE';
+      this.emitHudState();
+    }
+  }
+
+  _beginNextTurn() {
+    const aAlive = this.scraps.filter((s) => s.alive && s.teamId === 'teamA');
+    const bAlive = this.scraps.filter((s) => s.alive && s.teamId === 'teamB');
+
+    if (aAlive.length === 0 || bAlive.length === 0) {
+      const winnerSlot = aAlive.length > 0 ? 'teamA' : bAlive.length > 0 ? 'teamB' : 'draw';
+      this._triggerGameOver(winnerSlot);
+      return;
+    }
+
+    this.currentTeamId = this.currentTeamId === 'teamA' ? 'teamB' : 'teamA';
+    const teamScraps = this.scraps.filter((s) => s.teamId === this.currentTeamId);
+
+    let idx = this.teamTurnIndex[this.currentTeamId];
+    let nextScrap = null;
+    for (let step = 1; step <= teamScraps.length; step++) {
+      const cand = teamScraps[(idx + step) % teamScraps.length];
+      if (cand.alive) {
+        this.teamTurnIndex[this.currentTeamId] = (idx + step) % teamScraps.length;
+        nextScrap = cand;
+        break;
+      }
+    }
+    if (!nextScrap) return;
+
+    if (this.activeScrap) this.activeScrap.setActive(false);
+    this.activeScrap = nextScrap;
+    this.activeScrap.ensureValidWeapon();
+    this.activeScrap.setActive(true);
+
+    const slotCfg = this.slotConfigs[this.currentTeamId];
+    if (slotCfg.isAI) {
+      this.ai.setDifficulty(slotCfg.aiSkill || 'medium');
+    }
+
+    this.wind = Math.round((Math.random() * 2 - 1) * MAX_WIND);
+    this.turnNumber++;
+    this.matchStats.turns = this.turnNumber;
+    this.turnTimer = TURN_DURATION;
+    this.lastTickSecond = 6;
+    this.shotsRemainingThisTurn = 1;
+    this.manualCamTimer = 0;
+
+    this.phase = 'TURN_INTRO';
+    this.introTimer = 1.15;
+
+    sfx.playTurnStart();
+    if (this.hudCallbacks?.onTurnBanner) {
+      this.hudCallbacks.onTurnBanner({
+        slotId: this.currentTeamId,
+        teamPalette: TEAMS[this.currentTeamId],
+        teamName: slotCfg.name,
+        isAI: slotCfg.isAI,
+        aiSkill: slotCfg.aiSkill,
+        scrapName: nextScrap.name,
+        speciesLabel: nextScrap.speciesCfg.label,
+      });
+    }
+    this.emitHudState();
+  }
+
+  selectActiveWeapon(index) {
+    if (!this.matchRunning || this.phase !== 'PLAYING') return;
+    if (!this.activeScrap || this.activeScrap.isAI) return;
+    if (this.activeScrap.isCharging) return;
+    if (this.shotsRemainingThisTurn === 1 && this._multiShotActive) return;
+
+    if (this.activeScrap.selectWeapon(index, true)) {
+      this.emitHudState();
+    }
+  }
+
+  endTurnEarly() {
+    if (!this.matchRunning) return;
+    if (this.phase === 'PLAYING' || this.phase === 'RETREAT') {
+      if (this.activeScrap) {
+        this.activeScrap.isCharging = false;
+        this.activeScrap.chargeRatio = 0;
+      }
+      this.ai.cancel();
+      this._multiShotActive = false;
+      this.phase = 'SETTLING';
+      this.settleTimer = 0.55;
+      this.emitHudState();
+    }
+  }
+
+  fireActiveWeapon(powerRatio, targetPoint = null) {
+    if (!this.activeScrap || !this.activeScrap.alive) return;
+    const weapon = this.activeScrap.getSelectedWeapon();
+    const result = this.weapons.fireWeapon(this.activeScrap, powerRatio, targetPoint);
+    if (!result.fired) return;
+
+    this.manualCamTimer = 0;
+    this.airstrikePreview.clear();
+
+    if (result.isMultiShot) {
+      if (!this._multiShotActive) {
+        this._multiShotActive = true;
+        this.shotsRemainingThisTurn = (weapon.shotsPerTurn || 2) - 1;
+        this.activeScrap.consumeSelectedAmmo();
+        this.phase = 'FIRING';
+        this._resumePlayingAfterShot = true;
+      } else {
+        this._multiShotActive = false;
+        this.shotsRemainingThisTurn = 0;
+        this._resumePlayingAfterShot = false;
+        this.phase = 'FIRING';
+        this._allowRetreatAfterShot = true;
+      }
+    } else {
+      this._multiShotActive = false;
+      this._resumePlayingAfterShot = false;
+      this._allowRetreatAfterShot = !!result.allowRetreat;
+      this.phase = 'FIRING';
+      this.time.delayedCall(260, () => {
+        if (this.phase === 'FIRING' || this.phase === 'RETREAT') {
+          this.activeScrap?.setWeaponVisible(false);
+        }
+      });
+    }
+
+    this.emitHudState();
+  }
+
+  _handleCanvasClick(pointer) {
+    if (this.phase !== 'PLAYING' || !this.activeScrap || this.activeScrap.isAI) return;
+    const weapon = this.activeScrap.getSelectedWeapon();
+    if (!weapon) return;
+    if (weapon.targetMap) {
+      const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      this.fireActiveWeapon(1.0, { x: worldPt.x, y: worldPt.y });
+    }
+  }
+
+  recordTeamDamage(attackerSlot, amount) {
+    if (!this.matchLog?.[attackerSlot] || amount <= 0) return;
+    this.matchLog[attackerSlot].damage += Math.round(amount);
+  }
+
+  recordScrapElimination(victim, fromWater) {
+    if (!this.matchRunning || !this.matchLog) return;
+    const opposingSlot = victim.teamId === 'teamA' ? 'teamB' : 'teamA';
+    const hit = victim.lastHitInfo;
+    const wasHitByOpponent = hit && hit.attackerTeamId === opposingSlot;
+    const log = this.matchLog[opposingSlot];
+    if (!log) return;
+
+    if (fromWater) {
+      log.totalKills += 1;
+      log.drownKills += 1;
+      if (wasHitByOpponent && hit.weaponId) {
+        log.weaponKills[hit.weaponId] = (log.weaponKills[hit.weaponId] || 0) + 1;
+      }
+    } else if (wasHitByOpponent) {
+      log.totalKills += 1;
+      if (hit.weaponId) {
+        log.weaponKills[hit.weaponId] = (log.weaponKills[hit.weaponId] || 0) + 1;
+      }
+    }
+  }
+
+  _triggerGameOver(winnerSlot) {
+    this.matchRunning = false;
+    this.phase = 'GAME_OVER';
+    if (this.activeScrap) this.activeScrap.setActive(false);
+    this.ai.cancel();
+
+    teamStore.recordMatchResult({
+      teamAId: this.slotConfigs.teamA.id,
+      teamBId: this.slotConfigs.teamB.id,
+      winnerSlot,
+      matchLog: this.matchLog,
+    });
+
+    const winnerIsHuman =
+      winnerSlot === 'teamA'
+        ? !this.slotConfigs.teamA.isAI
+        : winnerSlot === 'teamB'
+          ? !this.slotConfigs.teamB.isAI
+          : true;
+    sfx.playVictory(winnerIsHuman);
+    this.emitHudState();
+    if (this.hudCallbacks?.onGameOver) {
+      this.hudCallbacks.onGameOver({
+        winnerSlot,
+        slotConfigs: {
+          teamA: { ...this.slotConfigs.teamA },
+          teamB: { ...this.slotConfigs.teamB },
+        },
+        matchLog: {
+          teamA: { ...this.matchLog.teamA, weaponKills: { ...this.matchLog.teamA.weaponKills } },
+          teamB: { ...this.matchLog.teamB, weaponKills: { ...this.matchLog.teamB.weaponKills } },
+        },
+        stats: { ...this.matchStats },
+      });
+    }
+  }
+
+  createExplosion(x, y, opts) {
+    const {
+      damage = 40,
+      blastRadius = 46,
+      craterRadius = 42,
+      knockback = 300,
+      upwardBias = 115,
+      confettiColors = ['#E0674C', '#F2B44E', '#F7F1E3', '#B7855E'],
+      hitSource = null,
+    } = opts;
+
+    // 1. Functional mask carve + visual torn-paper crater paint
+    const craterPoly = this.terrainPhysics.carveCraterMask(x, y, craterRadius);
+    this.terrainArt.paintCrater(craterPoly);
+
+    // 2. SFX & camera shake
+    const scale = Math.max(0.55, blastRadius / 46);
+    sfx.playExplosion(scale);
+    this.cameras.main.shake(
+      Math.min(340, 140 + blastRadius * 2.2),
+      Math.min(0.014, 0.003 + blastRadius * 0.00014)
+    );
+
+    // 3. Paper starburst & confetti
+    const star = this.add
+      .image(x, y, 'fx_starburst')
+      .setScale(0.18)
+      .setRotation(Math.random() * Math.PI)
+      .setDepth(50);
+    this.tweens.add({
+      targets: star,
+      scale: (blastRadius * 2.05) / 116,
+      alpha: 0,
+      rotation: star.rotation + 0.45,
+      duration: 320,
+      ease: 'Cubic.easeOut',
+      onComplete: () => star.destroy(),
+    });
+
+    this.spawnPaperConfetti(x, y, Math.min(28, Math.round(10 + blastRadius * 0.28)), confettiColors);
+    for (let i = 0; i < 4; i++) {
+      this.spawnSmokePuff(
+        x + (Math.random() - 0.5) * blastRadius * 0.8,
+        y + (Math.random() - 0.5) * blastRadius * 0.8,
+        0.5 + Math.random() * 0.4,
+        0xf6efe1
+      );
+    }
+
+    // 4. Blast damage & airborne knockback launch
+    const effectiveRadius = blastRadius + 28;
+    for (const s of this.scraps) {
+      if (!s.alive) continue;
+      const dx = s.centerX - x;
+      const dy = s.centerY - y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < effectiveRadius) {
+        const falloff = 1 - Math.pow(dist / effectiveRadius, 1.25);
+        const dmg = Math.max(4, Math.round(damage * falloff));
+
+        let nx = dist > 3 ? dx / dist : Math.random() < 0.5 ? -0.65 : 0.65;
+        let ny = dist > 3 ? dy / dist : -0.85;
+        if (ny > -0.25) {
+          ny = -0.35 - Math.abs(ny) * 0.45;
+          const nLen = Math.hypot(nx, ny) || 1;
+          nx /= nLen;
+          ny /= nLen;
+        }
+
+        const imp = knockback * (0.48 + 0.58 * falloff);
+        const impX = nx * imp;
+        const impY = Math.min(
+          ny * imp - upwardBias * (0.45 + 0.55 * falloff),
+          -(185 + upwardBias * 0.45 * falloff)
+        );
+
+        const attackerSlot = hitSource?.attackerTeamId;
+        if (attackerSlot && attackerSlot !== s.teamId) {
+          this.recordTeamDamage(attackerSlot, dmg);
+        }
+
+        s.applyDamage(dmg, impX, impY, hitSource);
+      }
+    }
+    this.emitHudState();
+  }
+
+  spawnPaperConfetti(x, y, count = 14, hexColors = ['#D65A47', '#F2B44E', '#F7F1E3']) {
+    for (let i = 0; i < count; i++) {
+      const colStr = hexColors[Math.floor(Math.random() * hexColors.length)];
+      const col = Phaser.Display.Color.HexStringToColor(colStr).color;
+      const sp = this.add
+        .image(x, y, 'fx_confetti')
+        .setTint(col)
+        .setScale(0.6 + Math.random() * 0.6)
+        .setDepth(49);
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 70 + Math.random() * 220;
+      this.particles.push({
+        sprite: sp,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 95,
+        rotSpeed: (Math.random() - 0.5) * 14,
+        life: 0.75 + Math.random() * 0.65,
+        gravity: 300,
+        drag: 0.96,
+      });
+    }
+  }
+
+  spawnSmokePuff(x, y, scale = 0.45, tint = 0xf5efe2) {
+    const sp = this.add
+      .image(x, y, 'fx_puff')
+      .setTint(tint)
+      .setScale(scale * 0.65)
+      .setAlpha(0.8)
+      .setDepth(37);
+    this.tweens.add({
+      targets: sp,
+      y: y - 16 - Math.random() * 14,
+      scale: scale * 1.25,
+      alpha: 0,
+      duration: 460 + Math.random() * 200,
+      ease: 'Quad.easeOut',
+      onComplete: () => sp.destroy(),
+    });
+  }
+
+  spawnWaterSplash(x, y, big = false) {
+    const count = big ? 34 : 18;
+    this.spawnPaperConfetti(x, y - 6, count, [
+      this.theme.waterBack,
+      this.theme.waterFront,
+      '#FAF6EC',
+    ]);
+    if (big) {
+      for (let i = 0; i < 6; i++) {
+        this.spawnSmokePuff(
+          x + (Math.random() - 0.5) * 44,
+          y - 10 - Math.random() * 28,
+          0.65 + Math.random() * 0.35,
+          0xdfeff4
+        );
+      }
+    }
+  }
+
+  spawnDamageNumber(x, y, text, color) {
+    const lbl = this.add
+      .text(x, y, text, {
+        fontFamily: 'Georgia, serif',
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color,
+        backgroundColor: '#FAF4E8',
+        padding: { x: 6, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setDepth(60);
+
+    this.tweens.add({
+      targets: lbl,
+      y: y - 44,
+      alpha: 0,
+      duration: 1100,
+      ease: 'Cubic.easeOut',
+      onComplete: () => lbl.destroy(),
+    });
+  }
+
+  update(time, deltaMs) {
+    if (this.isPaused) return;
+    const dt = Math.min(0.04, deltaMs / 1000);
+
+    this._updateAtmosphere(time, dt);
+    if (this.marineLife) this.marineLife.update(dt, time);
+    this._updateParticles(dt);
+
+    if (this.terrainPhysics) {
+      for (const s of this.scraps) {
+        s.update(dt, time, this.terrainPhysics);
+      }
+      if (this.weapons) {
+        this.weapons.update(dt, this.terrainPhysics, this.wind);
+      }
+    }
+
+    if (this.matchRunning) {
+      this._updateTurnStateMachine(dt);
+    }
+
+    this._updateCamera(dt);
+  }
+
+  _updateAtmosphere(time, dt) {
+    const t = time * 0.001;
+    if (this.sunObj) this.sunObj.rotation = Math.sin(t * 0.35) * 0.06;
+
+    for (const w of this.waterLayers) {
+      w.img.x = w.baseX + Math.sin(t * w.speed) * w.amp;
+      w.img.y = w.baseY + Math.cos(t * Math.abs(w.speed) * 1.2) * 3;
+    }
+
+    for (const cl of this.hangingClouds) {
+      const x = cl.baseX + Math.sin(t * 0.7 + cl.phase) * cl.amp;
+      const y = cl.baseY + Math.cos(t * 0.9 + cl.phase) * 2.5;
+      cl.img.setPosition(x, y);
+      cl.stringGfx.clear();
+      cl.stringGfx.lineStyle(1.4, 0x8d7b6b, 0.42);
+      cl.stringGfx.beginPath();
+      cl.stringGfx.moveTo(cl.baseX, 0);
+      cl.stringGfx.lineTo(x, y - 22);
+      cl.stringGfx.strokePath();
+    }
+
+    if (this.windLeaves) {
+      for (const leaf of this.windLeaves) {
+        leaf.x += (this.wind * 0.55 + 12) * dt;
+        leaf.y += Math.sin(t * 2 + leaf.phase) * 14 * dt;
+        leaf.rotation += (this.wind * 0.012 + 0.6) * dt;
+        if (leaf.x > WORLD_W + 20) leaf.x = -20;
+        if (leaf.x < -20) leaf.x = WORLD_W + 20;
+      }
+    }
+  }
+
+  _updateParticles(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.sprite.destroy();
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.vy += p.gravity * dt;
+      p.vx *= Math.pow(p.drag, dt * 60);
+      p.sprite.x += p.vx * dt;
+      p.sprite.y += p.vy * dt;
+      p.sprite.rotation += p.rotSpeed * dt;
+      p.sprite.alpha = Math.min(1, p.life / 0.35);
+    }
+  }
+
+  _updateTurnStateMachine(dt) {
+    if (this.phase === 'TURN_INTRO') {
+      this.introTimer -= dt;
+      if (this.introTimer <= 0) {
+        this.phase = 'PLAYING';
+        if (this.activeScrap && this.activeScrap.isAI) {
+          this.ai.startTurn(this.activeScrap);
+        }
+        this.emitHudState();
+      }
+      return;
+    }
+
+    if (this.phase === 'PLAYING') {
+      if (!this.activeScrap || !this.activeScrap.alive) {
+        this.ai.cancel();
+        this.phase = 'SETTLING';
+        this.settleTimer = 0.8;
+        this.emitHudState();
+        return;
+      }
+
+      this.turnTimer = Math.max(0, this.turnTimer - dt);
+      const secCeil = Math.ceil(this.turnTimer);
+      if (secCeil <= 5 && secCeil > 0 && secCeil < this.lastTickSecond) {
+        this.lastTickSecond = secCeil;
+        sfx.playBeep(secCeil === 1 ? 940 : 660);
+      }
+
+      if (this.turnTimer <= 0) {
+        this.activeScrap.isCharging = false;
+        this.activeScrap.chargeRatio = 0;
+        this.ai.cancel();
+        this.airstrikePreview.clear();
+        this.phase = 'SETTLING';
+        this.settleTimer = 0.6;
+        this.emitHudState();
+        return;
+      }
+
+      if (!this.activeScrap.isAI) {
+        this._handleHumanControls(dt, true);
+      } else {
+        this.ai.update(dt);
+      }
+
+      this._throttledHudSync(dt);
+      return;
+    }
+
+    if (this.phase === 'FIRING') {
+      if (
+        this.activeScrap &&
+        !this.activeScrap.isAI &&
+        Phaser.Input.Keyboard.JustDown(this.keys.space)
+      ) {
+        this.weapons.triggerActiveWalker();
+      }
+
+      if (!this.weapons.hasActiveProjectiles()) {
+        if (this._resumePlayingAfterShot && this.activeScrap?.alive && this.turnTimer > 1) {
+          this._resumePlayingAfterShot = false;
+          this.phase = 'PLAYING';
+          if (this.activeScrap.isAI) this.ai.startTurn(this.activeScrap);
+          this.emitHudState();
+        } else if (this._allowRetreatAfterShot && this.activeScrap?.alive) {
+          this.phase = 'RETREAT';
+          this.retreatTimer = RETREAT_DURATION;
+          this.emitHudState();
+        } else {
+          this.phase = 'SETTLING';
+          this.settleTimer = 0.85;
+          this.emitHudState();
+        }
+      }
+      return;
+    }
+
+    if (this.phase === 'RETREAT') {
+      this.retreatTimer -= dt;
+      if (this.activeScrap?.alive && !this.activeScrap.isAI) {
+        this._handleHumanControls(dt, false);
+      }
+      if (this.retreatTimer <= 0 || !this.activeScrap?.alive) {
+        this.phase = 'SETTLING';
+        this.settleTimer = 0.7;
+        this.emitHudState();
+      }
+      this._throttledHudSync(dt);
+      return;
+    }
+
+    if (this.phase === 'SETTLING') {
+      const allSettled =
+        !this.weapons.hasActiveProjectiles() && this.scraps.every((s) => s.isSettled());
+
+      if (allSettled) {
+        this.settleTimer -= dt;
+        if (this.settleTimer <= 0) this._beginNextTurn();
+      } else {
+        this.settleTimer = Math.max(this.settleTimer, 0.35);
+      }
+    }
+  }
+
+  _handleHumanControls(dt, allowWeapons) {
+    const s = this.activeScrap;
+    if (!s || !s.alive) return;
+
+    if (allowWeapons && !s.isCharging) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.one)) this.selectActiveWeapon(0);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.two)) this.selectActiveWeapon(1);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.three)) this.selectActiveWeapon(2);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.four)) this.selectActiveWeapon(3);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.five)) this.selectActiveWeapon(4);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.tab)) {
+        this.endTurnEarly();
+        return;
+      }
+    }
+
+    if (!s.isCharging) {
+      const moveLeft = this.keys.left.isDown || this.keys.a.isDown;
+      const moveRight = this.keys.right.isDown || this.keys.d.isDown;
+      if (moveLeft && !moveRight) {
+        s.walk(-1, dt, this.terrainPhysics);
+        this.manualCamTimer = 0;
+      } else if (moveRight && !moveLeft) {
+        s.walk(1, dt, this.terrainPhysics);
+        this.manualCamTimer = 0;
+      }
+
+      if (Phaser.Input.Keyboard.JustDown(this.keys.enter)) {
+        s.jump(false);
+        this.manualCamTimer = 0;
+      } else if (
+        Phaser.Input.Keyboard.JustDown(this.keys.backspace) ||
+        Phaser.Input.Keyboard.JustDown(this.keys.q)
+      ) {
+        s.jump(true);
+        this.manualCamTimer = 0;
+      }
+    }
+
+    if (!allowWeapons) {
+      this.airstrikePreview.clear();
+      return;
+    }
+
+    const aimUp = this.keys.up.isDown || this.keys.w.isDown;
+    const aimDown = this.keys.down.isDown || this.keys.s.isDown;
+    if (aimUp) s.adjustAim(-1.65 * dt);
+    if (aimDown) s.adjustAim(1.65 * dt);
+
+    const weapon = s.getSelectedWeapon();
+    this.airstrikePreview.clear();
+    if (weapon && weapon.targetMap) {
+      const ptr = this.input.activePointer;
+      const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
+      this.airstrikePreview.lineStyle(2.5, 0xd65a47, 0.85);
+      this.airstrikePreview.strokeCircle(wp.x, wp.y, 20);
+      this.airstrikePreview.beginPath();
+      this.airstrikePreview.moveTo(wp.x - 28, wp.y);
+      this.airstrikePreview.lineTo(wp.x + 28, wp.y);
+      this.airstrikePreview.moveTo(wp.x, 40);
+      this.airstrikePreview.lineTo(wp.x, wp.y + 28);
+      this.airstrikePreview.strokePath();
+
+      if (Phaser.Input.Keyboard.JustDown(this.keys.space)) {
+        this.fireActiveWeapon(1.0, { x: wp.x, y: wp.y });
+      }
+      return;
+    }
+
+    if (weapon.instantFire) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.space)) {
+        this.fireActiveWeapon(1.0);
+      }
+    } else {
+      if (this.keys.space.isDown) {
+        if (!s.isCharging) {
+          s.isCharging = true;
+          s.chargeRatio = 0.08;
+        } else {
+          s.chargeRatio = Math.min(1.0, s.chargeRatio + dt * 0.92);
+          if (s.chargeRatio >= 1.0) {
+            s.isCharging = false;
+            s.chargeRatio = 0;
+            this.fireActiveWeapon(1.0);
+          }
+        }
+      } else if (s.isCharging) {
+        const power = s.chargeRatio;
+        s.isCharging = false;
+        s.chargeRatio = 0;
+        this.fireActiveWeapon(power);
+      }
+    }
+  }
+
+  _updateCamera(dt) {
+    const cam = this.cameras.main;
+    cam.zoom += (this.targetZoom - cam.zoom) * Math.min(1, dt * 8);
+
+    if (this.manualCamTimer > 0) {
+      this.manualCamTimer -= dt;
+      return;
+    }
+
+    if (!this.matchRunning) {
+      const panX = WORLD_W / 2 + Math.sin(performance.now() * 0.00018) * 520;
+      cam.scrollX += (panX - cam.width / 2 - cam.scrollX) * Math.min(1, dt * 2.5);
+      cam.scrollY += (740 - cam.height / 2 - cam.scrollY) * Math.min(1, dt * 2.5);
+      return;
+    }
+
+    let focusX = this.camTargetX;
+    let focusY = this.camTargetY;
+    const proj = this.weapons?.getFocusObject();
+    const flyingScrap = !proj
+      ? this.scraps.find((s) => s.alive && s.isKnocked && !s.grounded)
+      : null;
+    if (proj) {
+      focusX = proj.x;
+      focusY = proj.y;
+    } else if (flyingScrap) {
+      focusX = flyingScrap.x;
+      focusY = flyingScrap.y - 30;
+    } else if (this.activeScrap && this.activeScrap.alive) {
+      focusX = this.activeScrap.x;
+      focusY = this.activeScrap.y - 45;
+    }
+
+    this.camTargetX = focusX;
+    this.camTargetY = focusY;
+
+    const lerp = Math.min(1, dt * (proj ? 7.5 : 4.2));
+    cam.scrollX += (focusX - cam.width / 2 - cam.scrollX) * lerp;
+    cam.scrollY += (focusY - cam.height / 2 - cam.scrollY) * lerp;
+  }
+
+  _throttledHudSync(dt) {
+    this._hudAcc = (this._hudAcc || 0) + dt;
+    if (this._hudAcc >= 0.1) {
+      this._hudAcc = 0;
+      this.emitHudState();
+    }
+  }
+
+  emitHudState() {
+    if (!this.hudCallbacks?.onStateUpdate) return;
+    const teamAHp = this.scraps
+      .filter((s) => s.teamId === 'teamA')
+      .reduce((sum, s) => sum + (s.alive ? s.hp : 0), 0);
+    const teamBHp = this.scraps
+      .filter((s) => s.teamId === 'teamB')
+      .reduce((sum, s) => sum + (s.alive ? s.hp : 0), 0);
+
+    this.hudCallbacks.onStateUpdate({
+      phase: this.phase,
+      turnNumber: this.turnNumber,
+      turnTimer: this.turnTimer,
+      retreatTimer: this.retreatTimer,
+      wind: this.wind,
+      maxWind: MAX_WIND,
+      teamAHp,
+      teamBHp,
+      maxTeamHp: 400,
+      teamAAlive: this.scraps.filter((s) => s.teamId === 'teamA' && s.alive).length,
+      teamBAlive: this.scraps.filter((s) => s.teamId === 'teamB' && s.alive).length,
+      slotConfigs: {
+        teamA: { ...this.slotConfigs.teamA },
+        teamB: { ...this.slotConfigs.teamB },
+      },
+      activeScrap: this.activeScrap
+        ? {
+            id: this.activeScrap.id,
+            name: this.activeScrap.name,
+            teamId: this.activeScrap.teamId,
+            isAI: this.activeScrap.isAI,
+            species: this.activeScrap.species,
+            speciesLabel: this.activeScrap.speciesCfg.label,
+            hp: this.activeScrap.hp,
+            weapons: this.activeScrap.weapons.map((w) => ({ ...w })),
+            selectedWeaponIndex: this.activeScrap.selectedWeaponIndex,
+          }
+        : null,
+      themeName: this.theme?.name || 'Meadow Diorama',
+    });
+  }
+}
