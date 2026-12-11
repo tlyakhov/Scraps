@@ -68,6 +68,7 @@ export class PaperHUD {
     this.els = {
       hudLayer: document.getElementById('hud-layer'),
       titleModal: document.getElementById('title-modal'),
+      deathmatchModal: document.getElementById('deathmatch-modal'),
       teamsModal: document.getElementById('teams-modal'),
       pauseModal: document.getElementById('pause-modal'),
       gameoverModal: document.getElementById('gameover-modal'),
@@ -154,6 +155,9 @@ export class PaperHUD {
         },
       },
       themePicker: document.getElementById('theme-picker'),
+      btnOpenDeathmatch: document.getElementById('btn-open-deathmatch'),
+      btnCloseDeathmatch: document.getElementById('btn-close-deathmatch'),
+      btnDmTeams: document.getElementById('btn-dm-teams'),
       btnStart: document.getElementById('btn-start-match'),
       btnOpenCustom: document.getElementById('btn-open-custom'),
       btnManageTeams: document.getElementById('btn-manage-teams'),
@@ -473,9 +477,22 @@ export class PaperHUD {
     });
   }
 
+  _openDeathmatchModal() {
+    this.els.titleModal.classList.add('hidden');
+    this.els.teamsModal.classList.add('hidden');
+    this.els.deathmatchModal.classList.remove('hidden');
+    this._renderMatchupSelectors();
+  }
+
+  _closeDeathmatchModal() {
+    this.els.deathmatchModal.classList.add('hidden');
+    this.els.titleModal.classList.remove('hidden');
+  }
+
   _openTeamManager(returnTarget = 'title') {
     this.teamsReturnTarget = returnTarget;
     this.els.titleModal.classList.add('hidden');
+    this.els.deathmatchModal?.classList.add('hidden');
     this.els.gameoverModal.classList.add('hidden');
     this.els.teamsModal.classList.remove('hidden');
 
@@ -504,6 +521,8 @@ export class PaperHUD {
     this._renderMatchupSelectors();
     if (this.teamsReturnTarget === 'gameover') {
       this.els.gameoverModal.classList.remove('hidden');
+    } else if (this.teamsReturnTarget === 'deathmatch') {
+      this.els.deathmatchModal?.classList.remove('hidden');
     } else {
       this.els.titleModal.classList.remove('hidden');
     }
@@ -672,6 +691,9 @@ export class PaperHUD {
       }
     });
 
+    this.els.btnOpenDeathmatch?.addEventListener('click', () => this._openDeathmatchModal());
+    this.els.btnCloseDeathmatch?.addEventListener('click', () => this._closeDeathmatchModal());
+    this.els.btnDmTeams?.addEventListener('click', () => this._openTeamManager('deathmatch'));
     this.els.btnManageTeams.addEventListener('click', () => this._openTeamManager('title'));
     this.els.btnGameoverTeams.addEventListener('click', () => this._openTeamManager('gameover'));
     this.els.btnCloseTeams.addEventListener('click', () => this._closeTeamManager());
@@ -841,6 +863,7 @@ export class PaperHUD {
     this.els.btnStart.addEventListener('click', () => {
       this.els.btnStart.blur();
       this.els.titleModal.classList.add('hidden');
+      this.els.deathmatchModal?.classList.add('hidden');
       this.els.teamsModal.classList.add('hidden');
       this.els.gameoverModal.classList.add('hidden');
       this.els.hudLayer.classList.remove('hidden');
@@ -904,6 +927,7 @@ export class PaperHUD {
     this.els.btnPauseTitle.addEventListener('click', () => {
       this.els.btnPauseTitle.blur();
       this.els.pauseModal.classList.add('hidden');
+      this.els.deathmatchModal?.classList.add('hidden');
       this.els.hudLayer.classList.add('hidden');
       this._renderMatchupSelectors();
       this.els.titleModal.classList.remove('hidden');

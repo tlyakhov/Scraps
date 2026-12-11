@@ -139,16 +139,45 @@
     </div>
   </div>
 
-  <!-- Title Screen Modal -->
+  <!-- Title Screen / Main Menu Modal -->
   <div id="title-modal" class="modal-backdrop">
-    <div class="paper-card title-card">
+    <div class="paper-card title-card title-main-card">
       <div class="tape tape-tl"></div>
       <div class="tape tape-tr"></div>
       <div class="title-kicker" id="phaser-version-badge">Phaser 4 • Paper-Cutout Artillery</div>
       <h1>Scraps</h1>
       <p class="title-sub">
-        2 to 4 team turn-based paper-cutout artillery featuring 10 animal Scraps, custom hats, outfits &amp; capes, destructible cardboard worlds, and career team stats!
+        Turn-based paper-cutout artillery for 2 to 4 teams across destructible cardboard worlds.
       </p>
+
+      <div class="main-menu-stack">
+        <button id="btn-open-deathmatch" class="primary-btn main-menu-btn">Standard Deathmatch</button>
+        <button id="btn-open-custom" class="secondary-btn custom-open-btn main-menu-btn">Full-Custom Mode</button>
+        <button id="btn-manage-teams" class="secondary-btn main-menu-btn">Customize Teams &amp; Stats</button>
+        <div class="main-menu-tools">
+          <button id="btn-open-debug" class="secondary-btn debug-open-btn">Scrap Debug View</button>
+          <button id="btn-open-testcases" class="secondary-btn debug-open-btn">Test Cases</button>
+        </div>
+      </div>
+
+      <div class="title-controls-note">
+        10 animal Scraps • Custom hats, outfits &amp; capes • Dynamic weather, biomes &amp; physics
+      </div>
+    </div>
+  </div>
+
+  <!-- Standard Deathmatch Setup Submenu Modal -->
+  <div id="deathmatch-modal" class="modal-backdrop hidden">
+    <div class="paper-card title-card deathmatch-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="tm-header">
+        <div style="text-align: left;">
+          <div class="title-kicker">Classic 45-Second Turn Artillery</div>
+          <h2>Standard Deathmatch</h2>
+        </div>
+        <button id="btn-close-deathmatch" class="secondary-btn">Back to Title</button>
+      </div>
 
       <!-- Number of Participating Teams (2, 3, or 4) -->
       <div class="team-count-bar" id="team-count-picker">
@@ -238,15 +267,12 @@
       </div>
 
       <div class="title-cta-row">
-        <button id="btn-start-match" class="primary-btn">Start Scraps Match</button>
-        <button id="btn-open-custom" class="secondary-btn custom-open-btn">Full-Custom Mode</button>
-        <button id="btn-manage-teams" class="secondary-btn">Customize Teams &amp; Stats</button>
-        <button id="btn-open-debug" class="secondary-btn debug-open-btn">Scrap Debug View</button>
-        <button id="btn-open-testcases" class="secondary-btn debug-open-btn">Test Cases</button>
+        <button id="btn-dm-teams" class="secondary-btn">Customize Teams</button>
+        <button id="btn-start-match" class="primary-btn">Start Deathmatch</button>
       </div>
 
       <div class="title-controls-note">
-        45-second turns • Shared Rocket &amp; Grenade + 3 unique weapons per Scrap • Customize hats, outfits, scarves &amp; capes!
+        45-second turns • Shared Rocket &amp; Grenade + 3 unique weapons per Scrap • Last team standing wins!
       </div>
     </div>
   </div>

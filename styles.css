@@ -694,6 +694,45 @@ body {
   text-align: center;
 }
 
+.title-main-card {
+  width: min(460px, 92vw);
+  padding: 28px 30px 24px;
+}
+
+.deathmatch-card h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 26px;
+  color: var(--ink);
+}
+
+.main-menu-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px auto 14px;
+  max-width: 340px;
+}
+
+.main-menu-btn {
+  width: 100%;
+  padding: 13px 18px;
+  font-size: 16px;
+}
+
+.main-menu-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.main-menu-tools .secondary-btn {
+  width: 100%;
+  padding: 9px 10px;
+  font-size: 12.5px;
+}
+
 .title-kicker {
   display: inline-block;
   font-size: 11px;
