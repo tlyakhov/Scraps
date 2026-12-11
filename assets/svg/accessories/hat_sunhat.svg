@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 40" width="56" height="40">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <ellipse cx="28" cy="33" rx="22" ry="5.5" fill="#2B1D13"/>
+  </g>
+  <ellipse cx="28" cy="33" rx="22" ry="5.5" fill="#E8CA8C"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <ellipse cx="28" cy="33" rx="22" ry="5.5" fill="none"/>
+  </g>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <path d="M17,32 A11,11 0 0,1 39,32 Z" fill="#2B1D13"/>
+  </g>
+  <path d="M17,32 A11,11 0 0,1 39,32 Z" fill="#F2D9A2"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <path d="M17,32 A11,11 0 0,1 39,32 Z" fill="none"/>
+  </g>
+  <rect x="17" y="29" width="22" height="3.5" rx="1.5" fill="{{TEAM_COLOR}}"/>
+</svg>

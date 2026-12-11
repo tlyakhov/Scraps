@@ -13,13 +13,14 @@ import {
   SPECIES_CONFIG,
   getWeaponsForSpecies,
 } from './constants.js';
+import { ScrapRig } from '../art/scrapRig.js';
 import { getHeldWeaponTextureKey } from '../art/weaponArt.js';
 import { sfx } from '../audio/sfx.js';
 
 /**
- * Functional Scrap character controller:
- * movement, terrain slope alignment, jumping, backflips, knockback physics,
- * health, weapon switching, and aiming — completely decoupled from procedural art generation.
+ * Functional Scrap character controller powered by a modular SVG ScrapRig.
+ * Handles movement, terrain slope alignment, jumping, backflips, knockback physics,
+ * health, multi-frame hurt reactions, weapon switching, and aiming.
  */
 export class Scrap {
   constructor(scene, opts) {
@@ -31,7 +32,6 @@ export class Scrap {
     this.species = opts.species;
     this.speciesCfg = SPECIES_CONFIG[opts.species] || SPECIES_CONFIG.capybara;
     this.name = opts.name;
-    this.texturePrefix = opts.texturePrefix; // Pre-rendered by src/art/scrapRenderer.js
     this.accessories = opts.accessories || {};
     this.lastHitInfo = null;
     this.groundAngle = 0;
@@ -57,23 +57,20 @@ export class Scrap {
     this.tumbleAnimTimer = 0;
     this.isWalkingNow = false;
     this.shootPoseTimer = 0;
-    this.currentPose = 'idle';
-    this.baseScale = 0.46;
+    this.hurtTimer = 0; // Drives 3-frame animated hurt face SVGs when damaged!
     this.knockTrailTimer = 0;
-
-    // True visual center-of-mass pivot for centered spins & slope alignment
-    this.footOriginY = 0.89;
-    this.pivotOriginY = this.species === 'giraffe' ? 0.52 : 0.55;
-    this.visualCenterOffset = (this.footOriginY - this.pivotOriginY) * 128 * this.baseScale;
+    this.currentRotation = 0;
 
     this.weapons = getWeaponsForSpecies(this.species);
     this.selectedWeaponIndex = 0;
 
-    this.sprite = scene.add
-      .image(this.x, this.y - this.visualCenterOffset, this._poseKey('idle'))
-      .setOrigin(0.5, this.pivotOriginY)
-      .setScale(this.baseScale)
-      .setDepth(30);
+    // Modular multi-component SVG Scrap rig (head, body, legs, tail, animated face, accessories!)
+    this.rig = new ScrapRig(scene, {
+      species: this.species,
+      teamId: this.teamId,
+      accessories: this.accessories,
+      baseScale: 0.46,
+    });
 
     this.weaponSprite = scene.add
       .image(this.x, this.y - 20, getHeldWeaponTextureKey(this.weapons[0].id))
@@ -109,8 +106,8 @@ export class Scrap {
     this._redrawTag();
 
     this.pointer = scene.add
-      .image(this.x, this.y - 102, 'ui_pointer')
-      .setScale(0.65)
+      .image(this.x, this.y - 102, 'mod_fx_pointer_0')
+      .setScale(0.44)
       .setDepth(45)
       .setVisible(false);
 
@@ -119,16 +116,6 @@ export class Scrap {
     this.chargeRatio = 0;
     this.isCharging = false;
     this.craneSprite = null;
-  }
-
-  _poseKey(pose) {
-    return `${this.texturePrefix}_${pose}`;
-  }
-
-  _setPose(pose) {
-    if (this.currentPose === pose) return;
-    this.currentPose = pose;
-    this.sprite.setTexture(this._poseKey(pose));
   }
 
   get centerX() {
@@ -192,9 +179,9 @@ export class Scrap {
     });
 
     this.scene.tweens.add({
-      targets: this.sprite,
-      scaleX: this.baseScale * 1.1,
-      scaleY: this.baseScale * 0.9,
+      targets: this.rig,
+      squashX: 1.1,
+      squashY: 0.9,
       duration: 95,
       yoyo: true,
       ease: 'Quad.easeOut',
@@ -205,8 +192,7 @@ export class Scrap {
 
   playShootAnim() {
     if (!this.alive) return;
-    this.shootPoseTimer = 0.36;
-    this._setPose('shoot');
+    this.shootPoseTimer = 0.42;
 
     this.weaponRecoilOffset = -11;
     this.scene.tweens.add({
@@ -217,9 +203,9 @@ export class Scrap {
     });
 
     this.scene.tweens.add({
-      targets: this.sprite,
-      scaleX: this.baseScale * 0.88,
-      scaleY: this.baseScale * 1.13,
+      targets: this.rig,
+      squashX: 0.88,
+      squashY: 1.13,
       duration: 110,
       yoyo: true,
       ease: 'Cubic.easeOut',
@@ -235,9 +221,7 @@ export class Scrap {
     const w = this.getSelectedWeapon();
     if (Number.isFinite(w.ammo)) {
       w.ammo = Math.max(0, w.ammo - 1);
-      if (w.ammo === 0) {
-        this._pendingResetToRocket = true;
-      }
+      if (w.ammo === 0) this._pendingResetToRocket = true;
     }
   }
 
@@ -295,7 +279,7 @@ export class Scrap {
       if (!terrain.isSolid(nextX, groundY - 14) && !terrain.isSolid(nextX, groundY - 26)) {
         this.x = nextX;
         this.y = groundY;
-        this.walkAnimTimer += dt * 11;
+        this.walkAnimTimer += dt * 7.5;
         this.isWalkingNow = true;
         this.fallStartY = this.y;
         return true;
@@ -322,9 +306,9 @@ export class Scrap {
     this.backflipAngle = 0;
 
     this.scene.tweens.add({
-      targets: this.sprite,
-      scaleX: this.baseScale * 0.86,
-      scaleY: this.baseScale * 1.18,
+      targets: this.rig,
+      squashX: 0.86,
+      squashY: 1.18,
       duration: 130,
       yoyo: true,
       ease: 'Quad.easeOut',
@@ -360,14 +344,16 @@ export class Scrap {
     const dmg = Math.round(amount);
     if (dmg > 0) {
       this.hp = Math.max(0, this.hp - dmg);
+      // Trigger multi-frame animated HURT face SVG sequence!
+      this.hurtTimer = 2.0;
       this._redrawTag();
       this.scene.spawnDamageNumber(this.x, this.y - 54, `-${dmg}`, this.team.color);
 
       this.scene.tweens.add({
-        targets: this.sprite,
-        scaleX: this.baseScale * 1.18,
-        scaleY: this.baseScale * 0.82,
-        duration: 95,
+        targets: this.rig,
+        squashX: 1.2,
+        squashY: 0.8,
+        duration: 105,
         yoyo: true,
         ease: 'Quad.easeOut',
       });
@@ -375,9 +361,7 @@ export class Scrap {
 
     const impMag = Math.hypot(impulseX, impulseY);
     if (impMag > 20) {
-      if (this.grounded) {
-        this.y -= 5;
-      }
+      if (this.grounded) this.y -= 5;
       this.grounded = false;
       this.isKnocked = true;
       this.isBackflipping = false;
@@ -407,7 +391,7 @@ export class Scrap {
       sfx.playSplash();
       this.scene.spawnWaterSplash(this.x, WATER_Y, true);
       this.scene.spawnDamageNumber(this.x, WATER_Y - 38, 'SPLASH! DROWNED!', '#2E6F8E');
-      this.sprite.setVisible(false);
+      this.rig.setVisible(false);
       this.weaponSprite.setVisible(false);
       this.tagContainer.setVisible(false);
     } else {
@@ -417,7 +401,7 @@ export class Scrap {
         '#F7F1E3',
         '#F2B44E',
       ]);
-      this.sprite.setVisible(false);
+      this.rig.setVisible(false);
       this.weaponSprite.setVisible(false);
       this.tagContainer.setVisible(false);
 
@@ -425,9 +409,9 @@ export class Scrap {
       const craneY = gy !== null && gy < WATER_Y ? Math.min(this.y, gy) : this.y;
       if (craneY < WATER_Y - 4) {
         this.craneSprite = this.scene.add
-          .image(this.x, craneY - 2, 'origami_crane')
+          .image(this.x, craneY - 2, 'mod_fx_crane_0')
           .setOrigin(0.5, 0.9)
-          .setScale(0.52)
+          .setScale(0.36)
           .setDepth(24);
       }
     }
@@ -443,6 +427,7 @@ export class Scrap {
 
     if (this.launchGraceTimer > 0) this.launchGraceTimer = Math.max(0, this.launchGraceTimer - dt);
     if (this.shootPoseTimer > 0) this.shootPoseTimer = Math.max(0, this.shootPoseTimer - dt);
+    if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
 
     if (!this.grounded) {
       this.vy += GRAVITY * dt;
@@ -512,9 +497,9 @@ export class Scrap {
             this.isKnocked = false;
             this.isBackflipping = false;
             this.scene.tweens.add({
-              targets: this.sprite,
-              scaleX: this.baseScale * 1.12,
-              scaleY: this.baseScale * 0.88,
+              targets: this.rig,
+              squashX: 1.12,
+              squashY: 0.88,
               duration: 90,
               yoyo: true,
               ease: 'Quad.easeOut',
@@ -547,60 +532,67 @@ export class Scrap {
       return;
     }
 
-    // Choose paper-cutout pose frame
+    // Determine animation mode
+    let mode = 'idle';
     if (this.shootPoseTimer > 0) {
-      this._setPose('shoot');
+      mode = 'shoot';
     } else if (!this.grounded) {
       if (this.isKnocked || this.isBackflipping) {
-        this.tumbleAnimTimer += dt * (this.isKnocked ? 12 : 9.5);
-        this._setPose(Math.floor(this.tumbleAnimTimer) % 2 === 0 ? 'tumble1' : 'tumble2');
+        mode = 'tumble';
+        this.tumbleAnimTimer += dt * (this.isKnocked ? 6.5 : 5.0);
       } else {
-        this._setPose('jump');
+        mode = 'jump';
       }
     } else if (this.isWalkingNow) {
-      this._setPose(Math.floor(this.walkAnimTimer) % 2 === 0 ? 'walk1' : 'walk2');
-    } else {
-      this._setPose('idle');
+      mode = 'walk';
     }
 
-    // Smooth slope alignment on angled ground
+    // Smooth ground slope alignment
     if (this.grounded) {
       const targetSlope = this._computeGroundSlopeAngle(terrain);
       this.groundAngle += (targetSlope - this.groundAngle) * Math.min(1, dt * 14);
     }
 
-    this.sprite.setFlipX(this.facing < 0);
-
     let yVisualOffset = 0;
     let rot = 0;
     if (!this.grounded) {
       if (this.isKnocked) {
-        rot = this.sprite.rotation + dt * 9.0 * Math.sign(this.vx || this.facing);
+        this.currentRotation += dt * 9.0 * Math.sign(this.vx || this.facing);
+        rot = this.currentRotation;
       } else if (this.isBackflipping) {
         this.backflipAngle += dt * 11.5 * -this.facing;
         rot = this.backflipAngle;
+        this.currentRotation = rot;
       } else {
         rot = Phaser.Math.Clamp(this.vy * 0.00085 * this.facing, -0.28, 0.28);
+        this.currentRotation = rot;
       }
     } else if (this.isWalkingNow) {
       yVisualOffset = -Math.abs(Math.sin(this.walkAnimTimer * Math.PI * 0.5)) * 4.5;
       rot = this.groundAngle + Math.sin(this.walkAnimTimer * Math.PI) * 0.075;
+      this.currentRotation = rot;
     } else {
       const breath = Math.sin(time * 0.0042 + this.x * 0.02);
       yVisualOffset = breath * 1.1;
       rot = this.groundAngle + breath * 0.015;
+      this.currentRotation = rot;
     }
 
-    const currentOffset = (this.footOriginY - this.pivotOriginY) * 128 * this.sprite.scaleY;
-    const slopeSink = this.grounded ? Math.abs(Math.sin(this.groundAngle)) * 4.5 : 0;
-    const centerY = this.grounded
-      ? this.y - currentOffset + slopeSink + yVisualOffset
-      : this.y - this.visualCenterOffset + yVisualOffset;
+    this.rig.updateVisuals(dt, {
+      x: this.x,
+      y: this.y + yVisualOffset,
+      facing: this.facing,
+      rot,
+      mode,
+      walkPhase: this.walkAnimTimer,
+      tumblePhase: this.tumbleAnimTimer,
+      hurtActive: this.hurtTimer > 0,
+      grounded: this.grounded,
+      groundAngle: this.groundAngle,
+      time,
+    });
 
-    this.sprite.setPosition(this.x, centerY);
-    this.sprite.setRotation(rot);
     this.isWalkingNow = false;
-
     this._updateHeldWeapon(time, yVisualOffset);
 
     const headOffset = this.species === 'giraffe' ? 84 : 72;
@@ -714,7 +706,7 @@ export class Scrap {
   }
 
   destroy() {
-    this.sprite.destroy();
+    this.rig.destroy();
     this.weaponSprite.destroy();
     this.tagContainer.destroy();
     this.pointer.destroy();

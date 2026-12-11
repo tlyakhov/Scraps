@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 22" width="24" height="22">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="20,4 6,13 9,18 22,9" fill="#2B1D13"/>
+  </g>
+  <polygon points="20,4 6,13 9,18 22,9" fill="#F2ECE0"/>
+  <ellipse cx="6" cy="16" rx="5" ry="4" fill="#3E3B3B"/>
+</svg>

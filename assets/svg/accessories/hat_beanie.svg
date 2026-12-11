@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 40" width="56" height="40">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <path d="M14,33 A14,14 0 0,1 42,33 Z" fill="#2B1D13"/>
+  </g>
+  <path d="M14,33 A14,14 0 0,1 42,33 Z" fill="{{TEAM_COLOR}}"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <path d="M14,33 A14,14 0 0,1 42,33 Z" fill="none"/>
+  </g>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <rect x="13" y="30" width="30" height="7" rx="3.5" fill="#2B1D13"/>
+  </g>
+  <rect x="13" y="30" width="30" height="7" rx="3.5" fill="{{TEAM_DARK}}"/>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <circle cx="28" cy="18" r="5" fill="#2B1D13"/>
+  </g>
+  <circle cx="28" cy="18" r="5" fill="#FAF4E6"/>
+</svg>

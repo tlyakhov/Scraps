@@ -9,12 +9,11 @@ import {
   MAP_THEMES,
 } from './constants.js';
 import {
-  generateEnvironmentAndFxTextures,
   buildDioramaBackdrop,
   buildPaperOceanWaves,
 } from '../art/envArt.js';
+import { modularAssets, ModularFrameAnimator } from '../art/modularAssetLoader.js';
 import { generateWeaponAndProjectileTextures } from '../art/weaponArt.js';
-import { buildScrapPoseTextures } from '../art/scrapRenderer.js';
 import { TerrainArtRenderer } from '../art/terrainArt.js';
 import { TerrainPhysics } from './terrainPhysics.js';
 import { Scrap } from './scrap.js';
@@ -46,9 +45,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
-    // Generate shared procedural paper-cutout art assets once at boot
-    generateEnvironmentAndFxTextures(this);
+    // Generate shared weapon & projectile textures once at boot
     generateWeaponAndProjectileTextures(this);
+
+    this.assetsReady = false;
+    this._pendingStartOptions = null;
+    this.fieldAnimators = [];
+    this.fxAnimators = [];
 
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
     this.cameras.main.setBackgroundColor('#E8E4DA');
@@ -171,7 +174,21 @@ export class BattleScene extends Phaser.Scene {
     this.ai = null;
     this.marineLife = null;
 
-    this._setupMatch('random', false);
+    modularAssets
+      .ensureLoaded(this)
+      .then(() => {
+        this.assetsReady = true;
+        if (this._pendingStartOptions) {
+          const opts = this._pendingStartOptions;
+          this._pendingStartOptions = null;
+          this.startMatch(opts);
+        } else {
+          this._setupMatch('random', false);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load modular SVG/PNG assets:', err);
+      });
   }
 
   _updateDefaultZoom() {
@@ -199,12 +216,17 @@ export class BattleScene extends Phaser.Scene {
 
   returnToTitle() {
     this.setPaused(false);
+    if (!this.assetsReady) return;
     this._setupMatch(this.selectedThemeId, false);
   }
 
   startMatch(options = {}) {
     sfx.unlock();
     this.setPaused(false);
+    if (!this.assetsReady) {
+      this._pendingStartOptions = options;
+      return;
+    }
     if (typeof options === 'string') {
       this.selectedThemeId = options;
     } else if (options.themeId) {
@@ -235,6 +257,8 @@ export class BattleScene extends Phaser.Scene {
     for (const wl of this.waterLayers) wl.img.destroy();
     this.waterLayers = [];
     this.hangingClouds = [];
+    this.fieldAnimators = [];
+    this.fxAnimators = [];
     for (const p of this.particles) {
       if (p.sprite) p.sprite.destroy();
     }
@@ -272,8 +296,10 @@ export class BattleScene extends Phaser.Scene {
     this.bgObjects = backdrop.bgObjects;
     this.sunObj = backdrop.sunObj;
     this.hangingClouds = backdrop.hangingClouds;
+    this.fieldAnimators = backdrop.fieldAnimators || [];
+    this.fxAnimators = [];
 
-    // Decoupled terrain physics + procedural cardboard terrain art
+    // Decoupled terrain physics + modular cardboard terrain art
     const seed = Math.floor(Math.random() * 999999);
     this.terrainPhysics = new TerrainPhysics(seed);
     this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
@@ -284,8 +310,8 @@ export class BattleScene extends Phaser.Scene {
     this.windLeaves = [];
     for (let i = 0; i < 28; i++) {
       const leaf = this.add
-        .image(Math.random() * WORLD_W, 100 + Math.random() * (WATER_Y - 220), 'fx_confetti')
-        .setScale(0.55 + Math.random() * 0.45)
+        .image(Math.random() * WORLD_W, 100 + Math.random() * (WATER_Y - 220), 'mod_fx_confetti_0')
+        .setScale((0.55 + Math.random() * 0.45) / 1.5)
         .setTint(0xfaf3e3)
         .setAlpha(0.55)
         .setDepth(26);
@@ -315,9 +341,7 @@ export class BattleScene extends Phaser.Scene {
       const aPt = spawnPts[slotASpots[idx]];
       const bPt = spawnPts[slotBSpots[idx]];
 
-      // Procedurally generate customized textures for each Scrap (species + team color + accessories)
-      const prefA = `scrap_teamA_${idx}`;
-      buildScrapPoseTextures(this, prefA, mA.species, TEAMS.teamA, mA.accessories);
+      // Modular multi-part Scrap rig composed from SVG/PNG assets + team-colored accessories
       this.scraps.push(
         new Scrap(this, {
           id: `teamA_${idx}`,
@@ -326,15 +350,12 @@ export class BattleScene extends Phaser.Scene {
           species: mA.species,
           name: mA.name,
           accessories: mA.accessories,
-          texturePrefix: prefA,
           x: aPt.x,
           y: aPt.y,
           facing: aPt.x < WORLD_W / 2 ? 1 : -1,
         })
       );
 
-      const prefB = `scrap_teamB_${idx}`;
-      buildScrapPoseTextures(this, prefB, mB.species, TEAMS.teamB, mB.accessories);
       this.scraps.push(
         new Scrap(this, {
           id: `teamB_${idx}`,
@@ -343,7 +364,6 @@ export class BattleScene extends Phaser.Scene {
           species: mB.species,
           name: mB.name,
           accessories: mB.accessories,
-          texturePrefix: prefB,
           x: bPt.x,
           y: bPt.y,
           facing: bPt.x < WORLD_W / 2 ? 1 : -1,
@@ -612,20 +632,29 @@ export class BattleScene extends Phaser.Scene {
       Math.min(0.014, 0.003 + blastRadius * 0.00014)
     );
 
-    // 3. Paper starburst & confetti
+    // 3. Modular multi-frame paper starburst & confetti
+    const starFrames = modularAssets.getFrames('mod_fx_starburst');
     const star = this.add
-      .image(x, y, 'fx_starburst')
-      .setScale(0.18)
+      .image(x, y, starFrames[0] || 'mod_fx_starburst_0')
+      .setScale(0.18 / 1.5)
       .setRotation(Math.random() * Math.PI)
       .setDepth(50);
+    const starAnim = starFrames.length > 1 ? new ModularFrameAnimator(star, starFrames, 14, true) : null;
+    if (starAnim) this.fxAnimators.push(starAnim);
     this.tweens.add({
       targets: star,
-      scale: (blastRadius * 2.05) / 116,
+      scale: (blastRadius * 2.05) / (116 * 1.5),
       alpha: 0,
       rotation: star.rotation + 0.45,
       duration: 320,
       ease: 'Cubic.easeOut',
-      onComplete: () => star.destroy(),
+      onComplete: () => {
+        if (starAnim) {
+          const i = this.fxAnimators.indexOf(starAnim);
+          if (i !== -1) this.fxAnimators.splice(i, 1);
+        }
+        star.destroy();
+      },
     });
 
     this.spawnPaperConfetti(x, y, Math.min(28, Math.round(10 + blastRadius * 0.28)), confettiColors);
@@ -681,9 +710,9 @@ export class BattleScene extends Phaser.Scene {
       const colStr = hexColors[Math.floor(Math.random() * hexColors.length)];
       const col = Phaser.Display.Color.HexStringToColor(colStr).color;
       const sp = this.add
-        .image(x, y, 'fx_confetti')
+        .image(x, y, 'mod_fx_confetti_0')
         .setTint(col)
-        .setScale(0.6 + Math.random() * 0.6)
+        .setScale((0.6 + Math.random() * 0.6) / 1.5)
         .setDepth(49);
       const ang = Math.random() * Math.PI * 2;
       const spd = 70 + Math.random() * 220;
@@ -701,15 +730,15 @@ export class BattleScene extends Phaser.Scene {
 
   spawnSmokePuff(x, y, scale = 0.45, tint = 0xf5efe2) {
     const sp = this.add
-      .image(x, y, 'fx_puff')
+      .image(x, y, 'mod_fx_puff_0')
       .setTint(tint)
-      .setScale(scale * 0.65)
+      .setScale((scale * 0.65) / 1.5)
       .setAlpha(0.8)
       .setDepth(37);
     this.tweens.add({
       targets: sp,
       y: y - 16 - Math.random() * 14,
-      scale: scale * 1.25,
+      scale: (scale * 1.25) / 1.5,
       alpha: 0,
       duration: 460 + Math.random() * 200,
       ease: 'Quad.easeOut',
@@ -760,10 +789,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   update(time, deltaMs) {
-    if (this.isPaused) return;
+    if (!this.assetsReady || this.isPaused) return;
     const dt = Math.min(0.04, deltaMs / 1000);
 
     this._updateAtmosphere(time, dt);
+    for (const a of this.fieldAnimators) a.update(dt);
+    for (const a of this.fxAnimators) a.update(dt);
+    if (this.terrainArt) this.terrainArt.update(dt);
     if (this.marineLife) this.marineLife.update(dt, time);
     this._updateParticles(dt);
 

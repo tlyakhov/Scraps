@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 44" width="64" height="44">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <rect x="24" y="12" width="24" height="6" rx="3" fill="#2B1D13"/>
+  </g>
+  <rect x="24" y="12" width="24" height="6" rx="3" fill="{{TEAM_COLOR}}"/>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <circle cx="40" cy="24" r="6.5" fill="#2B1D13"/>
+  </g>
+  <circle cx="40" cy="24" r="6.5" fill="#F2C14E"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <circle cx="40" cy="24" r="6.5" fill="none"/>
+  </g>
+  <circle cx="40" cy="24" r="3.5" fill="#FBE396"/>
+</svg>

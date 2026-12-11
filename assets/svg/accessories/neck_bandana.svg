@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 44" width="64" height="44">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="15,12 25,14 20,24 11,19" fill="#2B1D13"/>
+  </g>
+  <polygon points="15,12 25,14 20,24 11,19" fill="{{TEAM_DARK}}"/>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="22,11 51,13 49,23 36,33 23,22" fill="#2B1D13"/>
+  </g>
+  <polygon points="22,11 51,13 49,23 36,33 23,22" fill="{{TEAM_COLOR}}"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <polygon points="22,11 51,13 49,23 36,33 23,22" fill="none"/>
+  </g>
+</svg>

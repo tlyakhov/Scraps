@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48" width="64" height="48">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="8,44 14,16 36,6 54,22 58,44" fill="#2B1D13"/>
+  </g>
+  <polygon points="8,44 14,16 36,6 54,22 58,44" fill="#8E8880"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <polygon points="8,44 14,16 36,6 54,22 58,44" fill="none"/>
+  </g>
+  <polygon points="8,44 14,16 36,6 28,32" fill="#ABA59C"/>
+  <polygon points="36,6 54,22 58,44 30,44" fill="#6F6A63" opacity="0.8"/>
+</svg>

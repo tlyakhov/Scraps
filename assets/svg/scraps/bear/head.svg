@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 54" width="64" height="54">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <circle cx="38" cy="11" r="8" fill="#2B1D13"/>
+  </g>
+  <circle cx="38" cy="11" r="8" fill="#6E4A35"/>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <ellipse cx="29" cy="29" rx="24" ry="21" fill="#2B1D13"/>
+  </g>
+  <ellipse cx="29" cy="29" rx="24" ry="21" fill="#8C6044"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <ellipse cx="29" cy="29" rx="24" ry="21" fill="none"/>
+  </g>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <circle cx="15" cy="12" r="8.5" fill="#2B1D13"/>
+  </g>
+  <circle cx="15" cy="12" r="8.5" fill="#855A3E"/>
+  <circle cx="15" cy="13" r="4.2" fill="#B98C6B"/>
+  <ellipse cx="46" cy="34" rx="11" ry="8.5" fill="#C79B74"/>
+</svg>

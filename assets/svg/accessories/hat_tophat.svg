@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 40" width="56" height="40">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <rect x="16" y="10" width="24" height="22" rx="3" fill="#2B1D13"/>
+  </g>
+  <rect x="16" y="10" width="24" height="22" rx="3" fill="#413B38"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <rect x="16" y="10" width="24" height="22" rx="3" fill="none"/>
+  </g>
+  <rect x="16" y="25" width="24" height="5" rx="1" fill="{{TEAM_COLOR}}"/>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <rect x="10" y="30" width="36" height="5.5" rx="2.7" fill="#2B1D13"/>
+  </g>
+  <rect x="10" y="30" width="36" height="5.5" rx="2.7" fill="#35302D"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <rect x="10" y="30" width="36" height="5.5" rx="2.7" fill="none"/>
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 60" width="74" height="60">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="8,21 22,4 56,5 70,21 72,45 56,56 22,56 6,44" fill="#2B1D13"/>
+  </g>
+  <polygon points="8,21 22,4 56,5 70,21 72,45 56,56 22,56 6,44" fill="#C45F32"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <polygon points="8,21 22,4 56,5 70,21 72,45 56,56 22,56 6,44" fill="none"/>
+  </g>
+  <line x1="38" y1="7" x2="38" y2="54" stroke="#FFFBF0" stroke-opacity="0.22" stroke-width="2"/>
+  <ellipse cx="42" cy="37" rx="19" ry="14" fill="#D97C4E"/>
+</svg>

@@ -1,12 +1,14 @@
 import { WATER_Y } from '../game/constants.js';
 import { createSeededRng } from '../game/terrainPhysics.js';
 import { getPaperGrainCanvas } from './paperPrimitives.js';
+import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 
 /**
- * Pure procedural paper-cutout terrain visual renderer.
- * Consumes a functional TerrainPhysics instance and paints layered kraft cardboard,
- * non-overlapping boulders/corrugated peek-throughs/fossils, grass strips,
- * surface props, drop shadows, and torn-paper blast craters.
+ * Paper-cutout terrain visual renderer using our Modular SVG Asset System:
+ * - Stamps loaded modular boulder & fossil SVGs non-overlapping into the cardboard interior
+ * - Spawns modular SVG surface field objects (boulders, origami pine & round trees,
+ *   bushes, toadstool mushrooms, and 2-frame swaying wildflowers)
+ * - Paints torn-paper blast craters cleanly when explosions carve the TerrainPhysics mask
  */
 export class TerrainArtRenderer {
   constructor(scene, physics, theme) {
@@ -18,68 +20,9 @@ export class TerrainArtRenderer {
     this.shadowSprite = null;
     this.mainSprite = null;
     this.decorations = [];
+    this.animators = [];
 
     this._renderInitialCanvases();
-  }
-
-  _drawInteriorCutoutBoulder(ctx, cx, cy, rx, ry, rot, rng) {
-    const sides = 6 + Math.floor(rng() * 3);
-    const pts = [];
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * Math.PI * 2;
-      const jitter = 0.78 + rng() * 0.36;
-      pts.push([Math.cos(a) * rx * jitter, Math.sin(a) * ry * jitter]);
-    }
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(rot);
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(38, 24, 14, 0.25)';
-    ctx.shadowBlur = 5;
-    ctx.shadowOffsetX = 2.5;
-    ctx.shadowOffsetY = 3.5;
-    ctx.beginPath();
-    pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-    ctx.closePath();
-    ctx.fillStyle = this.theme.rockBase;
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    ctx.beginPath();
-    pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-    ctx.closePath();
-    ctx.clip();
-
-    ctx.fillStyle = this.theme.rockLight;
-    ctx.beginPath();
-    ctx.moveTo(-rx * 1.4, -ry * 1.4);
-    ctx.lineTo(rx * 1.2, -ry * 1.2);
-    ctx.lineTo(-rx * 0.2, ry * 0.3);
-    ctx.lineTo(-rx * 1.4, ry * 0.5);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = this.theme.rockDark;
-    ctx.beginPath();
-    ctx.moveTo(rx * 1.4, ry * 1.4);
-    ctx.lineTo(-rx * 0.4, ry * 1.4);
-    ctx.lineTo(rx * 0.2, -ry * 0.1);
-    ctx.lineTo(rx * 1.4, -ry * 0.3);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(255, 250, 240, 0.28)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px + 1, py + 1) : ctx.lineTo(px + 1, py + 1)));
-    ctx.closePath();
-    ctx.stroke();
-
-    ctx.restore();
-    ctx.restore();
   }
 
   _drawCorrugatedPeekWindow(ctx, cx, cy, rx, ry, rng) {
@@ -124,27 +67,15 @@ export class TerrainArtRenderer {
     ctx.restore();
   }
 
-  _drawBuriedAmmonite(ctx, cx, cy, size, rng) {
+  _stampModularSvg(ctx, texKey, cx, cy, scale, rot) {
+    const src = modularAssets.getCanvas(texKey);
+    if (!src) return;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(rng() * Math.PI * 2);
-    ctx.fillStyle = 'rgba(244, 234, 214, 0.34)';
-    ctx.beginPath();
-    ctx.arc(0, 0, size, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(84, 54, 34, 0.32)';
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let t = 0; t < Math.PI * 4.2; t += 0.25) {
-      const r = (t / (Math.PI * 4.2)) * (size * 0.85);
-      const px = Math.cos(t) * r;
-      const py = Math.sin(t) * r;
-      if (t === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
+    ctx.rotate(rot);
+    const dw = (src.width / 1.5) * scale;
+    const dh = (src.height / 1.5) * scale;
+    ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh);
     ctx.restore();
   }
 
@@ -162,7 +93,6 @@ export class TerrainArtRenderer {
     this.mainCtx = this.mainTex.getContext();
     this.shadowCtx = this.shadowTex.getContext();
 
-    // 1. Alpha mask canvas from functional solidity bitmap
     const maskCanvas = document.createElement('canvas');
     maskCanvas.width = W;
     maskCanvas.height = H;
@@ -180,7 +110,6 @@ export class TerrainArtRenderer {
     }
     mCtx.putImageData(img, 0, 0);
 
-    // 2. Drop shadow layer
     this.shadowCtx.clearRect(0, 0, W, H);
     this.shadowCtx.save();
     this.shadowCtx.fillStyle = 'rgba(40, 26, 18, 0.24)';
@@ -190,7 +119,6 @@ export class TerrainArtRenderer {
     this.shadowCtx.restore();
     this.shadowTex.refresh();
 
-    // 3. Cardboard earth fill & strata
     const ctx = this.mainCtx;
     ctx.clearRect(0, 0, W, H);
 
@@ -228,7 +156,7 @@ export class TerrainArtRenderer {
       ctx.stroke();
     }
 
-    // Strictly non-overlapping placement for interior elements
+    // Non-overlapping placement for interior modular SVGs & corrugated patches
     const placedInterior = [];
     const isInsideSolidWithMargin = (cx, cy, radius) => {
       if (!this.physics.isSolid(cx, cy)) return false;
@@ -265,18 +193,27 @@ export class TerrainArtRenderer {
       if (pt) this._drawCorrugatedPeekWindow(ctx, pt.x, pt.y, rx, ry, artRng);
     }
 
-    for (let i = 0; i < 52; i++) {
-      const isLarge = i < 18;
-      const radX = isLarge ? 20 + artRng() * 20 : 9 + artRng() * 11;
-      const radY = radX * (0.62 + artRng() * 0.34);
-      const pt = tryPlaceInterior(140, W - 140, 34, Math.max(radX, radY) * 1.15, 14);
-      if (pt) this._drawInteriorCutoutBoulder(ctx, pt.x, pt.y, radX, radY, (artRng() - 0.5) * 0.8, artRng);
+    // Stamp modular boulder SVGs into cardboard interior!
+    const boulderFrames = modularAssets.getFrames('mod_terrain_boulder');
+    for (let i = 0; i < 48; i++) {
+      const isLarge = i < 16;
+      const scale = isLarge ? 0.65 + artRng() * 0.48 : 0.28 + artRng() * 0.3;
+      const boundR = 30 * scale;
+      const pt = tryPlaceInterior(140, W - 140, 34, boundR, 14);
+      if (pt && boulderFrames.length) {
+        const key = boulderFrames[Math.floor(artRng() * boulderFrames.length)];
+        this._stampModularSvg(ctx, key, pt.x, pt.y, scale, (artRng() - 0.5) * 1.1);
+      }
     }
 
+    // Stamp modular ammonite fossil SVGs deep inside cardboard interior!
+    const fossilFrames = modularAssets.getFrames('mod_terrain_fossil');
     for (let i = 0; i < 10; i++) {
-      const size = 12 + artRng() * 9;
-      const pt = tryPlaceInterior(220, W - 220, 85, size, 22);
-      if (pt) this._drawBuriedAmmonite(ctx, pt.x, pt.y, size, artRng);
+      const scale = 0.75 + artRng() * 0.45;
+      const pt = tryPlaceInterior(220, W - 220, 85, 19 * scale, 22);
+      if (pt && fossilFrames.length) {
+        this._stampModularSvg(ctx, fossilFrames[0], pt.x, pt.y, scale, artRng() * Math.PI * 2);
+      }
     }
 
     for (let i = 0; i < 1100; i++) {
@@ -287,7 +224,7 @@ export class TerrainArtRenderer {
     }
     ctx.restore();
 
-    // Scalloped paper grass strip & roots
+    // Scalloped paper grass strip & dangling roots
     const grassCanvas = document.createElement('canvas');
     grassCanvas.width = W;
     grassCanvas.height = H;
@@ -367,174 +304,87 @@ export class TerrainArtRenderer {
     this.shadowSprite = this.scene.add.image(8, 10, this.shadowTexKey).setOrigin(0, 0).setDepth(18);
     this.mainSprite = this.scene.add.image(0, 0, this.mainTexKey).setOrigin(0, 0).setDepth(20);
 
-    this._spawnSurfaceDecor(createSeededRng(this.physics.seed + 1337));
+    this._spawnModularSurfaceProps(createSeededRng(this.physics.seed + 1337));
   }
 
-  _spawnSurfaceDecor(rng) {
+  _spawnModularSurfaceProps(rng) {
     const W = this.physics.width;
     const placedXs = [];
     const pickValidSpot = () => {
       for (let tries = 0; tries < 25; tries++) {
         const x = Math.floor(170 + rng() * (W - 340));
-        if (placedXs.some((px) => Math.abs(px - x) < 42)) continue;
+        if (placedXs.some((px) => Math.abs(px - x) < 44)) continue;
         const y = this.physics.findTopGroundY(x);
         if (y === null || y > WATER_Y - 30) continue;
         const yL = this.physics.findTopGroundY(x - 12);
         const yR = this.physics.findTopGroundY(x + 12);
-        if (yL === null || yR === null || Math.abs(yL - yR) > 12) continue;
+        if (yL === null || yR === null || Math.abs(yL - yR) > 13) continue;
         placedXs.push(x);
-        return { x, y };
+        return { x, y, slope: Math.atan2(yR - yL, 24) };
       }
       return null;
     };
 
-    const hexToInt = (hex) => Phaser.Display.Color.HexStringToColor(hex).color;
-    const cRockBase = hexToInt(this.theme.rockBase);
-    const cRockLight = hexToInt(this.theme.rockLight);
-    const cRockDark = hexToInt(this.theme.rockDark);
-    const cGrassTop = hexToInt(this.theme.grassTop);
-    const cGrassShade = hexToInt(this.theme.grassShade);
+    const addProp = (texKey, x, y, scale, depth, rot = 0, frames = null, fps = 0) => {
+      const sp = this.scene.add
+        .image(x, y + 3, texKey)
+        .setOrigin(0.5, 0.94)
+        .setScale(scale / 1.5)
+        .setRotation(rot)
+        .setDepth(depth);
+      let anim = null;
+      if (frames && frames.length > 1 && fps > 0) {
+        anim = new ModularFrameAnimator(sp, frames, fps, true);
+        this.animators.push(anim);
+      }
+      this.decorations.push({ x, y, sprite: sp, anim, destroyed: false });
+    };
 
+    // 1. Modular SVG surface boulders
+    const boulders = modularAssets.getFrames('mod_terrain_boulder');
     for (let i = 0; i < 14; i++) {
       const pt = pickValidSpot();
-      if (!pt) continue;
-      const { x, y } = pt;
-      const g = this.scene.add.graphics().setDepth(21);
-      const bw = 20 + rng() * 18;
-      const bh = 14 + rng() * 14;
-      g.fillStyle(0x2b1c12, 0.2);
-      g.fillPoints(
-        [
-          { x: x - bw * 0.5 + 3, y: y + 3 },
-          { x: x - bw * 0.38 + 3, y: y - bh * 0.72 + 3 },
-          { x: x + bw * 0.08 + 3, y: y - bh + 3 },
-          { x: x + bw * 0.48 + 3, y: y - bh * 0.52 + 3 },
-          { x: x + bw * 0.55 + 3, y: y + 3 },
-        ],
-        true
-      );
-      g.fillStyle(cRockBase, 1);
-      g.fillPoints(
-        [
-          { x: x - bw * 0.5, y: y + 2 },
-          { x: x - bw * 0.38, y: y - bh * 0.72 },
-          { x: x + bw * 0.08, y: y - bh },
-          { x: x + bw * 0.48, y: y - bh * 0.52 },
-          { x: x + bw * 0.55, y: y + 2 },
-        ],
-        true
-      );
-      g.fillStyle(cRockLight, 1);
-      g.fillPoints(
-        [
-          { x: x - bw * 0.5, y: y + 2 },
-          { x: x - bw * 0.38, y: y - bh * 0.72 },
-          { x: x + bw * 0.08, y: y - bh },
-          { x: x - bw * 0.04, y: y - bh * 0.25 },
-        ],
-        true
-      );
-      g.fillStyle(cRockDark, 0.8);
-      g.fillPoints(
-        [
-          { x: x + bw * 0.08, y: y - bh },
-          { x: x + bw * 0.48, y: y - bh * 0.52 },
-          { x: x + bw * 0.55, y: y + 2 },
-          { x: x + bw * 0.02, y: y + 2 },
-        ],
-        true
-      );
-      const side = rng() > 0.5 ? 1 : -1;
-      const sx = x + side * (bw * 0.52);
-      const sw = 9 + rng() * 6;
-      const sh = 7 + rng() * 5;
-      g.fillStyle(cRockLight, 1);
-      g.fillPoints(
-        [
-          { x: sx - sw * 0.5, y: y + 2 },
-          { x: sx - sw * 0.2, y: y - sh },
-          { x: sx + sw * 0.45, y: y - sh * 0.45 },
-          { x: sx + sw * 0.5, y: y + 2 },
-        ],
-        true
-      );
-      this.decorations.push({ x, y, gfx: g, destroyed: false });
+      if (!pt || !boulders.length) continue;
+      const key = boulders[Math.floor(rng() * boulders.length)];
+      addProp(key, pt.x, pt.y, 0.52 + rng() * 0.34, 21, pt.slope * 0.65);
     }
 
+    // 2. Modular SVG origami pine & round canopy trees
+    const pines = modularAssets.getFrames('mod_terrain_tree_pine');
+    const rounds = modularAssets.getFrames('mod_terrain_tree_round');
     for (let i = 0; i < 12; i++) {
       const pt = pickValidSpot();
       if (!pt) continue;
-      const { x, y } = pt;
-      const g = this.scene.add.graphics().setDepth(19);
-      if (i % 3 === 0) {
-        const trunkH = 22 + rng() * 14;
-        const crownR = 16 + rng() * 10;
-        g.fillStyle(0x2e1e14, 0.18);
-        g.fillCircle(x + 3, y - trunkH - crownR * 0.5 + 3, crownR);
-        g.fillStyle(0x7c5338, 1);
-        g.fillRect(x - 3.5, y - trunkH, 7, trunkH + 2);
-        g.fillStyle(cGrassShade, 1);
-        g.fillCircle(x + 5, y - trunkH - crownR * 0.4, crownR * 0.82);
-        g.fillStyle(cGrassTop, 1);
-        g.fillCircle(x - 3, y - trunkH - crownR * 0.58, crownR * 0.92);
-      } else {
-        const h = 42 + rng() * 28;
-        const w = 24 + rng() * 14;
-        g.fillStyle(0x2e1e14, 0.18);
-        g.fillTriangle(x + 3, y - h + 3, x - w / 2 + 3, y - 7, x + w / 2 + 3, y - 7);
-        g.fillStyle(0x7c5338, 1);
-        g.fillRect(x - 3, y - 14, 6, 15);
-        g.fillStyle(cGrassTop, 1);
-        g.fillTriangle(x, y - h, x - w / 2, y - 10, x, y - 10);
-        g.fillStyle(cGrassShade, 1);
-        g.fillTriangle(x, y - h, x + w / 2, y - 10, x, y - 10);
-      }
-      this.decorations.push({ x, y, gfx: g, destroyed: false });
+      const isRound = i % 3 === 0;
+      const key = isRound ? rounds[0] : pines[0];
+      if (!key) continue;
+      addProp(key, pt.x, pt.y, 0.7 + rng() * 0.32, 19, pt.slope * 0.2);
     }
 
-    for (let i = 0; i < 26; i++) {
+    // 3. Modular SVG shrubs, spotted toadstools & 2-frame swaying wildflowers!
+    const bushes = modularAssets.getFrames('mod_terrain_bush');
+    const mushrooms = modularAssets.getFrames('mod_terrain_mushroom');
+    const flowers = modularAssets.getFrames('mod_terrain_flower');
+    for (let i = 0; i < 24; i++) {
       const pt = pickValidSpot();
       if (!pt) continue;
-      const { x, y } = pt;
-      const g = this.scene.add.graphics().setDepth(19);
       const roll = rng();
-      if (roll < 0.35) {
-        const r = 8 + rng() * 6;
-        g.fillStyle(0x2e1e14, 0.16);
-        g.fillCircle(x + 2, y - r * 0.5 + 2, r);
-        g.fillStyle(cGrassShade, 1);
-        g.fillCircle(x + r * 0.55, y - r * 0.45, r * 0.78);
-        g.fillStyle(cGrassTop, 1);
-        g.fillCircle(x - r * 0.25, y - r * 0.62, r * 0.95);
-        g.fillStyle(hexToInt(this.theme.flowerColors[0]), 1);
-        g.fillCircle(x - 3, y - r * 0.7, 2);
-        g.fillCircle(x + 4, y - r * 0.45, 2);
-      } else if (roll < 0.6) {
-        const sh = 10 + rng() * 6;
-        g.fillStyle(0xf5ecdc, 1);
-        g.fillRoundedRect(x - 2.5, y - sh, 5, sh + 1, 2);
-        g.fillStyle(0xd65a47, 1);
-        g.fillEllipse(x, y - sh, 14, 9);
-        g.fillStyle(0xfaf4e6, 1);
-        g.fillCircle(x - 3, y - sh - 1, 1.6);
-        g.fillCircle(x + 2.5, y - sh + 0.5, 1.4);
-      } else {
-        const fcHex = this.theme.flowerColors[Math.floor(rng() * this.theme.flowerColors.length)];
-        const stemH = 10 + rng() * 9;
-        g.fillStyle(0x5b894d, 1);
-        g.fillRect(x - 1, y - stemH, 2, stemH + 1);
-        g.fillStyle(hexToInt(fcHex), 1);
-        g.fillCircle(x, y - stemH - 2, 4.5);
-        g.fillStyle(0xf8e7a8, 1);
-        g.fillCircle(x, y - stemH - 2, 1.7);
+      if (roll < 0.35 && bushes.length) {
+        addProp(bushes[0], pt.x, pt.y, 0.65 + rng() * 0.3, 19, pt.slope * 0.4);
+      } else if (roll < 0.6 && mushrooms.length) {
+        addProp(mushrooms[0], pt.x, pt.y, 0.65 + rng() * 0.25, 19, pt.slope * 0.3);
+      } else if (flowers.length) {
+        addProp(flowers[0], pt.x, pt.y, 0.72 + rng() * 0.25, 19, pt.slope * 0.2, flowers, 1.4 + rng() * 0.8);
       }
-      this.decorations.push({ x, y, gfx: g, destroyed: false });
     }
   }
 
-  /**
-   * Paints a torn-paper pulp rim & cuts out the crater polygon returned by TerrainPhysics.
-   */
+  update(dt) {
+    for (const anim of this.animators) {
+      anim.update(dt);
+    }
+  }
+
   paintCrater({ cx, cy, r, steps, radii }) {
     const traceTearPoly = (ctx, scale) => {
       ctx.beginPath();
@@ -578,7 +428,7 @@ export class TerrainArtRenderer {
       if (d.destroyed) continue;
       if (Math.hypot(d.x - cx, d.y - cy) < r + 18) {
         d.destroyed = true;
-        d.gfx.destroy();
+        if (d.sprite) d.sprite.destroy();
       }
     }
   }
@@ -587,8 +437,9 @@ export class TerrainArtRenderer {
     if (this.shadowSprite) this.shadowSprite.destroy();
     if (this.mainSprite) this.mainSprite.destroy();
     for (const d of this.decorations) {
-      if (!d.destroyed && d.gfx) d.gfx.destroy();
+      if (!d.destroyed && d.sprite) d.sprite.destroy();
     }
     this.decorations = [];
+    this.animators = [];
   }
 }

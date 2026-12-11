@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 56" width="60" height="56">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="27,23 38,6 45,24" fill="#2B1D13"/>
+  </g>
+  <polygon points="27,23 38,6 45,24" fill="#5C565B"/>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <ellipse cx="31" cy="35" rx="22" ry="19" fill="#2B1D13"/>
+  </g>
+  <ellipse cx="31" cy="35" rx="22" ry="19" fill="#F3ECE0"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <ellipse cx="31" cy="35" rx="22" ry="19" fill="none"/>
+  </g>
+  <polygon points="11,28 28,16 33,29 15,34" fill="#DE9A6B"/>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="11,26 14,6 28,21" fill="#2B1D13"/>
+  </g>
+  <polygon points="11,26 14,6 28,21" fill="#EFE6D8"/>
+  <polygon points="15,23 17,12 24,21" fill="#E8A39B"/>
+</svg>

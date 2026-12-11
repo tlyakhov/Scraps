@@ -1,7 +1,8 @@
 import { getWeaponIconSvg } from '../art/weaponArt.js';
 import { ACCESSORY_CATALOG, getDefaultAccessories } from '../art/accessories.js';
+import { modularAssets } from '../art/modularAssetLoader.js';
 import { renderScrapPreviewCanvas } from '../art/scrapRenderer.js';
-import { ALL_SPECIES_IDS, SPECIES_CONFIG, TEAMS } from '../game/constants.js';
+import { ALL_SPECIES_IDS, SPECIES_CONFIG } from '../game/constants.js';
 import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
 import { sfx } from '../audio/sfx.js';
 
@@ -302,13 +303,21 @@ export class PaperHUD {
     this.els.tmAccNeckwear.value = scrap.accessories.neckwear || 'bandana';
     this.els.tmAccExtra.value = scrap.accessories.extra || 'none';
 
-    const previewPalette = this._draftType === 'cpu' ? TEAMS.teamB : TEAMS.teamA;
-    renderScrapPreviewCanvas(
-      this.els.scrapPreviewCanvas,
-      scrap.species,
-      previewPalette,
-      scrap.accessories
-    );
+    const previewTeamId = this._draftType === 'cpu' ? 'teamB' : 'teamA';
+    if (!modularAssets.loaded) {
+      modularAssets.ensureLoaded().then(() => {
+        if (!this.els.teamsModal.classList.contains('hidden')) {
+          this._renderScrapSlotEditor();
+        }
+      });
+    } else {
+      renderScrapPreviewCanvas(
+        this.els.scrapPreviewCanvas,
+        scrap.species,
+        previewTeamId,
+        scrap.accessories
+      );
+    }
 
     const spCfg = SPECIES_CONFIG[scrap.species];
     if (spCfg) {

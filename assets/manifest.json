@@ -1,0 +1,973 @@
+{
+  "version": 1,
+  "scraps": {
+    "capybara": {
+      "parts": {
+        "body": "assets/svg/scraps/capybara/body.svg",
+        "head": "assets/svg/scraps/capybara/head.svg",
+        "legBack": "assets/svg/scraps/capybara/leg_back.svg",
+        "legFront": "assets/svg/scraps/capybara/leg_front.svg",
+        "tail": null
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/capybara/face_idle_0.svg",
+          "assets/svg/scraps/capybara/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/capybara/face_shoot_0.svg",
+          "assets/svg/scraps/capybara/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/capybara/face_shock_0.svg",
+          "assets/svg/scraps/capybara/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/capybara/face_hurt_0.svg",
+          "assets/svg/scraps/capybara/face_hurt_1.svg",
+          "assets/svg/scraps/capybara/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          60,
+          72
+        ],
+        "headPos": [
+          88,
+          43
+        ],
+        "faceOffset": [
+          6,
+          3
+        ],
+        "legs": {
+          "bBack": [
+            41,
+            88
+          ],
+          "bFront": [
+            81,
+            88
+          ],
+          "fBack": [
+            49,
+            90
+          ],
+          "fFront": [
+            88,
+            90
+          ]
+        },
+        "anchors": {
+          "back": [
+            40,
+            62
+          ],
+          "neck": [
+            78,
+            62
+          ],
+          "eye": [
+            1,
+            -3
+          ],
+          "hat": [
+            0,
+            -18
+          ]
+        }
+      }
+    },
+    "giraffe": {
+      "parts": {
+        "body": "assets/svg/scraps/giraffe/body.svg",
+        "head": "assets/svg/scraps/giraffe/head.svg",
+        "legBack": "assets/svg/scraps/giraffe/leg_back.svg",
+        "legFront": "assets/svg/scraps/giraffe/leg_front.svg",
+        "tail": "assets/svg/scraps/giraffe/tail.svg"
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/giraffe/face_idle_0.svg",
+          "assets/svg/scraps/giraffe/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/giraffe/face_shoot_0.svg",
+          "assets/svg/scraps/giraffe/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/giraffe/face_shock_0.svg",
+          "assets/svg/scraps/giraffe/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/giraffe/face_hurt_0.svg",
+          "assets/svg/scraps/giraffe/face_hurt_1.svg",
+          "assets/svg/scraps/giraffe/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          61,
+          56
+        ],
+        "headPos": [
+          84,
+          24
+        ],
+        "faceOffset": [
+          4,
+          2
+        ],
+        "tailPos": [
+          38,
+          74
+        ],
+        "legs": {
+          "bBack": [
+            45,
+            82
+          ],
+          "bFront": [
+            73,
+            82
+          ],
+          "fBack": [
+            51,
+            82
+          ],
+          "fFront": [
+            78,
+            82
+          ]
+        },
+        "anchors": {
+          "back": [
+            42,
+            69
+          ],
+          "neck": [
+            75,
+            50
+          ],
+          "eye": [
+            1,
+            -1
+          ],
+          "hat": [
+            -4,
+            -12
+          ]
+        }
+      }
+    },
+    "dog": {
+      "parts": {
+        "body": "assets/svg/scraps/dog/body.svg",
+        "head": "assets/svg/scraps/dog/head.svg",
+        "legBack": "assets/svg/scraps/dog/leg_back.svg",
+        "legFront": "assets/svg/scraps/dog/leg_front.svg",
+        "tail": "assets/svg/scraps/dog/tail.svg"
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/dog/face_idle_0.svg",
+          "assets/svg/scraps/dog/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/dog/face_shoot_0.svg",
+          "assets/svg/scraps/dog/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/dog/face_shock_0.svg",
+          "assets/svg/scraps/dog/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/dog/face_hurt_0.svg",
+          "assets/svg/scraps/dog/face_hurt_1.svg",
+          "assets/svg/scraps/dog/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          60,
+          75
+        ],
+        "headPos": [
+          82,
+          37
+        ],
+        "faceOffset": [
+          5,
+          4
+        ],
+        "tailPos": [
+          34,
+          70
+        ],
+        "legs": {
+          "bBack": [
+            43,
+            88
+          ],
+          "bFront": [
+            77,
+            88
+          ],
+          "fBack": [
+            50,
+            90
+          ],
+          "fFront": [
+            83,
+            90
+          ]
+        },
+        "anchors": {
+          "back": [
+            42,
+            66
+          ],
+          "neck": [
+            77,
+            61
+          ],
+          "eye": [
+            5,
+            0
+          ],
+          "hat": [
+            -2,
+            -16
+          ]
+        }
+      }
+    },
+    "cat": {
+      "parts": {
+        "body": "assets/svg/scraps/cat/body.svg",
+        "head": "assets/svg/scraps/cat/head.svg",
+        "legBack": "assets/svg/scraps/cat/leg_back.svg",
+        "legFront": "assets/svg/scraps/cat/leg_front.svg",
+        "tail": "assets/svg/scraps/cat/tail.svg"
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/cat/face_idle_0.svg",
+          "assets/svg/scraps/cat/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/cat/face_shoot_0.svg",
+          "assets/svg/scraps/cat/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/cat/face_shock_0.svg",
+          "assets/svg/scraps/cat/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/cat/face_hurt_0.svg",
+          "assets/svg/scraps/cat/face_hurt_1.svg",
+          "assets/svg/scraps/cat/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          63,
+          74
+        ],
+        "headPos": [
+          80,
+          36
+        ],
+        "faceOffset": [
+          6,
+          5
+        ],
+        "tailPos": [
+          36,
+          74
+        ],
+        "legs": {
+          "bBack": [
+            44,
+            90
+          ],
+          "bFront": [
+            76,
+            90
+          ],
+          "fBack": [
+            50,
+            91
+          ],
+          "fFront": [
+            81,
+            91
+          ]
+        },
+        "anchors": {
+          "back": [
+            46,
+            66
+          ],
+          "neck": [
+            82,
+            61
+          ],
+          "eye": [
+            7,
+            2
+          ],
+          "hat": [
+            0,
+            -15
+          ]
+        }
+      }
+    },
+    "orangutan": {
+      "parts": {
+        "body": "assets/svg/scraps/orangutan/body.svg",
+        "head": "assets/svg/scraps/orangutan/head.svg",
+        "legBack": "assets/svg/scraps/orangutan/leg_back.svg",
+        "legFront": "assets/svg/scraps/orangutan/leg_front.svg",
+        "tail": null
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/orangutan/face_idle_0.svg",
+          "assets/svg/scraps/orangutan/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/orangutan/face_shoot_0.svg",
+          "assets/svg/scraps/orangutan/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/orangutan/face_shock_0.svg",
+          "assets/svg/scraps/orangutan/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/orangutan/face_hurt_0.svg",
+          "assets/svg/scraps/orangutan/face_hurt_1.svg",
+          "assets/svg/scraps/orangutan/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          60,
+          71
+        ],
+        "headPos": [
+          76,
+          39
+        ],
+        "faceOffset": [
+          8,
+          2
+        ],
+        "legs": {
+          "bBack": [
+            43,
+            86
+          ],
+          "bFront": [
+            79,
+            86
+          ],
+          "fBack": [
+            48,
+            74
+          ],
+          "fFront": [
+            84,
+            74
+          ]
+        },
+        "anchors": {
+          "back": [
+            40,
+            60
+          ],
+          "neck": [
+            74,
+            58
+          ],
+          "eye": [
+            8,
+            -2
+          ],
+          "hat": [
+            0,
+            -21
+          ]
+        }
+      }
+    },
+    "sloth": {
+      "parts": {
+        "body": "assets/svg/scraps/sloth/body.svg",
+        "head": "assets/svg/scraps/sloth/head.svg",
+        "legBack": "assets/svg/scraps/sloth/leg_back.svg",
+        "legFront": "assets/svg/scraps/sloth/leg_front.svg",
+        "tail": null
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/sloth/face_idle_0.svg",
+          "assets/svg/scraps/sloth/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/sloth/face_shoot_0.svg",
+          "assets/svg/scraps/sloth/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/sloth/face_shock_0.svg",
+          "assets/svg/scraps/sloth/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/sloth/face_hurt_0.svg",
+          "assets/svg/scraps/sloth/face_hurt_1.svg",
+          "assets/svg/scraps/sloth/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          58,
+          74
+        ],
+        "headPos": [
+          81,
+          42
+        ],
+        "faceOffset": [
+          7,
+          2
+        ],
+        "legs": {
+          "bBack": [
+            42,
+            86
+          ],
+          "bFront": [
+            78,
+            86
+          ],
+          "fBack": [
+            50,
+            88
+          ],
+          "fFront": [
+            84,
+            88
+          ]
+        },
+        "anchors": {
+          "back": [
+            42,
+            65
+          ],
+          "neck": [
+            76,
+            60
+          ],
+          "eye": [
+            7,
+            -1
+          ],
+          "hat": [
+            -1,
+            -20
+          ]
+        }
+      }
+    },
+    "zebra": {
+      "parts": {
+        "body": "assets/svg/scraps/zebra/body.svg",
+        "head": "assets/svg/scraps/zebra/head.svg",
+        "legBack": "assets/svg/scraps/zebra/leg_back.svg",
+        "legFront": "assets/svg/scraps/zebra/leg_front.svg",
+        "tail": "assets/svg/scraps/zebra/tail.svg"
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/zebra/face_idle_0.svg",
+          "assets/svg/scraps/zebra/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/zebra/face_shoot_0.svg",
+          "assets/svg/scraps/zebra/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/zebra/face_shock_0.svg",
+          "assets/svg/scraps/zebra/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/zebra/face_hurt_0.svg",
+          "assets/svg/scraps/zebra/face_hurt_1.svg",
+          "assets/svg/scraps/zebra/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          61,
+          62
+        ],
+        "headPos": [
+          86,
+          30
+        ],
+        "faceOffset": [
+          4,
+          2
+        ],
+        "tailPos": [
+          36,
+          70
+        ],
+        "legs": {
+          "bBack": [
+            42,
+            84
+          ],
+          "bFront": [
+            74,
+            84
+          ],
+          "fBack": [
+            49,
+            84
+          ],
+          "fFront": [
+            80,
+            84
+          ]
+        },
+        "anchors": {
+          "back": [
+            40,
+            65
+          ],
+          "neck": [
+            76,
+            54
+          ],
+          "eye": [
+            1,
+            0
+          ],
+          "hat": [
+            -5,
+            -10
+          ]
+        }
+      }
+    },
+    "armadillo": {
+      "parts": {
+        "body": "assets/svg/scraps/armadillo/body.svg",
+        "head": "assets/svg/scraps/armadillo/head.svg",
+        "legBack": "assets/svg/scraps/armadillo/leg_back.svg",
+        "legFront": "assets/svg/scraps/armadillo/leg_front.svg",
+        "tail": "assets/svg/scraps/armadillo/tail.svg"
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/armadillo/face_idle_0.svg",
+          "assets/svg/scraps/armadillo/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/armadillo/face_shoot_0.svg",
+          "assets/svg/scraps/armadillo/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/armadillo/face_shock_0.svg",
+          "assets/svg/scraps/armadillo/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/armadillo/face_hurt_0.svg",
+          "assets/svg/scraps/armadillo/face_hurt_1.svg",
+          "assets/svg/scraps/armadillo/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          58,
+          72
+        ],
+        "headPos": [
+          92,
+          60
+        ],
+        "faceOffset": [
+          5,
+          7
+        ],
+        "tailPos": [
+          29,
+          82
+        ],
+        "legs": {
+          "bBack": [
+            40,
+            89
+          ],
+          "bFront": [
+            74,
+            89
+          ],
+          "fBack": [
+            47,
+            91
+          ],
+          "fFront": [
+            80,
+            91
+          ]
+        },
+        "anchors": {
+          "back": [
+            46,
+            56
+          ],
+          "neck": [
+            84,
+            74
+          ],
+          "eye": [
+            2,
+            6
+          ],
+          "hat": [
+            -6,
+            -6
+          ]
+        }
+      }
+    },
+    "fox": {
+      "parts": {
+        "body": "assets/svg/scraps/fox/body.svg",
+        "head": "assets/svg/scraps/fox/head.svg",
+        "legBack": "assets/svg/scraps/fox/leg_back.svg",
+        "legFront": "assets/svg/scraps/fox/leg_front.svg",
+        "tail": "assets/svg/scraps/fox/tail.svg"
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/fox/face_idle_0.svg",
+          "assets/svg/scraps/fox/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/fox/face_shoot_0.svg",
+          "assets/svg/scraps/fox/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/fox/face_shock_0.svg",
+          "assets/svg/scraps/fox/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/fox/face_hurt_0.svg",
+          "assets/svg/scraps/fox/face_hurt_1.svg",
+          "assets/svg/scraps/fox/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          60,
+          75
+        ],
+        "headPos": [
+          84,
+          34
+        ],
+        "faceOffset": [
+          8,
+          5
+        ],
+        "tailPos": [
+          36,
+          78
+        ],
+        "legs": {
+          "bBack": [
+            43,
+            88
+          ],
+          "bFront": [
+            76,
+            88
+          ],
+          "fBack": [
+            49,
+            89
+          ],
+          "fFront": [
+            81,
+            89
+          ]
+        },
+        "anchors": {
+          "back": [
+            42,
+            66
+          ],
+          "neck": [
+            77,
+            61
+          ],
+          "eye": [
+            4,
+            4
+          ],
+          "hat": [
+            -6,
+            -12
+          ]
+        }
+      }
+    },
+    "bear": {
+      "parts": {
+        "body": "assets/svg/scraps/bear/body.svg",
+        "head": "assets/svg/scraps/bear/head.svg",
+        "legBack": "assets/svg/scraps/bear/leg_back.svg",
+        "legFront": "assets/svg/scraps/bear/leg_front.svg",
+        "tail": "assets/svg/scraps/bear/tail.svg"
+      },
+      "faces": {
+        "idle": [
+          "assets/svg/scraps/bear/face_idle_0.svg",
+          "assets/svg/scraps/bear/face_idle_1.svg"
+        ],
+        "shoot": [
+          "assets/svg/scraps/bear/face_shoot_0.svg",
+          "assets/svg/scraps/bear/face_shoot_1.svg"
+        ],
+        "shock": [
+          "assets/svg/scraps/bear/face_shock_0.svg",
+          "assets/svg/scraps/bear/face_shock_1.svg"
+        ],
+        "hurt": [
+          "assets/svg/scraps/bear/face_hurt_0.svg",
+          "assets/svg/scraps/bear/face_hurt_1.svg",
+          "assets/svg/scraps/bear/face_hurt_2.svg"
+        ]
+      },
+      "rig": {
+        "bodyPos": [
+          61,
+          72
+        ],
+        "headPos": [
+          85,
+          39
+        ],
+        "faceOffset": [
+          6,
+          3
+        ],
+        "tailPos": [
+          27,
+          78
+        ],
+        "legs": {
+          "bBack": [
+            41,
+            86
+          ],
+          "bFront": [
+            79,
+            86
+          ],
+          "fBack": [
+            49,
+            88
+          ],
+          "fFront": [
+            86,
+            88
+          ]
+        },
+        "anchors": {
+          "back": [
+            38,
+            60
+          ],
+          "neck": [
+            79,
+            60
+          ],
+          "eye": [
+            4,
+            -3
+          ],
+          "hat": [
+            -2,
+            -19
+          ]
+        }
+      }
+    }
+  },
+  "accessories": {
+    "hat": {
+      "beanie": [
+        "assets/svg/accessories/hat_beanie.svg"
+      ],
+      "tophat": [
+        "assets/svg/accessories/hat_tophat.svg"
+      ],
+      "crown": [
+        "assets/svg/accessories/hat_crown.svg"
+      ],
+      "beret": [
+        "assets/svg/accessories/hat_beret.svg"
+      ],
+      "sunhat": [
+        "assets/svg/accessories/hat_sunhat.svg"
+      ],
+      "partyhat": [
+        "assets/svg/accessories/hat_partyhat.svg"
+      ],
+      "propeller": [
+        "assets/svg/accessories/hat_propeller_0.svg",
+        "assets/svg/accessories/hat_propeller_1.svg"
+      ]
+    },
+    "eyewear": {
+      "sunglasses": [
+        "assets/svg/accessories/eye_sunglasses.svg"
+      ],
+      "aviators": [
+        "assets/svg/accessories/eye_aviators.svg"
+      ],
+      "round_glasses": [
+        "assets/svg/accessories/eye_round.svg"
+      ],
+      "star_shades": [
+        "assets/svg/accessories/eye_star.svg"
+      ],
+      "monocle": [
+        "assets/svg/accessories/eye_monocle.svg"
+      ]
+    },
+    "neckwear": {
+      "bandana": [
+        "assets/svg/accessories/neck_bandana.svg"
+      ],
+      "knit_scarf": [
+        "assets/svg/accessories/neck_scarf_0.svg",
+        "assets/svg/accessories/neck_scarf_1.svg"
+      ],
+      "bowtie": [
+        "assets/svg/accessories/neck_bowtie.svg"
+      ],
+      "cape": [
+        "assets/svg/accessories/neck_cape_0.svg",
+        "assets/svg/accessories/neck_cape_1.svg"
+      ],
+      "medal": [
+        "assets/svg/accessories/neck_medal.svg"
+      ]
+    },
+    "extra": {
+      "yuzu": [
+        "assets/svg/accessories/extra_yuzu.svg"
+      ],
+      "flower": [
+        "assets/svg/accessories/extra_flower.svg"
+      ],
+      "backpack": [
+        "assets/svg/accessories/extra_backpack.svg"
+      ],
+      "wings": [
+        "assets/svg/accessories/extra_wings_0.svg",
+        "assets/svg/accessories/extra_wings_1.svg"
+      ],
+      "bandaid": [
+        "assets/svg/accessories/extra_bandaid.svg"
+      ]
+    }
+  },
+  "field": {
+    "sun": [
+      "assets/svg/env/sun_0.svg",
+      "assets/svg/env/sun_1.svg"
+    ],
+    "clouds": [
+      "assets/svg/env/cloud_0.svg",
+      "assets/svg/env/cloud_1.svg"
+    ],
+    "terrain": {
+      "boulder": [
+        "assets/svg/terrain/boulder_0.svg",
+        "assets/svg/terrain/boulder_1.svg",
+        "assets/svg/terrain/boulder_2.svg"
+      ],
+      "tree_pine": [
+        "assets/svg/terrain/tree_pine.svg"
+      ],
+      "tree_round": [
+        "assets/svg/terrain/tree_round.svg"
+      ],
+      "bush": [
+        "assets/svg/terrain/bush.svg"
+      ],
+      "mushroom": [
+        "assets/svg/terrain/mushroom.svg"
+      ],
+      "flower": [
+        "assets/svg/terrain/flower_0.svg",
+        "assets/svg/terrain/flower_1.svg"
+      ],
+      "fossil": [
+        "assets/svg/terrain/fossil.svg"
+      ]
+    },
+    "marine": {
+      "fish_coral": [
+        "assets/svg/marine/fish_coral_0.svg",
+        "assets/svg/marine/fish_coral_1.svg"
+      ],
+      "fish_gold": [
+        "assets/svg/marine/fish_gold_0.svg",
+        "assets/svg/marine/fish_gold_1.svg"
+      ],
+      "fish_mint": [
+        "assets/svg/marine/fish_mint_0.svg",
+        "assets/svg/marine/fish_mint_1.svg"
+      ],
+      "fish_lilac": [
+        "assets/svg/marine/fish_lilac_0.svg",
+        "assets/svg/marine/fish_lilac_1.svg"
+      ],
+      "dolphin": [
+        "assets/svg/marine/dolphin_0.svg",
+        "assets/svg/marine/dolphin_1.svg"
+      ],
+      "shark": [
+        "assets/svg/marine/shark_0.svg",
+        "assets/svg/marine/shark_1.svg"
+      ]
+    },
+    "fx": {
+      "starburst": [
+        "assets/svg/fx/starburst_0.svg",
+        "assets/svg/fx/starburst_1.svg"
+      ],
+      "puff": [
+        "assets/svg/fx/puff.svg"
+      ],
+      "confetti": [
+        "assets/svg/fx/confetti.svg"
+      ],
+      "crane": [
+        "assets/svg/fx/crane.svg"
+      ],
+      "pointer": [
+        "assets/svg/fx/pointer.svg"
+      ]
+    }
+  }
+}

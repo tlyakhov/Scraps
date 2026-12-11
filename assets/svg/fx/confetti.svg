@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 12" width="16" height="12">
+  <g transform="translate(1,1)" opacity="0.2">
+    <polygon points="2,2 14,1 13,10 1,11" fill="#2B1D13"/>
+  </g>
+  <polygon points="2,2 14,1 13,10 1,11" fill="#FFFFFF"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <polygon points="2,2 14,1 13,10 1,11" fill="none"/>
+  </g>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="10,44 32,30 54,44 32,54" fill="#2B1D13"/>
+  </g>
+  <polygon points="10,44 32,30 54,44 32,54" fill="#F5EDE0"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <polygon points="10,44 32,30 54,44 32,54" fill="none"/>
+  </g>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="24,38 12,16 36,32" fill="#2B1D13"/>
+  </g>
+  <polygon points="24,38 12,16 36,32" fill="#EBE0CE"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <polygon points="24,38 12,16 36,32" fill="none"/>
+  </g>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="36,38 50,12 42,42" fill="#2B1D13"/>
+  </g>
+  <polygon points="36,38 50,12 42,42" fill="#FBF6EC"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <polygon points="36,38 50,12 42,42" fill="none"/>
+  </g>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <polygon points="48,14 58,18 49,20" fill="#2B1D13"/>
+  </g>
+  <polygon points="48,14 58,18 49,20" fill="#E29E63"/>
+</svg>
