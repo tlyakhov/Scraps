@@ -1,10 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 23 35" width="23" height="35">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 27 34" width="27" height="34">
   <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="5.0" y="3" width="13" height="25" rx="6.0" fill="#2B1D13"/>
+    <rect x="7.0" y="3" width="13" height="22" rx="6.0" fill="#2B1D13"/>
   </g>
-  <rect x="5.0" y="3" width="13" height="25" rx="6.0" fill="#8F8479"/>
+  <rect x="7.0" y="3" width="13" height="22" rx="6.0" fill="#8F8479"/>
   <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <rect x="5.0" y="3" width="13" height="25" rx="6.0" fill="none"/>
+    <rect x="7.0" y="3" width="13" height="22" rx="6.0" fill="none"/>
   </g>
-  <rect x="5.0" y="21.0" width="13" height="7" rx="2.5" fill="#EDE4D3"/>
+  <rect x="7.0" y="18.0" width="13" height="7" rx="2.5" fill="#EFE6D6"/>
+  <g transform="translate(1,1.5)" opacity="0.2">
+    <ellipse cx="16.0" cy="23.0" rx="8.8" ry="4.6" fill="#2B1D13"/>
+  </g>
+  <ellipse cx="16.0" cy="23.0" rx="8.8" ry="4.6" fill="#EFE6D6"/>
 </svg>

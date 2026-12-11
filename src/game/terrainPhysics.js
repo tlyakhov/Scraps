@@ -22,8 +22,8 @@ function make1DNoise(rng, count) {
 
 /**
  * Pure functional destructible terrain geometry & collision engine.
- * Holds only the solidity bitmap, island silhouette math, crater mask carving,
- * ground queries, surface normals, and spawn-point selection (zero art/rendering code).
+ * Holds the solidity bitmap, island silhouette math, solid destructible rock outcrops,
+ * crater mask carving, ground queries, surface normals, and spawn-point selection.
  */
 export class TerrainPhysics {
   constructor(seed) {
@@ -31,6 +31,7 @@ export class TerrainPhysics {
     this.width = WORLD_W;
     this.height = WORLD_H;
     this.solid = new Uint8Array(this.width * this.height);
+    this.solidOutcrops = []; // Destructible solid boulders/crags baked directly into the solid mask!
     this.archetype = 'classic_hills';
     this._generateIslandMask();
   }
@@ -131,6 +132,80 @@ export class TerrainPhysics {
         }
       }
     }
+
+    // Solid destructible rock outcrops baked directly into the collision mask!
+    // These protrude cleanly above ridges/ledges as tactical cover that blocks Scraps AND blows up!
+    this.solidOutcrops = [];
+    const placedOutcrops = [];
+    for (let k = 0; k < 10; k++) {
+      for (let tries = 0; tries < 24; tries++) {
+        const cx = Math.floor(240 + rng() * (W - 480));
+        if (placedOutcrops.some((px) => Math.abs(px - cx) < 165)) continue;
+        const topY = this.findTopGroundY(cx);
+        if (topY === null || topY > WATER_Y - 70 || topY < 290) continue;
+        const yL = this.findTopGroundY(cx - 22);
+        const yR = this.findTopGroundY(cx + 22);
+        if (yL === null || yR === null || Math.abs(yL - yR) > 18) continue;
+
+        const rx = 20 + rng() * 15;
+        const ry = 16 + rng() * 12;
+        const cy = topY - ry * 0.28;
+        const variant = Math.floor(rng() * 3);
+        const poly = this._makeRockPolygon(cx, cy, rx, ry, rng);
+        this._fillPolygonSolid(poly);
+        placedOutcrops.push(cx);
+        this.solidOutcrops.push({ cx, cy, rx, ry, variant, poly });
+        break;
+      }
+    }
+  }
+
+  _makeRockPolygon(cx, cy, rx, ry, rng) {
+    const verts = 7;
+    const pts = [];
+    for (let i = 0; i < verts; i++) {
+      const a = (i / verts) * Math.PI * 2;
+      const jitter = 0.84 + rng() * 0.28;
+      // Flatten base slightly so rock embeds solidly into terrain
+      const yScale = Math.sin(a) > 0.2 ? 0.85 : 1.08;
+      pts.push([
+        cx + Math.cos(a) * rx * jitter,
+        cy + Math.sin(a) * ry * jitter * yScale,
+      ]);
+    }
+    return pts;
+  }
+
+  _fillPolygonSolid(poly) {
+    const W = this.width;
+    const H = this.height;
+    let minX = W, maxX = 0, minY = H, maxY = 0;
+    for (const [px, py] of poly) {
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (py < minY) minY = py;
+      if (py > maxY) maxY = py;
+    }
+    const x0 = Math.max(0, Math.floor(minX));
+    const x1 = Math.min(W - 1, Math.ceil(maxX));
+    const y0 = Math.max(0, Math.floor(minY));
+    const y1 = Math.min(H - 1, Math.ceil(maxY));
+
+    const n = poly.length;
+    for (let y = y0; y <= y1; y++) {
+      const row = y * W;
+      for (let x = x0; x <= x1; x++) {
+        let inside = false;
+        for (let i = 0, j = n - 1; i < n; j = i++) {
+          const xi = poly[i][0], yi = poly[i][1];
+          const xj = poly[j][0], yj = poly[j][1];
+          const intersect = ((yi > y) !== (yj > y)) &&
+            (x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-9) + xi);
+          if (intersect) inside = !inside;
+        }
+        if (inside) this.solid[row + x] = 1;
+      }
+    }
   }
 
   _carveEllipseMask(cx, cy, rx, ry, rng) {
@@ -155,10 +230,6 @@ export class TerrainPhysics {
     }
   }
 
-  /**
-   * Carves an organic crater out of the solidity mask and returns its radial polygon
-   * so the art renderer can paint the exact matching torn-paper edge.
-   */
   carveCraterMask(cx, cy, radius) {
     const W = this.width;
     const H = this.height;
@@ -256,17 +327,18 @@ export class TerrainPhysics {
     for (let x = margin; x < this.width - margin; x += 22) {
       const y = this.findTopGroundY(x);
       if (y === null || y > WATER_Y - 58 || y < 250) continue;
-      const yL = this.findTopGroundY(x - 14);
-      const yR = this.findTopGroundY(x + 14);
-      if (yL === null || yR === null || Math.abs(yL - yR) > 16) continue;
-      let clearHead = true;
-      for (let h = 6; h <= 36; h += 6) {
-        if (this.isSolid(x, y - h)) {
-          clearHead = false;
+      const yL = this.findTopGroundY(x - 18);
+      const yR = this.findTopGroundY(x + 18);
+      if (yL === null || yR === null || Math.abs(yL - yR) > 14) continue;
+      // Wide art-hull clearance check so even tall Giraffes & wide Capybaras never spawn clipped!
+      let clearSpace = true;
+      for (let h = 8; h <= 56; h += 8) {
+        if (this.isSolid(x - 18, y - h) || this.isSolid(x, y - h) || this.isSolid(x + 18, y - h)) {
+          clearSpace = false;
           break;
         }
       }
-      if (clearHead) candidates.push({ x, y });
+      if (clearSpace) candidates.push({ x, y: Math.min(y, yL, yR) });
     }
 
     const points = [];

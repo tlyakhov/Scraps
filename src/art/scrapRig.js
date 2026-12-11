@@ -3,38 +3,48 @@ import { getDefaultAccessories } from './accessories.js';
 
 /**
  * Modular multi-component Paper-Cutout Scrap Rig.
- * Composes a Scrap out of individual loaded SVG/PNG parts inside a Phaser Container:
- *   backAccessory -> tail -> backLegs -> body -> frontLegs -> neckwear -> headGroup (head + animated face + eyewear + extra + hat)
+ * Supports distinct species proportions and TWO locomotion models:
+ *  - BIPEDAL (Orangutan, Sloth, Bear): upright body + articulated legs + opposing swinging arms!
+ *  - QUADRUPED (Capybara, Giraffe, Dog, Cat, Zebra, Armadillo, Fox): 4 articulated legs + species gait!
  *
- * Every animated part uses ModularFrameAnimator so faces (idle blink, shoot, shock, 3-frame hurt!),
- * propeller hats, fluttering scarves/capes, and flapping wings animate seamlessly!
+ * Also drives:
+ *  - Multi-frame animated faces (idle blink, shoot, shock, 3-frame hurt)
+ *  - Multi-frame animated accessories (propeller cap, fluttering scarf/cape, flapping wings)
+ *  - Crisp white hit-flash on damage (2-3 frames using Phaser 4 TintModes.FILL)
+ *  - Exact art-asset-derived collision hull exported to Scrap physics!
  */
 export class ScrapRig {
-  constructor(scene, { species, teamId, accessories, baseScale = 0.46 }) {
+  constructor(scene, { species, teamId, accessories, baseScale = null }) {
     this.scene = scene;
     this.species = species;
     this.teamId = teamId;
-    this.baseScale = baseScale;
     this.acc = { ...getDefaultAccessories(species), ...(accessories || {}) };
     this.spec = modularAssets.getScrapSpec(species);
     this.rig = this.spec.rig;
+    this.locomotion = this.spec.locomotion || 'quadruped';
+    this.gait = this.spec.gait || 'trot';
+    this.baseScale = baseScale || this.spec.rigScale || 0.46;
 
-    // Pivot of the entire Scrap rig in local 128x128 coordinates (true center of mass!)
-    this.pivotX = 64;
-    this.pivotY = species === 'giraffe' ? 66.5 : 70.4;
-    this.footY = 114;
+    // Exact art-asset-derived bounding hull & center-of-mass pivot!
+    this.artHull = modularAssets.getScrapCollision(species);
+    this.pivotX = this.artHull ? this.artHull.pivotX : 64;
+    this.pivotY = this.artHull ? this.artHull.pivotY : 68;
+    this.footY = this.artHull ? this.artHull.footY : 114;
     this.visualCenterOffset = (this.footY - this.pivotY) * this.baseScale;
 
     this.container = scene.add.container(0, 0).setDepth(30).setScale(this.baseScale);
     this.animators = [];
+    this.allSprites = []; // Tracked for crisp full-silhouette white hit flash!
+    this.hitFlashTimer = 0;
+    this._isFlashingWhite = false;
 
-    // Helper: create a Phaser Image from a 2x rasterized SVG texture (drawn at 0.5 local scale = exact 1:1 in 128x128 rig units!)
     const makePart = (texKey, lx, ly, ox = 0.5, oy = 0.5) => {
       if (!texKey || !scene.textures.exists(texKey)) return null;
       const img = scene.add
         .image(lx - this.pivotX, ly - this.pivotY, texKey)
         .setOrigin(ox, oy)
         .setScale(0.5);
+      this.allSprites.push(img);
       return img;
     };
 
@@ -78,7 +88,7 @@ export class ScrapRig {
       }
     }
 
-    // 2. Tail (pivoted cleanly at base)
+    // 2. Tail
     this.tailSprite = null;
     if (this.spec.parts.tail && this.rig.tailPos) {
       const tKey = `mod_scrap_${species}_tail`;
@@ -86,26 +96,82 @@ export class ScrapRig {
       if (this.tailSprite) this.container.add(this.tailSprite);
     }
 
-    // 3. Back legs (pivoted at top-center hip socket)
-    const legBackKey = `mod_scrap_${species}_legBack`;
-    this.bBackLeg = makePart(legBackKey, this.rig.legs.bBack[0], this.rig.legs.bBack[1], 0.5, 0.14);
-    this.bFrontLeg = makePart(legBackKey, this.rig.legs.bFront[0], this.rig.legs.bFront[1], 0.5, 0.14);
-    if (this.bBackLeg) this.container.add(this.bBackLeg);
-    if (this.bFrontLeg) this.container.add(this.bFrontLeg);
+    // 3. Limbs + Body (separate layering for BIPEDAL vs QUADRUPED!)
+    this.armBack = null;
+    this.armFront = null;
+    this.legBack = null;
+    this.legFront = null;
+    this.bBackLeg = null;
+    this.bFrontLeg = null;
+    this.fBackLeg = null;
+    this.fFrontLeg = null;
 
-    // 4. Body
-    const bodyKey = `mod_scrap_${species}_body`;
-    this.bodySprite = makePart(bodyKey, this.rig.bodyPos[0], this.rig.bodyPos[1], 0.5, 0.5);
-    if (this.bodySprite) this.container.add(this.bodySprite);
+    if (this.locomotion === 'bipedal') {
+      // Back arm behind torso
+      if (this.spec.parts.armBack && this.rig.arms?.back) {
+        this.armBack = makePart(
+          `mod_scrap_${species}_armBack`,
+          this.rig.arms.back[0],
+          this.rig.arms.back[1],
+          0.5,
+          0.12
+        );
+        if (this.armBack) this.container.add(this.armBack);
+      }
+      // Back leg
+      this.legBack = makePart(
+        `mod_scrap_${species}_legBack`,
+        this.rig.legs.back[0],
+        this.rig.legs.back[1],
+        0.5,
+        0.14
+      );
+      if (this.legBack) this.container.add(this.legBack);
 
-    // 5. Front legs
-    const legFrontKey = `mod_scrap_${species}_legFront`;
-    this.fBackLeg = makePart(legFrontKey, this.rig.legs.fBack[0], this.rig.legs.fBack[1], 0.5, 0.14);
-    this.fFrontLeg = makePart(legFrontKey, this.rig.legs.fFront[0], this.rig.legs.fFront[1], 0.5, 0.14);
-    if (this.fBackLeg) this.container.add(this.fBackLeg);
-    if (this.fFrontLeg) this.container.add(this.fFrontLeg);
+      // Torso body
+      this.bodySprite = makePart(
+        `mod_scrap_${species}_body`,
+        this.rig.bodyPos[0],
+        this.rig.bodyPos[1],
+        0.5,
+        0.5
+      );
+      if (this.bodySprite) this.container.add(this.bodySprite);
 
-    // 6. Neckwear (bandana, 2-frame knit scarf, bowtie, medal)
+      // Front leg
+      this.legFront = makePart(
+        `mod_scrap_${species}_legFront`,
+        this.rig.legs.front[0],
+        this.rig.legs.front[1],
+        0.5,
+        0.14
+      );
+      if (this.legFront) this.container.add(this.legFront);
+    } else {
+      // Quadruped: Back legs -> Body -> Front legs
+      const legBackKey = `mod_scrap_${species}_legBack`;
+      this.bBackLeg = makePart(legBackKey, this.rig.legs.bBack[0], this.rig.legs.bBack[1], 0.5, 0.14);
+      this.bFrontLeg = makePart(legBackKey, this.rig.legs.bFront[0], this.rig.legs.bFront[1], 0.5, 0.14);
+      if (this.bBackLeg) this.container.add(this.bBackLeg);
+      if (this.bFrontLeg) this.container.add(this.bFrontLeg);
+
+      this.bodySprite = makePart(
+        `mod_scrap_${species}_body`,
+        this.rig.bodyPos[0],
+        this.rig.bodyPos[1],
+        0.5,
+        0.5
+      );
+      if (this.bodySprite) this.container.add(this.bodySprite);
+
+      const legFrontKey = `mod_scrap_${species}_legFront`;
+      this.fBackLeg = makePart(legFrontKey, this.rig.legs.fBack[0], this.rig.legs.fBack[1], 0.5, 0.14);
+      this.fFrontLeg = makePart(legFrontKey, this.rig.legs.fFront[0], this.rig.legs.fFront[1], 0.5, 0.14);
+      if (this.fBackLeg) this.container.add(this.fBackLeg);
+      if (this.fFrontLeg) this.container.add(this.fFrontLeg);
+    }
+
+    // 4. Neckwear
     this.neckSprite = null;
     if (this.acc.neckwear && this.acc.neckwear !== 'none' && this.acc.neckwear !== 'cape') {
       const fps = this.acc.neckwear === 'knit_scarf' ? 3.5 : 0;
@@ -116,7 +182,7 @@ export class ScrapRig {
       }
     }
 
-    // 7. Articulated Head Sub-Container (head + multi-frame face + eyewear + extra + hat!)
+    // 5. Articulated Head Sub-Container (head + multi-frame face + eyewear + extra + hat!)
     const hp = this.rig.headPos;
     this.headBaseX = hp[0] - this.pivotX;
     this.headBaseY = hp[1] - this.pivotY;
@@ -126,10 +192,11 @@ export class ScrapRig {
     const headKey = `mod_scrap_${species}_head`;
     if (scene.textures.exists(headKey)) {
       this.headSprite = scene.add.image(0, 0, headKey).setOrigin(0.5, 0.5).setScale(0.5);
+      this.allSprites.push(this.headSprite);
       this.headGroup.add(this.headSprite);
     }
 
-    // Multi-frame animated Face sprite!
+    // Multi-frame animated Face sprite
     const idleFaceBank = `mod_scrap_${species}_face_idle`;
     const idleFrames = modularAssets.getFrames(idleFaceBank);
     const fo = this.rig.faceOffset || [4, 2];
@@ -137,6 +204,7 @@ export class ScrapRig {
       .image(fo[0], fo[1], idleFrames[0])
       .setOrigin(0.5, 0.5)
       .setScale(0.5);
+    this.allSprites.push(this.faceSprite);
     this.headGroup.add(this.faceSprite);
     this.faceAnimator = new ModularFrameAnimator(this.faceSprite, idleFrames, 0.7, true);
     this.faceAnimator.bankId = idleFaceBank;
@@ -154,6 +222,7 @@ export class ScrapRig {
           .image(ea[0], ea[1], frames[0])
           .setOrigin(0.5, 0.48)
           .setScale(0.5);
+        this.allSprites.push(this.eyewearSprite);
         this.headGroup.add(this.eyewearSprite);
       }
     }
@@ -170,6 +239,7 @@ export class ScrapRig {
           .image(ha[0] - 6, this.headExtraBaseY, frames[0])
           .setOrigin(0.5, 0.5)
           .setScale(0.5);
+        this.allSprites.push(this.headExtraSprite);
         this.headGroup.add(this.headExtraSprite);
       }
     } else if (this.acc.extra === 'flower') {
@@ -180,6 +250,7 @@ export class ScrapRig {
           .image(ha[0] - 10, this.headExtraBaseY, frames[0])
           .setOrigin(0.5, 0.5)
           .setScale(0.5);
+        this.allSprites.push(this.headExtraSprite);
         this.headGroup.add(this.headExtraSprite);
       }
     } else if (this.acc.extra === 'yuzu' && (!this.acc.hat || this.acc.hat === 'none')) {
@@ -190,11 +261,12 @@ export class ScrapRig {
           .image(ha[0], this.headExtraBaseY, frames[0])
           .setOrigin(0.5, 0.5)
           .setScale(0.5);
+        this.allSprites.push(this.headExtraSprite);
         this.headGroup.add(this.headExtraSprite);
       }
     }
 
-    // Hat (including 2-frame spinning propeller cap!)
+    // Hat
     this.hatSprite = null;
     this.hatBaseY = ha[1] + 2;
     if (this.acc.hat && this.acc.hat !== 'none') {
@@ -205,6 +277,7 @@ export class ScrapRig {
           .image(ha[0], this.hatBaseY, frames[0])
           .setOrigin(0.5, 0.86)
           .setScale(0.5);
+        this.allSprites.push(this.hatSprite);
         this.headGroup.add(this.hatSprite);
         if (frames.length > 1) {
           const hatAnim = new ModularFrameAnimator(this.hatSprite, frames, 12, true);
@@ -214,14 +287,82 @@ export class ScrapRig {
       }
     }
 
-    // Squash-and-stretch multipliers (tweened cleanly by Scrap)
+    // 6. Bipedal front arm rendered cleanly over torso & neckwear!
+    if (this.locomotion === 'bipedal' && this.spec.parts.armFront && this.rig.arms?.front) {
+      this.armFront = makePart(
+        `mod_scrap_${species}_armFront`,
+        this.rig.arms.front[0],
+        this.rig.arms.front[1],
+        0.5,
+        0.12
+      );
+      if (this.armFront) this.container.add(this.armFront);
+    }
+
     this.squashX = 1;
     this.squashY = 1;
   }
 
   /**
-   * Switches the multi-frame face expression bank: 'idle' | 'shoot' | 'shock' | 'hurt'
+   * Returns world-pixel collision geometry derived directly from the actual loaded SVG/PNG art assets!
    */
+  getWorldCollisionHull() {
+    const s = this.baseScale;
+    const h = this.artHull;
+    if (!h) {
+      return {
+        halfW: 15,
+        stanceHalfW: 10,
+        height: 40,
+        centerYOffset: 20,
+        slices: [
+          { yFromFeet: 7, left: -12, right: 12 },
+          { yFromFeet: 18, left: -14, right: 14 },
+          { yFromFeet: 30, left: -13, right: 13 },
+          { yFromFeet: 38, left: -10, right: 10 },
+        ],
+      };
+    }
+
+    return {
+      halfW: Math.max(10, (h.width * 0.5) * s),
+      stanceHalfW: Math.max(7, h.stanceHalfW * s),
+      height: Math.max(24, h.height * s),
+      centerYOffset: this.visualCenterOffset,
+      slices: h.slices.map((sl) => ({
+        yFromFeet: sl.yFromFeet * s,
+        left: sl.left * s,
+        right: sl.right * s,
+      })),
+    };
+  }
+
+  /**
+   * Flashes the entire modular Scrap silhouette solid white for a couple of frames (~85ms) on damage!
+   */
+  triggerHitFlash(duration = 0.085) {
+    this.hitFlashTimer = Math.max(this.hitFlashTimer, duration);
+    this._applyWhiteFlash(true);
+  }
+
+  _applyWhiteFlash(active) {
+    if (this._isFlashingWhite === active) return;
+    this._isFlashingWhite = active;
+    const fillMode = Phaser.TintModes ? Phaser.TintModes.FILL : 1;
+    const multMode = Phaser.TintModes ? Phaser.TintModes.MULTIPLY : 0;
+
+    for (const sp of this.allSprites) {
+      if (!sp || !sp.scene) continue;
+      if (active) {
+        if (typeof sp.setTint === 'function') sp.setTint(0xffffff);
+        if (typeof sp.setTintMode === 'function') sp.setTintMode(fillMode);
+      } else {
+        if (typeof sp.clearTint === 'function') sp.clearTint();
+        if (typeof sp.setTintMode === 'function') sp.setTintMode(multMode);
+      }
+    }
+  }
+
   setFaceState(state) {
     if (this.currentFaceState === state) return;
     this.currentFaceState = state;
@@ -230,11 +371,17 @@ export class ScrapRig {
     this.faceAnimator.setBank(bankId, fps, true);
   }
 
-  /**
-   * Updates limb articulation, tail wag, hat/yuzu inertia bounce, and multi-frame animators!
-   */
   updateVisuals(dt, { x, y, facing, rot, mode, walkPhase, tumblePhase, hurtActive, grounded, groundAngle, time }) {
-    // 1. Face animation state priority: HURT > SHOOT > SHOCK (airborne/tumble) > IDLE (with natural blink)
+    // 0. White damage flash decay (2-3 frames crisp white silhouette!)
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer -= dt;
+      if (this.hitFlashTimer <= 0) {
+        this.hitFlashTimer = 0;
+        this._applyWhiteFlash(false);
+      }
+    }
+
+    // 1. Face animation state priority: HURT > SHOOT > SHOCK > IDLE (with periodic blink)
     if (hurtActive) {
       this.setFaceState('hurt');
       this.faceAnimator.update(dt);
@@ -246,7 +393,6 @@ export class ScrapRig {
       this.faceAnimator.update(dt);
     } else {
       this.setFaceState('idle');
-      // Natural periodic blink on idle!
       this.blinkTimer -= dt;
       if (this.blinkTimer <= 0) {
         this.faceAnimator.frameIdx = 1;
@@ -259,85 +405,161 @@ export class ScrapRig {
       }
     }
 
-    // 2. Update multi-frame animated accessories (propeller cap, flapping wings, cape, scarf)
+    // 2. Multi-frame animated accessories
     for (const anim of this.animators) {
       anim.update(dt);
     }
 
-    // 3. Articulate modular limbs (legs, tail, head, hat inertia) smoothly per state!
-    let bBack = 0, bFront = 0, fBack = 0, fFront = 0;
+    // 3. Separate BIPEDAL vs QUADRUPED limb articulation!
     let headRot = 0;
     let tailRot = 0;
     let hatBounce = 0;
+    let extraBodyTilt = 0;
 
-    if (mode === 'tumble') {
-      // Wide splayed-out centrifugal flailing legs!
-      const s = Math.sin(tumblePhase * Math.PI);
-      bBack = 1.15 + s * 0.25;
-      bFront = -1.25 - s * 0.2;
-      fBack = 1.2 - s * 0.25;
-      fFront = -1.05 + s * 0.28;
-      headRot = s * 0.2;
-      tailRot = -0.55 + s * 0.35;
-      hatBounce = -5.5;
-    } else if (mode === 'jump') {
-      bBack = 0.72;
-      bFront = -0.68;
-      fBack = 0.62;
-      fFront = -0.78;
-      headRot = -0.09;
-      tailRot = -0.32;
-      hatBounce = -3.5;
-    } else if (mode === 'walk') {
-      const stride = Math.sin(walkPhase * Math.PI);
-      bBack = -stride * 0.48;
-      bFront = stride * 0.46;
-      fBack = stride * 0.5;
-      fFront = -stride * 0.48;
-      headRot = stride * 0.05;
-      tailRot = -stride * 0.24;
-      hatBounce = -Math.abs(stride) * 2.0;
-    } else if (mode === 'shoot') {
-      bBack = 0.24;
-      bFront = -0.34;
-      fBack = 0.18;
-      fFront = -0.4;
-      headRot = -0.11;
-      hatBounce = -2.0;
+    if (this.locomotion === 'bipedal') {
+      let legF = 0, legB = 0, armF = 0, armB = 0;
+      const isOrangutan = this.gait === 'knuckle_swing';
+      const isSloth = this.gait === 'slow_waddle';
+      const isBear = this.gait === 'stomp';
+
+      if (mode === 'tumble') {
+        const s = Math.sin(tumblePhase * Math.PI);
+        const c = Math.cos(tumblePhase * Math.PI);
+        legF = -0.95 + s * 0.45;
+        legB = 0.95 - s * 0.45;
+        // Wild windmill flailing arms!
+        armF = -2.35 + c * 0.65;
+        armB = -1.85 - c * 0.65;
+        headRot = s * 0.22;
+        hatBounce = -5.5;
+      } else if (mode === 'jump') {
+        legF = -0.58;
+        legB = 0.66;
+        // Joyful arms-up leap!
+        armF = isSloth ? -1.45 : -2.15;
+        armB = isSloth ? -1.15 : -1.75;
+        headRot = -0.09;
+        hatBounce = -3.8;
+      } else if (mode === 'walk') {
+        const freq = isSloth ? 0.68 : isBear ? 0.85 : 1.0;
+        const stride = Math.sin(walkPhase * Math.PI * freq);
+        // Opposing bipedal leg-and-arm swing!
+        const legAmp = isSloth ? 0.44 : isBear ? 0.56 : 0.62;
+        const armAmp = isOrangutan ? 0.92 : isSloth ? 0.62 : 0.58;
+        const armBias = isSloth ? -0.45 : isOrangutan ? -0.22 : -0.08;
+        legF = stride * legAmp;
+        legB = -stride * legAmp;
+        armF = armBias - stride * armAmp;
+        armB = armBias + stride * armAmp;
+        headRot = stride * (isOrangutan ? 0.08 : 0.05);
+        extraBodyTilt = stride * (isOrangutan ? 0.09 : isBear ? 0.07 : 0.06);
+        hatBounce = -Math.abs(stride) * (isBear ? 2.8 : 2.0);
+      } else if (mode === 'shoot') {
+        legF = -0.28;
+        legB = 0.34;
+        armF = -0.95;
+        armB = -0.65;
+        headRot = -0.1;
+        hatBounce = -2.0;
+      } else {
+        const breath = Math.sin(time * 0.0042 + x * 0.02);
+        const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
+        armF = armIdleBias + breath * (isOrangutan ? 0.14 : 0.08);
+        armB = armIdleBias - breath * 0.08;
+        headRot = breath * 0.03;
+        tailRot = breath * 0.08;
+      }
+
+      if (hurtActive && grounded) {
+        headRot += Math.sin(time * 0.045) * 0.15;
+        armF = -1.1 + Math.sin(time * 0.05) * 0.25;
+        armB = -0.9 - Math.sin(time * 0.05) * 0.25;
+        hatBounce -= 2.5;
+      }
+
+      if (this.legFront) this.legFront.rotation = legF;
+      if (this.legBack) this.legBack.rotation = legB;
+      if (this.armFront) this.armFront.rotation = armF;
+      if (this.armBack) this.armBack.rotation = armB;
+      if (this.tailSprite) this.tailSprite.rotation = tailRot;
     } else {
-      const breath = Math.sin(time * 0.0042 + x * 0.02);
-      headRot = breath * 0.025;
-      tailRot = breath * 0.08;
+      // QUADRUPED gait tuning per species!
+      let bBack = 0, bFront = 0, fBack = 0, fFront = 0;
+      const isWaddle = this.gait === 'waddle'; // Capybara
+      const isScurry = this.gait === 'scurry'; // Armadillo
+      const isStride = this.gait === 'stride'; // Giraffe
+
+      if (mode === 'tumble') {
+        const s = Math.sin(tumblePhase * Math.PI);
+        bBack = 1.15 + s * 0.25;
+        bFront = -1.25 - s * 0.2;
+        fBack = 1.2 - s * 0.25;
+        fFront = -1.05 + s * 0.28;
+        headRot = s * 0.2;
+        tailRot = -0.55 + s * 0.35;
+        hatBounce = -5.5;
+      } else if (mode === 'jump') {
+        bBack = 0.72;
+        bFront = -0.68;
+        fBack = 0.62;
+        fFront = -0.78;
+        headRot = -0.09;
+        tailRot = -0.32;
+        hatBounce = -3.5;
+      } else if (mode === 'walk') {
+        const freq = isScurry ? 1.45 : isWaddle ? 0.92 : isStride ? 0.85 : 1.05;
+        const amp = isWaddle ? 0.36 : isScurry ? 0.52 : isStride ? 0.42 : 0.5;
+        const stride = Math.sin(walkPhase * Math.PI * freq);
+        bBack = -stride * amp;
+        bFront = stride * amp;
+        fBack = stride * (amp * 1.05);
+        fFront = -stride * (amp * 1.05);
+        headRot = stride * (isWaddle ? 0.035 : isStride ? 0.07 : 0.05);
+        extraBodyTilt = isWaddle ? stride * 0.045 : 0;
+        tailRot = -stride * 0.28;
+        hatBounce = -Math.abs(stride) * (isWaddle ? 1.4 : 2.0);
+      } else if (mode === 'shoot') {
+        bBack = 0.24;
+        bFront = -0.34;
+        fBack = 0.18;
+        fFront = -0.4;
+        headRot = -0.11;
+        hatBounce = -2.0;
+      } else {
+        const breath = Math.sin(time * 0.0042 + x * 0.02);
+        headRot = breath * 0.025;
+        tailRot = breath * 0.09;
+      }
+
+      if (hurtActive && grounded) {
+        headRot += Math.sin(time * 0.045) * 0.14;
+        hatBounce -= 2.5;
+      }
+
+      if (this.bBackLeg) this.bBackLeg.rotation = bBack;
+      if (this.bFrontLeg) this.bFrontLeg.rotation = bFront;
+      if (this.fBackLeg) this.fBackLeg.rotation = fBack;
+      if (this.fFrontLeg) this.fFrontLeg.rotation = fFront;
+      if (this.tailSprite) this.tailSprite.rotation = tailRot;
     }
 
-    if (hurtActive && grounded) {
-      // Little startled wince jiggle while hurt!
-      headRot += Math.sin(time * 0.045) * 0.14;
-      hatBounce -= 2.5;
-    }
-
-    if (this.bBackLeg) this.bBackLeg.rotation = bBack;
-    if (this.bFrontLeg) this.bFrontLeg.rotation = bFront;
-    if (this.fBackLeg) this.fBackLeg.rotation = fBack;
-    if (this.fFrontLeg) this.fFrontLeg.rotation = fFront;
-    if (this.tailSprite) this.tailSprite.rotation = tailRot;
     this.headGroup.rotation = headRot;
-
     if (this.hatSprite) this.hatSprite.y = this.hatBaseY + hatBounce;
     if (this.headExtraSprite) this.headExtraSprite.y = this.headExtraBaseY + hatBounce;
 
-    // 4. Position & orient the entire rig around TRUE visual center of mass!
+    // 4. Position & orient the rig around its exact art-derived center of mass!
     const effScaleY = this.baseScale * this.squashY;
     const effScaleX = this.baseScale * this.squashX * (facing < 0 ? -1 : 1);
     const currentOffset = (this.footY - this.pivotY) * effScaleY;
-    const slopeSink = grounded ? Math.abs(Math.sin(groundAngle)) * 4.5 : 0;
+    // Slight lift on steep slopes prevents rotated outer feet/belly from clipping into solid ground!
+    const slopeClearance = grounded ? Math.abs(Math.sin(groundAngle)) * 1.6 : 0;
     const centerY = grounded
-      ? y - currentOffset + slopeSink
+      ? y - currentOffset - slopeClearance
       : y - this.visualCenterOffset;
 
     this.container.setPosition(x, centerY);
     this.container.setScale(effScaleX, effScaleY);
-    this.container.setRotation(rot);
+    this.container.setRotation(rot + extraBodyTilt * (facing < 0 ? -1 : 1));
   }
 
   setVisible(v) {

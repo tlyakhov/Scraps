@@ -5,7 +5,8 @@ import { getPaperGrainCanvas } from './paperPrimitives.js';
  * Loads modular SVG & PNG assets declared in assets/manifest.json,
  * supports team-color SVG tokens ({{TEAM_COLOR}}, {{TEAM_DARK}}),
  * applies optional subtle cardstock paper grain on rasterization,
- * and registers crisp 2x textures into Phaser 4 + HTML preview cache.
+ * extracts exact per-species pixel collision hulls from the real art assets,
+ * and registers crisp textures into Phaser 4 + HTML preview cache.
  */
 class ModularAssetRegistry {
   constructor() {
@@ -15,6 +16,7 @@ class ModularAssetRegistry {
     this.canvasCache = new Map(); // key -> HTMLCanvasElement
     this.svgTextCache = new Map(); // url -> raw svg string
     this.frameBanks = new Map(); // bankId -> [texKey0, texKey1, ...]
+    this.scrapCollisions = new Map(); // species -> exact pixel-derived hull in rig units
     this.registeredInScene = new WeakSet();
   }
 
@@ -36,7 +38,6 @@ class ModularAssetRegistry {
     this.manifest = await resp.json();
 
     const tasks = [];
-
     const loadAssetToKey = (texKey, url, opts = {}) => {
       tasks.push(this._loadSingleAsset(texKey, url, opts));
     };
@@ -87,7 +88,6 @@ class ModularAssetRegistry {
     // 3. Field elements: sun, clouds, terrain props, marine life, FX
     const field = this.manifest.field;
 
-    // Sun
     const sunKeys = [];
     field.sun.forEach((url, idx) => {
       const key = `mod_field_sun_${idx}`;
@@ -96,7 +96,6 @@ class ModularAssetRegistry {
     });
     this.frameBanks.set('mod_field_sun', sunKeys);
 
-    // Clouds
     const cloudKeys = [];
     field.clouds.forEach((url, idx) => {
       const key = `mod_field_cloud_${idx}`;
@@ -105,7 +104,6 @@ class ModularAssetRegistry {
     });
     this.frameBanks.set('mod_field_cloud', cloudKeys);
 
-    // Terrain props (boulders, trees, bushes, mushrooms, flowers, fossils)
     for (const [propName, urls] of Object.entries(field.terrain)) {
       const keys = [];
       urls.forEach((url, idx) => {
@@ -116,7 +114,6 @@ class ModularAssetRegistry {
       this.frameBanks.set(`mod_terrain_${propName}`, keys);
     }
 
-    // Marine life (fish x4, dolphin, shark — each with multi-frame swimming!)
     for (const [creatureName, urls] of Object.entries(field.marine)) {
       const keys = [];
       urls.forEach((url, idx) => {
@@ -127,7 +124,6 @@ class ModularAssetRegistry {
       this.frameBanks.set(`mod_marine_${creatureName}`, keys);
     }
 
-    // FX & UI indicators
     for (const [fxName, urls] of Object.entries(field.fx)) {
       const keys = [];
       urls.forEach((url, idx) => {
@@ -139,7 +135,145 @@ class ModularAssetRegistry {
     }
 
     await Promise.all(tasks);
+
+    // Measure exact pixel-derived collision silhouettes from the loaded modular art assets!
+    for (const [species, spec] of Object.entries(this.manifest.scraps)) {
+      this.scrapCollisions.set(species, this._measureScrapCollisionHull(species, spec));
+    }
+
     this.loaded = true;
+  }
+
+  /**
+   * Renders a Scrap's structural art parts (body, head, legs, arms) into a scratch canvas
+   * and scans the non-transparent pixels to extract exact collision bounds & slice widths!
+   */
+  _measureScrapCollisionHull(species, spec) {
+    const PAD = 32;
+    const SIZE = 128 + PAD * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = SIZE;
+    canvas.height = SIZE;
+    const ctx = canvas.getContext('2d');
+
+    const rig = spec.rig;
+    const drawPart = (texKey, lx, ly, ox = 0.5, oy = 0.5) => {
+      const src = this.canvasCache.get(texKey);
+      if (!src) return;
+      const dw = src.width / 2;
+      const dh = src.height / 2;
+      ctx.drawImage(src, PAD + lx - dw * ox, PAD + ly - dh * oy, dw, dh);
+    };
+
+    if (spec.locomotion === 'bipedal') {
+      if (spec.parts.armBack && rig.arms?.back) {
+        drawPart(`mod_scrap_${species}_armBack`, rig.arms.back[0], rig.arms.back[1], 0.5, 0.12);
+      }
+      drawPart(`mod_scrap_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14);
+      drawPart(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
+      drawPart(`mod_scrap_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14);
+      drawPart(`mod_scrap_${species}_head`, rig.headPos[0], rig.headPos[1], 0.5, 0.5);
+      if (spec.parts.armFront && rig.arms?.front) {
+        drawPart(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1], 0.5, 0.12);
+      }
+    } else {
+      drawPart(`mod_scrap_${species}_legBack`, rig.legs.bBack[0], rig.legs.bBack[1], 0.5, 0.14);
+      drawPart(`mod_scrap_${species}_legBack`, rig.legs.bFront[0], rig.legs.bFront[1], 0.5, 0.14);
+      drawPart(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
+      drawPart(`mod_scrap_${species}_legFront`, rig.legs.fBack[0], rig.legs.fBack[1], 0.5, 0.14);
+      drawPart(`mod_scrap_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14);
+      drawPart(`mod_scrap_${species}_head`, rig.headPos[0], rig.headPos[1], 0.5, 0.5);
+    }
+
+    const data = ctx.getImageData(0, 0, SIZE, SIZE).data;
+    let minX = SIZE, maxX = 0, minY = SIZE, maxY = 0;
+
+    for (let y = 0; y < SIZE; y++) {
+      for (let x = 0; x < SIZE; x++) {
+        // Ignore faint drop-shadow pixels (< 140 alpha) so solid paper body determines collision!
+        if (data[(y * SIZE + x) * 4 + 3] >= 140) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX <= minX || maxY <= minY) {
+      return {
+        minX: 30, maxX: 98, minY: 20, maxY: 114,
+        pivotX: 64, pivotY: 67, footY: 114,
+        width: 68, height: 94, stanceHalfW: 22,
+        slices: [
+          { yFromFeet: 12, left: -24, right: 24 },
+          { yFromFeet: 38, left: -30, right: 32 },
+          { yFromFeet: 64, left: -26, right: 30 },
+          { yFromFeet: 84, left: -18, right: 24 },
+        ],
+      };
+    }
+
+    const rigMinX = minX - PAD;
+    const rigMaxX = maxX - PAD;
+    const rigMinY = minY - PAD;
+    const rigMaxY = maxY - PAD;
+    const pivotX = (rigMinX + rigMaxX) * 0.5;
+    const pivotY = (rigMinY + rigMaxY) * 0.5;
+    const footY = rigMaxY;
+    const height = rigMaxY - rigMinY;
+
+    // Measure foot stance width in the bottom 16% of the silhouette
+    let footMinX = SIZE, footMaxX = 0;
+    const footBandTop = Math.max(minY, Math.floor(maxY - height * 0.16));
+    for (let y = footBandTop; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        if (data[(y * SIZE + x) * 4 + 3] >= 140) {
+          if (x < footMinX) footMinX = x;
+          if (x > footMaxX) footMaxX = x;
+        }
+      }
+    }
+    const stanceHalfW = Math.max(12, ((footMaxX - footMinX) * 0.5) - 2);
+
+    // Measure 5 horizontal silhouette slices from ankle to crown (in rig coordinates relative to pivotX & footY)
+    const sliceFracs = [0.14, 0.34, 0.54, 0.74, 0.90];
+    const slices = [];
+    for (const frac of sliceFracs) {
+      const sampleY = Math.round(maxY - height * frac);
+      const y0 = Math.max(minY, sampleY - 3);
+      const y1 = Math.min(maxY, sampleY + 3);
+      let sMin = SIZE, sMax = 0;
+      for (let y = y0; y <= y1; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          if (data[(y * SIZE + x) * 4 + 3] >= 140) {
+            if (x < sMin) sMin = x;
+            if (x > sMax) sMax = x;
+          }
+        }
+      }
+      if (sMax > sMin) {
+        slices.push({
+          yFromFeet: height * frac,
+          left: (sMin - PAD) - pivotX,
+          right: (sMax - PAD) - pivotX,
+        });
+      }
+    }
+
+    return {
+      minX: rigMinX,
+      maxX: rigMaxX,
+      minY: rigMinY,
+      maxY: rigMaxY,
+      pivotX,
+      pivotY,
+      footY,
+      width: rigMaxX - rigMinX,
+      height,
+      stanceHalfW,
+      slices,
+    };
   }
 
   async _fetchSvgText(url) {
@@ -192,7 +326,6 @@ class ModularAssetRegistry {
     const ctx = canvas.getContext('2d');
     ctx.drawImage(img, 0, 0, w, h);
 
-    // Subtle paper fiber grain clipped strictly to the SVG/PNG alpha silhouette!
     if (grain) {
       ctx.save();
       ctx.globalCompositeOperation = 'source-atop';
@@ -227,6 +360,10 @@ class ModularAssetRegistry {
   getScrapSpec(species) {
     return this.manifest?.scraps?.[species] || this.manifest?.scraps?.capybara || null;
   }
+
+  getScrapCollision(species) {
+    return this.scrapCollisions.get(species) || this.scrapCollisions.get('capybara') || null;
+  }
 }
 
 export const modularAssets = new ModularAssetRegistry();
@@ -234,7 +371,7 @@ export const modularAssets = new ModularAssetRegistry();
 /**
  * Reusable multi-frame animator for ANY modular Phaser Image (Scrap faces,
  * spinning propeller hats, flapping wings, shimmering sun, swimming fish/dolphin/shark,
- * swaying flowers, explosion starbursts).
+ * swaying wildflowers, explosion starbursts).
  */
 export class ModularFrameAnimator {
   constructor(sprite, frames = [], fps = 6, loop = true) {

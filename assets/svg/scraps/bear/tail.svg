@@ -2,7 +2,7 @@
   <g transform="translate(2,2.8)" opacity="0.2">
     <circle cx="9" cy="9" r="7" fill="#2B1D13"/>
   </g>
-  <circle cx="9" cy="9" r="7" fill="#6E4A35"/>
+  <circle cx="9" cy="9" r="7" fill="#6B4631"/>
   <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
     <circle cx="9" cy="9" r="7" fill="none"/>
   </g>

@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 22" width="28" height="22">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 22" width="30" height="22">
   <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="24,4 6,12 10,19 28,12" fill="#2B1D13"/>
+    <polygon points="26,4 4,13 9,19 29,12" fill="#2B1D13"/>
   </g>
-  <polygon points="24,4 6,12 10,19 28,12" fill="#9A8876"/>
+  <polygon points="26,4 4,13 9,19 29,12" fill="#9A8876"/>
   <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <polygon points="24,4 6,12 10,19 28,12" fill="none"/>
+    <polygon points="26,4 4,13 9,19 29,12" fill="none"/>
   </g>
 </svg>

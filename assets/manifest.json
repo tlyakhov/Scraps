@@ -1,7 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "scraps": {
     "capybara": {
+      "locomotion": "quadruped",
+      "gait": "waddle",
+      "rigScale": 0.48,
       "parts": {
         "body": "assets/svg/scraps/capybara/body.svg",
         "head": "assets/svg/scraps/capybara/head.svg",
@@ -30,56 +33,59 @@
       },
       "rig": {
         "bodyPos": [
-          60,
-          72
+          54,
+          80
         ],
         "headPos": [
-          88,
-          43
+          92,
+          59
         ],
         "faceOffset": [
-          6,
+          9,
           3
         ],
         "legs": {
           "bBack": [
-            41,
-            88
+            27,
+            94
           ],
           "bFront": [
-            81,
-            88
+            76,
+            94
           ],
           "fBack": [
-            49,
-            90
+            37,
+            96
           ],
           "fFront": [
-            88,
-            90
+            84,
+            96
           ]
         },
         "anchors": {
           "back": [
-            40,
-            62
+            34,
+            68
           ],
           "neck": [
             78,
-            62
+            73
           ],
           "eye": [
-            1,
+            2,
             -3
           ],
           "hat": [
-            0,
+            -2,
             -18
           ]
         }
       }
     },
     "giraffe": {
+      "locomotion": "quadruped",
+      "gait": "stride",
+      "rigScale": 0.5,
       "parts": {
         "body": "assets/svg/scraps/giraffe/body.svg",
         "head": "assets/svg/scraps/giraffe/head.svg",
@@ -108,47 +114,47 @@
       },
       "rig": {
         "bodyPos": [
-          61,
-          56
+          60,
+          48
         ],
         "headPos": [
-          84,
-          24
+          85,
+          10
         ],
         "faceOffset": [
           4,
           2
         ],
         "tailPos": [
-          38,
-          74
+          36,
+          72
         ],
         "legs": {
           "bBack": [
-            45,
-            82
+            43,
+            76
           ],
           "bFront": [
-            73,
-            82
+            72,
+            76
           ],
           "fBack": [
-            51,
-            82
+            49,
+            76
           ],
           "fFront": [
-            78,
-            82
+            77,
+            76
           ]
         },
         "anchors": {
           "back": [
-            42,
-            69
+            40,
+            68
           ],
           "neck": [
             75,
-            50
+            42
           ],
           "eye": [
             1,
@@ -162,6 +168,9 @@
       }
     },
     "dog": {
+      "locomotion": "quadruped",
+      "gait": "trot",
+      "rigScale": 0.46,
       "parts": {
         "body": "assets/svg/scraps/dog/body.svg",
         "head": "assets/svg/scraps/dog/head.svg",
@@ -244,6 +253,9 @@
       }
     },
     "cat": {
+      "locomotion": "quadruped",
+      "gait": "prance",
+      "rigScale": 0.44,
       "parts": {
         "body": "assets/svg/scraps/cat/body.svg",
         "head": "assets/svg/scraps/cat/head.svg",
@@ -272,12 +284,12 @@
       },
       "rig": {
         "bodyPos": [
-          63,
+          62,
           74
         ],
         "headPos": [
           80,
-          36
+          38
         ],
         "faceOffset": [
           6,
@@ -290,19 +302,19 @@
         "legs": {
           "bBack": [
             44,
-            90
+            89
           ],
           "bFront": [
-            76,
-            90
+            75,
+            89
           ],
           "fBack": [
             50,
-            91
+            90
           ],
           "fFront": [
-            81,
-            91
+            80,
+            90
           ]
         },
         "anchors": {
@@ -311,7 +323,7 @@
             66
           ],
           "neck": [
-            82,
+            81,
             61
           ],
           "eye": [
@@ -326,11 +338,16 @@
       }
     },
     "orangutan": {
+      "locomotion": "bipedal",
+      "gait": "knuckle_swing",
+      "rigScale": 0.48,
       "parts": {
         "body": "assets/svg/scraps/orangutan/body.svg",
         "head": "assets/svg/scraps/orangutan/head.svg",
         "legBack": "assets/svg/scraps/orangutan/leg_back.svg",
         "legFront": "assets/svg/scraps/orangutan/leg_front.svg",
+        "armBack": "assets/svg/scraps/orangutan/arm_back.svg",
+        "armFront": "assets/svg/scraps/orangutan/arm_front.svg",
         "tail": null
       },
       "faces": {
@@ -354,61 +371,68 @@
       },
       "rig": {
         "bodyPos": [
-          60,
-          71
+          62,
+          68
         ],
         "headPos": [
-          76,
-          39
+          66,
+          26
         ],
         "faceOffset": [
           8,
-          2
+          3
         ],
         "legs": {
-          "bBack": [
-            43,
-            86
+          "back": [
+            53,
+            92
           ],
-          "bFront": [
-            79,
-            86
+          "front": [
+            72,
+            92
+          ]
+        },
+        "arms": {
+          "back": [
+            76,
+            52
           ],
-          "fBack": [
-            48,
-            74
-          ],
-          "fFront": [
-            84,
-            74
+          "front": [
+            50,
+            52
           ]
         },
         "anchors": {
           "back": [
             40,
-            60
+            62
           ],
           "neck": [
-            74,
-            58
+            66,
+            48
           ],
           "eye": [
-            8,
-            -2
+            7,
+            -1
           ],
           "hat": [
-            0,
-            -21
+            -2,
+            -23
           ]
         }
       }
     },
     "sloth": {
+      "locomotion": "bipedal",
+      "gait": "slow_waddle",
+      "rigScale": 0.46,
       "parts": {
         "body": "assets/svg/scraps/sloth/body.svg",
         "head": "assets/svg/scraps/sloth/head.svg",
         "legBack": "assets/svg/scraps/sloth/leg_back.svg",
         "legFront": "assets/svg/scraps/sloth/leg_front.svg",
+        "armBack": "assets/svg/scraps/sloth/arm_back.svg",
+        "armFront": "assets/svg/scraps/sloth/arm_front.svg",
         "tail": null
       },
       "faces": {
@@ -432,56 +456,61 @@
       },
       "rig": {
         "bodyPos": [
-          58,
-          74
+          62,
+          70
         ],
         "headPos": [
-          81,
-          42
+          66,
+          28
         ],
         "faceOffset": [
-          7,
+          8,
           2
         ],
         "legs": {
-          "bBack": [
-            42,
-            86
+          "back": [
+            53,
+            92
           ],
-          "bFront": [
-            78,
-            86
+          "front": [
+            71,
+            92
+          ]
+        },
+        "arms": {
+          "back": [
+            74,
+            54
           ],
-          "fBack": [
+          "front": [
             50,
-            88
-          ],
-          "fFront": [
-            84,
-            88
+            54
           ]
         },
         "anchors": {
           "back": [
             42,
-            65
+            64
           ],
           "neck": [
-            76,
-            60
+            66,
+            50
           ],
           "eye": [
             7,
             -1
           ],
           "hat": [
-            -1,
-            -20
+            -2,
+            -21
           ]
         }
       }
     },
     "zebra": {
+      "locomotion": "quadruped",
+      "gait": "trot",
+      "rigScale": 0.47,
       "parts": {
         "body": "assets/svg/scraps/zebra/body.svg",
         "head": "assets/svg/scraps/zebra/head.svg",
@@ -564,6 +593,9 @@
       }
     },
     "armadillo": {
+      "locomotion": "quadruped",
+      "gait": "scurry",
+      "rigScale": 0.45,
       "parts": {
         "body": "assets/svg/scraps/armadillo/body.svg",
         "head": "assets/svg/scraps/armadillo/head.svg",
@@ -592,47 +624,47 @@
       },
       "rig": {
         "bodyPos": [
-          58,
-          72
+          57,
+          76
         ],
         "headPos": [
-          92,
-          60
+          93,
+          66
         ],
         "faceOffset": [
           5,
           7
         ],
         "tailPos": [
-          29,
-          82
+          26,
+          86
         ],
         "legs": {
           "bBack": [
-            40,
-            89
+            38,
+            92
           ],
           "bFront": [
             74,
-            89
+            92
           ],
           "fBack": [
-            47,
-            91
+            45,
+            93
           ],
           "fFront": [
             80,
-            91
+            93
           ]
         },
         "anchors": {
           "back": [
             46,
-            56
+            60
           ],
           "neck": [
             84,
-            74
+            78
           ],
           "eye": [
             2,
@@ -646,6 +678,9 @@
       }
     },
     "fox": {
+      "locomotion": "quadruped",
+      "gait": "nimble",
+      "rigScale": 0.45,
       "parts": {
         "body": "assets/svg/scraps/fox/body.svg",
         "head": "assets/svg/scraps/fox/head.svg",
@@ -679,7 +714,7 @@
         ],
         "headPos": [
           84,
-          34
+          36
         ],
         "faceOffset": [
           8,
@@ -692,19 +727,19 @@
         "legs": {
           "bBack": [
             43,
-            88
+            87
           ],
           "bFront": [
             76,
-            88
+            87
           ],
           "fBack": [
             49,
-            89
+            88
           ],
           "fFront": [
             81,
-            89
+            88
           ]
         },
         "anchors": {
@@ -728,11 +763,16 @@
       }
     },
     "bear": {
+      "locomotion": "bipedal",
+      "gait": "stomp",
+      "rigScale": 0.5,
       "parts": {
         "body": "assets/svg/scraps/bear/body.svg",
         "head": "assets/svg/scraps/bear/head.svg",
         "legBack": "assets/svg/scraps/bear/leg_back.svg",
         "legFront": "assets/svg/scraps/bear/leg_front.svg",
+        "armBack": "assets/svg/scraps/bear/arm_back.svg",
+        "armFront": "assets/svg/scraps/bear/arm_front.svg",
         "tail": "assets/svg/scraps/bear/tail.svg"
       },
       "faces": {
@@ -756,37 +796,39 @@
       },
       "rig": {
         "bodyPos": [
-          61,
-          72
+          62,
+          68
         ],
         "headPos": [
-          85,
-          39
+          67,
+          25
         ],
         "faceOffset": [
           6,
           3
         ],
         "tailPos": [
-          27,
-          78
+          36,
+          86
         ],
         "legs": {
-          "bBack": [
-            41,
-            86
+          "back": [
+            51,
+            92
           ],
-          "bFront": [
+          "front": [
+            72,
+            92
+          ]
+        },
+        "arms": {
+          "back": [
             79,
-            86
+            54
           ],
-          "fBack": [
-            49,
-            88
-          ],
-          "fFront": [
-            86,
-            88
+          "front": [
+            46,
+            54
           ]
         },
         "anchors": {
@@ -795,8 +837,8 @@
             60
           ],
           "neck": [
-            79,
-            60
+            68,
+            46
           ],
           "eye": [
             4,
@@ -804,7 +846,7 @@
           ],
           "hat": [
             -2,
-            -19
+            -20
           ]
         }
       }
@@ -911,15 +953,42 @@
       "tree_round": [
         "assets/svg/terrain/tree_round.svg"
       ],
+      "tree_birch": [
+        "assets/svg/terrain/tree_birch.svg"
+      ],
       "bush": [
         "assets/svg/terrain/bush.svg"
+      ],
+      "fern": [
+        "assets/svg/terrain/fern.svg"
       ],
       "mushroom": [
         "assets/svg/terrain/mushroom.svg"
       ],
-      "flower": [
-        "assets/svg/terrain/flower_0.svg",
-        "assets/svg/terrain/flower_1.svg"
+      "flower_daisy": [
+        "assets/svg/terrain/flower_daisy_0.svg",
+        "assets/svg/terrain/flower_daisy_1.svg"
+      ],
+      "flower_tulip": [
+        "assets/svg/terrain/flower_tulip_0.svg",
+        "assets/svg/terrain/flower_tulip_1.svg"
+      ],
+      "flower_cosmos": [
+        "assets/svg/terrain/flower_cosmos_0.svg",
+        "assets/svg/terrain/flower_cosmos_1.svg"
+      ],
+      "signpost": [
+        "assets/svg/terrain/signpost.svg"
+      ],
+      "fence": [
+        "assets/svg/terrain/fence.svg"
+      ],
+      "stump": [
+        "assets/svg/terrain/stump.svg"
+      ],
+      "tall_grass": [
+        "assets/svg/terrain/tall_grass_0.svg",
+        "assets/svg/terrain/tall_grass_1.svg"
       ],
       "fossil": [
         "assets/svg/terrain/fossil.svg"
