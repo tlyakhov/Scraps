@@ -1,6 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 52" width="64" height="52">
-  <ellipse cx="26.5" cy="41.2" rx="4.8" ry="2.8" fill="#EC8F82" opacity="0.66"/>
-  <ellipse cx="25.7" cy="40.5" rx="1.7" ry="0.9" fill="#FFF7EE" opacity="0.42"/>
   <g transform="translate(31.5,34.8) scale(0.94,0.94)">
     <polygon points="-5.4,-2.6 5.4,0.6 5.4,3.8 -5.4,1.8" fill="#35241B"/>
   </g>

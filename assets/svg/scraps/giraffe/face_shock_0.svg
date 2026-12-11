@@ -1,6 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 48" width="68" height="48">
-  <ellipse cx="29.5" cy="29.8" rx="4.8" ry="2.8" fill="#EC8F82" opacity="0.66"/>
-  <ellipse cx="28.7" cy="29.1" rx="1.7" ry="0.9" fill="#FFF7EE" opacity="0.42"/>
   <g transform="translate(33.0,22.5) scale(0.96,0.96)">
     <circle cx="0" cy="0" r="5.6" fill="#FAF5EA" stroke="#35241B" stroke-width="1.1"/>
     <circle cx="0.6" cy="0" r="2.8" fill="#35241B"/>

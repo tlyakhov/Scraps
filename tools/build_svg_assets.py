@@ -152,34 +152,20 @@ def paper_shape(el, bevel=True, shadow=True, sdx=1.8, sdy=2.4, sop=0.22, outline
 # =============================================================================
 # 1. SPECIES-SPECIFIC LAIKA / LITTLEBIGPLANET EXPRESSIVE FACES (1:1 HEAD-MATCHED!)
 #    Every face SVG uses the EXACT same viewBox (vw x vh) as its head.svg with
-#    faceOffset=[0,0], faceScale=1.0 so eyes, cheeks, noses, whiskers & mouths
+#    faceOffset=[0,0], faceScale=1.0 so eyes, noses, whiskers & mouths
 #    align with sub-pixel accuracy and true 3/4 vs side-profile perspective!
 # =============================================================================
 def build_face_svgs(prefix, vw, vh, opts=None):
     opts = opts or {}
     eye_style = opts.get("eye_style", "round")
-    cheek_color = opts.get("cheek", "#EC8F82")
     nose_markup = opts.get("nose", "")
     mouth_idle = opts.get("mouth_idle", "")
     whiskers = opts.get("whiskers", "")
     tongue_pos = opts.get("tongue_pos", None)  # (tx, ty)
     eyes = opts.get("eyes", [(24, 24, 1.0, 1.0)])  # 1 eye for profile, 2 eyes for 3/4-front!
-    cheeks = opts.get("cheeks", [])
     mouth_pos = opts.get("mouth_pos", (38, 36))
     brow_col = opts.get("brow_col", "#4A3327")
-    show_cheek = opts.get("show_cheek", True)
     mx, my = mouth_pos
-
-    cheek_parts = []
-    if show_cheek:
-        for idx, (cx, cy) in enumerate(cheeks):
-            rx = 4.8 if idx == 0 else 3.8
-            ry = 2.8 if idx == 0 else 2.4
-            cheek_parts.append(
-                f'  <ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{cheek_color}" opacity="0.66"/>\n'
-                f'  <ellipse cx="{cx - 0.8}" cy="{cy - 0.7}" rx="{rx * 0.36:.1f}" ry="{ry * 0.32:.1f}" fill="#FFF7EE" opacity="0.42"/>'
-            )
-    cheek_markup = "\n".join(cheek_parts)
 
     tongue_idle = ""
     tongue_big = ""
@@ -356,7 +342,7 @@ def build_face_svgs(prefix, vw, vh, opts=None):
     )
 
     def make(name, eye_part, extra=""):
-        content = "\n".join(x for x in [cheek_markup, eye_part, f"  {nose_markup}" if nose_markup else "", whiskers, extra] if x)
+        content = "\n".join(x for x in [eye_part, f"  {nose_markup}" if nose_markup else "", whiskers, extra] if x)
         return write_svg(f"scraps/{prefix}/face_{name}.svg", vw, vh, content)
 
     idle_extras = "\n".join(x for x in [mouth_idle, tongue_idle] if x)
@@ -499,7 +485,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 76, 50, {
         "eye_style": "capy",
         "eyes": [(33.5, 19.0, 1.0, 1.0)],
-        "cheeks": [(30.0, 28.5)],
         "mouth_pos": (61.5, 31.5),
         "nose": (
             '<path d="M57.5,18.0 Q63.5,16.2 68.0,19.2 Q68.8,23.5 66.2,26.0 L59.8,26.0 Q56.8,22.5 57.5,18.0 Z" fill="#462F22"/>\n'
@@ -587,7 +572,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 68, 48, {
         "eye_style": "giraffe",
         "eyes": [(33.0, 22.5, 0.96, 0.96)],
-        "cheeks": [(29.5, 29.8)],
         "mouth_pos": (52.0, 32.0),
         "nose": (
             '<ellipse cx="51.0" cy="26.2" rx="2.5" ry="1.7" transform="rotate(-18 51.0 26.2)" fill="#6B4229"/>\n'
@@ -666,7 +650,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 68, 58, {
         "eye_style": "round",
         "eyes": [(37.5, 30.0, 1.0, 1.0)],
-        "cheeks": [(31.5, 39.0)],
         "mouth_pos": (51.5, 42.5),
         "tongue_pos": (48.0, 42.5),
         "nose": (
@@ -744,7 +727,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 64, 58, {
         "eye_style": "cat",
         "eyes": [(23.5, 33.5, 1.0, 1.0), (43.5, 33.0, 0.86, 0.96)],
-        "cheeks": [(17.5, 41.0), (48.0, 40.5)],
         "mouth_pos": (34.5, 45.2),
         "nose": '<polygon points="31.0,37.8 38.0,37.8 34.5,42.0" fill="#E38A84"/>',
         "mouth_idle": '  <path d="M29.0,45.2 Q31.8,48.4 34.5,44.8 Q37.2,48.4 40.0,45.2" fill="none" stroke="#5C4942" stroke-width="2.0" stroke-linecap="round"/>',
@@ -822,7 +804,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 68, 60, {
         "eye_style": "primate",
         "eyes": [(30.5, 29.0, 0.94, 0.94), (45.5, 29.0, 0.84, 0.90)],
-        "cheeks": [(25.0, 36.8), (50.0, 36.5)],
         "mouth_pos": (39.0, 42.0),
         "brow_col": "#8A3516",
         "nose": (
@@ -895,7 +876,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 62, 54, {
         "eye_style": "sloth",
         "eyes": [(26.5, 25.5, 0.92, 0.92), (45.0, 25.2, 0.80, 0.88)],
-        "show_cheek": False,
         "mouth_pos": (36.5, 37.5),
         "nose": (
             '<ellipse cx="37.0" cy="30.8" rx="4.2" ry="2.9" fill="#42362E"/>\n'
@@ -985,7 +965,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 62, 48, {
         "eye_style": "round",
         "eyes": [(29.8, 24.6, 0.90, 0.90)],
-        "cheeks": [(26.8, 31.6)],
         "mouth_pos": (49.5, 35.5),
         "brow_col": "#3C3838",
         "nose": (
@@ -1059,7 +1038,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 64, 52, {
         "eye_style": "beady",
         "eyes": [(31.5, 34.8, 0.94, 0.94)],
-        "cheeks": [(26.5, 41.2)],
         "mouth_pos": (47.5, 42.8),
         "nose": '<ellipse cx="57.2" cy="38.2" rx="3.8" ry="2.9" fill="#523E32"/>',
         "mouth_idle": '  <path d="M42.5,42.5 Q47.8,45.0 52.8,42.2" fill="none" stroke="#6E5546" stroke-width="1.9" stroke-linecap="round"/>',
@@ -1134,7 +1112,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 68, 58, {
         "eye_style": "fox",
         "eyes": [(33.5, 30.8, 0.98, 0.98)],
-        "cheeks": [(28.5, 40.5)],
         "mouth_pos": (49.5, 44.8),
         "nose": (
             '<ellipse cx="61.5" cy="38.2" rx="4.4" ry="3.3" fill="#32251F"/>\n'
@@ -1212,7 +1189,6 @@ def generate_all_scraps():
     faces = build_face_svgs(sp, 66, 56, {
         "eye_style": "bear",
         "eyes": [(25.5, 25.5, 0.94, 0.94), (44.0, 25.0, 0.84, 0.90)],
-        "cheeks": [(19.0, 33.5), (49.5, 33.0)],
         "mouth_pos": (38.5, 42.5),
         "nose": (
             '<path d="M33.0,32.2 Q38.5,30.2 44.0,32.2 Q44.8,36.8 38.5,38.8 Q32.2,36.8 33.0,32.2 Z" fill="#352218"/>\n'
