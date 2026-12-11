@@ -16,6 +16,7 @@ import {
   resetBodyIdCounter,
 } from '../src/physics/index.js';
 import { TerrainPhysics } from '../src/game/terrainPhysics.js';
+import { SCRAP_BACKFLIP_VX, SCRAP_BACKFLIP_VY } from '../src/game/constants.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
 
 // =============================================================================
@@ -693,6 +694,130 @@ test('CharacterController blocks active walking without pushing, and transfers e
     targetY: walker.y - 18,
   });
   assert(traj.hitTerrain && traj.minDist < 120, `Trajectory simulation accurately predicts parabolic hit (minDist=${traj.minDist.toFixed(1)})`);
+});
+
+test('Backflip climbs cleanly up onto a tall ledge behind the Scrap and vaults over adjacent Scraps', () => {
+  const hull = {
+    halfW: 16,
+    stanceHalfW: 11,
+    height: 38,
+    centerYOffset: 19,
+    slices: [
+      { yFromFeet: 8, left: -13, right: 13 },
+      { yFromFeet: 20, left: -15, right: 15 },
+      { yFromFeet: 34, left: -12, right: 12 },
+    ],
+  };
+
+  // Scenario A: 80px tall vertical cliff step directly behind a right-facing Scrap
+  const stepTerrain = {
+    width: 1200,
+    height: 800,
+    waterY: 740,
+    sampleField(x, y) {
+      const surfY = x <= 480 ? 420 : 500;
+      return y - surfY;
+    },
+    isSolid(x, y) {
+      if (x < 0 || x >= this.width || y < 0 || y >= this.height) return false;
+      return this.sampleField(x, y) >= 0;
+    },
+    findGroundNear(x, y, maxStepUp = 12, maxDropDown = 16) {
+      const surfY = x <= 480 ? 420 : 500;
+      if (y - surfY <= maxStepUp && surfY - y <= maxDropDown) return surfY;
+      return null;
+    },
+    getSurfaceNormal() {
+      return { x: 0, y: -1 };
+    },
+    getBiomeDefAt() {
+      return BIOME_DEFINITIONS.grass;
+    },
+  };
+
+  const worldA = new PhysicsWorld({ gravity: 520, waterY: 740, terrain: stepTerrain });
+  const climber = {
+    alive: true,
+    x: 500,
+    y: 497,
+    vx: 1 * SCRAP_BACKFLIP_VX,
+    vy: SCRAP_BACKFLIP_VY,
+    facing: 1,
+    grounded: false,
+    isKnocked: false,
+    isBackflipping: true,
+    isWalkingNow: false,
+    slideVx: 0,
+    groundAngle: 0,
+    fallStartY: 500,
+    launchGraceTimer: 0,
+    scrapCollisionCooldown: 0,
+    hull,
+    get centerX() { return this.x; },
+    get centerY() { return this.y - this.hull.centerYOffset; },
+  };
+  for (let i = 0; i < 120; i++) {
+    worldA.characterController.stepCharacter(climber, 1 / 60, { characters: [climber] });
+    if (climber.grounded) break;
+  }
+  assert(
+    climber.grounded && climber.x < 480 && climber.y <= 425,
+    `Expected backflip to land up on the 80px ledge behind Scrap (x=${climber.x.toFixed(1)}, y=${climber.y.toFixed(1)}, grounded=${climber.grounded})`
+  );
+
+  // Scenario B: Another Scrap standing directly behind a right-facing Scrap on flat ground
+  const flatTerrain = makeAnalyticTerrain({ floorY: 500, biome: BIOME_DEFINITIONS.grass });
+  const worldB = new PhysicsWorld({ gravity: 520, waterY: 740, terrain: flatTerrain });
+  const vaulter = {
+    alive: true,
+    x: 500,
+    y: 497,
+    vx: 1 * SCRAP_BACKFLIP_VX,
+    vy: SCRAP_BACKFLIP_VY,
+    facing: 1,
+    grounded: false,
+    isKnocked: false,
+    isBackflipping: true,
+    isWalkingNow: false,
+    slideVx: 0,
+    groundAngle: 0,
+    fallStartY: 500,
+    launchGraceTimer: 0,
+    scrapCollisionCooldown: 0,
+    hull,
+    get centerX() { return this.x; },
+    get centerY() { return this.y - this.hull.centerYOffset; },
+  };
+  const blocker = {
+    alive: true,
+    x: 470,
+    y: 500,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    grounded: true,
+    isKnocked: false,
+    isBackflipping: false,
+    isWalkingNow: false,
+    slideVx: 0,
+    groundAngle: 0,
+    fallStartY: 500,
+    launchGraceTimer: 0,
+    scrapCollisionCooldown: 0,
+    hull,
+    get centerX() { return this.x; },
+    get centerY() { return this.y - this.hull.centerYOffset; },
+  };
+  for (let i = 0; i < 120; i++) {
+    worldB.characterController.stepCharacter(vaulter, 1 / 60, { characters: [vaulter, blocker] });
+    worldB.characterController.resolveCharacterCollisions([vaulter, blocker]);
+    if (vaulter.grounded) break;
+  }
+  assert(
+    vaulter.grounded && vaulter.x < blocker.x - 15,
+    `Expected backflip to vault cleanly over adjacent Scrap (vaulter.x=${vaulter.x.toFixed(1)}, blocker.x=${blocker.x.toFixed(1)})`
+  );
+  assertNear(blocker.x, 470, 0.5, 'Vaulted Scrap must remain undisturbed');
 });
 
 // -----------------------------------------------------------------------------

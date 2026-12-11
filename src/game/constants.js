@@ -13,8 +13,8 @@ export const SCRAP_WALK_SPEED = 86;
 export const SCRAP_MAX_STEP = 12;
 export const SCRAP_JUMP_VX = 115;
 export const SCRAP_JUMP_VY = -270;
-export const SCRAP_BACKFLIP_VX = -62;
-export const SCRAP_BACKFLIP_VY = -330;
+export const SCRAP_BACKFLIP_VX = -96;
+export const SCRAP_BACKFLIP_VY = -345;
 export const SCRAP_MAX_HP = 100;
 
 export const TEAM_SLOT_IDS = ['teamA', 'teamB', 'teamC', 'teamD'];

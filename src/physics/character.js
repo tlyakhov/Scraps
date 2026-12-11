@@ -250,14 +250,22 @@ export class CharacterController {
         } else {
           const skipHorizWall = (ch.launchGraceTimer || 0) > 0 && ch.vy < -40;
           const moveDir = ch.vx >= 0 ? 1 : -1;
+          const risingBackflip = !!(ch.isBackflipping && !ch.isKnocked && ch.vy < 0);
           if (
             !skipHorizWall &&
             Math.abs(ch.vx) > 0.1 &&
             this.leadingEdgeHitsTerrain(nx, ch.y, moveDir, ch.hull, ch.facing, terrain, 6)
           ) {
-            ch.vx *= -0.45;
+            // While ascending in a backflip, glide cleanly up the ledge face without bouncing away
+            // so preserved backwards momentum carries the character up and onto the ledge!
+            if (!risingBackflip) {
+              ch.vx *= -0.45;
+            }
           } else if (!ch.isKnocked && this.findBlockingCharacter(nx, ch.y, ch, characters)) {
-            ch.vx = 0;
+            // While ascending in a backflip next to another character, hold X until feet clear their head!
+            if (!risingBackflip) {
+              ch.vx = 0;
+            }
           } else {
             ch.x = nx;
           }
@@ -267,7 +275,10 @@ export class CharacterController {
         if (!ch.isKnocked && ch.vy >= 0) {
           const hitBelow = this.findBlockingCharacter(ch.x, ny, ch, characters);
           if (hitBelow) {
-            const slideDir = ch.x < hitBelow.x ? -1 : ch.x > hitBelow.x ? 1 : -ch.facing;
+            let slideDir = ch.x < hitBelow.x ? -1 : ch.x > hitBelow.x ? 1 : -ch.facing;
+            if (ch.isBackflipping && Math.abs(ch.x - hitBelow.x) < 12) {
+              slideDir = Math.sign(ch.vx) || -ch.facing;
+            }
             ch.vx = slideDir * 95;
             ch.vy = -95;
             break;
