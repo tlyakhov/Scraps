@@ -477,8 +477,8 @@ export class TerrainArtRenderer {
 
     ctx.save();
     trace();
-    ctx.strokeStyle = 'rgba(244, 236, 221, 0.58)';
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(244, 236, 221, 0.52)';
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
     trace();
@@ -494,7 +494,7 @@ export class TerrainArtRenderer {
     }
 
     ctx.strokeStyle = 'rgba(30, 18, 10, 0.35)';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 3.2;
     ctx.save();
     ctx.translate(2, 3);
     trace();
@@ -1484,12 +1484,12 @@ export class TerrainArtRenderer {
       for (const run of craterRuns) {
         ctx.beginPath();
         this._traceOpenCurve(ctx, run, true);
-        ctx.strokeStyle = 'rgba(56, 34, 18, 0.28)';
-        ctx.lineWidth = 17;
+        ctx.strokeStyle = 'rgba(56, 34, 18, 0.26)';
+        ctx.lineWidth = 7.5;
         ctx.stroke();
 
         ctx.strokeStyle = this.theme.tornEdge;
-        ctx.lineWidth = 9.5;
+        ctx.lineWidth = 3.8;
         ctx.stroke();
       }
       ctx.restore();
@@ -1565,12 +1565,12 @@ export class TerrainArtRenderer {
       this._drawBiomeSurfaceRibbon(ctx, item.pts, item.biome);
     }
 
-    // 5. Crisp anti-aliased torn-white cut-paper perimeter rim
+    // 5. Fine anti-aliased torn-white cut-paper perimeter rim (scaled to match Scrap detail!)
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(253, 248, 236, 0.92)';
-    ctx.lineWidth = 4.6;
+    ctx.strokeStyle = 'rgba(253, 248, 236, 0.86)';
+    ctx.lineWidth = 2.0;
     ctx.stroke(clipPath);
     ctx.restore();
 
@@ -1598,12 +1598,12 @@ export class TerrainArtRenderer {
       gCtx.save();
       gCtx.lineJoin = 'round';
       gCtx.lineCap = 'round';
-      gCtx.strokeStyle = 'rgba(230, 252, 255, 0.72)';
-      gCtx.lineWidth = 13;
+      gCtx.strokeStyle = 'rgba(230, 252, 255, 0.62)';
+      gCtx.lineWidth = 6.0;
       gCtx.stroke(clipPath);
 
-      gCtx.strokeStyle = 'rgba(255, 255, 255, 0.98)';
-      gCtx.lineWidth = 4.5;
+      gCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+      gCtx.lineWidth = 2.0;
       gCtx.stroke(clipPath);
       gCtx.restore();
 
@@ -1615,8 +1615,8 @@ export class TerrainArtRenderer {
         for (const run of craterRuns) {
           gCtx.beginPath();
           this._traceOpenCurve(gCtx, run, true);
-          gCtx.strokeStyle = 'rgba(245, 254, 255, 0.92)';
-          gCtx.lineWidth = 10;
+          gCtx.strokeStyle = 'rgba(245, 254, 255, 0.86)';
+          gCtx.lineWidth = 4.2;
           gCtx.stroke();
         }
         gCtx.restore();
@@ -1813,11 +1813,11 @@ export class TerrainArtRenderer {
     ctx.restore();
 
     ctx.save();
-    buildRibbonPath(21 + depthBoost, 3.6, 0.13, 0);
-    ctx.fillStyle = 'rgba(40, 24, 14, 0.22)';
+    buildRibbonPath(17.5 + depthBoost, 3.3, 0.13, 0);
+    ctx.fillStyle = 'rgba(40, 24, 14, 0.2)';
     ctx.fill();
 
-    buildRibbonPath(16.5 + depthBoost, 3.4, 0.13, 0);
+    buildRibbonPath(14.4 + depthBoost, 3.2, 0.13, 0);
     ctx.fillStyle = this.theme.tornEdge;
     ctx.fill();
 

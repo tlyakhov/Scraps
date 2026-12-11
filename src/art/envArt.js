@@ -199,8 +199,8 @@ export function buildDioramaBackdrop(scene, theme) {
       ctx.save();
       ctx.beginPath();
       pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y + 1) : ctx.lineTo(x, y + 1)));
-      ctx.strokeStyle = 'rgba(255, 250, 240, 0.32)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.28)';
+      ctx.lineWidth = 1.1;
       ctx.stroke();
       ctx.restore();
     });
@@ -516,7 +516,7 @@ export function buildPaperOceanWaves(scene, theme) {
         ctx.quadraticCurveTo(x + scallopW * 0.5, 4, x + scallopW, 26);
       }
       ctx.strokeStyle = `rgba(255, 252, 245, ${s.rimAlpha.toFixed(3)})`;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 1.3;
       ctx.stroke();
       ctx.restore();
     });
