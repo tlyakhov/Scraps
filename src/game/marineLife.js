@@ -25,17 +25,20 @@ export class PaperMarineLife {
   }
 
   _spawnFishSchool() {
-    const count = 22;
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
+    const count = Math.max(14, Math.round(22 * (W / WORLD_W)));
     for (let i = 0; i < count; i++) {
       const bankId = FISH_BANKS[i % FISH_BANKS.length];
       const frames = modularAssets.getFrames(bankId);
       const layer = i % 2 === 0 ? 'mid' : 'front';
       const depth = layer === 'mid' ? 35 : 39;
-      const baseY =
+      const depthOffset =
         layer === 'mid'
-          ? WATER_Y + 14 + Math.random() * 24
-          : WATER_Y + 34 + Math.random() * 34;
-      const x = Math.random() * WORLD_W;
+          ? 14 + Math.random() * 24
+          : 34 + Math.random() * 34;
+      const baseY = wy + depthOffset;
+      const x = Math.random() * W;
       const dir = Math.random() < 0.5 ? 1 : -1;
       const baseSpeed = 24 + Math.random() * 26;
       const scale = ((layer === 'mid' ? 0.58 : 0.72) + Math.random() * 0.16) / 1.5;
@@ -55,6 +58,7 @@ export class PaperMarineLife {
         x,
         y: baseY,
         baseY,
+        depthOffset,
         vx: dir * baseSpeed,
         vy: 0,
         dir,
@@ -68,15 +72,17 @@ export class PaperMarineLife {
   }
 
   _spawnVisitor() {
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
     const isDolphin = Math.random() < 0.55;
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const startX = dir === 1 ? -140 : WORLD_W + 140;
+    const startX = dir === 1 ? -140 : W + 140;
     const speed = isDolphin ? 185 : 155;
     const bankId = isDolphin ? 'mod_marine_dolphin' : 'mod_marine_shark';
     const frames = modularAssets.getFrames(bankId);
 
     const sprite = this.scene.add
-      .image(startX, WATER_Y + 20, frames[0])
+      .image(startX, wy + 20, frames[0])
       .setScale((isDolphin ? 0.88 : 0.94) / 1.5)
       .setFlipX(dir < 0)
       .setDepth(37);
@@ -88,7 +94,7 @@ export class PaperMarineLife {
       sprite,
       animator,
       x: startX,
-      y: WATER_Y + 18,
+      y: wy + 18,
       dir,
       speed,
       age: 0,
@@ -111,6 +117,8 @@ export class PaperMarineLife {
 
   update(dt, time) {
     const t = time * 0.001;
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
 
     if (!this.visitor) {
       this.nextVisitorTimer -= dt;
@@ -129,7 +137,7 @@ export class PaperMarineLife {
         const c = Math.cos(v.leapPhase);
         // Smooth C1-continuous porpoising trajectory (zero discontinuity at water entry/exit!)
         const leapOffset = -s * 50 - (s > 0 ? s * s * 28 : 0);
-        v.y = WATER_Y + 18 + leapOffset;
+        v.y = wy + 18 + leapOffset;
 
         // Analytical tangent velocity for silky-smooth nose pitch into and out of dives
         const vy = (-50 - (s > 0 ? 56 * s : 0)) * c * omega;
@@ -139,16 +147,16 @@ export class PaperMarineLife {
         v.sprite.setPosition(v.x, v.y);
         v.sprite.setRotation(v.dir === 1 ? v.pitch : -v.pitch);
 
-        const above = v.y < WATER_Y - 8;
+        const above = v.y < wy - 8;
         if (above !== v.wasAboveWater && v.splashCd <= 0) {
           v.splashCd = 0.45;
           for (let k = 0; k < 5; k++) {
-            this._spawnBubble(v.x + (Math.random() - 0.5) * 26, WATER_Y - 2, 41);
+            this._spawnBubble(v.x + (Math.random() - 0.5) * 26, wy - 2, 41);
           }
         }
         v.wasAboveWater = above;
       } else {
-        v.y = WATER_Y + 6 + Math.sin(v.age * 2.6) * 7;
+        v.y = wy + 6 + Math.sin(v.age * 2.6) * 7;
         v.sprite.setPosition(v.x, v.y);
         v.sprite.setRotation(Math.cos(v.age * 2.6) * 0.05 * v.dir);
         if (Math.random() < dt * 4.5) {
@@ -156,7 +164,7 @@ export class PaperMarineLife {
         }
       }
 
-      if ((v.dir === 1 && v.x > WORLD_W + 220) || (v.dir === -1 && v.x < -220)) {
+      if ((v.dir === 1 && v.x > W + 220) || (v.dir === -1 && v.x < -220)) {
         v.sprite.destroy();
         this.visitor = null;
         this.nextVisitorTimer = 14 + Math.random() * 12;
@@ -199,10 +207,11 @@ export class PaperMarineLife {
 
       f.animator.update(dt);
       f.x += f.vx * dt;
-      f.y = Math.max(WATER_Y - 2, Math.min(WATER_Y + 78, f.y + f.vy * dt));
+      f.baseY = wy + (f.depthOffset ?? 24);
+      f.y = Math.max(wy - 2, Math.min(wy + 78, f.y + f.vy * dt));
 
-      if (f.x > WORLD_W + 70) f.x = -60;
-      if (f.x < -70) f.x = WORLD_W + 60;
+      if (f.x > W + 70) f.x = -60;
+      if (f.x < -70) f.x = W + 60;
 
       const tilt = Phaser.Math.Clamp(f.vy * 0.003 * f.dir, -0.35, 0.35);
       f.sprite.setPosition(f.x, f.y);

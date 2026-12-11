@@ -215,6 +215,12 @@ export class WeaponSystem {
       onComplete: () => g.destroy(),
     });
 
+    const dmgScale =
+      scrap.teamId === 'teamA'
+        ? this.scene.rules?.teamADamageScale ?? 1.0
+        : this.scene.rules?.teamBDamageScale ?? 1.0;
+    const kbScale = this.scene.rules?.knockbackScale ?? 1.0;
+
     let hitAny = false;
     for (const target of this.scene.scraps) {
       if (!target.alive || target === scrap) continue;
@@ -224,14 +230,15 @@ export class WeaponSystem {
         const knockDirX = Math.cos(angle);
         const knockDirY = Math.min(-0.55, Math.sin(angle) - 0.42);
         const len = Math.hypot(knockDirX, knockDirY) || 1;
+        const scaledDmg = Math.max(1, Math.round(weapon.damage * dmgScale));
         target.applyDamage(
-          weapon.damage,
-          (knockDirX / len) * weapon.knockback,
-          (knockDirY / len) * weapon.knockback - (weapon.upwardBoost || 180) * 0.45,
+          scaledDmg,
+          (knockDirX / len) * weapon.knockback * kbScale,
+          ((knockDirY / len) * weapon.knockback - (weapon.upwardBoost || 180) * 0.45) * kbScale,
           { attackerTeamId: scrap.teamId, weaponId: weapon.id }
         );
         if (target.teamId !== scrap.teamId) {
-          this.scene.recordTeamDamage(scrap.teamId, weapon.damage);
+          this.scene.recordTeamDamage(scrap.teamId, scaledDmg);
         }
         this.scene.spawnPaperConfetti(target.centerX, target.centerY, 18, [
           '#E7BA5E',
@@ -246,8 +253,9 @@ export class WeaponSystem {
   }
 
   _launchAirstrike(scrap, weapon, targetX) {
+    const W = this.scene.worldW || WORLD_W;
     const dir = targetX >= scrap.x ? 1 : -1;
-    const startX = dir === 1 ? -90 : WORLD_W + 90;
+    const startX = dir === 1 ? -90 : W + 90;
     const y = 92;
     const speed = 560 * dir;
     const sprite = this.scene.add
@@ -415,7 +423,8 @@ export class WeaponSystem {
         });
       }
 
-      if (plane.x < -160 || plane.x > WORLD_W + 160) {
+      const W = this.scene.worldW || WORLD_W;
+      if (plane.x < -160 || plane.x > W + 160) {
         plane.sprite.destroy();
         this.airplanes.splice(i, 1);
       }
@@ -452,11 +461,15 @@ export class WeaponSystem {
       p.fuseText.setPosition(p.x, p.y - 24);
     }
 
-    p.vy += GRAVITY * dt;
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
+    const grav = this.scene.gravity ?? GRAVITY;
+
+    p.vy += grav * dt;
     const nx = p.x + p.vx * dt;
     const ny = p.y + p.vy * dt;
 
-    if (nx < 24 || nx > WORLD_W - 24 || terrain.isSolid(nx + p.dir * 10, p.y - 6)) {
+    if (nx < 24 || nx > W - 24 || terrain.isSolid(nx + p.dir * 10, p.y - 6)) {
       p.dir *= -1;
       p.vx = p.dir * 155;
       p.sprite.setFlipX(p.dir < 0);
@@ -479,9 +492,9 @@ export class WeaponSystem {
     p.sprite.setPosition(p.x, p.y);
     p.sprite.setRotation(Math.sin(p.age * 16) * 0.18);
 
-    if (p.y > WATER_Y + 12) {
+    if (p.y > wy + 12) {
       sfx.playSplash();
-      this.scene.spawnWaterSplash(p.x, WATER_Y);
+      this.scene.spawnWaterSplash(p.x, wy);
       p.alive = false;
       return;
     }
@@ -514,9 +527,13 @@ export class WeaponSystem {
       }
     }
 
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
+    const grav = this.scene.gravity ?? GRAVITY;
+
     p.vx += wind * (p.windFactor || 0) * dt;
     if (p.boomerangAccel) p.vx += p.boomerangAccel * dt;
-    p.vy += GRAVITY * (p.gravityFactor ?? 1) * dt;
+    p.vy += grav * (p.gravityFactor ?? 1) * dt;
 
     const speed = Math.hypot(p.vx, p.vy);
     const steps = Math.max(1, Math.ceil((speed * dt) / 4));
@@ -526,10 +543,10 @@ export class WeaponSystem {
       const nx = p.x + p.vx * subDt;
       const ny = p.y + p.vy * subDt;
 
-      if (nx < -260 || nx > WORLD_W + 260 || ny > WATER_Y + 20) {
-        if (ny > WATER_Y + 8 && nx > 0 && nx < WORLD_W) {
+      if (nx < -260 || nx > W + 260 || ny > wy + 20) {
+        if (ny > wy + 8 && nx > 0 && nx < W) {
           sfx.playSplash();
-          this.scene.spawnWaterSplash(nx, WATER_Y);
+          this.scene.spawnWaterSplash(nx, wy);
         }
         p.alive = false;
         return;
@@ -715,17 +732,20 @@ export class WeaponSystem {
   }
 
   _updateMines(dt, terrain) {
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
+    const grav = this.scene.gravity ?? GRAVITY;
     for (let i = this.mines.length - 1; i >= 0; i--) {
       const m = this.mines[i];
 
       if (!m.grounded || !terrain.isSolid(m.x, m.y + 4)) {
         m.grounded = false;
-        m.vy += GRAVITY * dt;
+        m.vy += grav * dt;
         const nx = m.x + m.vx * dt;
         const ny = m.y + m.vy * dt;
-        if (ny >= WATER_Y + 8) {
+        if (ny >= wy + 8) {
           sfx.playSplash();
-          this.scene.spawnWaterSplash(m.x, WATER_Y);
+          this.scene.spawnWaterSplash(m.x, wy);
           m.sprite.destroy();
           m.indicator.destroy();
           this.mines.splice(i, 1);
@@ -740,7 +760,7 @@ export class WeaponSystem {
           m.vy = 0;
           m.grounded = true;
         } else {
-          m.x = Math.max(20, Math.min(WORLD_W - 20, nx));
+          m.x = Math.max(20, Math.min(W - 20, nx));
           m.y = ny;
         }
       }

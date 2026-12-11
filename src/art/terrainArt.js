@@ -260,13 +260,14 @@ export class TerrainArtRenderer {
     };
 
     const tryPlaceInterior = (minX, maxX, minDepthBelowTop, boundRadius, padding = 16) => {
+      const wySurf = this.physics.waterY || WATER_Y;
       const clearR = boundRadius + padding;
       for (let attempt = 0; attempt < 30; attempt++) {
         const cx = minX + artRng() * (maxX - minX);
         const topY = this.physics.findTopGroundY(cx);
-        if (topY === null || topY > WATER_Y - minDepthBelowTop - boundRadius - 20) continue;
+        if (topY === null || topY > wySurf - minDepthBelowTop - boundRadius - 20) continue;
         const minY = topY + minDepthBelowTop + boundRadius;
-        const maxY = WATER_Y - boundRadius - 12;
+        const maxY = wySurf - boundRadius - 12;
         if (maxY <= minY) continue;
         const cy = minY + artRng() * (maxY - minY);
         if (!isInsideSolidWithMargin(cx, cy, boundRadius)) continue;
@@ -411,7 +412,7 @@ export class TerrainArtRenderer {
         const ny = -tx / tLen;
         normals[i] = { x: nx, y: ny };
 
-        if (p.y > WATER_Y + 14) {
+        if (p.y > (this.physics.waterY || WATER_Y) + 14) {
           flags[i] = 0;
           continue;
         }
@@ -572,7 +573,7 @@ export class TerrainArtRenderer {
         if (nearOutcrop(x)) continue;
         if (placedXs.some((px) => Math.abs(px - x) < minGap)) continue;
         const y = this.physics.findTopGroundY(x);
-        if (y === null || y > WATER_Y - 34) continue;
+        if (y === null || y > (this.physics.waterY || WATER_Y) - 34) continue;
         const yL = this.physics.findTopGroundY(x - 14);
         const yR = this.physics.findTopGroundY(x + 14);
         if (yL === null || yR === null || Math.abs(yL - yR) > 13) continue;

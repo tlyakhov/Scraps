@@ -44,7 +44,13 @@ export class Scrap {
     this.facing = opts.facing || 1;
     this.aimAngle = -0.35;
 
-    this.hp = Number.isFinite(opts.hp) ? Math.max(1, Math.min(SCRAP_MAX_HP, Math.round(opts.hp))) : SCRAP_MAX_HP;
+    const startMaxHp = Number.isFinite(opts.maxHp)
+      ? Math.max(10, Math.min(500, Math.round(opts.maxHp)))
+      : SCRAP_MAX_HP;
+    this.maxHp = startMaxHp;
+    this.hp = Number.isFinite(opts.hp)
+      ? Math.max(1, Math.min(this.maxHp, Math.round(opts.hp)))
+      : this.maxHp;
     this.alive = true;
     this.drowned = false;
     this.grounded = false;
@@ -63,7 +69,12 @@ export class Scrap {
     this.knockTrailTimer = 0;
     this.currentRotation = 0;
 
-    this.weapons = getWeaponsForSpecies(this.species);
+    const ammoMode = opts.ammoMode || scene.rules?.ammoMode || 'standard';
+    this.weapons = getWeaponsForSpecies(this.species).map((w) => {
+      if (ammoMode === 'unlimited') return { ...w, ammo: Infinity };
+      if (ammoMode === 'double' && Number.isFinite(w.ammo)) return { ...w, ammo: w.ammo * 2 };
+      return w;
+    });
     this.selectedWeaponIndex = Number.isFinite(opts.selectedWeaponIndex)
       ? Math.max(0, Math.min(this.weapons.length - 1, Math.round(opts.selectedWeaponIndex)))
       : 0;
@@ -262,7 +273,7 @@ export class Scrap {
         return;
       }
       if (!this._bodyOverlapsTerrain(this.x + dist, this.y, terrain, this.facing, 6)) {
-        this.x = Math.min(WORLD_W - 14, this.x + dist);
+        this.x = Math.min((this.scene.worldW || WORLD_W) - 14, this.x + dist);
         return;
       }
     }
@@ -408,7 +419,7 @@ export class Scrap {
     this.tagBg.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
     this.tagBg.fillStyle(this.team.accentHex, 0.95);
     this.tagBg.fillRoundedRect(-w / 2, -h / 2, w, 4, { tl: 6, tr: 6, bl: 0, br: 0 });
-    const pct = Math.max(0, Math.min(1, this.hp / SCRAP_MAX_HP));
+    const pct = Math.max(0, Math.min(1, this.hp / Math.max(1, this.maxHp || SCRAP_MAX_HP)));
     this.tagBg.fillStyle(0xdfd3be, 0.9);
     this.tagBg.fillRoundedRect(-w / 2 + 6, h / 2 - 5.5, w - 12, 3, 1.5);
     this.tagBg.fillStyle(this.team.accentHex, 0.95);
@@ -454,9 +465,11 @@ export class Scrap {
   walk(dir, dt, terrain) {
     if (!this.alive || !this.grounded || this.isKnocked) return false;
     this.facing = dir >= 0 ? 1 : -1;
-    const stepX = dir * SCRAP_WALK_SPEED * dt;
+    const moveScale = this.scene.rules?.movementScale || 1.0;
+    const W = this.scene.worldW || WORLD_W;
+    const stepX = dir * SCRAP_WALK_SPEED * moveScale * dt;
     const margin = Math.max(24, Math.ceil(this.hull.halfW + 4));
-    const nextX = Math.max(margin, Math.min(WORLD_W - margin, this.x + stepX));
+    const nextX = Math.max(margin, Math.min(W - margin, this.x + stepX));
 
     const groundY = this._findSupportGroundY(nextX, this.y, terrain, SCRAP_MAX_STEP, 14);
     if (groundY !== null) {
@@ -466,7 +479,7 @@ export class Scrap {
       if (!this._bodyOverlapsTerrain(nextX, groundY, terrain, this.facing, 6)) {
         this.x = nextX;
         this.y = groundY;
-        this.walkAnimTimer += dt * 7.5;
+        this.walkAnimTimer += dt * 7.5 * moveScale;
         this.isWalkingNow = true;
         this.fallStartY = this.y;
         return true;
@@ -477,7 +490,7 @@ export class Scrap {
       if (!this._bodyOverlapsTerrain(nextX, this.y, terrain, this.facing, 6)) {
         this.x = nextX;
         this.grounded = false;
-        this.vx = dir * SCRAP_WALK_SPEED * 0.75;
+        this.vx = dir * SCRAP_WALK_SPEED * moveScale * 0.75;
         this.vy = 10;
         this.fallStartY = this.y;
         return true;
@@ -505,14 +518,16 @@ export class Scrap {
 
     this.scene.spawnSmokePuff(this.x, this.y + 2, 0.28, 0xf5ecdc);
 
+    const moveScale = this.scene.rules?.movementScale || 1.0;
+    const jumpScale = Math.sqrt(moveScale);
     if (backflip) {
-      this.vx = this.facing * SCRAP_BACKFLIP_VX;
-      this.vy = SCRAP_BACKFLIP_VY;
+      this.vx = this.facing * SCRAP_BACKFLIP_VX * jumpScale;
+      this.vy = SCRAP_BACKFLIP_VY * jumpScale;
       sfx.playJump(true);
       scrapVoices.play(this.species, 'backflip', { entityId: this.id });
     } else {
-      this.vx = this.facing * SCRAP_JUMP_VX;
-      this.vy = SCRAP_JUMP_VY;
+      this.vx = this.facing * SCRAP_JUMP_VX * jumpScale;
+      this.vy = SCRAP_JUMP_VY * jumpScale;
       sfx.playJump(false);
       scrapVoices.play(this.species, 'jump', { entityId: this.id });
     }
@@ -594,11 +609,12 @@ export class Scrap {
       this.scene.recordScrapElimination(this, fromWater);
     }
 
+    const wy = this.scene.waterY || WATER_Y;
     if (fromWater) {
       sfx.playSplash();
       scrapVoices.play(this.species, 'drown', { entityId: this.id, force: true });
-      this.scene.spawnWaterSplash(this.x, WATER_Y, true);
-      this.scene.spawnDamageNumber(this.x, WATER_Y - 38, 'SPLASH! DROWNED!', '#2E6F8E');
+      this.scene.spawnWaterSplash(this.x, wy, true);
+      this.scene.spawnDamageNumber(this.x, wy - 38, 'SPLASH! DROWNED!', '#2E6F8E');
       this.rig.setVisible(false);
       this.weaponSprite.setVisible(false);
       this.tagContainer.setVisible(false);
@@ -615,8 +631,8 @@ export class Scrap {
       this.tagContainer.setVisible(false);
 
       const gy = this.scene.terrainPhysics.findTopGroundY(this.x);
-      const craneY = gy !== null && gy < WATER_Y ? Math.min(this.y, gy) : this.y;
-      if (craneY < WATER_Y - 4) {
+      const craneY = gy !== null && gy < wy ? Math.min(this.y, gy) : this.y;
+      if (craneY < wy - 4) {
         this.craneSprite = this.scene.add
           .image(this.x, craneY - 2, 'mod_fx_crane_0')
           .setOrigin(0.5, 0.9)
@@ -641,8 +657,13 @@ export class Scrap {
       this.scrapCollisionCooldown = Math.max(0, this.scrapCollisionCooldown - dt);
     }
 
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
+    const grav = this.scene.gravity ?? GRAVITY;
+    const fallDmgScale = this.scene.rules?.fallDamageScale ?? 1.0;
+
     if (!this.grounded) {
-      this.vy += GRAVITY * dt;
+      this.vy += grav * dt;
       const drag = this.isKnocked ? 0.985 : 0.93;
       this.vx *= Math.pow(drag, dt);
 
@@ -655,9 +676,9 @@ export class Scrap {
         const ny = this.y + this.vy * subDt;
 
         // Horizontal motion checked against actual art-asset leading silhouette edge!
-        if (nx < 6 || nx > WORLD_W - 6) {
+        if (nx < 6 || nx > W - 6) {
           this.x = nx;
-          if (nx < -60 || nx > WORLD_W + 60) {
+          if (nx < -60 || nx > W + 60) {
             this.die(true);
             return;
           }
@@ -709,8 +730,8 @@ export class Scrap {
             this.vy = (this.vy - 2 * dot * n.y) * 0.48;
             sfx.playBounce(0.65);
             this.scene.spawnSmokePuff(this.x, this.y, 0.32, 0xf5ecdc);
-            if (fallDist > 175) {
-              const fallDmg = Math.min(28, Math.floor((fallDist - 160) * 0.11));
+            if (fallDist > 175 && fallDmgScale > 0) {
+              const fallDmg = Math.round(Math.min(28, Math.floor((fallDist - 160) * 0.11)) * fallDmgScale);
               if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0);
             }
             this.fallStartY = this.y;
@@ -722,8 +743,8 @@ export class Scrap {
               this.isBackflipping = false;
             }
           } else {
-            if (fallDist > 185) {
-              const fallDmg = Math.min(30, Math.floor((fallDist - 170) * 0.12));
+            if (fallDist > 185 && fallDmgScale > 0) {
+              const fallDmg = Math.round(Math.min(30, Math.floor((fallDist - 170) * 0.12)) * fallDmgScale);
               if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0);
             }
             this.vx = 0;
@@ -768,7 +789,7 @@ export class Scrap {
       }
     }
 
-    if (this.y >= WATER_Y + 10) {
+    if (this.y >= wy + 10) {
       this.die(true);
       return;
     }

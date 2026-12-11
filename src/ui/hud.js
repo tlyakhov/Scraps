@@ -5,6 +5,14 @@ import { renderScrapPreviewCanvas, renderScrapAnimatedCanvas } from '../art/scra
 import { ALL_SPECIES_IDS, SPECIES_CONFIG } from '../game/constants.js';
 import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
 import { LANDSCAPE_PRESETS, testCaseStore } from '../game/testCaseStore.js';
+import {
+  MAP_SIZE_PRESETS,
+  TERRAIN_ARCHETYPE_OPTIONS,
+  START_TIME_OPTIONS,
+  CUSTOM_MODE_PRESETS,
+  normalizeMatchRules,
+  matchConfigStore,
+} from '../game/matchConfig.js';
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices, VOICE_EVENTS } from '../audio/scrapVoices.js';
 
@@ -90,15 +98,78 @@ export class PaperHUD {
 
       selectTeamA: document.getElementById('select-team-a'),
       selectTeamB: document.getElementById('select-team-b'),
+      selectTeamACount: document.getElementById('select-teama-count'),
+      selectTeamBCount: document.getElementById('select-teamb-count'),
       teamARecord: document.getElementById('teama-record'),
       teamBRecord: document.getElementById('teamb-record'),
       teamASummary: document.getElementById('teama-summary'),
       teamBSummary: document.getElementById('teamb-summary'),
       themePicker: document.getElementById('theme-picker'),
       btnStart: document.getElementById('btn-start-match'),
+      btnOpenCustom: document.getElementById('btn-open-custom'),
       btnManageTeams: document.getElementById('btn-manage-teams'),
       btnOpenDebug: document.getElementById('btn-open-debug'),
       btnOpenTestCases: document.getElementById('btn-open-testcases'),
+
+      // Full-Custom Game Mode Modal
+      customModal: document.getElementById('custom-modal'),
+      btnCloseCustom: document.getElementById('btn-close-custom'),
+      customPresetsBar: document.getElementById('custom-presets-bar'),
+      cmTheme: document.getElementById('cm-theme'),
+      cmMapSize: document.getElementById('cm-map-size'),
+      cmArchetype: document.getElementById('cm-archetype'),
+      cmTerrainPct: document.getElementById('cm-terrain-pct'),
+      cmWaterPct: document.getElementById('cm-water-pct'),
+      cmTerrainLbl: document.getElementById('cm-terrain-lbl'),
+      cmWaterLbl: document.getElementById('cm-water-lbl'),
+      cmTerrainPctVal: document.getElementById('cm-terrain-pct-val'),
+      cmWaterPctVal: document.getElementById('cm-water-pct-val'),
+      cmEmptyPctVal: document.getElementById('cm-empty-pct-val'),
+      cmBarTerrain: document.getElementById('cm-bar-terrain'),
+      cmBarWater: document.getElementById('cm-bar-water'),
+      cmBarEmpty: document.getElementById('cm-bar-empty'),
+      cmTeamACount: document.getElementById('cm-teama-count'),
+      cmTeamACountVal: document.getElementById('cm-teama-count-val'),
+      cmTeamAHp: document.getElementById('cm-teama-hp'),
+      cmTeamAHpVal: document.getElementById('cm-teama-hp-val'),
+      cmTeamADmg: document.getElementById('cm-teama-dmg'),
+      cmTeamADmgVal: document.getElementById('cm-teama-dmg-val'),
+      cmTeamASpread: document.getElementById('cm-teama-spread'),
+      cmTeamASpreadVal: document.getElementById('cm-teama-spread-val'),
+      cmTeamBCount: document.getElementById('cm-teamb-count'),
+      cmTeamBCountVal: document.getElementById('cm-teamb-count-val'),
+      cmTeamBHp: document.getElementById('cm-teamb-hp'),
+      cmTeamBHpVal: document.getElementById('cm-teamb-hp-val'),
+      cmTeamBDmg: document.getElementById('cm-teamb-dmg'),
+      cmTeamBDmgVal: document.getElementById('cm-teamb-dmg-val'),
+      cmTeamBSpread: document.getElementById('cm-teamb-spread'),
+      cmTeamBSpreadVal: document.getElementById('cm-teamb-spread-val'),
+      cmSpawnLayout: document.getElementById('cm-spawn-layout'),
+      cmTurnTime: document.getElementById('cm-turn-time'),
+      cmTurnTimeVal: document.getElementById('cm-turn-time-val'),
+      cmRetreatTime: document.getElementById('cm-retreat-time'),
+      cmRetreatTimeVal: document.getElementById('cm-retreat-time-val'),
+      cmMaxWind: document.getElementById('cm-max-wind'),
+      cmMaxWindVal: document.getElementById('cm-max-wind-val'),
+      cmGravity: document.getElementById('cm-gravity'),
+      cmGravityVal: document.getElementById('cm-gravity-val'),
+      cmKnockback: document.getElementById('cm-knockback'),
+      cmKnockbackVal: document.getElementById('cm-knockback-val'),
+      cmCrater: document.getElementById('cm-crater'),
+      cmCraterVal: document.getElementById('cm-crater-val'),
+      cmFallDmg: document.getElementById('cm-fall-dmg'),
+      cmFallDmgVal: document.getElementById('cm-fall-dmg-val'),
+      cmMovement: document.getElementById('cm-movement'),
+      cmMovementVal: document.getElementById('cm-movement-val'),
+      cmAmmoMode: document.getElementById('cm-ammo-mode'),
+      cmDayTurns: document.getElementById('cm-day-turns'),
+      cmDayTurnsVal: document.getElementById('cm-day-turns-val'),
+      cmStartTime: document.getElementById('cm-start-time'),
+      cmSuddenDeath: document.getElementById('cm-sudden-death'),
+      cmSuddenDeathVal: document.getElementById('cm-sudden-death-val'),
+      btnCmReset: document.getElementById('btn-cm-reset'),
+      btnCmSave: document.getElementById('btn-cm-save'),
+      btnCmLaunch: document.getElementById('btn-cm-launch'),
 
       // Test Cases & Saved States Modal
       testcaseModal: document.getElementById('testcase-modal'),
@@ -197,6 +268,7 @@ export class PaperHUD {
     this.debugCanvases = [];
     this.tcReturnTarget = 'title';
     this.editingTestCase = null;
+    this.customDraft = matchConfigStore.getRules();
 
     this._populateStaticDropdowns();
     this._renderMatchupSelectors();
@@ -205,6 +277,36 @@ export class PaperHUD {
   }
 
   _populateStaticDropdowns() {
+    const countOpts = Array.from({ length: 8 }, (_, i) => {
+      const n = i + 1;
+      return `<option value="${n}">${n} ${n === 1 ? 'Scrap' : 'Scraps'}</option>`;
+    }).join('');
+    if (this.els.selectTeamACount) this.els.selectTeamACount.innerHTML = countOpts;
+    if (this.els.selectTeamBCount) this.els.selectTeamBCount.innerHTML = countOpts;
+
+    if (this.els.cmMapSize) {
+      this.els.cmMapSize.innerHTML = Object.values(MAP_SIZE_PRESETS)
+        .map((m) => `<option value="${m.id}">${m.label}</option>`)
+        .join('');
+    }
+    if (this.els.cmArchetype) {
+      this.els.cmArchetype.innerHTML = TERRAIN_ARCHETYPE_OPTIONS.map(
+        (a) => `<option value="${a.id}">${a.label}</option>`
+      ).join('');
+    }
+    if (this.els.cmStartTime) {
+      this.els.cmStartTime.innerHTML = START_TIME_OPTIONS.map(
+        (t) => `<option value="${t.phase}">${t.label}</option>`
+      ).join('');
+    }
+    if (this.els.customPresetsBar) {
+      this.els.customPresetsBar.innerHTML =
+        '<span class="theme-picker-label">Quick Presets:</span>' +
+        CUSTOM_MODE_PRESETS.map(
+          (p) => `<button type="button" class="theme-pill" data-preset="${p.id}">${p.label}</button>`
+        ).join('');
+    }
+
     this.els.tmScrapSpecies.innerHTML = ALL_SPECIES_IDS.map(
       (id) => `<option value="${id}">${SPECIES_CONFIG[id].label}</option>`
     ).join('');
@@ -255,12 +357,21 @@ export class PaperHUD {
     fillSelect(this.els.selectTeamA, teamA.id);
     fillSelect(this.els.selectTeamB, teamB.id);
 
+    const rules = matchConfigStore.getRules();
+    if (this.els.selectTeamACount) this.els.selectTeamACount.value = String(rules.teamAScrapCount);
+    if (this.els.selectTeamBCount) this.els.selectTeamBCount.value = String(rules.teamBScrapCount);
+
     this.els.teamARecord.textContent = `${teamA.stats.wins}W – ${teamA.stats.losses}L`;
     this.els.teamBRecord.textContent = `${teamB.stats.wins}W – ${teamB.stats.losses}L`;
-    const fmtSquad = (t) =>
-      `${formatTeamRole(t)} • ${t.scraps.map((s) => SPECIES_CONFIG[s.species]?.label || s.species).join(', ')}`;
-    this.els.teamASummary.textContent = fmtSquad(teamA);
-    this.els.teamBSummary.textContent = fmtSquad(teamB);
+    const fmtSquad = (t, count) => {
+      const baseNames = t.scraps
+        .slice(0, Math.min(4, count))
+        .map((s) => SPECIES_CONFIG[s.species]?.label || s.species);
+      const extra = count > 4 ? ` +${count - 4} recruits` : '';
+      return `${formatTeamRole(t)} • ${baseNames.join(', ')}${extra}`;
+    };
+    this.els.teamASummary.textContent = fmtSquad(teamA, rules.teamAScrapCount);
+    this.els.teamBSummary.textContent = fmtSquad(teamB, rules.teamBScrapCount);
   }
 
   _openTeamManager(returnTarget = 'title') {
@@ -619,20 +730,40 @@ export class PaperHUD {
       this._renderMatchupSelectors();
     });
 
+    this.els.selectTeamACount.addEventListener('change', () => {
+      matchConfigStore.updateRules({ teamAScrapCount: Number(this.els.selectTeamACount.value) || 4 });
+      this._renderMatchupSelectors();
+    });
+
+    this.els.selectTeamBCount.addEventListener('change', () => {
+      matchConfigStore.updateRules({ teamBScrapCount: Number(this.els.selectTeamBCount.value) || 4 });
+      this._renderMatchupSelectors();
+    });
+
+    this.els.btnOpenCustom.addEventListener('click', () => this._openCustomModal());
+    this.els.btnCloseCustom.addEventListener('click', () => this._closeCustomModal());
+    this._bindCustomModeEvents();
+
     this.els.btnStart.addEventListener('click', () => {
       this.els.btnStart.blur();
       this.els.titleModal.classList.add('hidden');
       this.els.teamsModal.classList.add('hidden');
       this.els.gameoverModal.classList.add('hidden');
       this.els.hudLayer.classList.remove('hidden');
-      this.scene.startMatch({ themeId: this.selectedTheme });
+      const rules = matchConfigStore.getRules();
+      this.scene.startMatch({
+        themeId: this.selectedTheme,
+        teamAScrapCount: rules.teamAScrapCount,
+        teamBScrapCount: rules.teamBScrapCount,
+        isCustomMode: false,
+      });
     });
 
     this.els.btnPlayAgain.addEventListener('click', () => {
       this.els.btnPlayAgain.blur();
       this.els.gameoverModal.classList.add('hidden');
       this.els.hudLayer.classList.remove('hidden');
-      this.scene.startMatch({ themeId: this.selectedTheme });
+      this._restartCurrentMode();
     });
 
     this.els.btnSkip.addEventListener('click', () => {
@@ -653,7 +784,7 @@ export class PaperHUD {
       this.els.btnNewMap.blur();
       this.els.gameoverModal.classList.add('hidden');
       this.els.pauseModal.classList.add('hidden');
-      this.scene.startMatch({ themeId: this.selectedTheme });
+      this._restartCurrentMode();
     });
 
     this.els.btnPause.addEventListener('click', () => {
@@ -669,7 +800,7 @@ export class PaperHUD {
     this.els.btnPauseNewMap.addEventListener('click', () => {
       this.els.btnPauseNewMap.blur();
       this.els.pauseModal.classList.add('hidden');
-      this.scene.startMatch({ themeId: this.selectedTheme });
+      this._restartCurrentMode();
     });
 
     this.els.btnPauseTitle.addEventListener('click', () => {
@@ -796,6 +927,173 @@ export class PaperHUD {
       this.debugRafId = requestAnimationFrame(tick);
     };
     this.debugRafId = requestAnimationFrame(tick);
+  }
+
+  _restartCurrentMode() {
+    if (this.scene.isCustomMode) {
+      this.scene.startMatch({ rules: matchConfigStore.getRules(), isCustomMode: true });
+    } else {
+      const rules = matchConfigStore.getRules();
+      this.scene.startMatch({
+        themeId: this.selectedTheme,
+        teamAScrapCount: rules.teamAScrapCount,
+        teamBScrapCount: rules.teamBScrapCount,
+        isCustomMode: false,
+      });
+    }
+  }
+
+  _openCustomModal() {
+    this.customDraft = matchConfigStore.getRules();
+    this.els.titleModal.classList.add('hidden');
+    this.els.customModal.classList.remove('hidden');
+    this._syncCustomModalUI();
+  }
+
+  _closeCustomModal() {
+    this.els.customModal.classList.add('hidden');
+    this._renderMatchupSelectors();
+    this.els.titleModal.classList.remove('hidden');
+  }
+
+  _bindCustomModeEvents() {
+    this.els.customPresetsBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preset]');
+      if (!btn) return;
+      const preset = CUSTOM_MODE_PRESETS.find((p) => p.id === btn.dataset.preset);
+      if (!preset) return;
+      this.customDraft = normalizeMatchRules(preset.rules);
+      this._syncCustomModalUI();
+    });
+
+    const bindVal = (el, key, parseFn = (v) => v) => {
+      const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(evt, () => {
+        this.customDraft = normalizeMatchRules({
+          ...this.customDraft,
+          [key]: parseFn(el.value),
+        });
+        this._syncCustomModalUI();
+      });
+    };
+
+    bindVal(this.els.cmTheme, 'themeId');
+    bindVal(this.els.cmMapSize, 'mapSize');
+    bindVal(this.els.cmArchetype, 'terrainArchetype');
+    bindVal(this.els.cmTerrainPct, 'terrainPct', Number);
+    bindVal(this.els.cmWaterPct, 'waterPct', Number);
+    bindVal(this.els.cmTeamACount, 'teamAScrapCount', Number);
+    bindVal(this.els.cmTeamAHp, 'teamAStartHp', Number);
+    bindVal(this.els.cmTeamADmg, 'teamADamageScale', (v) => Number(v) / 100);
+    bindVal(this.els.cmTeamASpread, 'teamASpread', (v) => Number(v) / 100);
+    bindVal(this.els.cmTeamBCount, 'teamBScrapCount', Number);
+    bindVal(this.els.cmTeamBHp, 'teamBStartHp', Number);
+    bindVal(this.els.cmTeamBDmg, 'teamBDamageScale', (v) => Number(v) / 100);
+    bindVal(this.els.cmTeamBSpread, 'teamBSpread', (v) => Number(v) / 100);
+    bindVal(this.els.cmSpawnLayout, 'spawnLayout');
+    bindVal(this.els.cmTurnTime, 'turnDuration', Number);
+    bindVal(this.els.cmRetreatTime, 'retreatDuration', Number);
+    bindVal(this.els.cmMaxWind, 'maxWind', Number);
+    bindVal(this.els.cmGravity, 'gravityScale', (v) => Number(v) / 100);
+    bindVal(this.els.cmKnockback, 'knockbackScale', (v) => Number(v) / 100);
+    bindVal(this.els.cmCrater, 'craterScale', (v) => Number(v) / 100);
+    bindVal(this.els.cmFallDmg, 'fallDamageScale', (v) => Number(v) / 100);
+    bindVal(this.els.cmMovement, 'movementScale', (v) => Number(v) / 100);
+    bindVal(this.els.cmAmmoMode, 'ammoMode');
+    bindVal(this.els.cmDayTurns, 'dayCycleTurns', Number);
+    bindVal(this.els.cmStartTime, 'startDayPhase', Number);
+    bindVal(this.els.cmSuddenDeath, 'suddenDeathTurn', Number);
+
+    this.els.btnCmReset.addEventListener('click', () => {
+      this.customDraft = matchConfigStore.resetDefaults();
+      this._syncCustomModalUI();
+    });
+
+    this.els.btnCmSave.addEventListener('click', () => {
+      this.customDraft = matchConfigStore.updateRules(this.customDraft);
+      this._closeCustomModal();
+    });
+
+    this.els.btnCmLaunch.addEventListener('click', () => {
+      this.els.btnCmLaunch.blur();
+      const saved = matchConfigStore.updateRules(this.customDraft);
+      this.els.customModal.classList.add('hidden');
+      this.els.titleModal.classList.add('hidden');
+      this.els.teamsModal.classList.add('hidden');
+      this.els.gameoverModal.classList.add('hidden');
+      this.els.hudLayer.classList.remove('hidden');
+      this.scene.startMatch({ rules: saved, isCustomMode: true });
+    });
+  }
+
+  _syncCustomModalUI() {
+    const r = this.customDraft;
+    this.els.cmTheme.value = r.themeId;
+    this.els.cmMapSize.value = r.mapSize;
+    this.els.cmArchetype.value = r.terrainArchetype;
+
+    this.els.cmTerrainPct.value = String(r.terrainPct);
+    this.els.cmWaterPct.value = String(r.waterPct);
+    this.els.cmTerrainLbl.textContent = `${r.terrainPct}%`;
+    this.els.cmWaterLbl.textContent = `${r.waterPct}%`;
+    this.els.cmTerrainPctVal.textContent = `${r.terrainPct}%`;
+    this.els.cmWaterPctVal.textContent = `${r.waterPct}%`;
+    this.els.cmEmptyPctVal.textContent = `${r.emptySpacePct}%`;
+    this.els.cmBarTerrain.style.width = `${r.terrainPct}%`;
+    this.els.cmBarWater.style.width = `${r.waterPct}%`;
+    this.els.cmBarEmpty.style.width = `${r.emptySpacePct}%`;
+
+    this.els.cmTeamACount.value = String(r.teamAScrapCount);
+    this.els.cmTeamACountVal.textContent = `${r.teamAScrapCount}`;
+    this.els.cmTeamAHp.value = String(r.teamAStartHp);
+    this.els.cmTeamAHpVal.textContent = `${r.teamAStartHp} HP`;
+    this.els.cmTeamADmg.value = String(Math.round(r.teamADamageScale * 100));
+    this.els.cmTeamADmgVal.textContent = `${Math.round(r.teamADamageScale * 100)}%`;
+    this.els.cmTeamASpread.value = String(Math.round(r.teamASpread * 100));
+    this.els.cmTeamASpreadVal.textContent = `${Math.round(r.teamASpread * 100)}%`;
+
+    this.els.cmTeamBCount.value = String(r.teamBScrapCount);
+    this.els.cmTeamBCountVal.textContent = `${r.teamBScrapCount}`;
+    this.els.cmTeamBHp.value = String(r.teamBStartHp);
+    this.els.cmTeamBHpVal.textContent = `${r.teamBStartHp} HP`;
+    this.els.cmTeamBDmg.value = String(Math.round(r.teamBDamageScale * 100));
+    this.els.cmTeamBDmgVal.textContent = `${Math.round(r.teamBDamageScale * 100)}%`;
+    this.els.cmTeamBSpread.value = String(Math.round(r.teamBSpread * 100));
+    this.els.cmTeamBSpreadVal.textContent = `${Math.round(r.teamBSpread * 100)}%`;
+    this.els.cmSpawnLayout.value = r.spawnLayout;
+
+    this.els.cmTurnTime.value = String(r.turnDuration);
+    this.els.cmTurnTimeVal.textContent = `${r.turnDuration}s`;
+    this.els.cmRetreatTime.value = String(r.retreatDuration);
+    this.els.cmRetreatTimeVal.textContent = r.retreatDuration <= 0 ? '0s (None)' : `${r.retreatDuration.toFixed(1)}s`;
+    this.els.cmMaxWind.value = String(r.maxWind);
+    this.els.cmMaxWindVal.textContent = r.maxWind === 0 ? '0 (Calm)' : `${r.maxWind}`;
+
+    this.els.cmGravity.value = String(Math.round(r.gravityScale * 100));
+    this.els.cmGravityVal.textContent = `${Math.round(r.gravityScale * 100)}%`;
+    this.els.cmKnockback.value = String(Math.round(r.knockbackScale * 100));
+    this.els.cmKnockbackVal.textContent = `${Math.round(r.knockbackScale * 100)}%`;
+    this.els.cmCrater.value = String(Math.round(r.craterScale * 100));
+    this.els.cmCraterVal.textContent = `${Math.round(r.craterScale * 100)}%`;
+    this.els.cmFallDmg.value = String(Math.round(r.fallDamageScale * 100));
+    this.els.cmFallDmgVal.textContent =
+      r.fallDamageScale <= 0 ? 'Off (0%)' : `${Math.round(r.fallDamageScale * 100)}%`;
+    this.els.cmMovement.value = String(Math.round(r.movementScale * 100));
+    this.els.cmMovementVal.textContent = `${Math.round(r.movementScale * 100)}%`;
+    this.els.cmAmmoMode.value = r.ammoMode;
+
+    this.els.cmDayTurns.value = String(r.dayCycleTurns);
+    this.els.cmDayTurnsVal.textContent =
+      r.dayCycleTurns === 0 ? 'Frozen' : `${r.dayCycleTurns} Turns`;
+    // Match closest start time option
+    const closestTime = START_TIME_OPTIONS.reduce((best, opt) =>
+      Math.abs(opt.phase - r.startDayPhase) < Math.abs(best.phase - r.startDayPhase) ? opt : best
+    );
+    this.els.cmStartTime.value = String(closestTime.phase);
+
+    this.els.cmSuddenDeath.value = String(r.suddenDeathTurn);
+    this.els.cmSuddenDeathVal.textContent =
+      r.suddenDeathTurn === 0 ? 'Off' : `Turn ${r.suddenDeathTurn}+`;
   }
 
   _formatDayPhaseLabel(phase) {

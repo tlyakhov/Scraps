@@ -103,10 +103,11 @@ export class AIController {
     }
 
     if (this.state === 'MOVE') {
+      const wy = this.scene.waterY || WATER_Y;
       this.timer -= dt;
       const moved = s.walk(this.plan.walkDir, dt, terrain);
       const aheadY = terrain.findTopGroundY(s.x + this.plan.walkDir * 24);
-      if (!moved || aheadY === null || aheadY > WATER_Y - 35 || this.timer <= 0) {
+      if (!moved || aheadY === null || aheadY > wy - 35 || this.timer <= 0) {
         this.plan = this._solveForWeapon(s, this.plan.weaponIdx, this.plan.target);
         s.facing = this.plan.facing;
         this.state = 'AIM';
@@ -155,12 +156,13 @@ export class AIController {
     const prof = this.profile;
     const terrain = this.scene.terrainPhysics;
 
+    const wy = this.scene.waterY || WATER_Y;
     let bestTarget = enemies[0];
     let bestScore = -Infinity;
     for (const e of enemies) {
       const dist = Math.hypot(e.x - scrap.x, e.y - scrap.y);
-      const hpBonus = (100 - e.hp) * (this.difficulty === 'hard' ? 2.1 : 1.3);
-      const waterBonus = e.y > WATER_Y - 140 ? (this.difficulty === 'hard' ? 120 : 65) : 0;
+      const hpBonus = ((e.maxHp || 100) - e.hp) * (this.difficulty === 'hard' ? 2.1 : 1.3);
+      const waterBonus = e.y > wy - 140 ? (this.difficulty === 'hard' ? 120 : 65) : 0;
       const score = 950 - dist * 0.45 + hpBonus + waterBonus + Math.random() * prof.targetNoise;
       if (score > bestScore) {
         bestScore = score;
@@ -176,10 +178,10 @@ export class AIController {
     let walkDuration = 0;
     const nearLeftWater =
       terrain.findTopGroundY(scrap.x - 32) === null ||
-      terrain.findTopGroundY(scrap.x - 32) > WATER_Y - 40;
+      terrain.findTopGroundY(scrap.x - 32) > wy - 40;
     const nearRightWater =
       terrain.findTopGroundY(scrap.x + 32) === null ||
-      terrain.findTopGroundY(scrap.x + 32) > WATER_Y - 40;
+      terrain.findTopGroundY(scrap.x + 32) > wy - 40;
     if (nearLeftWater && !nearRightWater) {
       walkDir = 1;
       walkDuration = 0.7;
@@ -267,6 +269,8 @@ export class AIController {
     const dy = target.centerY - scrap.centerY;
     const facing = dx >= 0 ? 1 : -1;
 
+    const W = this.scene.worldW || WORLD_W;
+    const grav = this.scene.gravity ?? GRAVITY;
     if (weapon.kind === 'airstrike') {
       const fuzz = (Math.random() - 0.5) * prof.airstrikeFuzz;
       return {
@@ -276,7 +280,7 @@ export class AIController {
         aimAngle: -0.45,
         power: 1,
         targetPoint: {
-          x: Math.max(140, Math.min(WORLD_W - 140, target.x + fuzz)),
+          x: Math.max(140, Math.min(W - 140, target.x + fuzz)),
           y: target.y,
         },
       };
@@ -289,7 +293,7 @@ export class AIController {
     if (weapon.kind === 'dart' || weapon.kind === 'spread') {
       const dist = Math.hypot(dx, dy);
       const tFlight = dist / weapon.maxSpeed;
-      const aimDy = dy - 0.5 * GRAVITY * weapon.gravityFactor * tFlight * tFlight;
+      const aimDy = dy - 0.5 * grav * weapon.gravityFactor * tFlight * tFlight;
       const localAngle = Math.atan2(aimDy, Math.abs(dx));
       const fuzz = (Math.random() - 0.5) * prof.dartJitter;
       return {
@@ -373,9 +377,12 @@ export class AIController {
     const dt = 0.035;
     let minDist = Infinity;
 
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
+    const grav = this.scene.gravity ?? GRAVITY;
     for (let t = 0; t < maxTime; t += dt) {
       vx += (wind * windF + boomAccel) * dt;
-      vy += GRAVITY * gravF * dt;
+      vy += grav * gravF * dt;
       x += vx * dt;
       y += vy * dt;
 
@@ -386,7 +393,7 @@ export class AIController {
         return { minDist: 9999 };
       }
 
-      if (x < 0 || x > WORLD_W || y > WATER_Y) break;
+      if (x < 0 || x > W || y > wy) break;
       if (y > 0 && terrain.isSolid(x, y)) {
         if (weapon.bounces) {
           const n = terrain.getSurfaceNormal(x, y);

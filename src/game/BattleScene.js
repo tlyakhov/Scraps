@@ -2,12 +2,21 @@ import {
   WORLD_W,
   WORLD_H,
   WATER_Y,
+  GRAVITY,
   MAX_WIND,
   TURN_DURATION,
   RETREAT_DURATION,
   TEAMS,
   MAP_THEMES,
+  ALL_SPECIES_IDS,
+  SPECIES_CONFIG,
 } from './constants.js';
+import {
+  DEFAULT_MATCH_RULES,
+  normalizeMatchRules,
+  resolveWorldMetrics,
+} from './matchConfig.js';
+import { getDefaultAccessories } from '../art/accessories.js';
 import {
   buildDioramaBackdrop,
   buildPaperOceanWaves,
@@ -53,15 +62,26 @@ export class BattleScene extends Phaser.Scene {
     this._pendingStartOptions = null;
     this._pendingTestCase = null;
     this.activeTestCase = null;
+    this.isCustomMode = false;
+    this.rules = normalizeMatchRules(DEFAULT_MATCH_RULES);
+    this.worldW = WORLD_W;
+    this.worldH = WORLD_H;
+    this.waterY = WATER_Y;
+    this.targetWaterY = WATER_Y;
+    this.gravity = GRAVITY;
+    this.maxWind = MAX_WIND;
+    this.turnDuration = TURN_DURATION;
+    this.retreatDuration = RETREAT_DURATION;
     this.terrainSeed = 0;
     this.terrainSpec = { layout: 'random', craters: [] };
     this.carvedCraters = [];
     this._testCaseFixedWind = null;
     this._initialTeamCounts = { teamA: 4, teamB: 4 };
+    this._initialTeamMaxHp = { teamA: 400, teamB: 400 };
     this.fieldAnimators = [];
     this.fxAnimators = [];
 
-    this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
+    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
     this.cameras.main.setBackgroundColor('#E8E4DA');
 
     // Keyboard controls (enableCapture = false so HTML inputs work natively!)
@@ -163,7 +183,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
       if (this.isPaused) return;
       const cam = this.cameras.main;
-      const minZoom = Math.max(0.55, cam.width / WORLD_W, cam.height / WORLD_H);
+      const minZoom = Math.max(0.42, cam.width / (this.worldW || WORLD_W), cam.height / (this.worldH || WORLD_H));
       this.targetZoom = Phaser.Math.Clamp(this.targetZoom - dy * 0.0006, minZoom, 1.4);
     });
 
@@ -206,7 +226,7 @@ export class BattleScene extends Phaser.Scene {
   _updateDefaultZoom() {
     const cam = this.cameras.main;
     if (!cam) return;
-    const minZoom = Math.max(0.55, cam.width / WORLD_W, cam.height / WORLD_H);
+    const minZoom = Math.max(0.42, cam.width / (this.worldW || WORLD_W), cam.height / (this.worldH || WORLD_H));
     this.targetZoom = Phaser.Math.Clamp(this.targetZoom, minZoom, 1.4);
   }
 
@@ -229,9 +249,10 @@ export class BattleScene extends Phaser.Scene {
   returnToTitle() {
     this.setPaused(false);
     this.activeTestCase = null;
+    this.isCustomMode = false;
     this._testCaseFixedWind = null;
     if (!this.assetsReady) return;
-    this._setupMatch(this.selectedThemeId, false);
+    this._setupMatch(this.selectedThemeId, false, DEFAULT_MATCH_RULES);
   }
 
   startMatch(options = {}) {
@@ -243,11 +264,18 @@ export class BattleScene extends Phaser.Scene {
       this._pendingStartOptions = options;
       return;
     }
-    if (typeof options === 'string') {
-      this.selectedThemeId = options;
-    } else if (options.themeId) {
-      this.selectedThemeId = options.themeId;
-    }
+
+    const baseRules = options.rules
+      ? normalizeMatchRules(options.rules)
+      : normalizeMatchRules({
+          ...DEFAULT_MATCH_RULES,
+          themeId: typeof options === 'string' ? options : options.themeId || this.selectedThemeId,
+          teamAScrapCount: options.teamAScrapCount ?? DEFAULT_MATCH_RULES.teamAScrapCount,
+          teamBScrapCount: options.teamBScrapCount ?? DEFAULT_MATCH_RULES.teamBScrapCount,
+        });
+
+    this.selectedThemeId = baseRules.themeId;
+    this.isCustomMode = !!options.isCustomMode;
 
     const { teamA, teamB } = teamStore.getMatchup();
     const tA = options.teamA || teamA;
@@ -256,7 +284,31 @@ export class BattleScene extends Phaser.Scene {
       teamA: { ...tA, slotId: 'teamA', isAI: tA.type === 'cpu' },
       teamB: { ...tB, slotId: 'teamB', isAI: tB.type === 'cpu' },
     };
-    this._setupMatch(this.selectedThemeId, true);
+    this._setupMatch(this.selectedThemeId, true, baseRules);
+  }
+
+  _buildTeamRoster(teamCfg, count) {
+    const roster = [];
+    const base = Array.isArray(teamCfg?.scraps) ? teamCfg.scraps : [];
+    const usedSpecies = new Set();
+    const extraNames = ['Sprout', 'Pebble', 'Clover', 'Pip', 'Tofu', 'Acorn', 'Miso', 'Ziggy'];
+
+    for (let i = 0; i < count; i++) {
+      if (i < base.length) {
+        roster.push(base[i]);
+        usedSpecies.add(base[i].species);
+      } else {
+        const pool = ALL_SPECIES_IDS.filter((id) => !usedSpecies.has(id));
+        const sp = pool.length > 0 ? pool[(i - base.length) % pool.length] : ALL_SPECIES_IDS[i % ALL_SPECIES_IDS.length];
+        usedSpecies.add(sp);
+        roster.push({
+          species: sp,
+          name: extraNames[(i - base.length) % extraNames.length] || SPECIES_CONFIG[sp].defaultName,
+          accessories: getDefaultAccessories(sp),
+        });
+      }
+    }
+    return roster;
   }
 
   startTestCase(testCase) {
@@ -270,6 +322,17 @@ export class BattleScene extends Phaser.Scene {
 
     this._clearMatch();
     this.activeTestCase = JSON.parse(JSON.stringify(testCase));
+    this.isCustomMode = false;
+    this.rules = normalizeMatchRules(DEFAULT_MATCH_RULES);
+    this.worldW = WORLD_W;
+    this.worldH = WORLD_H;
+    this.waterY = WATER_Y;
+    this.targetWaterY = WATER_Y;
+    this.gravity = GRAVITY;
+    this.maxWind = MAX_WIND;
+    this.turnDuration = TURN_DURATION;
+    this.retreatDuration = RETREAT_DURATION;
+    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
     this.theme = this._pickTheme(testCase.themeId || 'meadow');
 
     const backdrop = buildDioramaBackdrop(this, this.theme);
@@ -371,6 +434,10 @@ export class BattleScene extends Phaser.Scene {
     this._initialTeamCounts = {
       teamA: this.scraps.filter((s) => s.teamId === 'teamA').length,
       teamB: this.scraps.filter((s) => s.teamId === 'teamB').length,
+    };
+    this._initialTeamMaxHp = {
+      teamA: Math.max(100, this.scraps.filter((s) => s.teamId === 'teamA').reduce((sum, s) => sum + (s.maxHp || 100), 0)),
+      teamB: Math.max(100, this.scraps.filter((s) => s.teamId === 'teamB').reduce((sum, s) => sum + (s.maxHp || 100), 0)),
     };
 
     this.weapons = new WeaponSystem(this);
@@ -491,10 +558,26 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  _setupMatch(themeId, activePlay) {
+  _setupMatch(themeId, activePlay, rulesInput = null) {
     this._clearMatch();
 
-    this.theme = this._pickTheme(themeId);
+    const rules = normalizeMatchRules(
+      rulesInput || { ...DEFAULT_MATCH_RULES, themeId: themeId || 'random' }
+    );
+    this.rules = rules;
+    const metrics = resolveWorldMetrics(rules);
+    this.worldW = metrics.worldW;
+    this.worldH = metrics.worldH;
+    this.waterY = metrics.waterY;
+    this.targetWaterY = metrics.waterY;
+    this.gravity = metrics.gravity;
+    this.maxWind = rules.maxWind;
+    this.turnDuration = rules.turnDuration;
+    this.retreatDuration = rules.retreatDuration;
+
+    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
+
+    this.theme = this._pickTheme(themeId || rules.themeId);
     const backdrop = buildDioramaBackdrop(this, this.theme);
     this.bgObjects = backdrop.bgObjects;
     this.sunObj = backdrop.sunObj;
@@ -504,23 +587,28 @@ export class BattleScene extends Phaser.Scene {
     this.dayNight = backdrop.dayNight;
     this.fxAnimators = [];
 
-    // 4-turn Day/Night Cycle state (1 full cycle = 4 turns = 1.0 phase)
-    // Starts at crisp sunrise/morning (0.06):
-    //   Turn 1: 0.06 -> 0.31 (Sunrise -> Bright Daytime)
-    //   Turn 2: 0.31 -> 0.56 (Afternoon -> Sunset -> Moonrise)
-    //   Turn 3: 0.56 -> 0.81 (Twilight -> Starry Midnight)
-    //   Turn 4: 0.81 -> 1.06 (Late Night -> Moonset -> Dawn)
-    this.dayCycleStartOffset = 0.06;
+    // Configurable Day/Night Cycle state (default 4 turns = 1 full cycle; 0 = frozen time)
+    this.dayCycleStartOffset = rules.startDayPhase ?? 0.06;
     this.dayPhase = this.dayCycleStartOffset;
     this.targetDayPhase = this.dayCycleStartOffset;
     this._lastTodLabel = '';
 
-    // Decoupled terrain physics + modular cardboard terrain art
+    // Decoupled terrain physics + modular cardboard terrain art with configurable size & proportions!
     const seed = Math.floor(Math.random() * 999999);
     this.terrainSeed = seed;
-    this.terrainSpec = { layout: 'random', craters: [] };
+    const presetLayouts = ['flat_cliff', 'steep_overhang', 'twin_towers', 'arch_canyon'];
+    const layout = presetLayouts.includes(rules.terrainArchetype) ? rules.terrainArchetype : 'random';
+    this.terrainSpec = {
+      layout,
+      archetype: layout === 'random' ? rules.terrainArchetype : layout,
+      worldW: this.worldW,
+      worldH: this.worldH,
+      waterY: this.waterY,
+      terrainPct: rules.terrainPct,
+      waterPct: rules.waterPct,
+      craters: [],
+    };
     this.carvedCraters = [];
-    this._initialTeamCounts = { teamA: 4, teamB: 4 };
     this.terrainPhysics = new TerrainPhysics(seed, this.terrainSpec);
     this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
 
@@ -528,9 +616,14 @@ export class BattleScene extends Phaser.Scene {
     this.marineLife = new PaperMarineLife(this);
 
     this.windLeaves = [];
-    for (let i = 0; i < 28; i++) {
+    const leafCount = Math.max(18, Math.round(28 * (this.worldW / WORLD_W)));
+    for (let i = 0; i < leafCount; i++) {
       const leaf = this.add
-        .image(Math.random() * WORLD_W, 100 + Math.random() * (WATER_Y - 220), 'mod_fx_confetti_0')
+        .image(
+          Math.random() * this.worldW,
+          100 + Math.random() * Math.max(120, this.waterY - 220),
+          'mod_fx_confetti_0'
+        )
         .setScale((0.55 + Math.random() * 0.45) / 1.5)
         .setTint(0xfaf3e3)
         .setAlpha(0.55)
@@ -539,29 +632,30 @@ export class BattleScene extends Phaser.Scene {
       this.windLeaves.push(leaf);
     }
 
-    // Spawn 4 Team A Scraps + 4 Team B Scraps with custom species & accessories!
-    const spawnPts = this.terrainPhysics.findSpawnPoints(8);
-    const slotASpots = [0, 2, 4, 6];
-    const slotBSpots = [1, 3, 5, 7];
-    if (Math.random() < 0.5) {
-      for (let i = 0; i < 4; i++) {
-        const tmp = slotASpots[i];
-        slotASpots[i] = slotBSpots[i];
-        slotBSpots[i] = tmp;
-      }
-    }
+    // Spawn configurable number of Scraps per team (1..8) with configurable map spread & starting HP!
+    const countA = rules.teamAScrapCount;
+    const countB = rules.teamBScrapCount;
+    this._initialTeamCounts = { teamA: countA, teamB: countB };
+    this._initialTeamMaxHp = {
+      teamA: countA * rules.teamAStartHp,
+      teamB: countB * rules.teamBStartHp,
+    };
+
+    const teamSpawns = this.terrainPhysics.findTeamSpawnPoints(countA, countB, {
+      spawnLayout: rules.spawnLayout,
+      teamASpread: rules.teamASpread,
+      teamBSpread: rules.teamBSpread,
+    });
 
     const cfgA = this.slotConfigs.teamA;
     const cfgB = this.slotConfigs.teamB;
+    const rosterA = this._buildTeamRoster(cfgA, countA);
+    const rosterB = this._buildTeamRoster(cfgB, countB);
 
     this.scraps = [];
-    for (let idx = 0; idx < 4; idx++) {
-      const mA = cfgA.scraps[idx];
-      const mB = cfgB.scraps[idx];
-      const aPt = spawnPts[slotASpots[idx]];
-      const bPt = spawnPts[slotBSpots[idx]];
-
-      // Modular multi-part Scrap rig composed from SVG/PNG assets + team-colored accessories
+    for (let idx = 0; idx < countA; idx++) {
+      const mA = rosterA[idx];
+      const aPt = teamSpawns.teamA[idx];
       this.scraps.push(
         new Scrap(this, {
           id: `teamA_${idx}`,
@@ -572,10 +666,16 @@ export class BattleScene extends Phaser.Scene {
           accessories: mA.accessories,
           x: aPt.x,
           y: aPt.y,
-          facing: aPt.x < WORLD_W / 2 ? 1 : -1,
+          facing: aPt.x < this.worldW / 2 ? 1 : -1,
+          maxHp: rules.teamAStartHp,
+          hp: rules.teamAStartHp,
+          ammoMode: rules.ammoMode,
         })
       );
-
+    }
+    for (let idx = 0; idx < countB; idx++) {
+      const mB = rosterB[idx];
+      const bPt = teamSpawns.teamB[idx];
       this.scraps.push(
         new Scrap(this, {
           id: `teamB_${idx}`,
@@ -586,7 +686,10 @@ export class BattleScene extends Phaser.Scene {
           accessories: mB.accessories,
           x: bPt.x,
           y: bPt.y,
-          facing: bPt.x < WORLD_W / 2 ? 1 : -1,
+          facing: bPt.x < this.worldW / 2 ? 1 : -1,
+          maxHp: rules.teamBStartHp,
+          hp: rules.teamBStartHp,
+          ammoMode: rules.ammoMode,
         })
       );
     }
@@ -599,7 +702,7 @@ export class BattleScene extends Phaser.Scene {
     this.currentTeamId = 'teamB';
     this.teamTurnIndex = { teamA: -1, teamB: -1 };
     this.activeScrap = null;
-    this.turnTimer = TURN_DURATION;
+    this.turnTimer = this.turnDuration;
     this.lastTickSecond = 6;
     this.retreatTimer = 0;
     this.settleTimer = 0;
@@ -616,9 +719,10 @@ export class BattleScene extends Phaser.Scene {
     };
 
     const cam = this.cameras.main;
-    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, 0.96, 1.18);
+    const minZoom = Math.max(0.42, cam.width / this.worldW, cam.height / this.worldH);
+    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, minZoom, 1.18);
     cam.setZoom(this.targetZoom);
-    cam.centerOn(WORLD_W / 2, 740);
+    cam.centerOn(this.worldW / 2, Math.round(this.worldH * 0.55));
 
     if (activePlay) {
       this.matchRunning = true;
@@ -674,13 +778,27 @@ export class BattleScene extends Phaser.Scene {
     if (this.activeTestCase && this.turnNumber === 0 && this._testCaseFixedWind !== null) {
       this.wind = this._testCaseFixedWind;
     } else {
-      this.wind = Math.round((Math.random() * 2 - 1) * MAX_WIND);
+      this.wind = this.maxWind > 0 ? Math.round((Math.random() * 2 - 1) * this.maxWind) : 0;
     }
     this.turnNumber++;
     this.matchStats.turns = this.turnNumber;
-    // Advance target Day/Night phase smoothly by 1/4 of a full cycle per turn (4 turns = full cycle!)
-    this.targetDayPhase = this.dayCycleStartOffset + (this.turnNumber - 1) * 0.25;
-    this.turnTimer = TURN_DURATION;
+
+    // Sudden Death rising water!
+    if (this.rules?.suddenDeathTurn > 0 && this.turnNumber >= this.rules.suddenDeathTurn) {
+      const nextWater = Math.max(Math.round(this.worldH * 0.28), this.targetWaterY - 26);
+      if (nextWater < this.targetWaterY) {
+        this.targetWaterY = nextWater;
+        this.spawnDamageNumber(this.worldW * 0.5, this.targetWaterY - 40, 'SUDDEN DEATH! WATER RISING!', '#2E6F8E');
+      }
+    }
+
+    // Advance target Day/Night phase smoothly according to configured cycle turns (0 = frozen!)
+    const cycleTurns = this.rules?.dayCycleTurns ?? 4;
+    this.targetDayPhase =
+      cycleTurns > 0
+        ? this.dayCycleStartOffset + (this.turnNumber - 1) / cycleTurns
+        : this.dayCycleStartOffset;
+    this.turnTimer = this.turnDuration;
     this.lastTickSecond = 6;
     this.shotsRemainingThisTurn = 1;
     this.manualCamTimer = 0;
@@ -868,12 +986,15 @@ export class BattleScene extends Phaser.Scene {
       hitSource = null,
     } = opts;
 
-    // 1. Functional mask carve + visual torn-paper crater paint
-    const craterPoly = this.terrainPhysics.carveCraterMask(x, y, craterRadius);
+    // 1. Functional mask carve + visual torn-paper crater paint (scaled by match rules)
+    const craterScale = this.rules?.craterScale ?? 1.0;
+    const kbScale = this.rules?.knockbackScale ?? 1.0;
+    const scaledCraterRadius = Math.max(10, Math.round(craterRadius * craterScale));
+    const craterPoly = this.terrainPhysics.carveCraterMask(x, y, scaledCraterRadius);
     this.carvedCraters.push({
       cx: Math.round(x),
       cy: Math.round(y),
-      r: Math.round(craterRadius),
+      r: scaledCraterRadius,
     });
     this.terrainArt.paintCrater(craterPoly);
 
@@ -920,7 +1041,14 @@ export class BattleScene extends Phaser.Scene {
       );
     }
 
-    // 4. Blast damage & airborne knockback launch
+    // 4. Blast damage & airborne knockback launch (with per-team damage scaling & knockback scaling)
+    const attackerSlot = hitSource?.attackerTeamId;
+    const teamDmgScale =
+      attackerSlot === 'teamA'
+        ? this.rules?.teamADamageScale ?? 1.0
+        : attackerSlot === 'teamB'
+          ? this.rules?.teamBDamageScale ?? 1.0
+          : 1.0;
     const effectiveRadius = blastRadius + 28;
     for (const s of this.scraps) {
       if (!s.alive) continue;
@@ -929,7 +1057,7 @@ export class BattleScene extends Phaser.Scene {
       const dist = Math.hypot(dx, dy);
       if (dist < effectiveRadius) {
         const falloff = 1 - Math.pow(dist / effectiveRadius, 1.25);
-        const dmg = Math.max(4, Math.round(damage * falloff));
+        const dmg = Math.max(1, Math.round(damage * falloff * teamDmgScale));
 
         let nx = dist > 3 ? dx / dist : Math.random() < 0.5 ? -0.65 : 0.65;
         let ny = dist > 3 ? dy / dist : -0.85;
@@ -940,14 +1068,13 @@ export class BattleScene extends Phaser.Scene {
           ny /= nLen;
         }
 
-        const imp = knockback * (0.48 + 0.58 * falloff);
+        const imp = knockback * kbScale * (0.48 + 0.58 * falloff);
         const impX = nx * imp;
         const impY = Math.min(
-          ny * imp - upwardBias * (0.45 + 0.55 * falloff),
-          -(185 + upwardBias * 0.45 * falloff)
+          ny * imp - upwardBias * kbScale * (0.45 + 0.55 * falloff),
+          -(185 + upwardBias * 0.45 * falloff) * kbScale
         );
 
-        const attackerSlot = hitSource?.attackerTeamId;
         if (attackerSlot && attackerSlot !== s.teamId) {
           this.recordTeamDamage(attackerSlot, dmg);
         }
@@ -1127,8 +1254,9 @@ export class BattleScene extends Phaser.Scene {
 
         // 1. Positional separation (respecting solid terrain)
         const pushX = dirX * (overlapX * 0.52 + 1);
-        const aTargetX = Math.max(20, Math.min(WORLD_W - 20, a.x - pushX));
-        const bTargetX = Math.max(20, Math.min(WORLD_W - 20, b.x + pushX));
+        const W = this.worldW || WORLD_W;
+        const aTargetX = Math.max(20, Math.min(W - 20, a.x - pushX));
+        const bTargetX = Math.max(20, Math.min(W - 20, b.x + pushX));
         if (!terrain.isSolid(aTargetX, a.y - 14)) a.x = aTargetX;
         if (!terrain.isSolid(bTargetX, b.y - 14)) b.x = bTargetX;
         if (overlapY < overlapX && a.grounded !== b.grounded) {
@@ -1212,20 +1340,20 @@ export class BattleScene extends Phaser.Scene {
   _updateAtmosphere(time, dt) {
     const t = time * 0.001;
 
-    // Smooth continuous Day/Night Cycle progression (4 game turns = 1 full day/night cycle!)
+    // Smooth continuous Day/Night Cycle progression (configurable cycle turns; 0 = frozen time)
     if (this.dayNight) {
+      const cycleTurns = this.rules?.dayCycleTurns ?? 4;
       if (this.matchRunning && this.turnNumber > 0) {
-        const turnBase = this.dayCycleStartOffset + (this.turnNumber - 1) * 0.25;
-        const turnProgress = Phaser.Math.Clamp(
-          (TURN_DURATION - this.turnTimer) / TURN_DURATION,
-          0,
-          0.92
-        );
-        const desired = turnBase + turnProgress * 0.25;
-        if (desired > this.targetDayPhase) {
-          this.targetDayPhase = desired;
+        if (cycleTurns > 0) {
+          const step = 1 / cycleTurns;
+          const turnBase = this.dayCycleStartOffset + (this.turnNumber - 1) * step;
+          const dur = Math.max(1, this.turnDuration || TURN_DURATION);
+          const turnProgress = Phaser.Math.Clamp((dur - this.turnTimer) / dur, 0, 0.92);
+          const desired = turnBase + turnProgress * step;
+          if (desired > this.targetDayPhase) {
+            this.targetDayPhase = desired;
+          }
         }
-        // Silky smooth catch-up so sun/moon glide across the sky even on quick turns!
         const diff = this.targetDayPhase - this.dayPhase;
         this.dayPhase += diff * Math.min(1, dt * 1.6);
       } else {
@@ -1245,7 +1373,14 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
+    // Smooth Sudden Death rising tide!
+    if (Math.abs(this.targetWaterY - this.waterY) > 0.25) {
+      this.waterY += (this.targetWaterY - this.waterY) * Math.min(1, dt * 2.5);
+      if (this.terrainPhysics) this.terrainPhysics.waterY = this.waterY;
+    }
+
     for (const w of this.waterLayers) {
+      w.baseY = this.waterY + (w.yOffset ?? 0);
       w.img.x = w.baseX + Math.sin(t * w.speed) * w.amp;
       w.img.y = w.baseY + Math.cos(t * Math.abs(w.speed) * 1.2) * 3;
     }
@@ -1263,12 +1398,13 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (this.windLeaves) {
+      const W = this.worldW || WORLD_W;
       for (const leaf of this.windLeaves) {
         leaf.x += (this.wind * 0.55 + 12) * dt;
         leaf.y += Math.sin(t * 2 + leaf.phase) * 14 * dt;
         leaf.rotation += (this.wind * 0.012 + 0.6) * dt;
-        if (leaf.x > WORLD_W + 20) leaf.x = -20;
-        if (leaf.x < -20) leaf.x = WORLD_W + 20;
+        if (leaf.x > W + 20) leaf.x = -20;
+        if (leaf.x < -20) leaf.x = W + 20;
       }
     }
   }
@@ -1356,9 +1492,9 @@ export class BattleScene extends Phaser.Scene {
           this.phase = 'PLAYING';
           if (this.activeScrap.isAI) this.ai.startTurn(this.activeScrap);
           this.emitHudState();
-        } else if (this._allowRetreatAfterShot && this.activeScrap?.alive) {
+        } else if (this._allowRetreatAfterShot && this.activeScrap?.alive && this.retreatDuration > 0) {
           this.phase = 'RETREAT';
-          this.retreatTimer = RETREAT_DURATION;
+          this.retreatTimer = this.retreatDuration;
           this.emitHudState();
         } else {
           this.phase = 'SETTLING';
@@ -1501,9 +1637,11 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (!this.matchRunning) {
-      const panX = WORLD_W / 2 + Math.sin(performance.now() * 0.00018) * 520;
+      const W = this.worldW || WORLD_W;
+      const H = this.worldH || WORLD_H;
+      const panX = W / 2 + Math.sin(performance.now() * 0.00018) * Math.min(520, W * 0.18);
       cam.scrollX += (panX - cam.width / 2 - cam.scrollX) * Math.min(1, dt * 2.5);
-      cam.scrollY += (740 - cam.height / 2 - cam.scrollY) * Math.min(1, dt * 2.5);
+      cam.scrollY += (H * 0.55 - cam.height / 2 - cam.scrollY) * Math.min(1, dt * 2.5);
       return;
     }
 
@@ -1555,12 +1693,12 @@ export class BattleScene extends Phaser.Scene {
       turnTimer: this.turnTimer,
       retreatTimer: this.retreatTimer,
       wind: this.wind,
-      maxWind: MAX_WIND,
+      maxWind: Math.max(1, this.maxWind || MAX_WIND),
       teamAHp,
       teamBHp,
       maxTeamHp: 400,
-      maxTeamAHp: Math.max(100, (this._initialTeamCounts?.teamA || 4) * 100),
-      maxTeamBHp: Math.max(100, (this._initialTeamCounts?.teamB || 4) * 100),
+      maxTeamAHp: Math.max(1, this._initialTeamMaxHp?.teamA || 400),
+      maxTeamBHp: Math.max(1, this._initialTeamMaxHp?.teamB || 400),
       teamATotal: Math.max(1, this._initialTeamCounts?.teamA || 4),
       teamBTotal: Math.max(1, this._initialTeamCounts?.teamB || 4),
       teamAAlive: this.scraps.filter((s) => s.teamId === 'teamA' && s.alive).length,

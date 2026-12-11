@@ -1,0 +1,282 @@
+import {
+  WORLD_W,
+  WORLD_H,
+  WATER_Y,
+  GRAVITY,
+  MAX_WIND,
+  TURN_DURATION,
+  RETREAT_DURATION,
+  SCRAP_MAX_HP,
+  MAP_THEMES,
+} from './constants.js';
+
+const STORAGE_KEY = 'scraps_match_rules_v1';
+
+export const MAP_SIZE_PRESETS = {
+  compact: { id: 'compact', label: 'Compact (1920×1080)', worldW: 1920, worldH: 1080 },
+  standard: { id: 'standard', label: 'Standard (2880×1340)', worldW: WORLD_W, worldH: WORLD_H },
+  large: { id: 'large', label: 'Large (3600×1560)', worldW: 3600, worldH: 1560 },
+  epic: { id: 'epic', label: 'Epic (4320×1760)', worldW: 4320, worldH: 1760 },
+};
+
+export const TERRAIN_ARCHETYPE_OPTIONS = [
+  { id: 'random', label: 'Random Island' },
+  { id: 'classic_hills', label: 'Classic Rolling Hills' },
+  { id: 'twin_peaks', label: 'Twin Mountain Peaks' },
+  { id: 'mesa_valley', label: 'Mesa & Valley Plateaus' },
+  { id: 'archipelago', label: 'Archipelago Coves' },
+  { id: 'flat_cliff', label: 'Flat Cliff Plateau' },
+  { id: 'steep_overhang', label: 'Steep Ramp & Overhang' },
+  { id: 'twin_towers', label: 'Twin Cliffs & Chasm' },
+  { id: 'arch_canyon', label: 'Bridge Arch & Ledges' },
+];
+
+export const START_TIME_OPTIONS = [
+  { id: 'sunrise', label: 'Sunrise (Dawn)', phase: 0.06 },
+  { id: 'daytime', label: 'High Noon (Bright)', phase: 0.24 },
+  { id: 'sunset', label: 'Golden Sunset', phase: 0.48 },
+  { id: 'midnight', label: 'Starry Midnight', phase: 0.74 },
+];
+
+export const DEFAULT_MATCH_RULES = {
+  // Teams & Squads
+  teamAScrapCount: 4,
+  teamBScrapCount: 4,
+  teamAStartHp: SCRAP_MAX_HP,
+  teamBStartHp: SCRAP_MAX_HP,
+  teamADamageScale: 1.0,
+  teamBDamageScale: 1.0,
+  spawnLayout: 'mixed', // 'mixed' | 'opposed'
+  teamASpread: 0.85, // 0.10 (clustered) .. 1.0 (full width)
+  teamBSpread: 0.85,
+
+  // Diorama & Battlefield
+  themeId: 'random', // 'random' | 'meadow' | 'autumn' | 'coastal'
+  mapSize: 'standard', // 'compact' | 'standard' | 'large' | 'epic'
+  terrainArchetype: 'random',
+  terrainPct: 42, // % of battlefield taken up by solid terrain
+  waterPct: 12, // % of battlefield height taken up by ocean water
+  emptySpacePct: 46, // derived: 100 - terrainPct - waterPct
+
+  // Turn Flow & Physics Mechanics
+  turnDuration: TURN_DURATION, // 10..120s
+  retreatDuration: RETREAT_DURATION, // 0..10s
+  gravityScale: 1.0, // 0.3..2.0
+  maxWind: MAX_WIND, // 0..350
+  knockbackScale: 1.0, // 0.25..2.5
+  craterScale: 1.0, // 0.25..2.0
+  fallDamageScale: 1.0, // 0 (off)..2.5
+  movementScale: 1.0, // 0.5..2.0
+  ammoMode: 'standard', // 'standard' | 'double' | 'unlimited'
+  dayCycleTurns: 4, // 0 (frozen) | 2..12
+  startDayPhase: 0.06,
+  suddenDeathTurn: 0, // 0 (off) | 4..30
+};
+
+export const CUSTOM_MODE_PRESETS = [
+  {
+    id: 'classic',
+    label: 'Classic Standard',
+    rules: { ...DEFAULT_MATCH_RULES },
+  },
+  {
+    id: 'duel_1v1',
+    label: '1v1 High-Stakes Duel',
+    rules: {
+      ...DEFAULT_MATCH_RULES,
+      teamAScrapCount: 1,
+      teamBScrapCount: 1,
+      teamAStartHp: 200,
+      teamBStartHp: 200,
+      mapSize: 'compact',
+      turnDuration: 30,
+      retreatDuration: 2.0,
+      spawnLayout: 'opposed',
+      ammoMode: 'double',
+    },
+  },
+  {
+    id: 'moon_chaos',
+    label: 'Low-Gravity Moon Chaos',
+    rules: {
+      ...DEFAULT_MATCH_RULES,
+      themeId: 'coastal',
+      gravityScale: 0.42,
+      knockbackScale: 1.9,
+      craterScale: 1.5,
+      movementScale: 1.45,
+      maxWind: 260,
+      ammoMode: 'unlimited',
+      startDayPhase: 0.74,
+      dayCycleTurns: 0,
+      terrainPct: 32,
+      waterPct: 16,
+    },
+  },
+  {
+    id: 'high_tide',
+    label: 'High-Tide Knock-Off',
+    rules: {
+      ...DEFAULT_MATCH_RULES,
+      mapSize: 'compact',
+      terrainPct: 24,
+      waterPct: 34,
+      knockbackScale: 1.85,
+      teamADamageScale: 0.65,
+      teamBDamageScale: 0.65,
+      suddenDeathTurn: 6,
+      retreatDuration: 1.5,
+      teamASpread: 0.65,
+      teamBSpread: 0.65,
+    },
+  },
+  {
+    id: 'mega_siege',
+    label: 'Mega 8v8 Siege',
+    rules: {
+      ...DEFAULT_MATCH_RULES,
+      teamAScrapCount: 8,
+      teamBScrapCount: 8,
+      mapSize: 'epic',
+      terrainPct: 54,
+      waterPct: 10,
+      spawnLayout: 'opposed',
+      teamASpread: 0.9,
+      teamBSpread: 0.9,
+      turnDuration: 35,
+      craterScale: 1.35,
+      ammoMode: 'double',
+      suddenDeathTurn: 16,
+    },
+  },
+];
+
+function clamp(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+export function normalizeMatchRules(raw = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+
+  const mapSize = MAP_SIZE_PRESETS[src.mapSize] ? src.mapSize : DEFAULT_MATCH_RULES.mapSize;
+  const themeId =
+    src.themeId === 'random' || MAP_THEMES[src.themeId] ? src.themeId : DEFAULT_MATCH_RULES.themeId;
+  const terrainArchetype = TERRAIN_ARCHETYPE_OPTIONS.some((a) => a.id === src.terrainArchetype)
+    ? src.terrainArchetype
+    : 'random';
+
+  // Enforce clean Terrain % + Water % + Empty Space % = 100% (with >= 15% sky headroom!)
+  let waterPct = Math.round(clamp(src.waterPct, 5, 50, DEFAULT_MATCH_RULES.waterPct));
+  let terrainPct = Math.round(clamp(src.terrainPct, 15, 70, DEFAULT_MATCH_RULES.terrainPct));
+  const minEmpty = 15;
+  if (terrainPct + waterPct > 100 - minEmpty) {
+    terrainPct = Math.max(15, 100 - minEmpty - waterPct);
+    if (terrainPct + waterPct > 100 - minEmpty) {
+      waterPct = Math.max(5, 100 - minEmpty - terrainPct);
+    }
+  }
+  const emptySpacePct = Math.max(minEmpty, 100 - terrainPct - waterPct);
+
+  const ammoMode = ['standard', 'double', 'unlimited'].includes(src.ammoMode)
+    ? src.ammoMode
+    : 'standard';
+  const spawnLayout = src.spawnLayout === 'opposed' ? 'opposed' : 'mixed';
+  const rawDayTurns = Math.round(clamp(src.dayCycleTurns, 0, 12, DEFAULT_MATCH_RULES.dayCycleTurns));
+  const dayCycleTurns = rawDayTurns === 1 ? 2 : rawDayTurns;
+  const rawSd = Math.round(clamp(src.suddenDeathTurn, 0, 30, DEFAULT_MATCH_RULES.suddenDeathTurn));
+  const suddenDeathTurn = rawSd > 0 && rawSd < 4 ? 4 : rawSd;
+
+  return {
+    teamAScrapCount: Math.round(clamp(src.teamAScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamAScrapCount)),
+    teamBScrapCount: Math.round(clamp(src.teamBScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamBScrapCount)),
+    teamAStartHp: Math.round(clamp(src.teamAStartHp, 25, 500, DEFAULT_MATCH_RULES.teamAStartHp)),
+    teamBStartHp: Math.round(clamp(src.teamBStartHp, 25, 500, DEFAULT_MATCH_RULES.teamBStartHp)),
+    teamADamageScale: Number(clamp(src.teamADamageScale, 0.25, 3.0, 1.0).toFixed(2)),
+    teamBDamageScale: Number(clamp(src.teamBDamageScale, 0.25, 3.0, 1.0).toFixed(2)),
+    spawnLayout,
+    teamASpread: Number(clamp(src.teamASpread, 0.1, 1.0, 0.85).toFixed(2)),
+    teamBSpread: Number(clamp(src.teamBSpread, 0.1, 1.0, 0.85).toFixed(2)),
+
+    themeId,
+    mapSize,
+    terrainArchetype,
+    terrainPct,
+    waterPct,
+    emptySpacePct,
+
+    turnDuration: Math.round(clamp(src.turnDuration, 10, 120, TURN_DURATION)),
+    retreatDuration: Number(clamp(src.retreatDuration, 0, 10, RETREAT_DURATION).toFixed(1)),
+    gravityScale: Number(clamp(src.gravityScale, 0.3, 2.0, 1.0).toFixed(2)),
+    maxWind: Math.round(clamp(src.maxWind, 0, 350, MAX_WIND)),
+    knockbackScale: Number(clamp(src.knockbackScale, 0.25, 2.5, 1.0).toFixed(2)),
+    craterScale: Number(clamp(src.craterScale, 0.25, 2.0, 1.0).toFixed(2)),
+    fallDamageScale: Number(clamp(src.fallDamageScale, 0.0, 2.5, 1.0).toFixed(2)),
+    movementScale: Number(clamp(src.movementScale, 0.5, 2.0, 1.0).toFixed(2)),
+    ammoMode,
+    dayCycleTurns,
+    startDayPhase: Number(clamp(src.startDayPhase, 0.0, 0.99, 0.06).toFixed(2)),
+    suddenDeathTurn,
+  };
+}
+
+export function resolveWorldMetrics(rules) {
+  const r = normalizeMatchRules(rules);
+  const sz = MAP_SIZE_PRESETS[r.mapSize] || MAP_SIZE_PRESETS.standard;
+  const worldW = sz.worldW;
+  const worldH = sz.worldH;
+  // Standard default (12% water on 1340h -> waterY ≈ 1179; map 12% neatly close to classic 1212!)
+  const waterY =
+    r.mapSize === 'standard' && r.waterPct === DEFAULT_MATCH_RULES.waterPct
+      ? WATER_Y
+      : Math.round(worldH * (1 - r.waterPct / 100));
+  return {
+    worldW,
+    worldH,
+    waterY: Math.max(Math.round(worldH * 0.45), Math.min(worldH - 64, waterY)),
+    gravity: Math.round(GRAVITY * r.gravityScale),
+  };
+}
+
+class MatchConfigStore {
+  constructor() {
+    this.rules = this._load();
+  }
+
+  _load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return normalizeMatchRules(JSON.parse(raw));
+    } catch {
+      // ignore storage errors
+    }
+    return normalizeMatchRules(DEFAULT_MATCH_RULES);
+  }
+
+  _persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.rules));
+    } catch {
+      // ignore
+    }
+  }
+
+  getRules() {
+    return normalizeMatchRules(this.rules);
+  }
+
+  updateRules(patch) {
+    this.rules = normalizeMatchRules({ ...this.rules, ...patch });
+    this._persist();
+    return this.getRules();
+  }
+
+  resetDefaults() {
+    this.rules = normalizeMatchRules(DEFAULT_MATCH_RULES);
+    this._persist();
+    return this.getRules();
+  }
+}
+
+export const matchConfigStore = new MatchConfigStore();

@@ -44,6 +44,8 @@ function getTimeOfDayMeta(p) {
  * the mountain ridges, hanging clouds, and theatrical ambient lighting controller!
  */
 export function buildDioramaBackdrop(scene, theme) {
+  const W = scene.worldW || WORLD_W;
+  const H = scene.worldH || WORLD_H;
   const bgObjects = [];
   const hangingClouds = [];
   const mountainImgs = [];
@@ -51,7 +53,7 @@ export function buildDioramaBackdrop(scene, theme) {
 
   // 1. Daytime cardstock sky board
   const skyKey = 'bg_sky_board';
-  makeCanvasTexture(scene, skyKey, WORLD_W + 200, WORLD_H + 200, (sCtx, w, h) => {
+  makeCanvasTexture(scene, skyKey, W + 200, H + 200, (sCtx, w, h) => {
     const grad = sCtx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, theme.skyTop);
     grad.addColorStop(0.75, theme.skyBottom);
@@ -82,7 +84,7 @@ export function buildDioramaBackdrop(scene, theme) {
   const sunsetSky = scene.add
     .image(-100, -100, sunsetKey)
     .setOrigin(0, 0)
-    .setDisplaySize(WORLD_W + 200, WORLD_H + 200)
+    .setDisplaySize(W + 200, H + 200)
     .setScrollFactor(0.12)
     .setDepth(1.3)
     .setAlpha(0);
@@ -102,7 +104,7 @@ export function buildDioramaBackdrop(scene, theme) {
   const nightSky = scene.add
     .image(-100, -100, nightKey)
     .setOrigin(0, 0)
-    .setDisplaySize(WORLD_W + 200, WORLD_H + 200)
+    .setDisplaySize(W + 200, H + 200)
     .setScrollFactor(0.12)
     .setDepth(1.6)
     .setAlpha(0);
@@ -160,8 +162,8 @@ export function buildDioramaBackdrop(scene, theme) {
 
   // 7. Parallax cut-paper mountains
   const addMountainLayer = (texKey, color, baseY, amp, freq, scrollFactor, depth) => {
-    const texW = WORLD_W + 300;
-    makeCanvasTexture(scene, texKey, texW, WORLD_H, (ctx) => {
+    const texW = W + 300;
+    makeCanvasTexture(scene, texKey, texW, H, (ctx) => {
       const pts = [];
       const step = 48;
       for (let x = -step; x <= texW + step; x += step) {
@@ -170,9 +172,9 @@ export function buildDioramaBackdrop(scene, theme) {
       }
       const trace = () => {
         ctx.beginPath();
-        ctx.moveTo(-step, WORLD_H);
+        ctx.moveTo(-step, H);
         for (const [x, y] of pts) ctx.lineTo(x, y);
-        ctx.lineTo(texW + step, WORLD_H);
+        ctx.lineTo(texW + step, H);
         ctx.closePath();
       };
       ctx.save();
@@ -190,7 +192,7 @@ export function buildDioramaBackdrop(scene, theme) {
       const grainPat = ctx.createPattern(getPaperGrainCanvas(), 'repeat');
       if (grainPat) {
         ctx.fillStyle = grainPat;
-        ctx.fillRect(0, 0, texW, WORLD_H);
+        ctx.fillRect(0, 0, texW, H);
       }
       ctx.restore();
 
@@ -207,15 +209,16 @@ export function buildDioramaBackdrop(scene, theme) {
     mountainImgs.push(img);
   };
 
-  addMountainLayer('bg_mtn_far', theme.mountainFar, 710, 155, 0.0034, 0.3, 5);
-  addMountainLayer('bg_mtn_mid', theme.mountainMid, 825, 135, 0.0052, 0.48, 8);
+  const wyRatio = (scene.waterY || WATER_Y) / WATER_Y;
+  addMountainLayer('bg_mtn_far', theme.mountainFar, Math.round(710 * wyRatio), 155, 0.0034, 0.3, 5);
+  addMountainLayer('bg_mtn_mid', theme.mountainMid, Math.round(825 * wyRatio), 135, 0.0052, 0.48, 8);
 
   // 8. Modular SVG hanging clouds suspended on twine!
   const cloudFrames = modularAssets.getFrames('mod_field_cloud');
-  const cloudXs = [210, 560, 920, 1300, 1680, 2040, 2390, 2710];
-  for (let i = 0; i < cloudXs.length; i++) {
-    const cx = cloudXs[i] + (Math.random() - 0.5) * 80;
-    const cy = 125 + (i % 3) * 52 + Math.random() * 24;
+  const cloudCount = Math.max(6, Math.round(8 * (W / WORLD_W)));
+  for (let i = 0; i < cloudCount; i++) {
+    const cx = Math.round(((i + 0.5) / cloudCount) * W) + (Math.random() - 0.5) * 80;
+    const cy = 120 + (i % 3) * 52 + Math.random() * 24;
     const scale = (0.72 + Math.random() * 0.34) * 0.8;
     const scrollF = 0.35 + (i % 2) * 0.14;
     const cloudKey = cloudFrames[i % cloudFrames.length] || 'mod_field_cloud_0';
@@ -243,7 +246,7 @@ export function buildDioramaBackdrop(scene, theme) {
     ctx.fillRect(0, 0, 160, 160);
   });
   const lanternHalo = scene.add
-    .image(WORLD_W / 2, 600, lanternKey)
+    .image(W / 2, 600, lanternKey)
     .setScale(1.05)
     .setDepth(28)
     .setAlpha(0);
@@ -394,14 +397,18 @@ export function buildDioramaBackdrop(scene, theme) {
  * Builds the 3 scrolling scalloped paper-cutout ocean wave strips.
  */
 export function buildPaperOceanWaves(scene, theme) {
+  const W = scene.worldW || WORLD_W;
+  const H = scene.worldH || WORLD_H;
+  const wy = scene.waterY || WATER_Y;
   const specs = [
-    { key: 'water_back', color: theme.waterBack, y: WATER_Y - 12, depth: 15, speed: 0.9, amp: 14 },
-    { key: 'water_mid', color: theme.waterMid, y: WATER_Y + 4, depth: 36, speed: -1.25, amp: 18 },
-    { key: 'water_front', color: theme.waterFront, y: WATER_Y + 24, depth: 40, speed: 1.55, amp: 22 },
+    { key: 'water_back', color: theme.waterBack, yOffset: -12, depth: 15, speed: 0.9, amp: 14 },
+    { key: 'water_mid', color: theme.waterMid, yOffset: 4, depth: 36, speed: -1.25, amp: 18 },
+    { key: 'water_front', color: theme.waterFront, yOffset: 24, depth: 40, speed: 1.55, amp: 22 },
   ];
 
-  const stripW = WORLD_W + 320;
-  const stripH = 180;
+  const stripW = W + 320;
+  // Tall enough to reach bottom of world even at 50% water + Sudden Death rise!
+  const stripH = Math.max(240, Math.round(H - wy + 340));
   const waterLayers = [];
 
   for (const s of specs) {
@@ -448,8 +455,9 @@ export function buildPaperOceanWaves(scene, theme) {
       ctx.restore();
     });
 
-    const img = scene.add.image(-160, s.y, s.key).setOrigin(0, 0).setDepth(s.depth);
-    waterLayers.push({ img, baseX: -160, baseY: s.y, speed: s.speed, amp: s.amp });
+    const baseY = wy + s.yOffset;
+    const img = scene.add.image(-160, baseY, s.key).setOrigin(0, 0).setDepth(s.depth);
+    waterLayers.push({ img, baseX: -160, baseY, yOffset: s.yOffset, speed: s.speed, amp: s.amp });
   }
 
   return waterLayers;

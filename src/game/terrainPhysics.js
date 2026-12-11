@@ -38,8 +38,19 @@ export class TerrainPhysics {
     this.seed = seed || Math.floor(Math.random() * 999999);
     this.terrainSpec = terrainSpec || { layout: 'random', craters: [] };
     this.layout = this.terrainSpec.layout || 'random';
-    this.width = WORLD_W;
-    this.height = WORLD_H;
+    this.width = Math.max(1280, Math.round(this.terrainSpec.worldW || WORLD_W));
+    this.height = Math.max(820, Math.round(this.terrainSpec.worldH || WORLD_H));
+    this.waterY = Math.max(
+      Math.round(this.height * 0.42),
+      Math.min(this.height - 56, Math.round(this.terrainSpec.waterY || WATER_Y))
+    );
+    this.terrainPct = Number.isFinite(Number(this.terrainSpec.terrainPct))
+      ? Number(this.terrainSpec.terrainPct)
+      : 42;
+    this.waterPct = Number.isFinite(Number(this.terrainSpec.waterPct))
+      ? Number(this.terrainSpec.waterPct)
+      : 12;
+    this.forcedArchetype = this.terrainSpec.archetype || 'random';
 
     // 1-cell padded scalar field grid so every solid contour forms a 100% closed loop
     this.cellSize = 8;
@@ -95,8 +106,15 @@ export class TerrainPhysics {
   _generatePresetLayout(layout, rng) {
     const W = this.width;
     const H = this.height;
+    const wySurf = this.waterY;
     const cols = this.cols;
     const rows = this.rows;
+    const sx = W / WORLD_W;
+    const fillRatio = Math.max(0.22, Math.min(0.86, this.terrainPct / Math.max(18, 100 - this.waterPct)));
+    const elevScale = Math.max(0.45, Math.min(1.55, fillRatio / 0.477));
+    const availH = Math.max(240, wySurf - 120);
+    const platY = Math.max(170, Math.round(wySurf - Math.min(availH * 0.78, 392 * (H / WORLD_H) * elevScale)));
+
     this.archetype = layout;
     this.solidOutcrops = [];
     this.field.fill(-64);
@@ -121,38 +139,44 @@ export class TerrainPhysics {
     };
 
     if (layout === 'flat_cliff') {
-      // Crisp flat testing plateau (x: 680..2160 at y = 820) with sharp ocean cliffs at both ends!
+      // Crisp flat testing plateau with sharp ocean cliffs at both ends (scales with map size & terrain%)
+      const padFrac = Math.max(0.06, Math.min(0.28, 0.20 - (fillRatio - 0.48) * 0.25));
+      const xL0 = W * padFrac;
+      const xL1 = xL0 + 105 * sx;
+      const xR1 = W * (1 - padFrac);
+      const xR0 = xR1 - 105 * sx;
       fillSurface((wx) => {
-        const leftRise = smoothstep(580, 685, wx);
-        const rightDrop = 1 - smoothstep(2155, 2260, wx);
+        const leftRise = smoothstep(xL0, xL1, wx);
+        const rightDrop = 1 - smoothstep(xR0, xR1, wx);
         const mask = leftRise * rightDrop;
-        return WATER_Y + 75 - mask * (WATER_Y + 75 - 820);
+        return wySurf + 75 - mask * (wySurf + 75 - platY);
       });
     } else if (layout === 'steep_overhang') {
-      // Climbable ramp (x: 780..1360), high mesa (1360..1760), cavern overhang, and lower shelf (1780..2260)
+      const lowY = Math.min(wySurf - 110, platY + Math.round(90 * (H / WORLD_H)));
+      const highY = Math.max(180, platY - Math.round(160 * (H / WORLD_H)));
+      const shelfY = Math.min(wySurf - 125, platY + Math.round(60 * (H / WORLD_H)));
       fillSurface((wx) => {
-        if (wx < 620 || wx > 2360) return WATER_Y + 70;
-        const leftEdge = smoothstep(620, 740, wx);
-        const rightEdge = 1 - smoothstep(2240, 2360, wx);
-        let topY = 910;
-        if (wx >= 840 && wx <= 1360) {
-          const t = smoothstep(840, 1360, wx);
-          topY = 910 - t * 250; // smooth steep slope up to 660
-        } else if (wx > 1360 && wx <= 1780) {
-          topY = 660;
-        } else if (wx > 1780) {
-          const t = smoothstep(1780, 1900, wx);
-          topY = 660 + t * 220; // drops down to 880 shelf
+        const u = wx / W;
+        if (u < 0.215 || u > 0.82) return wySurf + 70;
+        const leftEdge = smoothstep(0.215, 0.257, u);
+        const rightEdge = 1 - smoothstep(0.778, 0.82, u);
+        let topY = lowY;
+        if (u >= 0.292 && u <= 0.472) {
+          const t = smoothstep(0.292, 0.472, u);
+          topY = lowY - t * (lowY - highY);
+        } else if (u > 0.472 && u <= 0.618) {
+          topY = highY;
+        } else if (u > 0.618) {
+          const t = smoothstep(0.618, 0.66, u);
+          topY = highY + t * (shelfY - highY);
         }
         const mask = leftEdge * rightEdge;
-        return WATER_Y + 75 - mask * (WATER_Y + 75 - topY);
+        return wySurf + 75 - mask * (wySurf + 75 - topY);
       });
-      // Carve a pronounced overhang cavity under the right wall of the mesa!
-      this._carveEllipseSdf(1760, 785, 165, 68, rng);
-      // Add two solid destructible rock outcrops on the shelf & ramp foot
+      this._carveEllipseSdf(W * 0.611, (highY + shelfY) * 0.52, 165 * sx, 68 * (H / WORLD_H), rng);
       const rockSpots = [
-        { cx: 815, rx: 28, ry: 22 },
-        { cx: 2070, rx: 30, ry: 24 },
+        { cx: Math.round(W * 0.283), rx: 28, ry: 22 },
+        { cx: Math.round(W * 0.719), rx: 30, ry: 24 },
       ];
       for (let i = 0; i < rockSpots.length; i++) {
         const rs = rockSpots[i];
@@ -165,45 +189,59 @@ export class TerrainPhysics {
         }
       }
     } else if (layout === 'twin_towers') {
-      // Two elevated flat-top cliffs separated by an open ocean chasm + low center rock pillar
+      const towerY = Math.max(180, platY - Math.round(75 * (H / WORLD_H)));
       fillSurface((wx) => {
-        const leftIsland = smoothstep(560, 670, wx) * (1 - smoothstep(1180, 1280, wx));
-        const rightIsland = smoothstep(1600, 1700, wx) * (1 - smoothstep(2210, 2320, wx));
-        const centerRock = Math.exp(-Math.pow((wx - 1440) / 82, 2)) * 0.52;
+        const u = wx / W;
+        const leftIsland = smoothstep(0.194, 0.233, u) * (1 - smoothstep(0.41, 0.444, u));
+        const rightIsland = smoothstep(0.556, 0.59, u) * (1 - smoothstep(0.767, 0.806, u));
+        const centerRock = Math.exp(-Math.pow((u - 0.5) / 0.029, 2)) * 0.52;
         const elev = Math.max(leftIsland, rightIsland, centerRock);
-        return WATER_Y + 75 - elev * (WATER_Y + 75 - 735);
+        return wySurf + 75 - elev * (wySurf + 75 - towerY);
       });
     } else if (layout === 'arch_canyon') {
-      // Grand central paper bridge with wide open archway + 2 symmetrical floating ledges!
       fillSurface((wx) => {
-        const mask = smoothstep(580, 720, wx) * (1 - smoothstep(2160, 2300, wx));
-        const gentleArch = Math.sin(Math.max(0, Math.min(1, (wx - 700) / 1480)) * Math.PI) * 52;
-        const topY = 825 - gentleArch;
-        return WATER_Y + 75 - mask * (WATER_Y + 75 - topY);
+        const u = wx / W;
+        const mask = smoothstep(0.201, 0.25, u) * (1 - smoothstep(0.75, 0.799, u));
+        const gentleArch = Math.sin(Math.max(0, Math.min(1, (u - 0.243) / 0.514)) * Math.PI) * 52;
+        const topY = platY + 5 - gentleArch;
+        return wySurf + 75 - mask * (wySurf + 75 - topY);
       });
-      this._carveEllipseSdf(W * 0.5, 995, 295, 138, rng);
-      this._unionFloatingLedgeSdf(1040, 565, 165, 38);
-      this._unionFloatingLedgeSdf(1840, 565, 165, 38);
+      this._carveEllipseSdf(W * 0.5, Math.min(wySurf - 55, platY + 175), 295 * sx, Math.min(138, (wySurf - platY) * 0.42), rng);
+      const ledgeY = Math.max(175, platY - 245);
+      this._unionFloatingLedgeSdf(W * 0.361, ledgeY, 165 * sx, 38);
+      this._unionFloatingLedgeSdf(W * 0.639, ledgeY, 165 * sx, 38);
     }
   }
 
   _generateRandomIsland(rng) {
     const W = this.width;
     const H = this.height;
+    const wySurf = this.waterY;
     const cols = this.cols;
     const rows = this.rows;
+    const syScale = Math.max(0.68, (wySurf - 120) / (WATER_Y - 120));
+
+    // Scale island width, elevation, caverns & ledges to match configured Terrain% vs Water% vs Empty Space%!
+    const aboveWaterShare = Math.max(18, 100 - this.waterPct);
+    const fillRatio = Math.max(0.16, Math.min(0.88, this.terrainPct / aboveWaterShare));
+    const densityFactor = Math.max(0.36, Math.min(1.68, fillRatio / 0.477));
+    const edgeMargin = Math.max(0.02, Math.min(0.24, 0.05 + (0.48 - fillRatio) * 0.42));
+    const edgeRamp = Math.max(0.05, Math.min(0.11, 0.095));
 
     const archetypes = ['classic_hills', 'twin_peaks', 'mesa_valley', 'archipelago'];
-    this.archetype = archetypes[Math.floor(rng() * archetypes.length)];
+    this.archetype = archetypes.includes(this.forcedArchetype)
+      ? this.forcedArchetype
+      : archetypes[Math.floor(rng() * archetypes.length)];
 
     const n1 = make1DNoise(rng, 14);
     const n2 = make1DNoise(rng, 30);
     const n3 = make1DNoise(rng, 64);
+    const minSkyHeadroom = Math.max(135, Math.round(H * 0.14));
 
     const evalSurfaceY = (wx) => {
       const u = Math.max(0, Math.min(1, wx / W));
-      const edgeLeft = Math.min(1, Math.max(0, (u - 0.05) / 0.095));
-      const edgeRight = Math.min(1, Math.max(0, (0.95 - u) / 0.095));
+      const edgeLeft = Math.min(1, Math.max(0, (u - edgeMargin) / edgeRamp));
+      const edgeRight = Math.min(1, Math.max(0, (1 - edgeMargin - u) / edgeRamp));
       const islandMask =
         edgeLeft * edgeLeft * (3 - 2 * edgeLeft) *
         (edgeRight * edgeRight * (3 - 2 * edgeRight));
@@ -234,8 +272,9 @@ export class TerrainPhysics {
           375 - cove1 - cove2 + n1(u * 12) * 115 + n2(u * 26) * 48 + n3(u * 54) * 15;
       }
 
-      const elev = Math.max(-110, baseElevation * islandMask - (1 - islandMask) * 105);
-      return Math.max(300, Math.min(H + 24, WATER_Y + 34 - elev));
+      const scaledElev = baseElevation * syScale * densityFactor;
+      const elev = Math.max(-110, scaledElev * islandMask - (1 - islandMask) * 105);
+      return Math.max(minSkyHeadroom, Math.min(H + 24, wySurf + 34 - elev));
     };
 
     // 1. Base island continuous signed distance
@@ -246,48 +285,53 @@ export class TerrainPhysics {
       for (let gx = 1; gx < cols - 1; gx++) {
         const wx = this._gridToWorldX(gx);
         const sy = evalSurfaceY(wx);
-        // Positive below surfaceY, negative above; also taper smoothly at world bottom
         const dTop = wy - sy;
         const dBot = H - 2 - wy;
         this.field[rowOff + gx] = Math.max(-80, Math.min(80, Math.min(dTop, dBot)));
       }
     }
 
-    // 2. Smooth interior cutout cavern arches
-    const archCount = 2 + Math.floor(rng() * 3);
+    // 2. Smooth interior cutout cavern arches (fewer/smaller on dense terrain, larger on sparse)
+    const archCount =
+      fillRatio > 0.72 ? 1 : Math.round((2 + Math.floor(rng() * 3)) * (W / WORLD_W));
+    const archScale = Math.max(0.7, Math.min(1.25, 1.15 - (fillRatio - 0.45) * 0.65));
     for (let a = 0; a < archCount; a++) {
       const ax = Math.floor(W * (0.16 + rng() * 0.68));
       const sy = evalSurfaceY(ax);
-      if (sy < WATER_Y - 220) {
-        const ay = Math.floor(sy + 115 + rng() * 90);
-        const rx = 64 + rng() * 58;
-        const ry = 38 + rng() * 34;
-        if (ay + ry < WATER_Y - 22) {
+      if (sy < wySurf - 210) {
+        const ay = Math.floor(sy + 115 + rng() * Math.max(40, wySurf - sy - 200));
+        const rx = (64 + rng() * 58) * archScale;
+        const ry = (38 + rng() * 34) * archScale;
+        if (ay + ry < wySurf - 22) {
           this._carveEllipseSdf(ax, ay, rx, ry, rng);
         }
       }
     }
 
     // 3. Smooth elevated floating island ledges
-    const ledgeCount = 2 + Math.floor(rng() * 2);
+    const baseLedges = Math.max(1, Math.round((2 + Math.floor(rng() * 2)) * (W / WORLD_W)));
+    const ledgeCount = fillRatio < 0.25 ? 1 : Math.min(6, baseLedges);
     for (let l = 0; l < ledgeCount; l++) {
-      const lx = Math.floor(W * (0.18 + l * 0.31 + (rng() - 0.5) * 0.1));
+      const lx = Math.floor(W * (0.16 + ((l + 0.5) / ledgeCount) * 0.68 + (rng() - 0.5) * 0.08));
       const baseTop = evalSurfaceY(lx);
-      const ly = Math.max(290, Math.min(baseTop - 175, 420 + rng() * 110));
-      const lw = 122 + rng() * 74;
-      const lh = 32 + rng() * 16;
-      this._unionFloatingLedgeSdf(lx, ly, lw, lh);
+      const ly = Math.max(minSkyHeadroom + 45, Math.min(baseTop - 165, minSkyHeadroom + 140 + rng() * 110));
+      const lw = (112 + rng() * 72) * Math.max(0.75, Math.min(1.3, densityFactor));
+      const lh = 30 + rng() * 16;
+      if (ly < baseTop - 115 && ly < wySurf - 160) {
+        this._unionFloatingLedgeSdf(lx, ly, lw, lh);
+      }
     }
 
     // 4. Solid destructible rock outcrops merged smoothly into the scalar field!
     this.solidOutcrops = [];
     const placedOutcrops = [];
-    for (let k = 0; k < 10; k++) {
+    const maxRocks = Math.max(6, Math.round(10 * (W / WORLD_W)));
+    for (let k = 0; k < maxRocks; k++) {
       for (let tries = 0; tries < 24; tries++) {
-        const cx = Math.floor(240 + rng() * (W - 480));
+        const cx = Math.floor(200 + rng() * Math.max(200, W - 400));
         if (placedOutcrops.some((px) => Math.abs(px - cx) < 165)) continue;
         const topY = this.findTopGroundY(cx);
-        if (topY === null || topY > WATER_Y - 70 || topY < 290) continue;
+        if (topY === null || topY > wySurf - 68 || topY < minSkyHeadroom + 20) continue;
         const yL = this.findTopGroundY(cx - 22);
         const yR = this.findTopGroundY(cx + 22);
         if (yL === null || yR === null || Math.abs(yL - yR) > 18) continue;
@@ -303,6 +347,30 @@ export class TerrainPhysics {
         break;
       }
     }
+  }
+
+  /**
+   * Measures the actual battlefield composition percentages directly from the 2D scalar field.
+   */
+  getCompositionStats() {
+    let solid = 0;
+    let water = 0;
+    let empty = 0;
+    for (let gy = 1; gy < this.rows - 1; gy++) {
+      const wy = this._gridToWorldY(gy);
+      const rowOff = gy * this.cols;
+      for (let gx = 1; gx < this.cols - 1; gx++) {
+        if (this.field[rowOff + gx] >= 0) solid++;
+        else if (wy >= this.waterY) water++;
+        else empty++;
+      }
+    }
+    const total = Math.max(1, solid + water + empty);
+    return {
+      terrainPct: Math.round((solid / total) * 100),
+      waterPct: Math.round((water / total) * 100),
+      emptySpacePct: Math.round((empty / total) * 100),
+    };
   }
 
   _enforceBorderAir() {
@@ -533,10 +601,10 @@ export class TerrainPhysics {
   findTopGroundY(x) {
     if (x < 0 || x >= this.width) return null;
     // Fast coarse scan at 4px stride, then refine to 1px exact surface!
-    for (let y = 120; y < WATER_Y + 4; y += 4) {
+    for (let y = 90; y < this.waterY + 4; y += 4) {
       if (this.sampleField(x, y) >= 0) {
         let ry = y;
-        while (ry > 120 && this.sampleField(x, ry - 1) >= 0) ry -= 1;
+        while (ry > 90 && this.sampleField(x, ry - 1) >= 0) ry -= 1;
         return ry;
       }
     }
@@ -752,30 +820,36 @@ export class TerrainPhysics {
     return rawLoops.map(smoothLoop);
   }
 
-  findSpawnPoints(count) {
+  _collectSpawnCandidates() {
     const candidates = [];
-    const margin = 220;
-    for (let x = margin; x < this.width - margin; x += 22) {
+    const margin = Math.max(120, Math.round(this.width * 0.06));
+    const minY = Math.max(120, Math.round(this.height * 0.12));
+    for (let x = margin; x < this.width - margin; x += 18) {
       const y = this.findTopGroundY(x);
-      if (y === null || y > WATER_Y - 58 || y < 250) continue;
-      const yL = this.findTopGroundY(x - 18);
-      const yR = this.findTopGroundY(x + 18);
-      if (yL === null || yR === null || Math.abs(yL - yR) > 14) continue;
+      if (y === null || y > this.waterY - 54 || y < minY) continue;
+      const yL = this.findTopGroundY(x - 16);
+      const yR = this.findTopGroundY(x + 16);
+      if (yL === null || yR === null || Math.abs(yL - yR) > 16) continue;
       let clearSpace = true;
-      for (let h = 8; h <= 56; h += 8) {
-        if (this.isSolid(x - 18, y - h) || this.isSolid(x, y - h) || this.isSolid(x + 18, y - h)) {
+      for (let h = 8; h <= 54; h += 8) {
+        if (this.isSolid(x - 16, y - h) || this.isSolid(x, y - h) || this.isSolid(x + 16, y - h)) {
           clearSpace = false;
           break;
         }
       }
       if (clearSpace) candidates.push({ x, y: Math.min(y, yL, yR) });
     }
+    return candidates;
+  }
 
+  findSpawnPoints(count) {
+    const candidates = this._collectSpawnCandidates();
     const points = [];
     if (candidates.length < count) {
       for (let i = 0; i < count; i++) {
-        const x = Math.floor(280 + ((this.width - 560) * i) / (count - 1));
-        const y = this.findTopGroundY(x) || 680;
+        const denom = Math.max(1, count - 1);
+        const x = Math.floor(220 + ((this.width - 440) * i) / denom);
+        const y = this.findTopGroundY(x) || Math.round(this.waterY - 220);
         points.push({ x, y });
       }
       return points;
@@ -798,5 +872,87 @@ export class TerrainPhysics {
       points.push({ x: best.x, y: best.y });
     }
     return points;
+  }
+
+  /**
+   * Computes non-overlapping spawn positions for Team A & Team B respecting
+   * independent map-spread ratios (0.10 clustered .. 1.00 full span) and layout ('mixed' | 'opposed').
+   */
+  findTeamSpawnPoints(countA, countB, opts = {}) {
+    const spawnLayout = opts.spawnLayout === 'opposed' ? 'opposed' : 'mixed';
+    const spreadA = Math.max(0.1, Math.min(1.0, Number(opts.teamASpread) || 0.85));
+    const spreadB = Math.max(0.1, Math.min(1.0, Number(opts.teamBSpread) || 0.85));
+
+    const candidates = this._collectSpawnCandidates();
+    if (candidates.length < 2) {
+      const fallback = this.findSpawnPoints(countA + countB);
+      return {
+        teamA: fallback.slice(0, countA),
+        teamB: fallback.slice(countA, countA + countB),
+      };
+    }
+
+    const minX = candidates[0].x;
+    const maxX = candidates[candidates.length - 1].x;
+    const totalSpan = Math.max(120, maxX - minX);
+    const chosenXs = [];
+
+    const pickClosestUnused = (targetX, minSep = 38) => {
+      let best = null;
+      let bestScore = Infinity;
+      for (const c of candidates) {
+        const tooClose = chosenXs.some((px) => Math.abs(px - c.x) < minSep);
+        if (tooClose) continue;
+        const d = Math.abs(c.x - targetX);
+        if (d < bestScore) {
+          bestScore = d;
+          best = c;
+        }
+      }
+      if (!best && minSep > 18) return pickClosestUnused(targetX, 18);
+      if (!best) {
+        best = candidates.reduce((a, b) =>
+          Math.abs(a.x - targetX) < Math.abs(b.x - targetX) ? a : b
+        );
+      }
+      chosenXs.push(best.x);
+      return { x: best.x, y: best.y };
+    };
+
+    const pickTeamWindow = (count, centerU, maxWindowFrac, spread) => {
+      const winSpan = totalSpan * maxWindowFrac * spread;
+      const half = winSpan * 0.5;
+      const center = Math.max(minX + half, Math.min(maxX - half, minX + totalSpan * centerU));
+      const start = center - half;
+      const pts = [];
+      for (let i = 0; i < count; i++) {
+        const t = count === 1 ? 0.5 : i / (count - 1);
+        const targetX = start + t * winSpan;
+        pts.push(pickClosestUnused(targetX, spread < 0.25 ? 28 : 42));
+      }
+      return pts;
+    };
+
+    if (spawnLayout === 'opposed') {
+      const flip = Math.random() < 0.5;
+      const teamA = pickTeamWindow(countA, flip ? 0.76 : 0.24, 0.44, spreadA);
+      const teamB = pickTeamWindow(countB, flip ? 0.24 : 0.76, 0.44, spreadB);
+      return { teamA, teamB };
+    }
+
+    // 'mixed' layout: if both teams have high spread (>= 0.78), interleave cleanly across the island;
+    // otherwise place each team in its own spread window around distinct anchors!
+    if (spreadA >= 0.78 && spreadB >= 0.78) {
+      const teamA = pickTeamWindow(countA, 0.47, 0.94, spreadA);
+      const teamB = pickTeamWindow(countB, 0.53, 0.94, spreadB);
+      return { teamA, teamB };
+    }
+
+    const anchorA = 0.22 + Math.random() * 0.24;
+    const anchorB = 0.54 + Math.random() * 0.24;
+    const flip = Math.random() < 0.5;
+    const teamA = pickTeamWindow(countA, flip ? anchorB : anchorA, 0.92, spreadA);
+    const teamB = pickTeamWindow(countB, flip ? anchorA : anchorB, 0.92, spreadB);
+    return { teamA, teamB };
   }
 }

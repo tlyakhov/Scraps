@@ -123,7 +123,7 @@
         4v4 turn-based paper-cutout artillery featuring 10 animal Scraps, custom hats, outfits &amp; capes, destructible cardboard worlds, and career team stats!
       </p>
 
-      <!-- Matchup Selector: Pick any 2 Saved Teams -->
+      <!-- Matchup Selector: Pick any 2 Saved Teams + Participating Scrap Count per Team -->
       <div class="matchup-grid">
         <div class="setup-box teama-box">
           <div class="setup-box-head">
@@ -131,6 +131,10 @@
             <span id="teama-record" class="record-pill">0W – 0L</span>
           </div>
           <select id="select-team-a" class="paper-select"></select>
+          <div class="squad-count-row">
+            <label for="select-teama-count" class="squad-count-lbl">Participating Scraps:</label>
+            <select id="select-teama-count" class="paper-select-sm squad-count-select"></select>
+          </div>
           <div id="teama-summary" class="team-mini-summary">Human • Capybara, Giraffe, Dog, Cat</div>
         </div>
 
@@ -142,6 +146,10 @@
             <span id="teamb-record" class="record-pill">0W – 0L</span>
           </div>
           <select id="select-team-b" class="paper-select"></select>
+          <div class="squad-count-row">
+            <label for="select-teamb-count" class="squad-count-lbl">Participating Scraps:</label>
+            <select id="select-teamb-count" class="paper-select-sm squad-count-select"></select>
+          </div>
           <div id="teamb-summary" class="team-mini-summary">CPU (Medium) • Fox, Bear, Zebra, Armadillo</div>
         </div>
       </div>
@@ -170,6 +178,7 @@
 
       <div class="title-cta-row">
         <button id="btn-start-match" class="primary-btn">Start Scraps Match</button>
+        <button id="btn-open-custom" class="secondary-btn custom-open-btn">Full-Custom Mode</button>
         <button id="btn-manage-teams" class="secondary-btn">Customize Teams &amp; Stats</button>
         <button id="btn-open-debug" class="secondary-btn debug-open-btn">Scrap Debug View</button>
         <button id="btn-open-testcases" class="secondary-btn debug-open-btn">Test Cases</button>
@@ -396,6 +405,202 @@
       </div>
 
       <div id="debug-species-grid" class="debug-species-grid"></div>
+    </div>
+  </div>
+
+  <!-- Full-Custom Game Mode Configurator Modal -->
+  <div id="custom-modal" class="modal-backdrop hidden">
+    <div class="paper-card custom-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="tm-header">
+        <div>
+          <div class="title-kicker">Sandbox Rules &amp; Battlefield Workshop</div>
+          <h2>Full-Custom Game Mode</h2>
+        </div>
+        <button id="btn-close-custom" class="secondary-btn">Back to Title</button>
+      </div>
+
+      <!-- Quick Mode Presets -->
+      <div class="custom-presets-bar" id="custom-presets-bar"></div>
+
+      <div class="custom-scroll-body">
+        <!-- Section 1: Diorama, Map Size & Battlefield Proportions -->
+        <div class="custom-section">
+          <h3>Diorama, Map Size &amp; Battlefield Composition</h3>
+          <div class="custom-grid-3">
+            <div class="tm-field">
+              <label for="cm-theme">Diorama Style</label>
+              <select id="cm-theme" class="paper-select-sm">
+                <option value="random">Random Diorama</option>
+                <option value="meadow">Meadow Diorama</option>
+                <option value="autumn">Autumn Scrapbook</option>
+                <option value="coastal">Alpine Harbor</option>
+              </select>
+            </div>
+            <div class="tm-field">
+              <label for="cm-map-size">Map Size</label>
+              <select id="cm-map-size" class="paper-select-sm"></select>
+            </div>
+            <div class="tm-field">
+              <label for="cm-archetype">Landscape Style</label>
+              <select id="cm-archetype" class="paper-select-sm"></select>
+            </div>
+          </div>
+
+          <div class="proportion-box">
+            <div class="proportion-head">
+              <span>Battlefield Proportions (100% Total)</span>
+              <span class="prop-legend">
+                <strong class="prop-lbl-terrain">Terrain <span id="cm-terrain-pct-val">42%</span></strong>
+                •
+                <strong class="prop-lbl-water">Water <span id="cm-water-pct-val">12%</span></strong>
+                •
+                <strong class="prop-lbl-empty">Empty Space <span id="cm-empty-pct-val">46%</span></strong>
+              </span>
+            </div>
+            <div class="proportion-bar">
+              <div id="cm-bar-terrain" class="prop-seg terrain" style="width: 42%"></div>
+              <div id="cm-bar-water" class="prop-seg water" style="width: 12%"></div>
+              <div id="cm-bar-empty" class="prop-seg empty" style="width: 46%"></div>
+            </div>
+            <div class="custom-grid-2">
+              <div class="tm-field">
+                <label for="cm-terrain-pct">Terrain Coverage: <span id="cm-terrain-lbl">42%</span></label>
+                <input id="cm-terrain-pct" type="range" min="15" max="70" step="1" value="42" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-water-pct">Water Coverage: <span id="cm-water-lbl">12%</span></label>
+                <input id="cm-water-pct" type="range" min="5" max="50" step="1" value="12" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Teams, Starting Health, Damage Scaling & Map Spread -->
+        <div class="custom-section">
+          <h3>Teams, Health, Damage Scaling &amp; Map Spread</h3>
+          <div class="custom-grid-2">
+            <div class="custom-team-subbox teama-sub">
+              <div class="custom-sub-title teamA">Team 1 (Coral)</div>
+              <div class="tm-field">
+                <label for="cm-teama-count">Participating Scraps: <span id="cm-teama-count-val">4</span></label>
+                <input id="cm-teama-count" type="range" min="1" max="8" step="1" value="4" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teama-hp">Starting Health per Scrap: <span id="cm-teama-hp-val">100 HP</span></label>
+                <input id="cm-teama-hp" type="range" min="25" max="500" step="25" value="100" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teama-dmg">Damage Multiplier: <span id="cm-teama-dmg-val">100%</span></label>
+                <input id="cm-teama-dmg" type="range" min="25" max="300" step="5" value="100" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teama-spread">Map Spread: <span id="cm-teama-spread-val">85%</span></label>
+                <input id="cm-teama-spread" type="range" min="10" max="100" step="5" value="85" />
+              </div>
+            </div>
+
+            <div class="custom-team-subbox teamb-sub">
+              <div class="custom-sub-title teamB">Team 2 (Teal)</div>
+              <div class="tm-field">
+                <label for="cm-teamb-count">Participating Scraps: <span id="cm-teamb-count-val">4</span></label>
+                <input id="cm-teamb-count" type="range" min="1" max="8" step="1" value="4" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teamb-hp">Starting Health per Scrap: <span id="cm-teamb-hp-val">100 HP</span></label>
+                <input id="cm-teamb-hp" type="range" min="25" max="500" step="25" value="100" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teamb-dmg">Damage Multiplier: <span id="cm-teamb-dmg-val">100%</span></label>
+                <input id="cm-teamb-dmg" type="range" min="25" max="300" step="5" value="100" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teamb-spread">Map Spread: <span id="cm-teamb-spread-val">85%</span></label>
+                <input id="cm-teamb-spread" type="range" min="10" max="100" step="5" value="85" />
+              </div>
+            </div>
+          </div>
+
+          <div class="tm-field" style="margin-top: 8px;">
+            <label for="cm-spawn-layout">Team Placement Layout</label>
+            <select id="cm-spawn-layout" class="paper-select-sm">
+              <option value="mixed">Mixed Across Island (Classic)</option>
+              <option value="opposed">Opposed Sides (Team 1 Left vs Team 2 Right)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Section 3: Turn Flow, Physics & Extra Gameplay Mechanics -->
+        <div class="custom-section">
+          <h3>Turn Timers, Physics &amp; Gameplay Mechanics</h3>
+          <div class="custom-grid-3">
+            <div class="tm-field">
+              <label for="cm-turn-time">Turn Time: <span id="cm-turn-time-val">45s</span></label>
+              <input id="cm-turn-time" type="range" min="10" max="120" step="5" value="45" />
+            </div>
+            <div class="tm-field">
+              <label for="cm-retreat-time">Retreat Time: <span id="cm-retreat-time-val">3.0s</span></label>
+              <input id="cm-retreat-time" type="range" min="0" max="10" step="0.5" value="3.0" />
+            </div>
+            <div class="tm-field">
+              <label for="cm-max-wind">Max Wind: <span id="cm-max-wind-val">185</span></label>
+              <input id="cm-max-wind" type="range" min="0" max="350" step="5" value="185" />
+            </div>
+
+            <div class="tm-field">
+              <label for="cm-gravity">Gravity: <span id="cm-gravity-val">100%</span></label>
+              <input id="cm-gravity" type="range" min="30" max="200" step="5" value="100" />
+            </div>
+            <div class="tm-field">
+              <label for="cm-knockback">Knockback Force: <span id="cm-knockback-val">100%</span></label>
+              <input id="cm-knockback" type="range" min="25" max="250" step="5" value="100" />
+            </div>
+            <div class="tm-field">
+              <label for="cm-crater">Crater Size: <span id="cm-crater-val">100%</span></label>
+              <input id="cm-crater" type="range" min="25" max="200" step="5" value="100" />
+            </div>
+
+            <div class="tm-field">
+              <label for="cm-fall-dmg">Fall Damage: <span id="cm-fall-dmg-val">100%</span></label>
+              <input id="cm-fall-dmg" type="range" min="0" max="250" step="10" value="100" />
+            </div>
+            <div class="tm-field">
+              <label for="cm-movement">Walk &amp; Jump Agility: <span id="cm-movement-val">100%</span></label>
+              <input id="cm-movement" type="range" min="50" max="200" step="5" value="100" />
+            </div>
+            <div class="tm-field">
+              <label for="cm-ammo-mode">Weapon Arsenal Ammo</label>
+              <select id="cm-ammo-mode" class="paper-select-sm">
+                <option value="standard">Standard Ammo</option>
+                <option value="double">Double Unique Ammo (2×)</option>
+                <option value="unlimited">Unlimited Everything (∞)</option>
+              </select>
+            </div>
+
+            <div class="tm-field">
+              <label for="cm-day-turns">Day / Night Cycle: <span id="cm-day-turns-val">4 Turns</span></label>
+              <input id="cm-day-turns" type="range" min="0" max="12" step="1" value="4" />
+            </div>
+            <div class="tm-field">
+              <label for="cm-start-time">Starting Time of Day</label>
+              <select id="cm-start-time" class="paper-select-sm"></select>
+            </div>
+            <div class="tm-field">
+              <label for="cm-sudden-death">Sudden Death Water Rise: <span id="cm-sudden-death-val">Off</span></label>
+              <input id="cm-sudden-death" type="range" min="0" max="30" step="2" value="0" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="custom-footer">
+        <button id="btn-cm-reset" class="mini-craft-btn">Reset Defaults</button>
+        <div class="custom-footer-cta">
+          <button id="btn-cm-save" class="secondary-btn">Save Rules</button>
+          <button id="btn-cm-launch" class="primary-btn">Launch Custom Match</button>
+        </div>
+      </div>
     </div>
   </div>
 
