@@ -68,6 +68,7 @@ export class PaperHUD {
     this.pinwheelAngle = 0;
     this.currentWind = 0;
     this.bannerTimeout = null;
+    this.turnEndNoticeTimeout = null;
     this.lastRenderedWeaponKey = '';
     this.editingTeamId = null;
     this.editingScrapSlot = 0;
@@ -84,6 +85,9 @@ export class PaperHUD {
       turnBanner: document.getElementById('turn-banner'),
       bannerTeam: document.getElementById('banner-team'),
       bannerName: document.getElementById('banner-name'),
+      turnEndNotice: document.getElementById('turn-end-notice'),
+      turnEndKicker: document.getElementById('turn-end-kicker'),
+      turnEndMessage: document.getElementById('turn-end-message'),
       airstrikeHint: document.getElementById('airstrike-hint'),
 
       hudPanels: {
@@ -1959,6 +1963,21 @@ export class PaperHUD {
     this.bannerTimeout = setTimeout(() => {
       this.els.turnBanner.classList.remove('show');
     }, 1500);
+  }
+
+  showTurnEndNotice({ kicker, message }) {
+    if (!this.els.turnEndNotice) return;
+    if (this.els.turnEndKicker) {
+      this.els.turnEndKicker.textContent = kicker || 'DAMAGE TAKEN — TURN ENDED';
+    }
+    if (this.els.turnEndMessage) {
+      this.els.turnEndMessage.textContent = message || 'Your turn ended after taking damage.';
+    }
+    this.els.turnEndNotice.classList.add('show');
+    clearTimeout(this.turnEndNoticeTimeout);
+    this.turnEndNoticeTimeout = setTimeout(() => {
+      this.els.turnEndNotice?.classList.remove('show');
+    }, 2600);
   }
 
   showGameOver({ winnerSlot, activeSlotIds = null, slotConfigs, matchLog, stats, matchTrophies = [] }) {

@@ -23,6 +23,7 @@ const hud = new PaperHUD(battleScene);
 battleScene.setHudCallbacks({
   onStateUpdate: (state) => hud.updateState(state),
   onTurnBanner: (info) => hud.showTurnBanner(info),
+  onTurnEndNotice: (info) => hud.showTurnEndNotice(info),
   onGameOver: (info) => hud.showGameOver(info),
   onPauseChange: (isPaused) => hud.setPaused(isPaused),
 });

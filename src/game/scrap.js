@@ -10,6 +10,7 @@ import {
   TEAMS,
   SPECIES_CONFIG,
   COMBAT_CONFIG,
+  DAMAGE_CAUSE,
   FX_CONFIG,
   getWeaponsForSpecies,
 } from './constants.js';
@@ -407,7 +408,7 @@ export class Scrap {
             (ev.fallDist - COMBAT_CONFIG.FALL_BOUNCE_OFFSET_PX) * COMBAT_CONFIG.FALL_BOUNCE_SCALE
           );
           const fallDmg = Math.round(Math.min(COMBAT_CONFIG.FALL_BOUNCE_MAX_DMG, rawFall) * fallDmgScale);
-          if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0);
+          if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0, { cause: DAMAGE_CAUSE.FALL });
         }
       } else if (ev.landed) {
         if (ev.fallDist > COMBAT_CONFIG.FALL_LAND_THRESHOLD_PX && fallDmgScale > 0) {
@@ -415,7 +416,7 @@ export class Scrap {
             (ev.fallDist - COMBAT_CONFIG.FALL_LAND_OFFSET_PX) * COMBAT_CONFIG.FALL_LAND_SCALE
           );
           const fallDmg = Math.round(Math.min(COMBAT_CONFIG.FALL_LAND_MAX_DMG, rawFall) * fallDmgScale);
-          if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0);
+          if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0, { cause: DAMAGE_CAUSE.FALL });
         }
         this.view.playSquash(1.12, 0.88, 90, 'Quad.easeOut');
       }

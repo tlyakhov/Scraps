@@ -15,7 +15,9 @@ import {
   CAMERA_CONFIG,
   TURN_CONFIG,
   COMBAT_CONFIG,
+  DAMAGE_CAUSE,
   UTILITY_CONFIG,
+  getAllWeaponDisplayNames,
 } from './constants.js';
 import {
   DEFAULT_MATCH_RULES,
@@ -1059,6 +1061,7 @@ export class BattleScene extends Phaser.Scene {
       this.turnTimer = TURN_DURATION;
       this.lastTickSecond = 6;
       this.shotsRemainingThisTurn = 1;
+      this._turnEndedByDamage = false;
       this.manualCamTimer = 0;
 
       this.phase = BATTLE_PHASE.TURN_INTRO;
@@ -1146,6 +1149,7 @@ export class BattleScene extends Phaser.Scene {
     this.turnTimer = this.turnDuration;
     this.lastTickSecond = 6;
     this.shotsRemainingThisTurn = 1;
+    this._turnEndedByDamage = false;
     this.manualCamTimer = 0;
 
     this.phase = 'TURN_INTRO';
@@ -1265,19 +1269,122 @@ export class BattleScene extends Phaser.Scene {
   }
 
   recordDamageEvent(victim, amount, hitSource = null) {
-    if (!this.matchRunning || this.isTrainingMode || this.activeTestCase || amount <= 0) return;
-    achievementStore.recordDamageDealt({
-      attackerTeamId: hitSource?.attackerTeamId || null,
-      victimTeamId: victim?.teamId || null,
-      weaponId: hitSource?.weaponId || null,
-      windFactor: hitSource?.windFactor ?? 0,
-      wind: this.wind || 0,
-      amount,
-    });
+    if (!this.matchRunning || amount <= 0) return;
+
+    if (!this.isTrainingMode && !this.activeTestCase) {
+      achievementStore.recordDamageDealt({
+        attackerTeamId: hitSource?.attackerTeamId || null,
+        victimTeamId: victim?.teamId || null,
+        weaponId: hitSource?.weaponId || null,
+        windFactor: hitSource?.windFactor ?? 0,
+        wind: this.wind || 0,
+        amount,
+      });
+    }
+
+    // Any damage taken by the active Scrap automatically ends its turn (or retreat / multi-shot)!
+    if (victim && victim === this.activeScrap) {
+      this._handleActiveScrapTurnEndingDamage(victim, amount, hitSource);
+    }
+  }
+
+  _formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat) {
+    const name = scrap?.name || 'Active Scrap';
+    const cause =
+      hitSource?.cause ||
+      (hitSource?.weaponKind === 'mine'
+        ? DAMAGE_CAUSE.MINE
+        : hitSource?.weaponId
+          ? DAMAGE_CAUSE.BLAST
+          : DAMAGE_CAUSE.OTHER);
+    const weaponNames = getAllWeaponDisplayNames();
+    const weaponLabel = hitSource?.weaponId ? weaponNames[hitSource.weaponId] || hitSource.weaponId : null;
+    const suffix = wasRetreat ? 'RETREAT ENDED' : 'TURN ENDED';
+
+    switch (cause) {
+      case DAMAGE_CAUSE.FALL:
+        return {
+          cause,
+          kicker: `FALL DAMAGE — ${suffix}`,
+          message: `${name} took ${amount} fall damage!`,
+        };
+      case DAMAGE_CAUSE.COLLISION:
+        return {
+          cause,
+          kicker: `IMPACT DAMAGE — ${suffix}`,
+          message: `${name} took ${amount} collision impact damage!`,
+        };
+      case DAMAGE_CAUSE.MINE:
+        return {
+          cause,
+          kicker: `MINE TRIGGERED — ${suffix}`,
+          message: `${name} took ${amount} damage from ${weaponLabel || 'a proximity mine'}!`,
+        };
+      case DAMAGE_CAUSE.WATER:
+        return {
+          cause,
+          kicker: `WATER HAZARD — ${suffix}`,
+          message: `${name} fell into the water!`,
+        };
+      case DAMAGE_CAUSE.BLAST:
+        return {
+          cause,
+          kicker: `DAMAGE TAKEN — ${suffix}`,
+          message: weaponLabel
+            ? `${name} took ${amount} damage from ${weaponLabel}!`
+            : `${name} took ${amount} blast damage!`,
+        };
+      default:
+        return {
+          cause,
+          kicker: `DAMAGE TAKEN — ${suffix}`,
+          message: `${name} took ${amount} damage!`,
+        };
+    }
+  }
+
+  _handleActiveScrapTurnEndingDamage(scrap, amount, hitSource = null) {
+    if (this._turnEndedByDamage) return;
+
+    const wasPlaying = this.phase === BATTLE_PHASE.PLAYING;
+    const wasRetreat = this.phase === BATTLE_PHASE.RETREAT;
+    const wasFiringResumable =
+      this.phase === BATTLE_PHASE.FIRING &&
+      (this._resumePlayingAfterShot || this._allowRetreatAfterShot || this._multiShotActive);
+
+    if (!wasPlaying && !wasRetreat && !wasFiringResumable) return;
+
+    this._turnEndedByDamage = true;
+    this._multiShotActive = false;
+    this._resumePlayingAfterShot = false;
+    this._allowRetreatAfterShot = false;
+    this.shotsRemainingThisTurn = 0;
+
+    if (scrap) {
+      scrap.isCharging = false;
+      scrap.chargeRatio = 0;
+      scrap.setWeaponVisible(false);
+    }
+    this.ai?.cancel();
+    this.fx?.clearAirstrikeReticle();
+
+    if (wasPlaying || wasRetreat) {
+      this.phase = BATTLE_PHASE.SETTLING;
+      this.settleTimer = TURN_CONFIG.SETTLE_AFTER_DAMAGE_SEC;
+    }
+
+    const notice = this._formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat);
+    if (this.hudCallbacks?.onTurnEndNotice) {
+      this.hudCallbacks.onTurnEndNotice(notice);
+    }
+    this.emitHudState();
   }
 
   recordScrapElimination(victim, fromWater) {
     if (!this.matchRunning) return;
+    if (fromWater && victim === this.activeScrap) {
+      this._handleActiveScrapTurnEndingDamage(victim, 0, { cause: DAMAGE_CAUSE.WATER });
+    }
     if (this.isTrainingMode && this.activeTrainingScenario) {
       if (victim.teamId === TRAINING_CONFIG.DUMMY_TEAM_ID) {
         this.spawnDamageNumber(
@@ -1502,7 +1609,15 @@ export class BattleScene extends Phaser.Scene {
           this.recordTeamDamage(attackerSlot, dmg);
         }
 
-        s.applyDamage(dmg, impX, impY, hitSource);
+        const blastHitSource = hitSource
+          ? {
+              ...hitSource,
+              cause:
+                hitSource.cause ||
+                (hitSource.weaponKind === 'mine' ? DAMAGE_CAUSE.MINE : DAMAGE_CAUSE.BLAST),
+            }
+          : { cause: DAMAGE_CAUSE.BLAST };
+        s.applyDamage(dmg, impX, impY, blastHitSource);
       }
     }
     this.emitHudState();
@@ -1584,10 +1699,19 @@ export class BattleScene extends Phaser.Scene {
             )
           );
           if (victim) {
-            victim.applyDamage(bonkDmg, 0, 0, striker?.lastHitInfo || null);
+            victim.applyDamage(bonkDmg, 0, 0, {
+              ...(striker?.lastHitInfo || {}),
+              cause: DAMAGE_CAUSE.COLLISION,
+            });
           } else {
-            a.applyDamage(Math.ceil(bonkDmg * 0.5), 0, 0, b.lastHitInfo || null);
-            b.applyDamage(Math.ceil(bonkDmg * 0.5), 0, 0, a.lastHitInfo || null);
+            a.applyDamage(Math.ceil(bonkDmg * 0.5), 0, 0, {
+              ...(b.lastHitInfo || {}),
+              cause: DAMAGE_CAUSE.COLLISION,
+            });
+            b.applyDamage(Math.ceil(bonkDmg * 0.5), 0, 0, {
+              ...(a.lastHitInfo || {}),
+              cause: DAMAGE_CAUSE.COLLISION,
+            });
           }
           this.emitHudState();
         }

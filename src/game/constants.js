@@ -116,6 +116,7 @@ export const TURN_CONFIG = Object.freeze({
   SETTLE_AFTER_RETREAT_SEC: 0.7,
   SETTLE_AFTER_DEATH_SEC: 0.8,
   SETTLE_AFTER_SHOT_SEC: 0.85,
+  SETTLE_AFTER_DAMAGE_SEC: 1.45,
   SETTLE_MIN_REMAINING_SEC: 0.35,
   WEAPON_HIDE_DELAY_MS: 260,
   URGENT_TICK_START_SEC: 5,
@@ -169,6 +170,18 @@ export const COMBAT_CONFIG = Object.freeze({
   TUMBLE_VOICE_COOLDOWN_SEC: 1.4,
   SETTLED_VEL_EPS: 4,
   SETTLED_SLIDE_EPS: 10,
+});
+
+/**
+ * Canonical causes of damage for turn-end reporting and combat feedback.
+ */
+export const DAMAGE_CAUSE = Object.freeze({
+  FALL: 'fall',
+  COLLISION: 'collision',
+  MINE: 'mine',
+  BLAST: 'blast',
+  WATER: 'water',
+  OTHER: 'other',
 });
 
 /**
