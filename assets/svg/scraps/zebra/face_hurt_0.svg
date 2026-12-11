@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 62 48" width="62" height="48">
-  <ellipse cx="27.0" cy="31.2" rx="4.8" ry="2.8" fill="#EC8F82" opacity="0.66"/>
-  <ellipse cx="26.2" cy="30.5" rx="1.7" ry="0.9" fill="#FFF7EE" opacity="0.42"/>
-  <g transform="translate(30.5,24.0) scale(0.92,0.92)">
+  <ellipse cx="26.8" cy="31.6" rx="4.8" ry="2.8" fill="#EC8F82" opacity="0.66"/>
+  <ellipse cx="26.0" cy="30.900000000000002" rx="1.7" ry="0.9" fill="#FFF7EE" opacity="0.42"/>
+  <g transform="translate(29.8,24.6) scale(0.9,0.9)">
     <path d="M-5.0,-4.2 L3.6,0 L-5.0,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <path d="M45.0,37.0 Q49.5,32.9 54.0,37.0" fill="none" stroke="#4A3327" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="24.0" cy="29.2" r="2.6" fill="#7CC2DD"/>
+  <circle cx="23.3" cy="29.8" r="2.6" fill="#7CC2DD"/>
   <ellipse cx="47.8" cy="29.5" rx="2.5" ry="1.9" transform="rotate(-15 47.8 29.5)" fill="#1E1A1A"/>
   <ellipse cx="53.2" cy="30.2" rx="2.1" ry="1.6" transform="rotate(15 53.2 30.2)" fill="#1E1A1A"/>
 </svg>

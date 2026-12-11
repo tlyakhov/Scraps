@@ -247,9 +247,10 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   if (acc.extra === 'backpack') drawAcc('extra', 'backpack', backA[0] - 4, backA[1], 0.5, 0.5);
   if (acc.extra === 'wings') drawAcc('extra', 'wings', backA[0] - 6, backA[1] - 6, 0.78, 0.65, 1, 1, 0, 5.5);
 
-  // 2. Tail
+  // 2. Tail (uses per-species tailOrigin tucked cleanly inside the rear body!)
   if (spec.parts.tail && rig.tailPos) {
-    drawKey(`mod_scrap_${species}_tail`, rig.tailPos[0], rig.tailPos[1], 0.85, 0.82, 1, 1, tailRot);
+    const to = rig.tailOrigin || [0.85, 0.82];
+    drawKey(`mod_scrap_${species}_tail`, rig.tailPos[0], rig.tailPos[1], to[0], to[1], 1, 1, tailRot);
   }
 
   // 3. Limbs + Body (Bipedal vs Quadruped — legs stay planted during idle breathing!)

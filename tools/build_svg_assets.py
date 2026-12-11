@@ -612,7 +612,8 @@ def generate_all_scraps():
             "headPos": [85, 10],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [36, 72],
+            "tailPos": [42, 66],
+            "tailOrigin": [0.88, 0.28],
             "legs": {
                 "bBack": [43, 76], "bFront": [72, 76],
                 "fBack": [49, 76], "fFront": [77, 76],
@@ -693,7 +694,8 @@ def generate_all_scraps():
             "headPos": [82, 37],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [34, 70],
+            "tailPos": [40, 76],
+            "tailOrigin": [0.79, 0.81],
             "legs": {
                 "bBack": [43, 88], "bFront": [77, 88],
                 "fBack": [50, 90], "fFront": [83, 90],
@@ -772,7 +774,8 @@ def generate_all_scraps():
             "headPos": [80, 38],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [36, 74],
+            "tailPos": [43, 81],
+            "tailOrigin": [0.79, 0.85],
             "legs": {
                 "bBack": [44, 89], "bFront": [75, 89],
                 "fBack": [50, 90], "fFront": [80, 90],
@@ -965,9 +968,10 @@ def generate_all_scraps():
             paper_shape('<polygon points="10,19 25,10 42,17 57,26 57,36 47,40 15,36" fill="#F6F0E4"/>'),
             origami_facet("10,19 25,10 42,17 55,26 14,25", "light", 0.28),
             origami_crease(13, 25, 53, 27, 0.46),
-            '  <polygon points="14,19 20,16 24,25 18,27" fill="#3C3838"/>',
-            '  <polygon points="25,14 31,15 32,26 27,26" fill="#3C3838"/>',
-            '  <polygon points="35,16 40,18 39,27 35,27" fill="#3C3838"/>',
+            # Stripes cleanly frame BEHIND, ABOVE, and IN FRONT OF the eye with zero eye overlap!
+            '  <polygon points="13,20 19,17 22,31 16,33" fill="#3C3838"/>',
+            '  <polygon points="23,12 29,12 28,17.5 23,17.5" fill="#3C3838"/>',
+            '  <polygon points="36.5,16.5 41.5,18.5 40.5,25.5 36.5,24.5" fill="#3C3838"/>',
             paper_shape('<ellipse cx="49" cy="32" rx="9.5" ry="7.4" fill="#444040"/>', shadow=False, bevel=False, outline=False),
         ])
     )
@@ -980,8 +984,8 @@ def generate_all_scraps():
     )
     faces = build_face_svgs(sp, 62, 48, {
         "eye_style": "round",
-        "eyes": [(30.5, 24.0, 0.92, 0.92)],
-        "cheeks": [(27.0, 31.2)],
+        "eyes": [(29.8, 24.6, 0.90, 0.90)],
+        "cheeks": [(26.8, 31.6)],
         "mouth_pos": (49.5, 35.5),
         "brow_col": "#3C3838",
         "nose": (
@@ -1007,7 +1011,8 @@ def generate_all_scraps():
             "headPos": [86, 30],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [36, 70],
+            "tailPos": [41, 64],
+            "tailOrigin": [0.88, 0.30],
             "legs": {
                 "bBack": [42, 84], "bFront": [74, 84],
                 "fBack": [49, 84], "fFront": [80, 84],
@@ -1076,7 +1081,8 @@ def generate_all_scraps():
             "headPos": [93, 66],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [26, 86],
+            "tailPos": [30, 88],
+            "tailOrigin": [0.90, 0.36],
             "legs": {
                 "bBack": [38, 92], "bFront": [74, 92],
                 "fBack": [45, 93], "fFront": [80, 93],
@@ -1157,7 +1163,8 @@ def generate_all_scraps():
             "headPos": [84, 36],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [36, 78],
+            "tailPos": [41, 82],
+            "tailOrigin": [0.83, 0.86],
             "legs": {
                 "bBack": [43, 87], "bFront": [76, 87],
                 "fBack": [49, 88], "fFront": [81, 88],
@@ -1234,7 +1241,8 @@ def generate_all_scraps():
             "headPos": [67, 25],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [36, 86],
+            "tailPos": [42, 85],
+            "tailOrigin": [0.75, 0.50],
             "legs": {
                 "back": [51, 92],
                 "front": [72, 92],
@@ -1253,16 +1261,16 @@ def generate_all_scraps():
     }
 
     head_tuning = {
-        "capybara":  (1.24, 1.18, -4),
-        "giraffe":   (1.34, 1.22, -6),
-        "dog":       (1.28, 1.18, -5),
-        "cat":       (1.30, 1.18, -5),
-        "orangutan": (1.28, 1.20, -7),
-        "sloth":     (1.30, 1.20, -6),
-        "zebra":     (1.32, 1.20, -5),
-        "armadillo": (1.30, 1.20, -4),
-        "fox":       (1.28, 1.18, -5),
-        "bear":      (1.26, 1.18, -6),
+        "capybara":  (1.24, 1.0, -4),
+        "giraffe":   (1.34, 1.0, -6),
+        "dog":       (1.28, 1.0, -5),
+        "cat":       (1.30, 1.0, -5),
+        "orangutan": (1.28, 1.0, -7),
+        "sloth":     (1.30, 1.0, -6),
+        "zebra":     (1.32, 1.0, -5),
+        "armadillo": (1.30, 1.0, -4),
+        "fox":       (1.28, 1.0, -5),
+        "bear":      (1.26, 1.0, -6),
     }
     for sp_key, (hs, fs, hl) in head_tuning.items():
         if sp_key in scraps_manifest:

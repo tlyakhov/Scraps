@@ -30,9 +30,9 @@
   <polygon points="10,19 25,10 42,17 55,26 14,25" fill="#FFFDF6" opacity="0.28"/>
   <line x1="13" y1="25" x2="53" y2="27" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.46"/>
   <line x1="13.8" y1="26.0" x2="53.8" y2="28.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.19"/>
-  <polygon points="14,19 20,16 24,25 18,27" fill="#3C3838"/>
-  <polygon points="25,14 31,15 32,26 27,26" fill="#3C3838"/>
-  <polygon points="35,16 40,18 39,27 35,27" fill="#3C3838"/>
+  <polygon points="13,20 19,17 22,31 16,33" fill="#3C3838"/>
+  <polygon points="23,12 29,12 28,17.5 23,17.5" fill="#3C3838"/>
+  <polygon points="36.5,16.5 41.5,18.5 40.5,25.5 36.5,24.5" fill="#3C3838"/>
   <defs><linearGradient id="pg70" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#6D6966"/><stop offset="52%" stop-color="#444040"/><stop offset="100%" stop-color="#3E3634"/></linearGradient></defs>
   <ellipse cx="49" cy="32" rx="9.5" ry="7.4" fill="url(#pg70)"/>
 </svg>

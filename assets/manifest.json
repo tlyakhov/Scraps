@@ -44,7 +44,7 @@
           0,
           0
         ],
-        "faceScale": 1.18,
+        "faceScale": 1.0,
         "legs": {
           "bBack": [
             27,
@@ -128,10 +128,14 @@
           0,
           0
         ],
-        "faceScale": 1.22,
+        "faceScale": 1.0,
         "tailPos": [
-          36,
-          72
+          42,
+          66
+        ],
+        "tailOrigin": [
+          0.88,
+          0.28
         ],
         "legs": {
           "bBack": [
@@ -216,10 +220,14 @@
           0,
           0
         ],
-        "faceScale": 1.18,
+        "faceScale": 1.0,
         "tailPos": [
-          34,
-          70
+          40,
+          76
+        ],
+        "tailOrigin": [
+          0.79,
+          0.81
         ],
         "legs": {
           "bBack": [
@@ -304,10 +312,14 @@
           0,
           0
         ],
-        "faceScale": 1.18,
+        "faceScale": 1.0,
         "tailPos": [
-          36,
-          74
+          43,
+          81
+        ],
+        "tailOrigin": [
+          0.79,
+          0.85
         ],
         "legs": {
           "bBack": [
@@ -394,7 +406,7 @@
           0,
           0
         ],
-        "faceScale": 1.2,
+        "faceScale": 1.0,
         "legs": {
           "back": [
             53,
@@ -482,7 +494,7 @@
           0,
           0
         ],
-        "faceScale": 1.2,
+        "faceScale": 1.0,
         "legs": {
           "back": [
             53,
@@ -568,10 +580,14 @@
           0,
           0
         ],
-        "faceScale": 1.2,
+        "faceScale": 1.0,
         "tailPos": [
-          36,
-          70
+          41,
+          64
+        ],
+        "tailOrigin": [
+          0.88,
+          0.3
         ],
         "legs": {
           "bBack": [
@@ -656,10 +672,14 @@
           0,
           0
         ],
-        "faceScale": 1.2,
+        "faceScale": 1.0,
         "tailPos": [
-          26,
-          86
+          30,
+          88
+        ],
+        "tailOrigin": [
+          0.9,
+          0.36
         ],
         "legs": {
           "bBack": [
@@ -744,10 +764,14 @@
           0,
           0
         ],
-        "faceScale": 1.18,
+        "faceScale": 1.0,
         "tailPos": [
-          36,
-          78
+          41,
+          82
+        ],
+        "tailOrigin": [
+          0.83,
+          0.86
         ],
         "legs": {
           "bBack": [
@@ -834,10 +858,14 @@
           0,
           0
         ],
-        "faceScale": 1.18,
+        "faceScale": 1.0,
         "tailPos": [
-          36,
-          86
+          42,
+          85
+        ],
+        "tailOrigin": [
+          0.75,
+          0.5
         ],
         "legs": {
           "back": [

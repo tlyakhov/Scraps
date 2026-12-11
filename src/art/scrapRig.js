@@ -91,11 +91,12 @@ export class ScrapRig {
       }
     }
 
-    // 2. Tail
+    // 2. Tail (uses per-species tailOrigin tucked cleanly inside the rear body!)
     this.tailSprite = null;
     if (this.spec.parts.tail && this.rig.tailPos) {
       const tKey = `mod_scrap_${species}_tail`;
-      this.tailSprite = makePart(tKey, this.rig.tailPos[0], this.rig.tailPos[1], 0.85, 0.82);
+      const to = this.rig.tailOrigin || [0.85, 0.82];
+      this.tailSprite = makePart(tKey, this.rig.tailPos[0], this.rig.tailPos[1], to[0], to[1]);
       if (this.tailSprite) this.container.add(this.tailSprite);
     }
 
