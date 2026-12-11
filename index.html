@@ -21,6 +21,19 @@
     Click anywhere on the battlefield (or press Space) to call Paper Airplane Airstrike!
   </div>
 
+  <!-- Live Trophy / Encore Feat Celebration Toast -->
+  <div id="trophy-toast" class="paper-card trophy-toast" aria-live="polite">
+    <div id="trophy-toast-medal" class="trophy-toast-medal"></div>
+    <div class="trophy-toast-copy">
+      <div class="trophy-toast-meta">
+        <span id="trophy-toast-kicker" class="trophy-toast-kicker">TROPHY UNLOCKED</span>
+        <span id="trophy-toast-tier" class="trophy-tier-pill">Tissue Paper</span>
+      </div>
+      <div id="trophy-toast-title" class="trophy-toast-title">First Paper Cut</div>
+      <div id="trophy-toast-desc" class="trophy-toast-desc">Eliminate an enemy Scrap in battle.</div>
+    </div>
+  </div>
+
   <!-- In-Game Paper-Cutout HUD -->
   <div id="hud-layer" class="hidden">
     <div class="hud-top">
@@ -191,6 +204,9 @@
         <button id="btn-open-training" class="secondary-btn training-open-btn main-menu-btn">Training Mode</button>
         <button id="btn-open-custom" class="secondary-btn custom-open-btn main-menu-btn">Full-Custom Mode</button>
         <button id="btn-manage-teams" class="secondary-btn main-menu-btn">Customize Teams &amp; Stats</button>
+        <button id="btn-open-trophies" class="secondary-btn trophies-open-btn main-menu-btn">
+          Trophies &amp; Achievements <span id="title-trophy-count" class="trophy-count-pill">0 / 20</span>
+        </button>
         <div class="main-menu-tools">
           <button id="btn-open-debug" class="secondary-btn debug-open-btn">Scrap Debug View</button>
           <button id="btn-open-testcases" class="secondary-btn debug-open-btn">Test Cases</button>
@@ -336,6 +352,40 @@
 
       <div class="title-controls-note">
         Infinite ammo on all 8 slots • No turn timer • Target Dummy auto-respawns when knocked out!
+      </div>
+    </div>
+  </div>
+
+  <!-- Trophies & Achievements Modal -->
+  <div id="trophies-modal" class="modal-backdrop hidden">
+    <div class="paper-card title-card trophies-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="tm-header">
+        <div style="text-align: left;">
+          <div class="title-kicker">Global Scrapbook Showcase • 5 Paper Tiers</div>
+          <h2>Trophies &amp; Achievements</h2>
+        </div>
+        <button id="btn-close-trophies" class="secondary-btn">Back to Title</button>
+      </div>
+
+      <div class="trophies-progress-card">
+        <div class="trophies-progress-top">
+          <strong id="trophies-progress-label">0 / 20 Unlocked (0%)</strong>
+          <span class="trophies-encore-note">Heavy Cardstock, Triple-Corrugated &amp; Unfoldable Legend feats also announce repeats live!</span>
+        </div>
+        <div class="trophies-progress-track">
+          <div id="trophies-progress-fill" class="trophies-progress-fill" style="width: 0%"></div>
+        </div>
+        <div id="trophies-tier-summary" class="trophies-tier-summary"></div>
+      </div>
+
+      <div id="trophies-filter-bar" class="training-category-bar"></div>
+      <div id="trophies-grid" class="trophies-grid"></div>
+
+      <div class="trophies-footer">
+        <span class="trophies-footer-note">Earned globally across Deathmatch &amp; Full-Custom matches (Training &amp; Test Cases excluded).</span>
+        <button type="button" id="btn-reset-trophies" class="danger-btn trophies-reset-btn">Reset Trophies</button>
       </div>
     </div>
   </div>
@@ -944,6 +994,7 @@
       </div>
 
       <div id="gameover-kills-summary" class="gameover-kills-summary"></div>
+      <div id="gameover-trophies" class="gameover-trophies hidden"></div>
 
       <div class="gameover-actions">
         <button id="btn-play-again" class="primary-btn">Play Again (New Map)</button>

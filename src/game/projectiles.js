@@ -653,7 +653,14 @@ export class WeaponSystem {
           scaledDmg,
           (knockDirX / len) * weapon.knockback * kbScale,
           ((knockDirY / len) * weapon.knockback - (weapon.upwardBoost || 180) * 0.45) * kbScale,
-          { attackerTeamId: scrap.teamId, weaponId: weapon.id }
+          {
+            attackerTeamId: scrap.teamId,
+            attackerScrapId: scrap.id,
+            weaponId: weapon.id,
+            weaponKind: 'melee',
+            bounces: false,
+            windFactor: 0,
+          }
         );
         if (target.teamId !== scrap.teamId) {
           this.scene.recordTeamDamage(scrap.teamId, scaledDmg);
@@ -1095,7 +1102,11 @@ export class WeaponSystem {
 
     const hitSource = {
       attackerTeamId: p.owner?.teamId || null,
+      attackerScrapId: p.owner?.id || null,
       weaponId: p.statWeaponId || p.weaponId,
+      weaponKind: p.kind,
+      bounces: !!p.bounces || !!p.fromBouncyParent,
+      windFactor: p.windFactor ?? 0,
     };
 
     switch (p.kind) {
@@ -1130,6 +1141,7 @@ export class WeaponSystem {
             knockback: 340,
             upwardBoost: 190,
             bounces: false,
+            fromBouncyParent: true,
             spinSpeed: 10,
           });
         }
@@ -1252,7 +1264,11 @@ export class WeaponSystem {
             upwardBias: m.weapon.upwardBoost || 290,
             hitSource: {
               attackerTeamId: m.owner?.teamId || null,
+              attackerScrapId: m.owner?.id || null,
               weaponId: m.weapon.id,
+              weaponKind: 'mine',
+              bounces: false,
+              windFactor: 0,
             },
           });
           this._cleanupMine(m);

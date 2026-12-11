@@ -46,6 +46,7 @@ import { PaperSkyBirds } from './skyBirds.js';
 import { ScrapDebrisSystem } from './scrapDebris.js';
 import { PhysicsWorld } from '../physics/index.js';
 import { teamStore } from './teamStore.js';
+import { achievementStore } from './achievements.js';
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices } from '../audio/scrapVoices.js';
 
@@ -382,6 +383,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this._clearMatch();
+    achievementStore.endMatchTracking();
     this.activeTestCase = JSON.parse(JSON.stringify(testCase));
     this.isTrainingMode = false;
     this.activeTrainingScenario = null;
@@ -559,6 +561,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this._clearMatch();
+    achievementStore.endMatchTracking();
     this.activeTestCase = null;
     this.isCustomMode = false;
     this.isTrainingMode = true;
@@ -1012,9 +1015,17 @@ export class BattleScene extends Phaser.Scene {
     cam.centerOn(this.worldW / 2, Math.round(this.worldH * 0.55));
 
     if (activePlay) {
+      achievementStore.startMatch({
+        enabled: true,
+        activeSlotIds: activeSlots,
+        slotConfigs: this.slotConfigs,
+        scraps: this.scraps,
+        initialTeamCounts: this._initialTeamCounts,
+      });
       this.matchRunning = true;
       this._beginNextTurn();
     } else {
+      achievementStore.endMatchTracking();
       this.matchRunning = false;
       this.phase = 'TITLE';
       this.emitHudState();
@@ -1084,6 +1095,7 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     this.currentTeamId = nextTeamId;
+    achievementStore.onTurnStart(this.currentTeamId);
     const teamScraps = this.scraps.filter((s) => s.teamId === this.currentTeamId);
 
     let idx = this.teamTurnIndex[this.currentTeamId] ?? -1;
@@ -1193,6 +1205,10 @@ export class BattleScene extends Phaser.Scene {
     this.manualCamTimer = 0;
     this.fx?.clearAirstrikeReticle();
 
+    if (weapon?.utility) {
+      achievementStore.recordUtilityUsed(this.activeScrap.teamId, weapon.kind);
+    }
+
     if (result.keepTurn) {
       this._multiShotActive = false;
       this._allowRetreatAfterShot = false;
@@ -1246,6 +1262,18 @@ export class BattleScene extends Phaser.Scene {
   recordTeamDamage(attackerSlot, amount) {
     if (!this.matchLog?.[attackerSlot] || amount <= 0) return;
     this.matchLog[attackerSlot].damage += Math.round(amount);
+  }
+
+  recordDamageEvent(victim, amount, hitSource = null) {
+    if (!this.matchRunning || this.isTrainingMode || this.activeTestCase || amount <= 0) return;
+    achievementStore.recordDamageDealt({
+      attackerTeamId: hitSource?.attackerTeamId || null,
+      victimTeamId: victim?.teamId || null,
+      weaponId: hitSource?.weaponId || null,
+      windFactor: hitSource?.windFactor ?? 0,
+      wind: this.wind || 0,
+      amount,
+    });
   }
 
   recordScrapElimination(victim, fromWater) {
@@ -1311,6 +1339,22 @@ export class BattleScene extends Phaser.Scene {
         log.weaponKills[hit.weaponId] = (log.weaponKills[hit.weaponId] || 0) + 1;
       }
     }
+
+    if (!this.activeTestCase && !this.isTrainingMode && creditSlot) {
+      const remainingAlive = this.scraps.filter(
+        (s) => s.alive && s.teamId === victim.teamId
+      ).length;
+      achievementStore.recordElimination({
+        attackerTeamId: creditSlot,
+        attackerScrapId: hasEnemyAttacker ? hit.attackerScrapId || null : null,
+        victimTeamId: victim.teamId,
+        victimTeamRemainingAlive: remainingAlive,
+        fromWater,
+        weaponId: hasEnemyAttacker ? hit.weaponId || null : null,
+        weaponKind: hasEnemyAttacker ? hit.weaponKind || null : null,
+        bounces: hasEnemyAttacker ? !!hit.bounces : false,
+      });
+    }
   }
 
   _triggerGameOver(winnerSlot) {
@@ -1338,7 +1382,13 @@ export class BattleScene extends Phaser.Scene {
         winnerSlot,
         matchLog: this.matchLog,
       });
+      achievementStore.recordMatchEnd({
+        winnerSlot,
+        scraps: this.scraps,
+      });
     }
+    const matchTrophies = achievementStore.getCurrentMatchAwards();
+    achievementStore.endMatchTracking();
 
     const winnerCfg = winnerSlot && winnerSlot !== 'draw' ? this.slotConfigs[winnerSlot] : null;
     const winnerIsHuman = winnerCfg ? !winnerCfg.isAI : true;
@@ -1361,6 +1411,7 @@ export class BattleScene extends Phaser.Scene {
         slotConfigs: slotConfigsSnapshot,
         matchLog: matchLogSnapshot,
         stats: { ...this.matchStats },
+        matchTrophies,
       });
     }
   }

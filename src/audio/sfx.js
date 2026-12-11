@@ -297,6 +297,28 @@ class SoundFX {
       osc.stop(t + 0.35);
     });
   }
+
+  playTrophy(tierRank = 0) {
+    if (this.muted || !this.ctx) return;
+    const notes =
+      tierRank >= 3
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+        : tierRank >= 2
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : [587.33, 739.99, 880];
+    notes.forEach((f, idx) => {
+      const t = this.ctx.currentTime + idx * 0.075;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.11, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.27);
+    });
+  }
 }
 
 export const sfx = new SoundFX();

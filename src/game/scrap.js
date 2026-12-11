@@ -285,7 +285,11 @@ export class Scrap {
     if (hitSource && hitSource.attackerTeamId) {
       this.lastHitInfo = {
         attackerTeamId: hitSource.attackerTeamId,
+        attackerScrapId: hitSource.attackerScrapId || null,
         weaponId: hitSource.weaponId || null,
+        weaponKind: hitSource.weaponKind || null,
+        bounces: !!hitSource.bounces,
+        windFactor: hitSource.windFactor ?? 0,
         timestamp: performance.now(),
       };
     }
@@ -297,6 +301,7 @@ export class Scrap {
       this.view.redrawTag();
       this.scene.spawnDamageNumber(this.x, this.y - this.hull.height - 10, `-${dmg}`, this.team.color);
       this.view.playSquash(1.2, 0.8, 105, 'Quad.easeOut');
+      this.scene.recordDamageEvent?.(this, dmg, hitSource);
     }
 
     const impMag = Math.hypot(impulseX, impulseY);

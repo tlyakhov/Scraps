@@ -10,6 +10,11 @@ import {
   TRAINING_SCENARIOS,
 } from '../game/trainingScenarios.js';
 import {
+  TROPHY_TIERS,
+  achievementStore,
+  getTrophyMedalSvg,
+} from '../game/achievements.js';
+import {
   MAP_SIZE_PRESETS,
   TERRAIN_ARCHETYPE_OPTIONS,
   START_TIME_OPTIONS,
@@ -166,8 +171,27 @@ export class PaperHUD {
       btnOpenTraining: document.getElementById('btn-open-training'),
       btnOpenCustom: document.getElementById('btn-open-custom'),
       btnManageTeams: document.getElementById('btn-manage-teams'),
+      btnOpenTrophies: document.getElementById('btn-open-trophies'),
+      titleTrophyCount: document.getElementById('title-trophy-count'),
       btnOpenDebug: document.getElementById('btn-open-debug'),
       btnOpenTestCases: document.getElementById('btn-open-testcases'),
+
+      // Trophies & Achievements Modal + Live Toast
+      trophiesModal: document.getElementById('trophies-modal'),
+      btnCloseTrophies: document.getElementById('btn-close-trophies'),
+      trophiesProgressLabel: document.getElementById('trophies-progress-label'),
+      trophiesProgressFill: document.getElementById('trophies-progress-fill'),
+      trophiesTierSummary: document.getElementById('trophies-tier-summary'),
+      trophiesFilterBar: document.getElementById('trophies-filter-bar'),
+      trophiesGrid: document.getElementById('trophies-grid'),
+      btnResetTrophies: document.getElementById('btn-reset-trophies'),
+      trophyToast: document.getElementById('trophy-toast'),
+      trophyToastMedal: document.getElementById('trophy-toast-medal'),
+      trophyToastKicker: document.getElementById('trophy-toast-kicker'),
+      trophyToastTier: document.getElementById('trophy-toast-tier'),
+      trophyToastTitle: document.getElementById('trophy-toast-title'),
+      trophyToastDesc: document.getElementById('trophy-toast-desc'),
+      gameoverTrophies: document.getElementById('gameover-trophies'),
 
       // Training Mode Submenu & Open Field Manual Textbox
       trainingModal: document.getElementById('training-modal'),
@@ -376,13 +400,22 @@ export class PaperHUD {
     this.trainingReturnTarget = 'title';
     this.selectedTrainingCategory = 'all';
     this.lastRenderedTrainingId = null;
+    this.selectedTrophyFilter = 'all';
+    this.trophyToastQueue = [];
+    this.trophyToastActive = false;
+    this._resetTrophyConfirm = false;
     this.editingTestCase = null;
     this.customDraft = matchConfigStore.getRules();
 
     this._populateStaticDropdowns();
     this._renderMatchupSelectors();
+    this._syncTitleTrophyBadge();
     this._bindEvents();
     this._animatePinwheel();
+    achievementStore.onTrophyEvent((ev) => {
+      this._syncTitleTrophyBadge();
+      this._enqueueTrophyToast(ev);
+    });
   }
 
   _populateStaticDropdowns() {
@@ -888,6 +921,7 @@ export class PaperHUD {
     this.els.btnCloseCustom.addEventListener('click', () => this._closeCustomModal());
     this._bindCustomModeEvents();
     this._bindTrainingEvents();
+    this._bindTrophyEvents();
 
     this.els.btnStart.addEventListener('click', () => {
       this.els.btnStart.blur();
@@ -1110,6 +1144,174 @@ export class PaperHUD {
       this.els.tgCovers.textContent = covers;
       this.els.tgCovers.classList.toggle('hidden', !covers);
     }
+  }
+
+  _bindTrophyEvents() {
+    this.els.btnOpenTrophies?.addEventListener('click', () => {
+      this._openTrophiesModal();
+    });
+    this.els.btnCloseTrophies?.addEventListener('click', () => {
+      this._closeTrophiesModal();
+    });
+    this.els.trophiesFilterBar?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-trophy-filter]');
+      if (!btn) return;
+      this.selectedTrophyFilter = btn.dataset.trophyFilter || 'all';
+      this._renderTrophiesModal();
+    });
+    this.els.btnResetTrophies?.addEventListener('click', () => {
+      if (!this._resetTrophyConfirm) {
+        this._resetTrophyConfirm = true;
+        this.els.btnResetTrophies.textContent = 'Click Again to Confirm Reset';
+        setTimeout(() => {
+          this._resetTrophyConfirm = false;
+          if (this.els.btnResetTrophies) this.els.btnResetTrophies.textContent = 'Reset Trophies';
+        }, 3200);
+        return;
+      }
+      this._resetTrophyConfirm = false;
+      this.els.btnResetTrophies.textContent = 'Reset Trophies';
+      achievementStore.resetAll();
+      this._syncTitleTrophyBadge();
+      this._renderTrophiesModal();
+    });
+  }
+
+  _syncTitleTrophyBadge() {
+    if (!this.els.titleTrophyCount) return;
+    const sum = achievementStore.getSummary();
+    this.els.titleTrophyCount.textContent = `${sum.unlocked} / ${sum.total}`;
+  }
+
+  _openTrophiesModal() {
+    this.els.titleModal.classList.add('hidden');
+    this.els.trophiesModal?.classList.remove('hidden');
+    this._renderTrophiesModal();
+  }
+
+  _closeTrophiesModal() {
+    this.els.trophiesModal?.classList.add('hidden');
+    this._syncTitleTrophyBadge();
+    this.els.titleModal.classList.remove('hidden');
+  }
+
+  _renderTrophiesModal() {
+    if (!this.els.trophiesGrid) return;
+    const sum = achievementStore.getSummary();
+    const pct = Math.round((sum.unlocked / Math.max(1, sum.total)) * 100);
+    if (this.els.trophiesProgressLabel) {
+      this.els.trophiesProgressLabel.textContent = `${sum.unlocked} / ${sum.total} Unlocked (${pct}%)`;
+    }
+    if (this.els.trophiesProgressFill) {
+      this.els.trophiesProgressFill.style.width = `${pct}%`;
+    }
+    if (this.els.trophiesTierSummary) {
+      this.els.trophiesTierSummary.innerHTML = TROPHY_TIERS.map((tier) => {
+        const st = sum.byTier[tier.id] || { unlocked: 0, total: 0 };
+        return `<span class="trophy-tier-chip" style="background:${tier.bgColor};color:${tier.darkColor};">${tier.label}: ${st.unlocked}/${st.total}</span>`;
+      }).join('');
+    }
+
+    if (this.els.trophiesFilterBar) {
+      const filters = [
+        { id: 'all', label: `All (${sum.total})` },
+        ...TROPHY_TIERS.map((t) => ({ id: t.id, label: `${t.label} (${t.difficultyHint})` })),
+        { id: 'unlocked', label: `Unlocked (${sum.unlocked})` },
+        { id: 'locked', label: `Locked (${sum.total - sum.unlocked})` },
+      ];
+      this.els.trophiesFilterBar.innerHTML = filters
+        .map(
+          (f) =>
+            `<button type="button" class="theme-pill ${f.id === this.selectedTrophyFilter ? 'active' : ''}" data-trophy-filter="${f.id}">${f.label}</button>`
+        )
+        .join('');
+    }
+
+    const all = achievementStore.getAllWithStatus();
+    const filtered = all.filter((item) => {
+      switch (this.selectedTrophyFilter) {
+        case 'all':
+          return true;
+        case 'unlocked':
+          return item.unlocked;
+        case 'locked':
+          return !item.unlocked;
+        default:
+          return item.tier === this.selectedTrophyFilter;
+      }
+    });
+
+    this.els.trophiesGrid.innerHTML = '';
+    if (filtered.length === 0) {
+      this.els.trophiesGrid.innerHTML =
+        '<div class="tm-empty-note" style="padding:18px;grid-column:1/-1;text-align:center;">No trophies match this filter yet — jump into a match to start folding your collection!</div>';
+      return;
+    }
+
+    for (const item of filtered) {
+      const tier = item.tierMeta;
+      const card = document.createElement('div');
+      card.className = `trophy-card ${item.unlocked ? 'unlocked' : 'locked'}`;
+      card.style.setProperty('--tier-color', item.unlocked ? tier.color : '#B5AA99');
+      const statusText = item.unlocked
+        ? item.timesEarned > 1
+          ? `✓ Unlocked • Earned ${item.timesEarned}×`
+          : '✓ Unlocked'
+        : 'Locked';
+      card.innerHTML = `
+        <div class="trophy-card-medal">${getTrophyMedalSvg(item, item.unlocked)}</div>
+        <div class="trophy-card-body">
+          <div class="trophy-card-top">
+            <span class="trophy-tier-pill" style="background:${tier.bgColor};color:${tier.darkColor};">${tier.label}</span>
+            ${tier.replayDisplay ? '<span class="trophy-encore-tag" title="Also announced live on repeat feats">Live Encore</span>' : ''}
+          </div>
+          <div class="trophy-card-title">${this._escapeHtml(item.title)}</div>
+          <div class="trophy-card-desc">${this._escapeHtml(item.desc)}</div>
+          <div class="trophy-card-status">${statusText}</div>
+        </div>
+      `;
+      this.els.trophiesGrid.appendChild(card);
+    }
+  }
+
+  _enqueueTrophyToast(event) {
+    if (!this.els.trophyToast || !event?.trophy) return;
+    this.trophyToastQueue.push(event);
+    if (!this.trophyToastActive) {
+      this._drainTrophyToastQueue();
+    }
+  }
+
+  _drainTrophyToastQueue() {
+    if (this.trophyToastQueue.length === 0) {
+      this.trophyToastActive = false;
+      return;
+    }
+    this.trophyToastActive = true;
+    const ev = this.trophyToastQueue.shift();
+    const { trophy, tier, isFirstUnlock, timesEarned } = ev;
+
+    this.els.trophyToast.style.setProperty('--tier-color', tier.color);
+    this.els.trophyToastMedal.innerHTML = getTrophyMedalSvg(trophy, true);
+    this.els.trophyToastKicker.textContent = isFirstUnlock
+      ? 'TROPHY UNLOCKED!'
+      : `ENCORE FEAT! (×${timesEarned})`;
+    this.els.trophyToastKicker.style.color = tier.darkColor;
+    this.els.trophyToastTier.textContent = tier.label;
+    this.els.trophyToastTier.style.background = tier.bgColor;
+    this.els.trophyToastTier.style.color = tier.darkColor;
+    this.els.trophyToastTitle.textContent = trophy.title;
+    this.els.trophyToastDesc.textContent = trophy.desc;
+
+    sfx.playTrophy(tier.rank);
+    this.els.trophyToast.classList.add('show');
+
+    setTimeout(() => {
+      this.els.trophyToast.classList.remove('show');
+      setTimeout(() => {
+        this._drainTrophyToastQueue();
+      }, 340);
+    }, 3400);
   }
 
   _openDebugShowcase() {
@@ -1759,9 +1961,10 @@ export class PaperHUD {
     }, 1500);
   }
 
-  showGameOver({ winnerSlot, activeSlotIds = null, slotConfigs, matchLog, stats }) {
+  showGameOver({ winnerSlot, activeSlotIds = null, slotConfigs, matchLog, stats, matchTrophies = [] }) {
     this.els.airstrikeHint.classList.add('hidden');
     this._renderMatchupSelectors();
+    this._syncTitleTrophyBadge();
 
     const slots =
       Array.isArray(activeSlotIds) && activeSlotIds.length > 0
@@ -1827,6 +2030,26 @@ export class PaperHUD {
         )
       )
       .join('<br />');
+
+    if (this.els.gameoverTrophies) {
+      if (Array.isArray(matchTrophies) && matchTrophies.length > 0) {
+        this.els.gameoverTrophies.classList.remove('hidden');
+        this.els.gameoverTrophies.innerHTML = `
+          <div class="gameover-trophies-head">Trophies Earned This Match (${matchTrophies.length})</div>
+          <div class="gameover-trophies-list">
+            ${matchTrophies
+              .map(
+                (ev) =>
+                  `<span class="gameover-trophy-chip" style="background:${ev.tier.bgColor};color:${ev.tier.darkColor};">${ev.isFirstUnlock ? '★' : '↻'} ${this._escapeHtml(ev.trophy.title)}</span>`
+              )
+              .join('')}
+          </div>
+        `;
+      } else {
+        this.els.gameoverTrophies.classList.add('hidden');
+      }
+    }
+
     this.els.gameoverModal.classList.remove('hidden');
   }
 

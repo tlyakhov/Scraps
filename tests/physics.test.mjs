@@ -28,6 +28,12 @@ import {
   TRAINING_SCENARIOS,
   resolveTrainingWeaponIndex,
 } from '../src/game/trainingScenarios.js';
+import {
+  TROPHY_TIERS,
+  TROPHY_DEFINITIONS,
+  AchievementStore,
+  getTrophyMedalSvg,
+} from '../src/game/achievements.js';
 
 // =============================================================================
 // Lightweight Zero-Dependency Assertion Harness (works in JSC, Node, & Browser)
@@ -1244,6 +1250,180 @@ test('All 17 training scenarios have valid weapons, complete guides, and accessi
   for (const l of ['training_range', 'training_bunker', 'training_cliff', 'training_step']) {
     assert(layoutsTested.has(l), `Training layout ${l} covered by scenarios`);
   }
+});
+
+// -----------------------------------------------------------------------------
+// 16. Global Achievements & Trophy System (20 Trophies, 5 Tiers, Live Encore)
+// -----------------------------------------------------------------------------
+test('Achievements define 20 trophies across 5 paper-pun tiers with global persistence and high-tier live repeats', () => {
+  assert(TROPHY_TIERS.length === 5, `Expected 5 difficulty tiers (got ${TROPHY_TIERS.length})`);
+  assert(TROPHY_DEFINITIONS.length === 20, `Expected 20 trophies (got ${TROPHY_DEFINITIONS.length})`);
+
+  const countsByTier = {};
+  const ids = new Set();
+  for (const t of TROPHY_DEFINITIONS) {
+    assert(!ids.has(t.id), `Duplicate trophy id: ${t.id}`);
+    ids.add(t.id);
+    countsByTier[t.tier] = (countsByTier[t.tier] || 0) + 1;
+    const svg = getTrophyMedalSvg(t, true);
+    assert(svg.includes('<svg') && svg.includes('</svg>'), `Valid medal SVG for ${t.id}`);
+  }
+  for (const tier of TROPHY_TIERS) {
+    assert(countsByTier[tier.id] === 4, `Tier ${tier.label} should have 4 trophies (got ${countsByTier[tier.id]})`);
+  }
+
+  // Mock persistent storage
+  const mem = {};
+  const mockStorage = {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+    setItem(k, v) { mem[k] = String(v); },
+  };
+
+  const store = new AchievementStore(mockStorage);
+  const events = [];
+  store.onTrophyEvent((ev) => events.push(ev));
+
+  // Match 1: Human (teamA, 1 Capybara) vs Hard CPU (teamB, 2 Scraps) + CPU (teamC, 1 Scrap)
+  const capyWeapons = getWeaponsForSpecies('capybara');
+  const humanScrap = { id: 'p1', teamId: 'teamA', species: 'capybara', alive: true, hp: 100, weapons: capyWeapons };
+  const enemy1 = { id: 'e1', teamId: 'teamB', species: 'bear', alive: true, hp: 100 };
+  const enemy2 = { id: 'e2', teamId: 'teamB', species: 'fox', alive: true, hp: 100 };
+  const enemy3 = { id: 'e3', teamId: 'teamC', species: 'dog', alive: true, hp: 100 };
+
+  store.startMatch({
+    enabled: true,
+    activeSlotIds: ['teamA', 'teamB', 'teamC'],
+    slotConfigs: {
+      teamA: { isAI: false },
+      teamB: { isAI: true, aiSkill: 'hard' },
+      teamC: { isAI: true, aiSkill: 'easy' },
+    },
+    scraps: [humanScrap, enemy1, enemy2, enemy3],
+    initialTeamCounts: { teamA: 1, teamB: 2, teamC: 1 },
+  });
+
+  // Turn 1: Grapple + Shovel + high-wind Rocket + all 5 offensive Capybara weapons + wipe entire teamB + triple kill!
+  store.onTurnStart('teamA');
+  store.recordUtilityUsed('teamA', 'grapple');
+  store.recordUtilityUsed('teamA', 'shovel');
+  for (const w of capyWeapons.filter((x) => !x.utility)) {
+    store.recordDamageDealt({
+      attackerTeamId: 'teamA',
+      victimTeamId: 'teamB',
+      weaponId: w.id,
+      windFactor: w.windFactor || 0,
+      wind: 135,
+      amount: 20,
+    });
+  }
+  enemy1.alive = false;
+  store.recordElimination({
+    attackerTeamId: 'teamA',
+    attackerScrapId: 'p1',
+    victimTeamId: 'teamB',
+    victimTeamRemainingAlive: 1,
+    fromWater: true,
+    weaponId: 'hot_spring',
+    weaponKind: 'geyser',
+    bounces: false,
+  });
+  enemy2.alive = false;
+  store.recordElimination({
+    attackerTeamId: 'teamA',
+    attackerScrapId: 'p1',
+    victimTeamId: 'teamB',
+    victimTeamRemainingAlive: 0,
+    fromWater: false,
+    weaponId: 'grenade',
+    weaponKind: 'projectile',
+    bounces: true,
+  });
+  enemy3.alive = false;
+  store.recordElimination({
+    attackerTeamId: 'teamA',
+    attackerScrapId: 'p1',
+    victimTeamId: 'teamC',
+    victimTeamRemainingAlive: 0,
+    fromWater: false,
+    weaponId: 'rocket',
+    weaponKind: 'projectile',
+    bounces: false,
+  });
+  store.recordMatchEnd({ winnerSlot: 'teamA', scraps: [humanScrap, enemy1, enemy2, enemy3] });
+
+  const unlockedIds = new Set(events.map((e) => e.trophy.id));
+  for (const mustHave of [
+    'first_cut',
+    'splash_zone',
+    'crafty_builder',
+    'first_victory',
+    'heavy_hitter',
+    'billiard_bank',
+    'high_ground_hero',
+    'tunnel_rat',
+    'double_fold',
+    'clean_sweep',
+    'wind_whisperer',
+    'hard_boiled',
+    'domino_dunk',
+    'full_arsenal',
+    'four_way_crown',
+    'one_turn_wipe',
+    'untouchable',
+    'triple_kill',
+  ]) {
+    assert(unlockedIds.has(mustHave), `Expected trophy '${mustHave}' to unlock in Match 1`);
+  }
+
+  // Match 2 (fresh store loaded from global persistence): verify lower tiers do NOT re-toast,
+  // while Heavy Cardstock+ (e.g. double_fold, one_turn_wipe) DO re-toast with timesEarned === 2!
+  const store2 = new AchievementStore(mockStorage);
+  assert(store2.getSummary().unlocked === unlockedIds.size, 'Global trophy progress persisted across store reload');
+  const events2 = [];
+  store2.onTrophyEvent((ev) => events2.push(ev));
+
+  store2.startMatch({
+    enabled: true,
+    activeSlotIds: ['teamA', 'teamB'],
+    slotConfigs: { teamA: { isAI: false }, teamB: { isAI: true, aiSkill: 'medium' } },
+    scraps: [
+      { id: 'p2', teamId: 'teamA', species: 'capybara', alive: true, hp: 12, weapons: capyWeapons },
+      { id: 'b1', teamId: 'teamB', species: 'dog', alive: true, hp: 100 },
+      { id: 'b2', teamId: 'teamB', species: 'cat', alive: true, hp: 100 },
+    ],
+    initialTeamCounts: { teamA: 1, teamB: 2 },
+  });
+  store2.onTurnStart('teamA');
+  store2.recordElimination({
+    attackerTeamId: 'teamA',
+    attackerScrapId: 'p2',
+    victimTeamId: 'teamB',
+    victimTeamRemainingAlive: 1,
+    fromWater: false,
+    weaponId: 'rocket',
+  });
+  store2.recordElimination({
+    attackerTeamId: 'teamA',
+    attackerScrapId: 'p2',
+    victimTeamId: 'teamB',
+    victimTeamRemainingAlive: 0,
+    fromWater: false,
+    weaponId: 'rocket',
+  });
+  store2.recordMatchEnd({
+    winnerSlot: 'teamA',
+    scraps: [{ id: 'p2', teamId: 'teamA', alive: true, hp: 12 }],
+  });
+
+  const ids2 = new Set(events2.map((e) => e.trophy.id));
+  assert(!ids2.has('first_cut'), 'Tissue Paper trophy first_cut must NOT re-display once already unlocked');
+  assert(!ids2.has('first_victory'), 'Tissue Paper trophy first_victory must NOT re-display once already unlocked');
+  assert(ids2.has('double_fold'), 'Heavy Cardstock trophy double_fold MUST re-display as Encore Feat');
+  assert(ids2.has('one_turn_wipe'), 'Unfoldable Legend trophy one_turn_wipe MUST re-display as Encore Feat');
+  assert(ids2.has('close_call'), 'Close Call (<=15 HP win) unlocked on Match 2');
+
+  const repeatWipe = events2.find((e) => e.trophy.id === 'one_turn_wipe');
+  assert(repeatWipe && !repeatWipe.isFirstUnlock && repeatWipe.timesEarned === 2, 'Encore Feat increments timesEarned to 2');
 });
 
 // -----------------------------------------------------------------------------
