@@ -117,19 +117,45 @@ export class CharacterController {
     }
   }
 
-  computeGroundSlopeAngle(ch, terrain) {
+  /**
+   * Computes per-biome steepness thresholds (in radians) for losing traction:
+   *  - `slideAngle`: slope angle above which gravity overcomes static friction and the Scrap slides downhill
+   *  - `tumbleAngle`: extremely steep slope angle where footing fails completely and the Scrap tumbles
+   */
+  getSlopeThresholds(biome) {
+    const friction = clamp(biome?.friction ?? 0.92, 0.08, 1.0);
+    return {
+      friction,
+      slideAngle: 0.18 + friction * 0.5, // ~14° on snow_ice, ~18° on glass, ~36-38° on grass/dirt/brick
+      tumbleAngle: 0.72 + friction * 0.3, // ~44° on snow_ice, ~46° on glass, ~57-58° on grass/dirt/brick
+    };
+  }
+
+  /**
+   * Measures the true local ground slope angle (up to ±81° / ±1.42 rad) without clamping to walking tilt.
+   * Returns 0 when resting inside a stable V-trough/basin so characters settle cleanly in narrow craters.
+   */
+  measureTrueSlopeAngle(ch, terrain) {
     if (!terrain) return 0;
-    const span = Math.max(8, Math.min(14, Math.round(ch.hull?.stanceHalfW ?? 10)));
-    const yL = terrain.findGroundNear(ch.x - span, ch.y, 18, 18);
-    const yR = terrain.findGroundNear(ch.x + span, ch.y, 18, 18);
-    let angle = 0;
+    const span = Math.max(8, Math.min(13, Math.round(ch.hull?.stanceHalfW ?? 10)));
+    const yL = terrain.findGroundNear(ch.x - span, ch.y, 44, 44);
+    const yR = terrain.findGroundNear(ch.x + span, ch.y, 44, 44);
+
     if (yL !== null && yR !== null) {
-      angle = Math.atan2(yR - yL, span * 2);
-    } else {
-      const n = terrain.getSurfaceNormal(ch.x, ch.y + 1);
-      angle = Math.atan2(n.x, -n.y);
+      // Narrow trough / crater bottom: both sides rise sharply above feet -> stable basin!
+      if (yL < ch.y - 3 && yR < ch.y - 3) return 0;
+      const chordAngle = Math.atan2(yR - yL, span * 2);
+      return clamp(chordAngle, -1.42, 1.42);
     }
-    return clamp(angle, -0.55, 0.55);
+
+    const n = terrain.getSurfaceNormal(ch.x, ch.y + 2);
+    const normalAngle = Math.atan2(n.x, -n.y);
+    return clamp(normalAngle, -1.42, 1.42);
+  }
+
+  computeGroundSlopeAngle(ch, terrain) {
+    const trueSlope = this.measureTrueSlopeAngle(ch, terrain);
+    return clamp(trueSlope, -0.58, 0.58);
   }
 
   overlapsOtherCharacter(cx, cy, ch, other) {
@@ -160,12 +186,25 @@ export class CharacterController {
   walkCharacter(ch, dir, dt, opts = {}) {
     const terrain = this.world.terrain;
     const characters = opts.characters || this.world.characters;
-    if (!ch.alive || !ch.grounded || ch.isKnocked || !terrain) return { moved: false, biome: null };
+    if (!ch.alive || !ch.grounded || ch.isKnocked || ch.isTumbling || !terrain) {
+      return { moved: false, biome: null };
+    }
 
     ch.facing = dir >= 0 ? 1 : -1;
     const biome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(ch.x, ch.y + 4) : null;
     const biomeSpeed = biome?.moveSpeedMult ?? 1.0;
-    const friction = biome?.friction ?? 0.92;
+    const { friction, slideAngle } = this.getSlopeThresholds(biome);
+    const trueSlope = this.measureTrueSlopeAngle(ch, terrain);
+    const absSlope = Math.abs(trueSlope);
+    const downhillDir = trueSlope >= 0 ? 1 : -1;
+
+    // Lose traction when trying to walk uphill on a steep slope!
+    if (absSlope > slideAngle && dir !== downhillDir) {
+      ch.isSliding = true;
+      ch.slideVx = downhillDir * Math.max(Math.abs(ch.slideVx || 0), 42);
+      return { moved: false, biome, slipped: true };
+    }
+
     const baseSpeed = opts.walkSpeed ?? 98;
     const maxStep = opts.maxStep ?? 13;
     const moveScale = (opts.moveScale ?? 1.0) * biomeSpeed;
@@ -177,7 +216,7 @@ export class CharacterController {
     if (friction < 0.5) {
       const targetSlide = dir * walkSpeed * 1.15;
       ch.slideVx += (targetSlide - ch.slideVx) * Math.min(1, dt * 6.5);
-    } else {
+    } else if (absSlope <= slideAngle) {
       ch.slideVx = 0;
     }
 
@@ -185,6 +224,13 @@ export class CharacterController {
     if (groundY !== null) {
       if (this.findBlockingCharacter(nextX, groundY, ch, characters)) {
         return { moved: false, biome };
+      }
+      // Prevent walking directly up onto an un-climbably steep slope lip
+      const stepSlope = Math.atan2(groundY - ch.y, Math.max(0.5, Math.abs(nextX - ch.x)));
+      if (groundY < ch.y - 1 && Math.abs(stepSlope) > slideAngle + 0.14) {
+        ch.isSliding = true;
+        ch.slideVx = -dir * Math.max(Math.abs(ch.slideVx || 0), 34);
+        return { moved: false, biome, slipped: true };
       }
       if (!this.bodyOverlapsTerrain(nextX, groundY, ch.hull, ch.facing, terrain, 6)) {
         ch.x = nextX;
@@ -224,13 +270,15 @@ export class CharacterController {
       drowned: false,
       bounced: false,
       landed: false,
+      sliding: false,
+      startedTumble: false,
       fallDist: 0,
       biome: null,
     };
 
     if (!ch.grounded) {
       ch.vy += grav * dt;
-      const drag = ch.isKnocked ? 0.985 : 0.93;
+      const drag = ch.isKnocked || ch.isTumbling ? 0.985 : 0.93;
       ch.vx *= Math.pow(drag, dt);
 
       const speed = Math.hypot(ch.vx, ch.vy);
@@ -306,9 +354,22 @@ export class CharacterController {
           events.biome = landBiome;
           events.fallDist = fallDist;
 
+          const landSlope = this.measureTrueSlopeAngle(ch, terrain);
+          const absLandSlope = Math.abs(landSlope);
+          const landDownDir = landSlope >= 0 ? 1 : -1;
+          const { friction: landFriction, slideAngle, tumbleAngle } = this.getSlopeThresholds(landBiome);
+          const bounceMult = landBiome?.bounceMult ?? 1.0;
+
+          const blockedDownhill = !!this.findBlockingCharacter(
+            ch.x + landDownDir * 10,
+            ch.y,
+            ch,
+            characters
+          );
+          const tumbleCount = ch._slopeTumbleBounces || 0;
+
           if (ch.isKnocked && ch.vy > 185) {
             const n = terrain.getSurfaceNormal(ch.x, ch.y);
-            const bounceMult = landBiome?.bounceMult ?? 1.0;
             const bounceRest = clamp(0.48 * bounceMult, 0.25, 0.72);
             const dotN = ch.vx * n.x + ch.vy * n.y;
             ch.vx = (ch.vx - 2 * dotN * n.x) * bounceRest;
@@ -316,26 +377,90 @@ export class CharacterController {
             events.bounced = true;
             ch.fallStartY = ch.y;
             if (Math.abs(ch.vy) < 75) {
-              if (landBiome && landBiome.friction < 0.5) {
-                ch.slideVx = ch.vx * (1 - landBiome.friction) * 0.72;
+              if (absLandSlope > slideAngle) {
+                ch.slideVx = landDownDir * Math.max(55, Math.abs(ch.vx) * 0.75);
+                ch.isSliding = true;
+              } else if (landFriction < 0.5) {
+                ch.slideVx = ch.vx * (1 - landFriction) * 0.72;
+                ch.isSliding = Math.abs(ch.slideVx) > 12;
               }
               ch.vx = 0;
               ch.vy = 0;
               ch.grounded = true;
               ch.isKnocked = false;
+              ch.isTumbling = false;
               ch.isBackflipping = false;
             }
+          } else if (
+            absLandSlope > tumbleAngle &&
+            tumbleCount < 10 &&
+            !blockedDownhill
+          ) {
+            // Landing on an extremely steep cliff face -> cannot grip, deflect & tumble downhill!
+            const n = terrain.getSurfaceNormal(ch.x, ch.y);
+            const bounceRest = clamp(0.36 * bounceMult, 0.2, 0.56);
+            const dotN = ch.vx * n.x + ch.vy * n.y;
+            let rvx = (ch.vx - 2 * dotN * n.x) * bounceRest;
+            let rvy = (ch.vy - 2 * dotN * n.y) * bounceRest;
+            if (rvx * landDownDir < 95) rvx = landDownDir * Math.max(95, Math.abs(rvx) + 45);
+            if (rvy > -25) rvy = -Math.max(42, Math.min(115, Math.abs(ch.vy) * 0.28 + 38));
+            ch.x = clamp(ch.x + n.x * 2.5, 16, W - 16);
+            ch.y -= 2.5;
+            ch.vx = rvx;
+            ch.vy = rvy;
+            ch.grounded = false;
+            ch.isSliding = false;
+            ch.isTumbling = true;
+            ch.isBackflipping = false;
+            ch._slopeTumbleBounces = tumbleCount + 1;
+            events.bounced = true;
+            events.startedTumble = true;
+            ch.fallStartY = ch.y;
+          } else if (ch.isTumbling && ch.vy > 195 && tumbleCount < 10) {
+            // Bouncing while already tumbling down a steep hill -> damp smoothly until flat ground!
+            const n = terrain.getSurfaceNormal(ch.x, ch.y);
+            const bounceRest = clamp(0.38 * bounceMult, 0.2, 0.55);
+            const dotN = ch.vx * n.x + ch.vy * n.y;
+            ch.vx = (ch.vx - 2 * dotN * n.x) * bounceRest;
+            ch.vy = (ch.vy - 2 * dotN * n.y) * bounceRest;
+            ch._slopeTumbleBounces = tumbleCount + 1;
+            events.bounced = true;
+            ch.fallStartY = ch.y;
+            if (Math.abs(ch.vy) < 70) {
+              ch.slideVx =
+                absLandSlope > slideAngle
+                  ? landDownDir * Math.max(55, Math.abs(ch.vx) * 0.85)
+                  : ch.vx * (landFriction < 0.5 ? (1 - landFriction) * 0.7 : 0.4);
+              ch.isSliding = Math.abs(ch.slideVx) > 12;
+              ch.vx = 0;
+              ch.vy = 0;
+              ch.grounded = true;
+              ch.isTumbling = false;
+              ch.isBackflipping = false;
+              events.landed = true;
+            }
           } else {
-            if (landBiome && landBiome.friction < 0.5) {
-              ch.slideVx = ch.vx * (1 - landBiome.friction) * 0.65;
+            if (absLandSlope > slideAngle) {
+              const downCarry = ch.vx * landDownDir > 0 ? Math.abs(ch.vx) * 0.65 : 0;
+              ch.slideVx = landDownDir * Math.max(48, downCarry + (absLandSlope - slideAngle) * 110);
+              ch.isSliding = true;
+            } else if (landFriction < 0.5) {
+              ch.slideVx = ch.vx * (1 - landFriction) * 0.65;
+              ch.isSliding = Math.abs(ch.slideVx) > 12;
+            } else if (ch.isTumbling && Math.abs(ch.vx) > 40) {
+              ch.slideVx = ch.vx * 0.42;
+              ch.isSliding = Math.abs(ch.slideVx) > 12;
             } else {
               ch.slideVx = 0;
+              ch.isSliding = false;
             }
             ch.vx = 0;
             ch.vy = 0;
             ch.grounded = true;
             ch.isKnocked = false;
+            ch.isTumbling = false;
             ch.isBackflipping = false;
+            if (absLandSlope <= slideAngle) ch._slopeTumbleBounces = 0;
             events.landed = true;
           }
           break;
@@ -347,20 +472,60 @@ export class CharacterController {
       const groundBiome = terrain?.getBiomeDefAt ? terrain.getBiomeDefAt(ch.x, ch.y + 4) : null;
       events.biome = groundBiome;
 
-      // Slippery surface slide physics (Snow/Ice & Prismatic Glass!)
-      if (groundBiome && groundBiome.friction < 0.5) {
-        if (!ch.isWalkingNow) {
-          if (Math.abs(ch.groundAngle || 0) > 0.22) {
-            ch.slideVx += Math.sin(ch.groundAngle) * (1 - groundBiome.friction) * 145 * dt;
+      const trueSlope = terrain ? this.measureTrueSlopeAngle(ch, terrain) : 0;
+      const absSlope = Math.abs(trueSlope);
+      const downhillDir = trueSlope >= 0 ? 1 : -1;
+      const { friction, slideAngle, tumbleAngle } = this.getSlopeThresholds(groundBiome);
+      const tooSteepForGrip = absSlope > slideAngle;
+      const extremelySteep = absSlope > tumbleAngle;
+      const fastSteepTrip = Math.abs(ch.slideVx || 0) > 165 && absSlope > slideAngle + 0.16;
+
+      const blockedDownhill = !!this.findBlockingCharacter(
+        ch.x + downhillDir * 10,
+        ch.y,
+        ch,
+        characters
+      );
+
+      // Extremely steep slope or high-speed steep skid -> lose footing completely & tumble downhill!
+      if (terrain && (extremelySteep || fastSteepTrip) && !blockedDownhill) {
+        const n = terrain.getSurfaceNormal(ch.x, ch.y + 1);
+        const launchSpeed = Math.max(
+          105,
+          Math.abs(ch.slideVx || 0) * 1.05 + Math.max(0, absSlope - slideAngle) * 155
+        );
+        const launchAng = Math.min(0.85, absSlope * 0.65);
+        ch.grounded = false;
+        ch.isSliding = false;
+        ch.isTumbling = true;
+        ch.isBackflipping = false;
+        ch.x = clamp(ch.x + n.x * 2.5, 16, W - 16);
+        ch.y -= 3;
+        ch.vx = downhillDir * launchSpeed * Math.cos(launchAng) + n.x * 48;
+        ch.vy = Math.max(15, launchSpeed * Math.sin(launchAng) * 0.45 - 30);
+        ch.slideVx = 0;
+        ch.fallStartY = ch.y;
+        ch._slopeTumbleBounces = 0;
+        events.startedTumble = true;
+      } else {
+        // Steep-slope traction loss & slippery surface (Snow/Ice, Glass) sliding physics!
+        if (tooSteepForGrip) {
+          const excess = Math.max(0.08, Math.sin(absSlope) - Math.sin(slideAngle) * 0.72);
+          ch.slideVx = clamp((ch.slideVx || 0) + downhillDir * grav * excess * 0.95 * dt, -260, 260);
+          ch.slideVx *= Math.exp(-0.45 * dt);
+        } else if (Math.abs(ch.slideVx || 0) > 0.1) {
+          if (!ch.isWalkingNow || friction >= 0.5) {
+            const decel = friction < 0.5 ? 1.6 + friction * 9.0 : 4.6 + friction * 5.6;
+            ch.slideVx *= Math.exp(-decel * dt);
+            if (Math.abs(ch.slideVx) < 6) ch.slideVx = 0;
           }
-          const decel = 1.6 + groundBiome.friction * 9.0;
-          ch.slideVx *= Math.exp(-decel * dt);
-          if (Math.abs(ch.slideVx) < 5) ch.slideVx = 0;
         }
-        if (Math.abs(ch.slideVx) > 5 && !ch.isWalkingNow) {
+
+        if (Math.abs(ch.slideVx || 0) > 5 && (!ch.isWalkingNow || tooSteepForGrip)) {
           const margin = Math.max(24, Math.ceil(ch.hull.halfW + 4));
           const sx = clamp(ch.x + ch.slideVx * dt, margin, W - margin);
-          const gy = this.findSupportGroundY(sx, ch.y, ch.hull, terrain, maxStep, 14);
+          const dropTrack = Math.max(16, Math.ceil(Math.abs(ch.slideVx * dt) * 2.6) + 14);
+          const gy = this.findSupportGroundY(sx, ch.y, ch.hull, terrain, maxStep, dropTrack);
           if (
             gy !== null &&
             !this.findBlockingCharacter(sx, gy, ch, characters) &&
@@ -369,23 +534,41 @@ export class CharacterController {
             ch.x = sx;
             ch.y = gy;
             ch.fallStartY = ch.y;
+            ch.isSliding = Math.abs(ch.slideVx) > 12;
+            events.sliding = ch.isSliding;
           } else if (
             gy === null &&
             !this.findBlockingCharacter(sx, ch.y, ch, characters) &&
             !this.bodyOverlapsTerrain(sx, ch.y, ch.hull, ch.facing, terrain, 6)
           ) {
+            // Slid right off a cliff edge -> launch airborne (and tumble if sliding fast!)
             ch.x = sx;
             ch.grounded = false;
             ch.vx = ch.slideVx;
-            ch.vy = 15;
+            ch.vy = 22;
+            ch.isSliding = false;
+            if (Math.abs(ch.vx) > 115) {
+              ch.isTumbling = true;
+              events.startedTumble = true;
+            }
             ch.slideVx = 0;
             ch.fallStartY = ch.y;
+          } else if (this.findBlockingCharacter(sx, gy ?? ch.y, ch, characters)) {
+            ch.slideVx = 0;
+            ch.isSliding = false;
           } else {
             ch.slideVx *= -0.2;
+            if (Math.abs(ch.slideVx) < 8) {
+              ch.slideVx = 0;
+              ch.isSliding = false;
+            }
+          }
+        } else {
+          ch.isSliding = false;
+          if (!tooSteepForGrip && Math.abs(ch.slideVx || 0) < 6) {
+            ch._slopeTumbleBounces = 0;
           }
         }
-      } else {
-        ch.slideVx = 0;
       }
 
       if (ch.grounded && terrain) {
@@ -394,6 +577,7 @@ export class CharacterController {
           !this.feetTouchSolid(ch.x, ch.y + 2, ch.hull, terrain)
         ) {
           ch.grounded = false;
+          ch.isSliding = false;
           ch.fallStartY = ch.y;
         } else {
           let guard = 0;

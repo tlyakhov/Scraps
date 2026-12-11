@@ -820,6 +820,123 @@ test('Backflip climbs cleanly up onto a tall ledge behind the Scrap and vaults o
   assertNear(blocker.x, 470, 0.5, 'Vaulted Scrap must remain undisturbed');
 });
 
+test('Scraps hold gentle slopes, lose traction & slide on steep slopes, and tumble on extremely steep slopes', () => {
+  const hull = {
+    halfW: 15,
+    stanceHalfW: 10,
+    height: 36,
+    centerYOffset: 18,
+    slices: [
+      { yFromFeet: 8, left: -12, right: 12 },
+      { yFromFeet: 20, left: -14, right: 14 },
+      { yFromFeet: 32, left: -11, right: 11 },
+    ],
+  };
+
+  const makeRampTerrain = (tanSlope, rampStartX = 200, rampEndX = 520, topY = 220) => {
+    const floorY = topY + (rampEndX - rampStartX) * tanSlope;
+    const surfYAt = (x) => {
+      if (x <= rampStartX) return topY;
+      if (x >= rampEndX) return floorY;
+      return topY + (x - rampStartX) * tanSlope;
+    };
+    const normLen = Math.hypot(tanSlope, 1);
+    return {
+      width: 1200,
+      height: Math.max(900, Math.ceil(floorY + 260)),
+      waterY: Math.max(840, Math.ceil(floorY + 200)),
+      floorY,
+      sampleField(x, y) {
+        return y - surfYAt(x);
+      },
+      isSolid(x, y) {
+        if (x < 0 || x >= this.width || y < 0 || y >= this.height) return false;
+        return this.sampleField(x, y) >= 0;
+      },
+      findGroundNear(x, y, maxStepUp = 14, maxDropDown = 18) {
+        const sy = surfYAt(x);
+        if (y - sy <= maxStepUp && sy - y <= maxDropDown) return sy;
+        return null;
+      },
+      getSurfaceNormal(x) {
+        if (x > rampStartX && x < rampEndX) {
+          return { x: tanSlope / normLen, y: -1 / normLen };
+        }
+        return { x: 0, y: -1 };
+      },
+      getBiomeDefAt() {
+        return BIOME_DEFINITIONS.grass;
+      },
+    };
+  };
+
+  const makeChar = (x, y) => ({
+    alive: true,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    grounded: true,
+    isKnocked: false,
+    isSliding: false,
+    isTumbling: false,
+    isBackflipping: false,
+    isWalkingNow: false,
+    slideVx: 0,
+    groundAngle: 0,
+    fallStartY: y,
+    launchGraceTimer: 0,
+    scrapCollisionCooldown: 0,
+    hull,
+    get centerX() { return this.x; },
+    get centerY() { return this.y - this.hull.centerYOffset; },
+  });
+
+  // 1. Gentle 22° grass hill (tan 22° ≈ 0.404): holds traction cleanly without sliding
+  const gentleTerrain = makeRampTerrain(Math.tan((22 * Math.PI) / 180), 200, 520, 300);
+  const worldGentle = new PhysicsWorld({ gravity: 520, waterY: gentleTerrain.waterY, terrain: gentleTerrain });
+  const startGentleY = 300 + 100 * Math.tan((22 * Math.PI) / 180);
+  const steadyScrap = makeChar(300, startGentleY);
+  for (let i = 0; i < 60; i++) {
+    worldGentle.characterController.stepCharacter(steadyScrap, 1 / 60, { characters: [steadyScrap] });
+  }
+  assertNear(steadyScrap.x, 300, 1.0, 'Scrap holds traction on a gentle 22° grass slope');
+  assert(!steadyScrap.isSliding && !steadyScrap.isTumbling, 'No slide or tumble on gentle slope');
+
+  // 2. Steep 45° grass slope (tan 45° = 1.0): loses uphill traction, slides downhill, settles on valley floor
+  const steepTerrain = makeRampTerrain(Math.tan((45 * Math.PI) / 180), 200, 440, 240);
+  const worldSteep = new PhysicsWorld({ gravity: 520, waterY: steepTerrain.waterY, terrain: steepTerrain });
+  const slider = makeChar(280, 240 + 80);
+  const uphillAttempt = worldSteep.characterController.walkCharacter(slider, -1, 1 / 60, { characters: [slider] });
+  assert(!uphillAttempt.moved && uphillAttempt.slipped, 'Scrap loses traction attempting to walk uphill on 45° slope');
+
+  let sawSlide = false;
+  for (let i = 0; i < 180; i++) {
+    const ev = worldSteep.characterController.stepCharacter(slider, 1 / 60, { characters: [slider] });
+    if (ev.sliding) sawSlide = true;
+  }
+  assert(sawSlide, 'Scrap visibly slides downhill on a steep 45° slope');
+  assert(slider.x > 420 && slider.grounded, `Slider slid down to flat valley floor (x=${slider.x.toFixed(1)}, y=${slider.y.toFixed(1)})`);
+
+  // 3. Extremely steep 65° cliff face (tan 65° ≈ 2.14): loses footing completely & tumbles downhill!
+  const cliffTerrain = makeRampTerrain(Math.tan((65 * Math.PI) / 180), 200, 340, 200);
+  const worldCliff = new PhysicsWorld({ gravity: 520, waterY: cliffTerrain.waterY, terrain: cliffTerrain });
+  const tumbler = makeChar(250, 200 + 50 * Math.tan((65 * Math.PI) / 180));
+  let startedTumble = false;
+  let wasAirborneTumbling = false;
+  for (let i = 0; i < 240; i++) {
+    const ev = worldCliff.characterController.stepCharacter(tumbler, 1 / 60, { characters: [tumbler] });
+    if (ev.startedTumble) startedTumble = true;
+    if (!tumbler.grounded && tumbler.isTumbling) wasAirborneTumbling = true;
+  }
+  assert(startedTumble && wasAirborneTumbling, 'Extremely steep 65° cliff triggers airborne slope tumble');
+  assert(
+    tumbler.grounded && !tumbler.isTumbling && tumbler.x > 340,
+    `Tumbler tumbled down cliff and settled cleanly on flat ground (x=${tumbler.x.toFixed(1)}, grounded=${tumbler.grounded}, isTumbling=${tumbler.isTumbling})`
+  );
+});
+
 // -----------------------------------------------------------------------------
 // 12. Mixed Scrap-Debris Pile Stacking & Mid-Step Explosion Spawn Safety
 // -----------------------------------------------------------------------------

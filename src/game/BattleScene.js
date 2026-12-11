@@ -1615,7 +1615,7 @@ export class BattleScene extends Phaser.Scene {
     let focusY = this.camTargetY;
     const proj = this.weapons?.getFocusObject();
     const flyingScrap = !proj
-      ? this.scraps.find((s) => s.alive && s.isKnocked && !s.grounded)
+      ? this.scraps.find((s) => s.alive && (s.isKnocked || s.isTumbling) && !s.grounded)
       : null;
     if (proj) {
       focusX = proj.x;

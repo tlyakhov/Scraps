@@ -55,10 +55,13 @@ export class Scrap {
     this.drowned = false;
     this.grounded = false;
     this.isKnocked = false;
+    this.isSliding = false;
+    this.isTumbling = false;
     this.isBackflipping = false;
     this.backflipAngle = 0;
     this.launchGraceTimer = 0;
     this.fallStartY = opts.y;
+    this.tumbleVoiceCd = 0;
 
     this.walkAnimTimer = 0;
     this.tumbleAnimTimer = 0;
@@ -340,8 +343,10 @@ export class Scrap {
   }
 
   jump(backflip = false) {
-    if (!this.alive || !this.grounded || this.isKnocked) return false;
+    if (!this.alive || !this.grounded || this.isKnocked || this.isTumbling) return false;
     this.grounded = false;
+    this.isSliding = false;
+    this.isTumbling = false;
     this.y -= 3;
     this.fallStartY = this.y;
     this.isBackflipping = backflip;
@@ -417,6 +422,8 @@ export class Scrap {
       if (this.grounded) this.y -= 5;
       this.grounded = false;
       this.isKnocked = true;
+      this.isSliding = false;
+      this.isTumbling = false;
       this.isBackflipping = false;
       this.launchGraceTimer = 0.14;
       this.vx += impulseX;
@@ -484,7 +491,14 @@ export class Scrap {
 
   isSettled() {
     if (!this.alive) return true;
-    return this.grounded && Math.abs(this.vx) < 4 && Math.abs(this.vy) < 4 && Math.abs(this.slideVx) < 10;
+    return (
+      this.grounded &&
+      !this.isTumbling &&
+      !this.isSliding &&
+      Math.abs(this.vx) < 4 &&
+      Math.abs(this.vy) < 4 &&
+      Math.abs(this.slideVx) < 10
+    );
   }
 
   update(dt, time, terrain) {
@@ -494,6 +508,7 @@ export class Scrap {
     if (this.shootPoseTimer > 0) this.shootPoseTimer = Math.max(0, this.shootPoseTimer - dt);
     if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
     if (this.surfaceSplashCd > 0) this.surfaceSplashCd = Math.max(0, this.surfaceSplashCd - dt);
+    if (this.tumbleVoiceCd > 0) this.tumbleVoiceCd = Math.max(0, this.tumbleVoiceCd - dt);
     if (this.scrapCollisionCooldown > 0) {
       this.scrapCollisionCooldown = Math.max(0, this.scrapCollisionCooldown - dt);
     }
@@ -538,11 +553,30 @@ export class Scrap {
         return;
       }
 
-      if (!this.grounded && this.isKnocked) {
+      if (ev.startedTumble && this.tumbleVoiceCd <= 0) {
+        this.tumbleVoiceCd = 1.4;
+        scrapVoices.play(this.species, 'knockback', { entityId: this.id });
+        this.scene.spawnSmokePuff(this.x, this.y, 0.3, 0xf5ecdc);
+      }
+
+      if (ev.sliding && this.surfaceSplashCd <= 0) {
+        this.surfaceSplashCd = 0.16;
+        const puffTint =
+          this.currentBiomeId === 'snow_ice'
+            ? 0xf2faff
+            : this.currentBiomeId === 'glass'
+              ? 0xdcf7fa
+              : this.currentBiomeId === 'shallow_water'
+                ? 0x9bd7e8
+                : 0xe8dcc4;
+        this.scene.spawnSmokePuff(this.x, this.y - 1, 0.22, puffTint);
+      }
+
+      if (!this.grounded && (this.isKnocked || this.isTumbling)) {
         this.knockTrailTimer += dt;
         if (this.knockTrailTimer > 0.065) {
           this.knockTrailTimer = 0;
-          this.scene.spawnSmokePuff(this.centerX, this.centerY, 0.28, 0xf7f1e3);
+          this.scene.spawnSmokePuff(this.centerX, this.centerY, 0.26, 0xf7f1e3);
         }
       }
     }
@@ -552,12 +586,14 @@ export class Scrap {
     if (this.shootPoseTimer > 0) {
       mode = 'shoot';
     } else if (!this.grounded) {
-      if (this.isKnocked || this.isBackflipping) {
+      if (this.isKnocked || this.isTumbling || this.isBackflipping) {
         mode = 'tumble';
-        this.tumbleAnimTimer += dt * (this.isKnocked ? 6.5 : 5.0);
+        this.tumbleAnimTimer += dt * (this.isKnocked || this.isTumbling ? 6.5 : 5.0);
       } else {
         mode = 'jump';
       }
+    } else if (this.isSliding) {
+      mode = 'jump';
     } else if (this.isWalkingNow) {
       mode = 'walk';
     }
@@ -565,8 +601,8 @@ export class Scrap {
     let yVisualOffset = 0;
     let rot = 0;
     if (!this.grounded) {
-      if (this.isKnocked) {
-        this.currentRotation += dt * 9.0 * Math.sign(this.vx || this.facing);
+      if (this.isKnocked || this.isTumbling) {
+        this.currentRotation += dt * (this.isKnocked ? 9.0 : 8.2) * Math.sign(this.vx || this.facing);
         rot = this.currentRotation;
       } else if (this.isBackflipping) {
         this.backflipAngle += dt * 11.5 * -this.facing;
@@ -576,6 +612,11 @@ export class Scrap {
         rot = Phaser.Math.Clamp(this.vy * 0.00085 * this.facing, -0.28, 0.28);
         this.currentRotation = rot;
       }
+    } else if (this.isSliding) {
+      // Lean slightly back against the downhill skid so sliding reads clearly!
+      yVisualOffset = 1.5;
+      rot = this.groundAngle * 1.15 - Math.sign(this.slideVx || 1) * 0.14;
+      this.currentRotation = rot;
     } else if (this.isWalkingNow) {
       const bounceAmp = this.rig.locomotion === 'bipedal' ? 3.2 : 4.2;
       yVisualOffset = -Math.abs(Math.sin(this.walkAnimTimer * Math.PI * 0.5)) * bounceAmp;
@@ -588,7 +629,7 @@ export class Scrap {
       this.currentRotation = rot;
     }
 
-    const weaponAimActive = this.isActive && this.weaponVisible && !this.isKnocked;
+    const weaponAimActive = this.isActive && this.weaponVisible && !this.isKnocked && !this.isTumbling;
     this.rig.updateVisuals(dt, {
       x: this.x,
       y: this.y + yVisualOffset,
@@ -624,7 +665,7 @@ export class Scrap {
   }
 
   _updateHeldWeapon(time, yVisualOffset) {
-    if (!this.isActive || !this.alive || !this.weaponVisible || this.isKnocked) {
+    if (!this.isActive || !this.alive || !this.weaponVisible || this.isKnocked || this.isTumbling) {
       this.weaponSprite.setVisible(false);
       return;
     }
