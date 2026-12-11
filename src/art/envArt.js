@@ -365,17 +365,75 @@ export function buildDioramaBackdrop(scene, theme) {
 }
 
 /**
- * Builds the 3 scrolling scalloped paper-cutout ocean wave strips.
+ * Builds the 4 layered scrolling scalloped paper-cutout ocean wave strips.
+ * The rear ocean layer (`water_back`) stays opaque behind the island, while the
+ * foreground water layers (`water_mid`, `water_front`, `water_glaze`) use translucent
+ * paper-vellum shading + crisp sea-foam crests so fish, sharks, dolphins, and submerged
+ * bedrock are visibly swimming/receding INSIDE the water rather than pasted on top!
  */
 export function buildPaperOceanWaves(scene, theme) {
   const W = scene.worldW || WORLD_W;
   const H = scene.worldH || WORLD_H;
   const wy = scene.waterY || WATER_Y;
   const specs = [
-    { key: 'water_back', color: theme.waterBack, yOffset: -12, depth: 15, speed: 0.9, amp: 14 },
-    { key: 'water_mid', color: theme.waterMid, yOffset: 4, depth: 36, speed: -1.25, amp: 18 },
-    { key: 'water_front', color: theme.waterFront, yOffset: 24, depth: 40, speed: 1.55, amp: 22 },
+    {
+      key: 'water_back',
+      color: theme.waterBack,
+      yOffset: -12,
+      depth: 15,
+      speed: 0.85,
+      amp: 14,
+      bodyAlphaTop: 0.96,
+      bodyAlphaBot: 1.0,
+      rimAlpha: 0.42,
+      causticAlpha: 0.0,
+    },
+    {
+      key: 'water_mid',
+      color: theme.waterMid,
+      yOffset: 2,
+      depth: 36,
+      speed: -1.18,
+      amp: 18,
+      bodyAlphaTop: 0.36,
+      bodyAlphaBot: 0.50,
+      rimAlpha: 0.70,
+      causticAlpha: 0.0,
+    },
+    {
+      key: 'water_front',
+      color: theme.waterFront,
+      yOffset: 18,
+      depth: 40,
+      speed: 1.48,
+      amp: 22,
+      bodyAlphaTop: 0.28,
+      bodyAlphaBot: 0.42,
+      rimAlpha: 0.64,
+      causticAlpha: 0.08,
+    },
+    {
+      key: 'water_glaze',
+      color: theme.waterFront,
+      yOffset: 34,
+      depth: 42,
+      speed: -1.72,
+      amp: 25,
+      bodyAlphaTop: 0.20,
+      bodyAlphaBot: 0.34,
+      rimAlpha: 0.52,
+      causticAlpha: 0.0,
+    },
   ];
+
+  const hexToRgba = (hex, a) => {
+    const clean = hex.replace('#', '');
+    const n = parseInt(clean, 16);
+    const r = (n >> 16) & 0xff;
+    const g = (n >> 8) & 0xff;
+    const b = n & 0xff;
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+  };
 
   const stripW = W + 320;
   // Tall enough to reach bottom of world even at 50% water + Sudden Death rise!
@@ -395,33 +453,67 @@ export function buildPaperOceanWaves(scene, theme) {
         ctx.lineTo(stripW, stripH);
         ctx.closePath();
       };
+
+      // Translucent depth-graded vellum water fill (clearer near crest, richer deeper down)
       ctx.save();
-      ctx.shadowColor = 'rgba(28, 22, 18, 0.24)';
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetY = -4;
+      ctx.shadowColor = `rgba(22, 32, 42, ${(0.22 * s.bodyAlphaTop).toFixed(3)})`;
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = -3;
       traceWave();
-      ctx.fillStyle = s.color;
+      const bodyGrad = ctx.createLinearGradient(0, 6, 0, Math.min(stripH, 165));
+      bodyGrad.addColorStop(0, hexToRgba(s.color, s.bodyAlphaTop));
+      bodyGrad.addColorStop(1, hexToRgba(s.color, s.bodyAlphaBot));
+      ctx.fillStyle = bodyGrad;
       ctx.fill();
       ctx.restore();
 
+      // Clip interior details: subtle translucent sunlit underwater caustic ribbons + fine paper grain
       ctx.save();
       traceWave();
       ctx.clip();
+
+      if (s.causticAlpha > 0) {
+        // Gentle, soft-edged sunlit underwater light shafts fading smoothly into the depths
+        const rayGrad = ctx.createLinearGradient(0, 12, 0, 130);
+        rayGrad.addColorStop(0, `rgba(232, 249, 255, ${s.causticAlpha.toFixed(3)})`);
+        rayGrad.addColorStop(0.65, `rgba(232, 249, 255, ${(s.causticAlpha * 0.35).toFixed(3)})`);
+        rayGrad.addColorStop(1, 'rgba(232, 249, 255, 0)');
+        ctx.fillStyle = rayGrad;
+        for (let x = -40; x < stripW + 120; x += 210) {
+          const rw = 26 + ((x * 13) % 28);
+          ctx.beginPath();
+          ctx.moveTo(x, 12);
+          ctx.lineTo(x + rw, 12);
+          ctx.lineTo(x + rw - 38, 132);
+          ctx.lineTo(x - 42, 132);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Soft sunlit aqua glow tucked right beneath the scalloped wave crest
+        const crestGlow = ctx.createLinearGradient(0, 8, 0, 38);
+        crestGlow.addColorStop(0, `rgba(225, 248, 255, ${(s.causticAlpha * 1.6).toFixed(3)})`);
+        crestGlow.addColorStop(1, 'rgba(225, 248, 255, 0)');
+        ctx.fillStyle = crestGlow;
+        ctx.fillRect(0, 4, stripW, 38);
+      }
+
       const pat = ctx.createPattern(getPaperGrainCanvas(), 'repeat');
       if (pat) {
+        ctx.globalAlpha = Math.max(0.28, s.bodyAlphaTop);
         ctx.fillStyle = pat;
         ctx.fillRect(0, 0, stripW, stripH);
       }
       ctx.restore();
 
+      // Crisp paper-cutout sea-foam wave crest highlight
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(0, 26);
       for (let x = 0; x < stripW; x += scallopW) {
         ctx.quadraticCurveTo(x + scallopW * 0.5, 4, x + scallopW, 26);
       }
-      ctx.strokeStyle = 'rgba(255, 250, 240, 0.36)';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = `rgba(255, 252, 245, ${s.rimAlpha.toFixed(3)})`;
+      ctx.lineWidth = 2.4;
       ctx.stroke();
       ctx.restore();
     });
