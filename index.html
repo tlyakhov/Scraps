@@ -89,8 +89,15 @@
 
     <!-- Bottom 5-Weapon Paper Arsenal Bar -->
     <div class="hud-bottom">
-      <div id="weapon-desc" class="weapon-desc-pill">
-        <strong>Paper Rocket:</strong> Classic wind-driven rocket. Hold Space to charge power and blast foes airborne.
+      <div class="hud-info-pills">
+        <div id="surface-biome-pill" class="surface-biome-pill">
+          <span id="surface-biome-icon">🌿</span>
+          <strong id="surface-biome-name">Lush Grass</strong>
+          <span id="surface-biome-effect">Balanced traction &amp; standard blasts</span>
+        </div>
+        <div id="weapon-desc" class="weapon-desc-pill">
+          <strong>Paper Rocket:</strong> Classic wind-driven rocket. Hold Space to charge power and blast foes airborne.
+        </div>
       </div>
       <div class="paper-card arsenal-dock">
         <div class="active-scrap-badge">
@@ -428,7 +435,7 @@
         <!-- Section 1: Diorama, Map Size & Battlefield Proportions -->
         <div class="custom-section">
           <h3>Diorama, Map Size &amp; Battlefield Composition</h3>
-          <div class="custom-grid-3">
+          <div class="custom-grid-2">
             <div class="tm-field">
               <label for="cm-theme">Diorama Style</label>
               <select id="cm-theme" class="paper-select-sm">
@@ -437,6 +444,10 @@
                 <option value="autumn">Autumn Scrapbook</option>
                 <option value="coastal">Alpine Harbor</option>
               </select>
+            </div>
+            <div class="tm-field">
+              <label for="cm-biome-mix">Surface Biomes</label>
+              <select id="cm-biome-mix" class="paper-select-sm"></select>
             </div>
             <div class="tm-field">
               <label for="cm-map-size">Map Size</label>

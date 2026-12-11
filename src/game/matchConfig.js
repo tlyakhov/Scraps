@@ -9,6 +9,7 @@ import {
   SCRAP_MAX_HP,
   MAP_THEMES,
 } from './constants.js';
+import { BIOME_MIX_OPTIONS } from './biomes.js';
 
 const STORAGE_KEY = 'scraps_match_rules_v1';
 
@@ -54,6 +55,7 @@ export const DEFAULT_MATCH_RULES = {
   themeId: 'random', // 'random' | 'meadow' | 'autumn' | 'coastal'
   mapSize: 'standard', // 'compact' | 'standard' | 'large' | 'epic'
   terrainArchetype: 'random',
+  biomeMix: 'mixed', // 'mixed' | 'wild_mix' | 'alpine_ice' | 'urban_masonry' | 'wetlands' | 'classic_single' | 'glass_palace'
   terrainPct: 42, // % of battlefield taken up by solid terrain
   waterPct: 12, // % of battlefield height taken up by ocean water
   emptySpacePct: 46, // derived: 100 - terrainPct - waterPct
@@ -101,6 +103,7 @@ export const CUSTOM_MODE_PRESETS = [
     rules: {
       ...DEFAULT_MATCH_RULES,
       themeId: 'coastal',
+      biomeMix: 'alpine_ice',
       gravityScale: 0.42,
       knockbackScale: 1.9,
       craterScale: 1.5,
@@ -111,6 +114,18 @@ export const CUSTOM_MODE_PRESETS = [
       dayCycleTurns: 0,
       terrainPct: 32,
       waterPct: 16,
+    },
+  },
+  {
+    id: 'glass_shatter',
+    label: 'Glass & Brick Shatter',
+    rules: {
+      ...DEFAULT_MATCH_RULES,
+      themeId: 'meadow',
+      biomeMix: 'urban_masonry',
+      knockbackScale: 1.35,
+      craterScale: 1.2,
+      ammoMode: 'double',
     },
   },
   {
@@ -166,6 +181,9 @@ export function normalizeMatchRules(raw = {}) {
   const terrainArchetype = TERRAIN_ARCHETYPE_OPTIONS.some((a) => a.id === src.terrainArchetype)
     ? src.terrainArchetype
     : 'random';
+  const biomeMix = BIOME_MIX_OPTIONS.some((b) => b.id === src.biomeMix)
+    ? src.biomeMix
+    : 'mixed';
 
   // Enforce clean Terrain % + Water % + Empty Space % = 100% (with >= 15% sky headroom!)
   let waterPct = Math.round(clamp(src.waterPct, 5, 50, DEFAULT_MATCH_RULES.waterPct));
@@ -202,6 +220,7 @@ export function normalizeMatchRules(raw = {}) {
     themeId,
     mapSize,
     terrainArchetype,
+    biomeMix,
     terrainPct,
     waterPct,
     emptySpacePct,

@@ -1,4 +1,5 @@
 import { WORLD_W, WORLD_H, WATER_Y } from './constants.js';
+import { getBiomeDef, pickBiomePaletteForMap } from './biomes.js';
 
 export function createSeededRng(seed) {
   let s = seed >>> 0;
@@ -51,6 +52,8 @@ export class TerrainPhysics {
       ? Number(this.terrainSpec.waterPct)
       : 12;
     this.forcedArchetype = this.terrainSpec.archetype || 'random';
+    this.themeId = this.terrainSpec.themeId || 'meadow';
+    this.biomeMix = this.terrainSpec.biomeMix || 'mixed';
 
     // 1-cell padded scalar field grid so every solid contour forms a 100% closed loop
     this.cellSize = 8;
@@ -60,8 +63,12 @@ export class TerrainPhysics {
     this.initialField = null;
 
     this.solidOutcrops = [];
+    this.floatingLedges = [];
+    this.biomeZones = [];
+    this.biomeSeamPhase = 0;
     this.archetype = 'classic_hills';
     this._generateScalarField();
+    this._generateBiomeZones();
   }
 
   _gridToWorldX(gx) {
@@ -210,6 +217,10 @@ export class TerrainPhysics {
       const ledgeY = Math.max(175, platY - 245);
       this._unionFloatingLedgeSdf(W * 0.361, ledgeY, 165 * sx, 38);
       this._unionFloatingLedgeSdf(W * 0.639, ledgeY, 165 * sx, 38);
+      this.floatingLedges.push(
+        { lx: W * 0.361, ly: ledgeY, lw: 165 * sx, lh: 38, biome: null },
+        { lx: W * 0.639, ly: ledgeY, lw: 165 * sx, lh: 38, biome: null }
+      );
     }
   }
 
@@ -319,6 +330,7 @@ export class TerrainPhysics {
       const lh = 30 + rng() * 16;
       if (ly < baseTop - 115 && ly < wySurf - 160) {
         this._unionFloatingLedgeSdf(lx, ly, lw, lh);
+        this.floatingLedges.push({ lx, ly, lw, lh, biome: null });
       }
     }
 
@@ -347,6 +359,105 @@ export class TerrainPhysics {
         break;
       }
     }
+  }
+
+  /**
+   * Generates organic multi-biome surface regions spanning the map, plus distinct
+   * specialty biomes on floating island ledges!
+   */
+  _generateBiomeZones() {
+    const rng = createSeededRng((this.seed ^ 0x9e3779b9) >>> 0);
+    this.biomeSeamPhase = rng() * Math.PI * 2;
+    const palette = Array.isArray(this.terrainSpec?.biomePalette) && this.terrainSpec.biomePalette.length > 0
+      ? this.terrainSpec.biomePalette
+      : pickBiomePaletteForMap(this.themeId, this.biomeMix, rng);
+
+    const W = this.width;
+    const zoneCount = palette.length === 1 ? 1 : Math.max(3, Math.min(6, palette.length + (W > 3200 ? 1 : 0)));
+    const weights = [];
+    let totalW = 0;
+    for (let i = 0; i < zoneCount; i++) {
+      const wt = 0.72 + rng() * 0.58;
+      weights.push(wt);
+      totalW += wt;
+    }
+
+    this.biomeZones = [];
+    let cursorX = 0;
+    for (let i = 0; i < zoneCount; i++) {
+      const span = i === zoneCount - 1 ? W - cursorX : (weights[i] / totalW) * W;
+      const biome = palette[i % palette.length];
+      this.biomeZones.push({
+        x0: cursorX,
+        x1: cursorX + span,
+        biome,
+      });
+      cursorX += span;
+    }
+
+    // Assign fun contrasting specialty biomes (like glass skybridges or brick/snow ledges!) to floating ledges
+    for (let i = 0; i < this.floatingLedges.length; i++) {
+      const ledge = this.floatingLedges[i];
+      if (palette.length === 1) {
+        ledge.biome = palette[0];
+      } else if (palette.includes('glass') && i === 0) {
+        ledge.biome = 'glass';
+      } else {
+        ledge.biome = palette[(i + 1) % palette.length];
+      }
+    }
+  }
+
+  getBiomeSeamOffset(y) {
+    if (this.biomeZones.length <= 1) return 0;
+    return (
+      Math.sin(y * 0.0085 + this.biomeSeamPhase) * 34 +
+      Math.cos(y * 0.017 - this.biomeSeamPhase * 0.6) * 14
+    );
+  }
+
+  getBiomeAt(x, y) {
+    // Check floating ledges first so elevated specialty ledges keep crisp identity
+    for (let i = 0; i < this.floatingLedges.length; i++) {
+      const l = this.floatingLedges[i];
+      if (!l.biome) continue;
+      if (
+        x >= l.lx - l.lw - 14 &&
+        x <= l.lx + l.lw + 14 &&
+        y >= l.ly - 26 &&
+        y <= l.ly + l.lh + 22
+      ) {
+        return l.biome;
+      }
+    }
+
+    if (!this.biomeZones.length) return 'grass';
+    const warpedX = Math.max(0, Math.min(this.width - 1, x + this.getBiomeSeamOffset(y)));
+    for (let i = 0; i < this.biomeZones.length; i++) {
+      const z = this.biomeZones[i];
+      if (warpedX >= z.x0 && warpedX <= z.x1) return z.biome;
+    }
+    return this.biomeZones[this.biomeZones.length - 1].biome;
+  }
+
+  getBiomeDefAt(x, y) {
+    return getBiomeDef(this.getBiomeAt(x, y));
+  }
+
+  hasGlassBiome() {
+    return (
+      this.biomeZones.some((z) => z.biome === 'glass') ||
+      this.floatingLedges.some((l) => l.biome === 'glass')
+    );
+  }
+
+  getActiveBiomes() {
+    const set = new Set();
+    for (const z of this.biomeZones) set.add(z.biome);
+    for (const l of this.floatingLedges) {
+      if (l.biome) set.add(l.biome);
+    }
+    return [...set];
   }
 
   /**

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 96" width="64" height="96">
+  <g transform="translate(1.5,2)" opacity="0.14">
+    <rect x="27" y="72" width="10" height="22" rx="2.5" fill="#2B1D13"/>
+  </g>
+  <rect x="27" y="72" width="10" height="22" rx="2.5" fill="#7D6250"/>
+  <g transform="translate(1.5,2)" opacity="0.14">
+    <polygon points="32,36 7,76 57,76" fill="#2B1D13"/>
+  </g>
+  <polygon points="32,36 7,76 57,76" fill="#5D8280"/>
+  <path d="M32,36 L17,60 Q24,56 32,61 Q40,56 47,60 Z" fill="#F2F8FC"/>
+  <g transform="translate(1.5,2)" opacity="0.14">
+    <polygon points="32,20 12,56 52,56" fill="#2B1D13"/>
+  </g>
+  <polygon points="32,20 12,56 52,56" fill="#6D9492"/>
+  <path d="M32,20 L20,42 Q26,38 32,43 Q38,38 44,42 Z" fill="#F7FBFF"/>
+  <g transform="translate(1.5,2)" opacity="0.14">
+    <polygon points="32,6 17,36 47,36" fill="#2B1D13"/>
+  </g>
+  <polygon points="32,6 17,36 47,36" fill="#82ABA8"/>
+  <path d="M32,6 L22,26 Q27,22 32,27 Q37,22 42,26 Z" fill="#FFFFFF"/>
+</svg>

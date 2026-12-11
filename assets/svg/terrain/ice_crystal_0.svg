@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 52" width="48" height="52">
+  <g transform="translate(1.2,1.8)" opacity="0.12">
+    <polygon points="15,49 8,24 16,18 22,49" fill="#2B1D13" fill-opacity="0.88"/>
+  </g>
+  <polygon points="15,49 8,24 16,18 22,49" fill="#9ED6EE" fill-opacity="0.88"/>
+  <g transform="translate(1.2,1.8)" opacity="0.12">
+    <polygon points="29,49 24,10 32,4 39,14 36,49" fill="#2B1D13" fill-opacity="0.92"/>
+  </g>
+  <polygon points="29,49 24,10 32,4 39,14 36,49" fill="#BDE9FA" fill-opacity="0.92"/>
+  <polygon points="32,4 32,49 36,49 39,14" fill="#8CCAE6" fill-opacity="0.65"/>
+  <g transform="translate(1.0,1.5)" opacity="0.1">
+    <polygon points="34,49 37,27 43,23 45,49" fill="#2B1D13" fill-opacity="0.9"/>
+  </g>
+  <polygon points="34,49 37,27 43,23 45,49" fill="#DDF5FF" fill-opacity="0.9"/>
+  <path d="M27,16 L31,12 L31,26" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

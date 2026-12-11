@@ -578,12 +578,14 @@ export class WeaponSystem {
       if (ny > 0 && terrain.isSolid(nx, ny)) {
         if (p.bounces) {
           const n = terrain.getSurfaceNormal(nx, ny);
+          const surfBiome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(nx, ny) : null;
+          const bounceMult = surfBiome?.bounceMult ?? 1.0;
           const dot = p.vx * n.x + p.vy * n.y;
           if (dot < 0) {
-            const rest = p.restitution ?? 0.55;
+            const rest = Math.min(0.92, (p.restitution ?? 0.55) * bounceMult);
             p.vx = (p.vx - 2 * dot * n.x) * rest;
             p.vy = (p.vy - 2 * dot * n.y) * rest;
-            p.vx *= 0.88;
+            p.vx *= surfBiome && surfBiome.friction < 0.4 ? 0.96 : 0.88;
             if (Math.hypot(p.vx, p.vy) > 45) {
               sfx.playBounce(Math.min(1, Math.hypot(p.vx, p.vy) / 280));
             }

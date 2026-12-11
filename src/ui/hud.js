@@ -13,6 +13,7 @@ import {
   normalizeMatchRules,
   matchConfigStore,
 } from '../game/matchConfig.js';
+import { BIOME_MIX_OPTIONS } from '../game/biomes.js';
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices, VOICE_EVENTS } from '../audio/scrapVoices.js';
 
@@ -95,6 +96,10 @@ export class PaperHUD {
       activeName: document.getElementById('active-name'),
       weaponSlots: document.getElementById('weapon-slots'),
       weaponDesc: document.getElementById('weapon-desc'),
+      surfaceBiomePill: document.getElementById('surface-biome-pill'),
+      surfaceBiomeIcon: document.getElementById('surface-biome-icon'),
+      surfaceBiomeName: document.getElementById('surface-biome-name'),
+      surfaceBiomeEffect: document.getElementById('surface-biome-effect'),
 
       selectTeamA: document.getElementById('select-team-a'),
       selectTeamB: document.getElementById('select-team-b'),
@@ -116,6 +121,7 @@ export class PaperHUD {
       btnCloseCustom: document.getElementById('btn-close-custom'),
       customPresetsBar: document.getElementById('custom-presets-bar'),
       cmTheme: document.getElementById('cm-theme'),
+      cmBiomeMix: document.getElementById('cm-biome-mix'),
       cmMapSize: document.getElementById('cm-map-size'),
       cmArchetype: document.getElementById('cm-archetype'),
       cmTerrainPct: document.getElementById('cm-terrain-pct'),
@@ -288,6 +294,11 @@ export class PaperHUD {
       this.els.cmMapSize.innerHTML = Object.values(MAP_SIZE_PRESETS)
         .map((m) => `<option value="${m.id}">${m.label}</option>`)
         .join('');
+    }
+    if (this.els.cmBiomeMix) {
+      this.els.cmBiomeMix.innerHTML = BIOME_MIX_OPTIONS.map(
+        (b) => `<option value="${b.id}">${b.label}</option>`
+      ).join('');
     }
     if (this.els.cmArchetype) {
       this.els.cmArchetype.innerHTML = TERRAIN_ARCHETYPE_OPTIONS.map(
@@ -978,6 +989,7 @@ export class PaperHUD {
     };
 
     bindVal(this.els.cmTheme, 'themeId');
+    bindVal(this.els.cmBiomeMix, 'biomeMix');
     bindVal(this.els.cmMapSize, 'mapSize');
     bindVal(this.els.cmArchetype, 'terrainArchetype');
     bindVal(this.els.cmTerrainPct, 'terrainPct', Number);
@@ -1029,6 +1041,7 @@ export class PaperHUD {
   _syncCustomModalUI() {
     const r = this.customDraft;
     this.els.cmTheme.value = r.themeId;
+    if (this.els.cmBiomeMix) this.els.cmBiomeMix.value = r.biomeMix || 'mixed';
     this.els.cmMapSize.value = r.mapSize;
     this.els.cmArchetype.value = r.terrainArchetype;
 
@@ -1537,6 +1550,14 @@ export class PaperHUD {
       this.els.activeSpecies.textContent = sc.speciesLabel.toUpperCase();
       this.els.activeName.textContent = sc.name;
       this.els.activeName.className = `badge-name ${sc.teamId}`;
+
+      if (sc.surfaceBiome && this.els.surfaceBiomePill) {
+        this.els.surfaceBiomeIcon.textContent = sc.surfaceBiome.icon || '🌿';
+        this.els.surfaceBiomeName.textContent = sc.surfaceBiome.label || 'Lush Grass';
+        this.els.surfaceBiomeEffect.textContent = sc.surfaceBiome.effectHint || '';
+        this.els.surfaceBiomePill.style.background = sc.surfaceBiome.badgeBg || '#E6F2DF';
+        this.els.surfaceBiomePill.style.color = sc.surfaceBiome.badgeColor || '#3B6332';
+      }
 
       const selectedWeapon = sc.weapons[sc.selectedWeaponIndex];
       if (selectedWeapon) {

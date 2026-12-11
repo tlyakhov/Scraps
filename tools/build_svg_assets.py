@@ -1537,6 +1537,121 @@ def generate_field_elements():
                 'fill="none" stroke="#543622" stroke-opacity="0.35" stroke-width="2.2" stroke-linecap="round"/>',
             ])),
         ],
+        "tree_snow_pine": [
+            write_svg("terrain/tree_snow_pine.svg", 64, 96, "\n".join([
+                paper_shape('<rect x="27" y="72" width="10" height="22" rx="2.5" fill="#7D6250"/>', bevel=False, sdx=1.5, sdy=2, sop=0.14),
+                paper_shape('<polygon points="32,36 7,76 57,76" fill="#5D8280"/>', bevel=False, sdx=1.5, sdy=2, sop=0.14),
+                '  <path d="M32,36 L17,60 Q24,56 32,61 Q40,56 47,60 Z" fill="#F2F8FC"/>',
+                paper_shape('<polygon points="32,20 12,56 52,56" fill="#6D9492"/>', bevel=False, sdx=1.5, sdy=2, sop=0.14),
+                '  <path d="M32,20 L20,42 Q26,38 32,43 Q38,38 44,42 Z" fill="#F7FBFF"/>',
+                paper_shape('<polygon points="32,6 17,36 47,36" fill="#82ABA8"/>', bevel=False, sdx=1.5, sdy=2, sop=0.14),
+                '  <path d="M32,6 L22,26 Q27,22 32,27 Q37,22 42,26 Z" fill="#FFFFFF"/>',
+            ])),
+        ],
+        "ice_crystal": [
+            write_svg("terrain/ice_crystal_0.svg", 48, 52, "\n".join([
+                paper_shape('<polygon points="15,49 8,24 16,18 22,49" fill="#9ED6EE" fill-opacity="0.88"/>', bevel=False, sdx=1.2, sdy=1.8, sop=0.12),
+                paper_shape('<polygon points="29,49 24,10 32,4 39,14 36,49" fill="#BDE9FA" fill-opacity="0.92"/>', bevel=False, sdx=1.2, sdy=1.8, sop=0.12),
+                '  <polygon points="32,4 32,49 36,49 39,14" fill="#8CCAE6" fill-opacity="0.65"/>',
+                paper_shape('<polygon points="34,49 37,27 43,23 45,49" fill="#DDF5FF" fill-opacity="0.9"/>', bevel=False, sdx=1.0, sdy=1.5, sop=0.1),
+                '  <path d="M27,16 L31,12 L31,26" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>',
+            ])),
+            write_svg("terrain/ice_crystal_1.svg", 48, 52, "\n".join([
+                paper_shape('<polygon points="15,49 8,24 16,18 22,49" fill="#A8DCF2" fill-opacity="0.9"/>', bevel=False, sdx=1.2, sdy=1.8, sop=0.12),
+                paper_shape('<polygon points="29,49 24,10 32,4 39,14 36,49" fill="#CEF0FD" fill-opacity="0.94"/>', bevel=False, sdx=1.2, sdy=1.8, sop=0.12),
+                '  <polygon points="32,4 32,49 36,49 39,14" fill="#96D2EC" fill-opacity="0.6"/>',
+                paper_shape('<polygon points="34,49 37,27 43,23 45,49" fill="#E9F9FF" fill-opacity="0.92"/>', bevel=False, sdx=1.0, sdy=1.5, sop=0.1),
+                '  <circle cx="31" cy="14" r="2.2" fill="#FFFFFF"/>',
+            ])),
+        ],
+        "cattail_reed": [
+            write_svg("terrain/cattail_reed_0.svg", 44, 56, "\n".join([
+                '  <path d="M18,54 Q13,34 11,14" fill="none" stroke="#6E9462" stroke-width="2.6" stroke-linecap="round"/>',
+                '  <path d="M24,54 Q26,32 29,10" fill="none" stroke="#5E8554" stroke-width="2.8" stroke-linecap="round"/>',
+                '  <path d="M22,54 Q32,40 38,26" fill="none" stroke="#7BA36E" stroke-width="2.4" stroke-linecap="round"/>',
+                '  <path d="M19,54 Q8,42 5,30" fill="none" stroke="#7BA36E" stroke-width="2.2" stroke-linecap="round"/>',
+                paper_shape('<rect x="8.2" y="13" width="5.8" height="14" rx="2.9" fill="#7D4F35"/>', bevel=False, sdx=1, sdy=1.5, sop=0.12),
+                paper_shape('<rect x="26" y="9" width="6.2" height="15" rx="3.1" fill="#6F442C"/>', bevel=False, sdx=1, sdy=1.5, sop=0.12),
+            ])),
+            write_svg("terrain/cattail_reed_1.svg", 44, 56, "\n".join([
+                '  <path d="M18,54 Q16,34 15,14" fill="none" stroke="#6E9462" stroke-width="2.6" stroke-linecap="round"/>',
+                '  <path d="M24,54 Q28,32 33,11" fill="none" stroke="#5E8554" stroke-width="2.8" stroke-linecap="round"/>',
+                '  <path d="M22,54 Q34,40 40,28" fill="none" stroke="#7BA36E" stroke-width="2.4" stroke-linecap="round"/>',
+                '  <path d="M19,54 Q10,42 8,30" fill="none" stroke="#7BA36E" stroke-width="2.2" stroke-linecap="round"/>',
+                paper_shape('<rect x="12.2" y="13" width="5.8" height="14" rx="2.9" fill="#7D4F35"/>', bevel=False, sdx=1, sdy=1.5, sop=0.12),
+                paper_shape('<rect x="30" y="10" width="6.2" height="15" rx="3.1" fill="#6F442C"/>', bevel=False, sdx=1, sdy=1.5, sop=0.12),
+            ])),
+        ],
+        "lily_pad": [
+            write_svg("terrain/lily_pad.svg", 48, 28, "\n".join([
+                paper_shape('<path d="M6,20 A18,7.5 0 1,1 38,16 L24,20 Z" fill="#689E68"/>', bevel=False, sdx=1, sdy=1.5, sop=0.12),
+                '  <ellipse cx="22" cy="18" rx="10" ry="3.2" fill="#82B67C" fill-opacity="0.5"/>',
+                paper_shape('<path d="M24,18 L18,10 L23,12 L26,6 L29,12 L34,10 L28,18 Z" fill="#F4A8B8"/>', bevel=False, sdx=1, sdy=1.2, sop=0.1),
+                '  <circle cx="26" cy="14" r="2.2" fill="#F6D56A"/>',
+            ])),
+        ],
+        "streetlamp": [
+            write_svg("terrain/streetlamp.svg", 44, 88, "\n".join([
+                paper_shape('<rect x="19" y="22" width="5.5" height="64" rx="2" fill="#525B63"/>', bevel=False, sdx=1.5, sdy=2, sop=0.14),
+                paper_shape('<rect x="14" y="78" width="15.5" height="8" rx="2.5" fill="#464E56"/>', bevel=False, sdx=1.2, sdy=1.5, sop=0.14),
+                '  <path d="M21.8,24 Q22,12 31,12" fill="none" stroke="#525B63" stroke-width="3.6" stroke-linecap="round"/>',
+                paper_shape('<polygon points="24,12 38,12 35,23 27,23" fill="#FAE29C"/>', bevel=False, sdx=1, sdy=1.2, sop=0.12),
+                '  <path d="M23,12 L39,12 L31,6 Z" fill="#464E56"/>',
+                '  <rect x="26" y="22" width="10" height="2.4" rx="1" fill="#464E56"/>',
+            ])),
+        ],
+        "traffic_cone": [
+            write_svg("terrain/traffic_cone.svg", 34, 38, "\n".join([
+                paper_shape('<rect x="5" y="31" width="24" height="5.5" rx="2" fill="#C9593B"/>', bevel=False, sdx=1, sdy=1.5, sop=0.14),
+                paper_shape('<polygon points="14,6 20,6 26,32 8,32" fill="#E36D45"/>', bevel=False, sdx=1, sdy=1.5, sop=0.14),
+                '  <polygon points="12.5,14 21.5,14 23,20 11,20" fill="#FAF4E8"/>',
+                '  <polygon points="10.2,24 23.8,24 24.8,28 9.2,28" fill="#FAF4E8"/>',
+            ])),
+        ],
+        "brick_pillar": [
+            write_svg("terrain/brick_pillar.svg", 46, 62, "\n".join([
+                paper_shape('<rect x="10" y="14" width="26" height="46" rx="2" fill="#B85F47"/>', bevel=False, sdx=1.5, sdy=2, sop=0.15),
+                '  <line x1="10" y1="24" x2="36" y2="24" stroke="#E8DAC6" stroke-width="1.6"/>',
+                '  <line x1="10" y1="34" x2="36" y2="34" stroke="#E8DAC6" stroke-width="1.6"/>',
+                '  <line x1="10" y1="44" x2="36" y2="44" stroke="#E8DAC6" stroke-width="1.6"/>',
+                '  <line x1="10" y1="54" x2="36" y2="54" stroke="#E8DAC6" stroke-width="1.6"/>',
+                '  <line x1="23" y1="14" x2="23" y2="24" stroke="#E8DAC6" stroke-width="1.5"/>',
+                '  <line x1="17" y1="24" x2="17" y2="34" stroke="#E8DAC6" stroke-width="1.5"/>',
+                '  <line x1="29" y1="24" x2="29" y2="34" stroke="#E8DAC6" stroke-width="1.5"/>',
+                '  <line x1="23" y1="34" x2="23" y2="44" stroke="#E8DAC6" stroke-width="1.5"/>',
+                '  <line x1="17" y1="44" x2="17" y2="54" stroke="#E8DAC6" stroke-width="1.5"/>',
+                '  <line x1="29" y1="44" x2="29" y2="54" stroke="#E8DAC6" stroke-width="1.5"/>',
+                paper_shape('<rect x="6" y="8" width="34" height="7.5" rx="2" fill="#CFC6B8"/>', bevel=False, sdx=1.2, sdy=1.5, sop=0.14),
+            ])),
+        ],
+        "glass_prism": [
+            write_svg("terrain/glass_prism_0.svg", 50, 60, "\n".join([
+                paper_shape('<polygon points="25,4 40,26 34,56 16,56 10,26" fill="#A6E4F7" fill-opacity="0.62"/>', bevel=False, sdx=1.2, sdy=1.8, sop=0.1),
+                '  <polygon points="25,4 40,26 25,56" fill="#6DC5E4" fill-opacity="0.38"/>',
+                '  <polygon points="25,4 17,28 25,56 33,28" fill="#FFFFFF" fill-opacity="0.35"/>',
+                '  <polygon points="10,26 25,4 40,26 34,56 16,56" fill="none" stroke="#F4FDFF" stroke-width="1.8" stroke-opacity="0.88"/>',
+                '  <polygon points="10,56 4,36 11,30 16,56" fill="#E8B8F4" fill-opacity="0.52" stroke="#FFFFFF" stroke-width="1.2"/>',
+                '  <polygon points="34,56 40,34 46,38 42,56" fill="#9AF2DC" fill-opacity="0.52" stroke="#FFFFFF" stroke-width="1.2"/>',
+            ])),
+            write_svg("terrain/glass_prism_1.svg", 50, 60, "\n".join([
+                paper_shape('<polygon points="25,4 40,26 34,56 16,56 10,26" fill="#BCEBFA" fill-opacity="0.66"/>', bevel=False, sdx=1.2, sdy=1.8, sop=0.1),
+                '  <polygon points="25,4 40,26 25,56" fill="#7DD1EE" fill-opacity="0.34"/>',
+                '  <polygon points="25,4 17,28 25,56 33,28" fill="#FFF7D6" fill-opacity="0.36"/>',
+                '  <polygon points="10,26 25,4 40,26 34,56 16,56" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-opacity="0.92"/>',
+                '  <polygon points="10,56 4,36 11,30 16,56" fill="#9AF2DC" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>',
+                '  <polygon points="34,56 40,34 46,38 42,56" fill="#F6C2E8" fill-opacity="0.55" stroke="#FFFFFF" stroke-width="1.2"/>',
+                '  <circle cx="23" cy="18" r="2.2" fill="#FFFFFF"/>',
+            ])),
+        ],
+        "dry_shrub": [
+            write_svg("terrain/dry_shrub.svg", 48, 36, "\n".join([
+                '  <path d="M24,34 L24,14 M24,25 L12,16 M24,22 L35,14 M17,19 L14,10 M31,17 L34,9 M24,29 L9,26 M24,29 L39,25" '
+                'fill="none" stroke="#8F6E4E" stroke-width="2.4" stroke-linecap="round"/>',
+                '  <circle cx="12" cy="15" r="3" fill="#B5936B"/>',
+                '  <circle cx="35" cy="14" r="2.8" fill="#A68259"/>',
+                '  <circle cx="24" cy="12" r="3.2" fill="#C4A378"/>',
+            ])),
+        ],
     }
 
     env["marine"] = {}

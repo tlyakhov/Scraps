@@ -68,6 +68,9 @@ export class Scrap {
     this.scrapCollisionCooldown = 0;
     this.knockTrailTimer = 0;
     this.currentRotation = 0;
+    this.slideVx = 0;
+    this.currentBiomeId = 'grass';
+    this.surfaceSplashCd = 0;
 
     const ammoMode = opts.ammoMode || scene.rules?.ammoMode || 'standard';
     this.weapons = getWeaponsForSpecies(this.species).map((w) => {
@@ -465,11 +468,24 @@ export class Scrap {
   walk(dir, dt, terrain) {
     if (!this.alive || !this.grounded || this.isKnocked) return false;
     this.facing = dir >= 0 ? 1 : -1;
-    const moveScale = this.scene.rules?.movementScale || 1.0;
+    const biome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(this.x, this.y + 4) : null;
+    this.currentBiomeId = biome?.id || 'grass';
+    const biomeSpeed = biome?.moveSpeedMult ?? 1.0;
+    const friction = biome?.friction ?? 0.92;
+    const moveScale = (this.scene.rules?.movementScale || 1.0) * biomeSpeed;
     const W = this.scene.worldW || WORLD_W;
-    const stepX = dir * SCRAP_WALK_SPEED * moveScale * dt;
+    const walkSpeed = SCRAP_WALK_SPEED * moveScale;
+    const stepX = dir * walkSpeed * dt;
     const margin = Math.max(24, Math.ceil(this.hull.halfW + 4));
     const nextX = Math.max(margin, Math.min(W - margin, this.x + stepX));
+
+    // Build skating momentum on slippery surfaces (Snow/Ice & Glass!)
+    if (friction < 0.5) {
+      const targetSlide = dir * walkSpeed * 1.15;
+      this.slideVx += (targetSlide - this.slideVx) * Math.min(1, dt * 6.5);
+    } else {
+      this.slideVx = 0;
+    }
 
     const groundY = this._findSupportGroundY(nextX, this.y, terrain, SCRAP_MAX_STEP, 14);
     if (groundY !== null) {
@@ -482,6 +498,16 @@ export class Scrap {
         this.walkAnimTimer += dt * 7.5 * moveScale;
         this.isWalkingNow = true;
         this.fallStartY = this.y;
+        // Tactile splash / snow puff footprints on shallow water & snow/ice!
+        if (this.surfaceSplashCd <= 0) {
+          if (this.currentBiomeId === 'shallow_water') {
+            this.surfaceSplashCd = 0.22;
+            this.scene.spawnSmokePuff(this.x, this.y - 2, 0.22, 0x9bd7e8);
+          } else if (this.currentBiomeId === 'snow_ice') {
+            this.surfaceSplashCd = 0.28;
+            this.scene.spawnSmokePuff(this.x, this.y - 1, 0.2, 0xf2faff);
+          }
+        }
         return true;
       }
     } else {
@@ -490,7 +516,7 @@ export class Scrap {
       if (!this._bodyOverlapsTerrain(nextX, this.y, terrain, this.facing, 6)) {
         this.x = nextX;
         this.grounded = false;
-        this.vx = dir * SCRAP_WALK_SPEED * moveScale * 0.75;
+        this.vx = dir * walkSpeed * 0.75;
         this.vy = 10;
         this.fallStartY = this.y;
         return true;
@@ -518,19 +544,24 @@ export class Scrap {
 
     this.scene.spawnSmokePuff(this.x, this.y + 2, 0.28, 0xf5ecdc);
 
+    const biome = this.scene.terrainPhysics?.getBiomeDefAt
+      ? this.scene.terrainPhysics.getBiomeDefAt(this.x, this.y + 6)
+      : null;
+    const biomeJump = biome?.jumpMult ?? 1.0;
     const moveScale = this.scene.rules?.movementScale || 1.0;
-    const jumpScale = Math.sqrt(moveScale);
+    const jumpScale = Math.sqrt(moveScale) * biomeJump;
     if (backflip) {
-      this.vx = this.facing * SCRAP_BACKFLIP_VX * jumpScale;
+      this.vx = this.facing * SCRAP_BACKFLIP_VX * jumpScale + this.slideVx * 0.35;
       this.vy = SCRAP_BACKFLIP_VY * jumpScale;
       sfx.playJump(true);
       scrapVoices.play(this.species, 'backflip', { entityId: this.id });
     } else {
-      this.vx = this.facing * SCRAP_JUMP_VX * jumpScale;
+      this.vx = this.facing * SCRAP_JUMP_VX * jumpScale + this.slideVx * 0.45;
       this.vy = SCRAP_JUMP_VY * jumpScale;
       sfx.playJump(false);
       scrapVoices.play(this.species, 'jump', { entityId: this.id });
     }
+    this.slideVx = 0;
     return true;
   }
 
@@ -644,7 +675,7 @@ export class Scrap {
 
   isSettled() {
     if (!this.alive) return true;
-    return this.grounded && Math.abs(this.vx) < 4 && Math.abs(this.vy) < 4;
+    return this.grounded && Math.abs(this.vx) < 4 && Math.abs(this.vy) < 4 && Math.abs(this.slideVx) < 10;
   }
 
   update(dt, time, terrain) {
@@ -653,6 +684,7 @@ export class Scrap {
     if (this.launchGraceTimer > 0) this.launchGraceTimer = Math.max(0, this.launchGraceTimer - dt);
     if (this.shootPoseTimer > 0) this.shootPoseTimer = Math.max(0, this.shootPoseTimer - dt);
     if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
+    if (this.surfaceSplashCd > 0) this.surfaceSplashCd = Math.max(0, this.surfaceSplashCd - dt);
     if (this.scrapCollisionCooldown > 0) {
       this.scrapCollisionCooldown = Math.max(0, this.scrapCollisionCooldown - dt);
     }
@@ -736,6 +768,10 @@ export class Scrap {
             }
             this.fallStartY = this.y;
             if (Math.abs(this.vy) < 75) {
+              const landBiome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(this.x, this.y + 4) : null;
+              if (landBiome && landBiome.friction < 0.5) {
+                this.slideVx = this.vx * (1 - landBiome.friction) * 0.72;
+              }
               this.vy = 0;
               this.vx = 0;
               this.grounded = true;
@@ -746,6 +782,12 @@ export class Scrap {
             if (fallDist > 185 && fallDmgScale > 0) {
               const fallDmg = Math.round(Math.min(30, Math.floor((fallDist - 170) * 0.12)) * fallDmgScale);
               if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0);
+            }
+            const landBiome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(this.x, this.y + 4) : null;
+            if (landBiome && landBiome.friction < 0.5) {
+              this.slideVx = this.vx * (1 - landBiome.friction) * 0.65;
+            } else {
+              this.slideVx = 0;
             }
             this.vx = 0;
             this.vy = 0;
@@ -776,16 +818,56 @@ export class Scrap {
       }
     } else {
       // Grounded: ensure full foot stance stays supported & resolve any residual terrain penetration
-      if (!this._feetTouchSolid(this.x, this.y + 1, terrain) && !this._feetTouchSolid(this.x, this.y + 2, terrain)) {
-        this.grounded = false;
-        this.fallStartY = this.y;
-      } else {
-        let guard = 0;
-        while (this.y > 40 && guard < 18 && this._feetTouchSolid(this.x, this.y - 1, terrain)) {
-          this.y -= 1;
-          guard++;
+      const groundBiome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(this.x, this.y + 4) : null;
+      this.currentBiomeId = groundBiome?.id || 'grass';
+
+      // Slippery surface slide physics (Snow/Ice & Prismatic Glass!)
+      if (groundBiome && groundBiome.friction < 0.5) {
+        if (!this.isWalkingNow) {
+          // Gentle downhill slope pull on steep icy/glassy slopes
+          if (Math.abs(this.groundAngle) > 0.22) {
+            this.slideVx += Math.sin(this.groundAngle) * (1 - groundBiome.friction) * 145 * dt;
+          }
+          const decel = 1.6 + groundBiome.friction * 9.0;
+          this.slideVx *= Math.exp(-decel * dt);
+          if (Math.abs(this.slideVx) < 5) this.slideVx = 0;
         }
-        this._resolvePenetration(terrain);
+        if (Math.abs(this.slideVx) > 5 && !this.isWalkingNow) {
+          const margin = Math.max(24, Math.ceil(this.hull.halfW + 4));
+          const sx = Math.max(margin, Math.min(W - margin, this.x + this.slideVx * dt));
+          const gy = this._findSupportGroundY(sx, this.y, terrain, SCRAP_MAX_STEP, 14);
+          if (gy !== null && !this._findBlockingScrap(sx, gy) && !this._bodyOverlapsTerrain(sx, gy, terrain, this.facing, 6)) {
+            this.x = sx;
+            this.y = gy;
+            this.fallStartY = this.y;
+          } else if (gy === null && !this._findBlockingScrap(sx, this.y) && !this._bodyOverlapsTerrain(sx, this.y, terrain, this.facing, 6)) {
+            // Slid right off an icy cliff edge!
+            this.x = sx;
+            this.grounded = false;
+            this.vx = this.slideVx;
+            this.vy = 15;
+            this.slideVx = 0;
+            this.fallStartY = this.y;
+          } else {
+            this.slideVx *= -0.2;
+          }
+        }
+      } else {
+        this.slideVx = 0;
+      }
+
+      if (this.grounded) {
+        if (!this._feetTouchSolid(this.x, this.y + 1, terrain) && !this._feetTouchSolid(this.x, this.y + 2, terrain)) {
+          this.grounded = false;
+          this.fallStartY = this.y;
+        } else {
+          let guard = 0;
+          while (this.y > 40 && guard < 18 && this._feetTouchSolid(this.x, this.y - 1, terrain)) {
+            this.y -= 1;
+            guard++;
+          }
+          this._resolvePenetration(terrain);
+        }
       }
     }
 

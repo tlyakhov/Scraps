@@ -358,6 +358,8 @@ export class BattleScene extends Phaser.Scene {
       : [];
     this.terrainSpec = {
       layout: testCase.layout || 'flat_cliff',
+      themeId: this.theme.id,
+      biomeMix: testCase.biomeMix || 'mixed',
       craters: initialCraters,
     };
     this.carvedCraters = initialCraters.map((c) => ({ ...c }));
@@ -601,6 +603,8 @@ export class BattleScene extends Phaser.Scene {
     this.terrainSpec = {
       layout,
       archetype: layout === 'random' ? rules.terrainArchetype : layout,
+      themeId: this.theme.id,
+      biomeMix: rules.biomeMix || 'mixed',
       worldW: this.worldW,
       worldH: this.worldH,
       waterY: this.waterY,
@@ -986,8 +990,9 @@ export class BattleScene extends Phaser.Scene {
       hitSource = null,
     } = opts;
 
-    // 1. Functional mask carve + visual torn-paper crater paint (scaled by match rules)
-    const craterScale = this.rules?.craterScale ?? 1.0;
+    // 1. Functional mask carve + visual torn-paper crater paint (scaled by match rules & biome hardness!)
+    const impactBiome = this.terrainPhysics.getBiomeDefAt(x, y);
+    const craterScale = (this.rules?.craterScale ?? 1.0) * (impactBiome?.craterMult ?? 1.0);
     const kbScale = this.rules?.knockbackScale ?? 1.0;
     const scaledCraterRadius = Math.max(10, Math.round(craterRadius * craterScale));
     const craterPoly = this.terrainPhysics.carveCraterMask(x, y, scaledCraterRadius);
@@ -1031,7 +1036,10 @@ export class BattleScene extends Phaser.Scene {
       },
     });
 
-    this.spawnPaperConfetti(x, y, Math.min(28, Math.round(10 + blastRadius * 0.28)), confettiColors);
+    const mergedConfetti = impactBiome?.confettiColors
+      ? [...confettiColors, ...impactBiome.confettiColors]
+      : confettiColors;
+    this.spawnPaperConfetti(x, y, Math.min(32, Math.round(10 + blastRadius * 0.3)), mergedConfetti);
     for (let i = 0; i < 4; i++) {
       this.spawnSmokePuff(
         x + (Math.random() - 0.5) * blastRadius * 0.8,
@@ -1057,7 +1065,12 @@ export class BattleScene extends Phaser.Scene {
       const dist = Math.hypot(dx, dy);
       if (dist < effectiveRadius) {
         const falloff = 1 - Math.pow(dist / effectiveRadius, 1.25);
-        const dmg = Math.max(1, Math.round(damage * falloff * teamDmgScale));
+        const surfBiome = this.terrainPhysics.getBiomeDefAt(s.x, s.y + 4);
+        // Combine surface splash modifier (e.g. high_grass/shallow_water cushion vs glass/brick shatter!)
+        const biomeSplashMult =
+          ((surfBiome?.splashDmgMult ?? 1.0) + (impactBiome?.splashDmgMult ?? 1.0)) * 0.5;
+        const biomeKbMult = surfBiome?.knockbackMult ?? 1.0;
+        const dmg = Math.max(1, Math.round(damage * falloff * teamDmgScale * biomeSplashMult));
 
         let nx = dist > 3 ? dx / dist : Math.random() < 0.5 ? -0.65 : 0.65;
         let ny = dist > 3 ? dy / dist : -0.85;
@@ -1068,11 +1081,12 @@ export class BattleScene extends Phaser.Scene {
           ny /= nLen;
         }
 
-        const imp = knockback * kbScale * (0.48 + 0.58 * falloff);
+        const totalKb = kbScale * biomeKbMult;
+        const imp = knockback * totalKb * (0.48 + 0.58 * falloff);
         const impX = nx * imp;
         const impY = Math.min(
-          ny * imp - upwardBias * kbScale * (0.45 + 0.55 * falloff),
-          -(185 + upwardBias * 0.45 * falloff) * kbScale
+          ny * imp - upwardBias * totalKb * (0.45 + 0.55 * falloff),
+          -(185 + upwardBias * 0.45 * falloff) * totalKb
         );
 
         if (attackerSlot && attackerSlot !== s.teamId) {
@@ -1719,8 +1733,12 @@ export class BattleScene extends Phaser.Scene {
             hp: this.activeScrap.hp,
             weapons: this.activeScrap.weapons.map((w) => ({ ...w })),
             selectedWeaponIndex: this.activeScrap.selectedWeaponIndex,
+            surfaceBiome: this.terrainPhysics
+              ? this.terrainPhysics.getBiomeDefAt(this.activeScrap.x, this.activeScrap.y + 4)
+              : null,
           }
         : null,
+      activeBiomes: this.terrainPhysics ? this.terrainPhysics.getActiveBiomes() : [],
       themeName: this.theme?.name || 'Meadow Diorama',
       timeOfDay: this.dayNight?.lastMeta || { label: 'Daytime', icon: '☀️', tone: 'day' },
     });

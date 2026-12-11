@@ -1494,6 +1494,37 @@ body {
   }
 }
 
+/* Live Surface Biome HUD Pill */
+.hud-info-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.surface-biome-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #e6f2df;
+  color: #3b6332;
+  font-size: 11.5px;
+  box-shadow: var(--paper-shadow-sm);
+  border: 1px solid rgba(58, 42, 32, 0.14);
+  pointer-events: auto;
+}
+
+.surface-biome-pill strong {
+  font-weight: 800;
+}
+
+.surface-biome-pill span:last-child {
+  opacity: 0.88;
+}
+
 /* Title Screen Participating Scrap Count Row */
 .squad-count-row {
   display: flex;

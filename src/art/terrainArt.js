@@ -4,16 +4,108 @@ import { getPaperGrainCanvas } from './paperPrimitives.js';
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 
 /**
- * Smooth Anti-Aliased Paper-Cutout Terrain Renderer powered by 2D Marching Squares!
+ * Custom Phaser 4 WebGL GLSL Fragment Shader for Translucent Prismatic Glass Terrain!
  *
- * Instead of pixelated binary masks, every island, overhang, floating ledge, cavern arch,
- * solid rock outcrop, and dynamically blasted crater is traced from TerrainPhysics.extractContours()
- * using smooth C1 quadratic Bezier midpoint curves:
- *  - Anti-aliased vector clipping over pre-baked cardboard interior art
- *  - Smooth curved scalloped paper grass ribbons along untouched upward-facing terrain runs
- *  - Smooth curved torn-paper bevels along fresh blast craters
- *  - Crisp anti-aliased off-white cut-paper perimeter rim around every solid edge
- *  - Soft recessed non-blocking background scenery props behind the terrain rim (depth 17)
+ * Samples the anti-aliased Marching-Squares glass terrain canvas (`uGlassTex`) and adds:
+ *  - True see-through transparency so parallax mountains, sky, clouds, sun/moon & stars shine through
+ *  - Real-time animated diagonal specular light sweeps & shimmering aquatic refraction caustics
+ *  - Sobel-like edge normal detection along every glass hill, ledge, and dynamically blasted crater
+ *    for sparkling Fresnel rim lighting + subtle RGB prismatic chromatic dispersion!
+ *  - Day/Night lighting tint adaptation (`uTint`) so glass catches golden sunset & cool moonlight!
+ */
+const GLASS_TERRAIN_FRAG = `
+#pragma phaserTemplate(shaderName)
+#pragma phaserTemplate(extensions)
+#pragma phaserTemplate(features)
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+#pragma phaserTemplate(fragmentDefine)
+
+varying vec2 outTexCoord;
+uniform sampler2D uGlassTex;
+uniform float uTime;
+uniform vec2 uResolution;
+uniform vec3 uTint;
+
+#pragma phaserTemplate(outVariables)
+#pragma phaserTemplate(fragmentHeader)
+
+void main ()
+{
+    vec2 uv = outTexCoord;
+    vec4 base = texture2D(uGlassTex, uv);
+    if (base.a < 0.015) {
+        gl_FragColor = vec4(0.0);
+        return;
+    }
+
+    vec2 px = 1.0 / max(uResolution, vec2(1.0));
+    vec2 worldPos = uv * uResolution;
+
+    // 1. Edge detection from glass alpha silhouette for automatic Fresnel rim & crater shatter glow!
+    float aL = texture2D(uGlassTex, uv + vec2(-px.x * 3.5, 0.0)).a;
+    float aR = texture2D(uGlassTex, uv + vec2( px.x * 3.5, 0.0)).a;
+    float aU = texture2D(uGlassTex, uv + vec2(0.0, -px.y * 3.5)).a;
+    float aD = texture2D(uGlassTex, uv + vec2(0.0,  px.y * 3.5)).a;
+    vec2 grad = vec2(aR - aL, aD - aU);
+    float edgeMask = clamp(length(grad) * 1.45, 0.0, 1.0);
+
+    // 2. Subtle animated prismatic RGB chromatic dispersion near curved glass edges & craters
+    vec2 disp = normalize(grad + vec2(0.0001)) * px * 4.0;
+    float rCh = texture2D(uGlassTex, uv + disp).r;
+    float gCh = base.g;
+    float bCh = texture2D(uGlassTex, uv - disp).b;
+    vec3 refracted = mix(base.rgb, vec3(rCh, gCh, bCh), 0.55);
+
+    // 3. Animated diagonal crystal specular glare beams sweeping across the glass!
+    float diag = (worldPos.x * 0.0105 + worldPos.y * 0.0155) - uTime * 0.52;
+    float sweepA = pow(max(0.0, sin(diag)), 10.0) * 0.42;
+    float sweepB = pow(max(0.0, sin(diag * 2.1 + 1.9 + sin(worldPos.y * 0.018) * 0.7)), 14.0) * 0.28;
+
+    // 4. Gentle shimmering internal caustics
+    float c1 = sin(worldPos.x * 0.026 + uTime * 0.95 + sin(worldPos.y * 0.022) * 1.4);
+    float c2 = cos(worldPos.y * 0.031 - uTime * 0.78 + cos(worldPos.x * 0.019) * 1.2);
+    float caustic = smoothstep(0.55, 1.0, (c1 * c2) * 0.5 + 0.5) * 0.24;
+
+    // 5. Prismatic rainbow iridescence along curved glass bevels
+    float prismAngle = worldPos.x * 0.016 - worldPos.y * 0.012 + uTime * 0.65;
+    vec3 prism = vec3(
+        0.55 + 0.45 * sin(prismAngle),
+        0.55 + 0.45 * sin(prismAngle + 2.094),
+        0.55 + 0.45 * sin(prismAngle + 4.188)
+    );
+
+    // Combine luminous translucent glass body + specular + caustic + chromatic Fresnel rim
+    vec3 glassCol = mix(vec3(0.58, 0.88, 0.97), refracted, 0.68);
+    glassCol += vec3(0.86, 0.97, 1.0) * (sweepA + sweepB + caustic);
+    glassCol += prism * (edgeMask * 0.34 + sweepB * 0.22);
+    glassCol += vec3(0.96, 0.99, 1.0) * (edgeMask * 0.48);
+
+    // Blend cleanly with day/night ambient tint (keep glass luminous at night!)
+    vec3 nightAwareTint = mix(vec3(1.0), uTint, 0.72);
+    glassCol *= nightAwareTint;
+
+    // True semi-transparency: clear glass interior (~0.44), sparkling opaque Fresnel rims (~0.88)!
+    float outAlpha = base.a * clamp(0.44 + edgeMask * 0.44 + (sweepA + sweepB) * 0.36 + caustic * 0.16, 0.0, 0.94);
+
+    // Output premultiplied RGBA for Phaser 4 WebGL normal blending!
+    gl_FragColor = vec4(glassCol * outAlpha, outAlpha);
+}
+`;
+
+/**
+ * Multi-Biome Smooth Anti-Aliased Paper-Cutout Terrain Renderer powered by 2D Marching Squares!
+ *
+ * Renders mixed-biome maps seamlessly:
+ *  - Distinct biome interiors (cardboard soil, raw clay dirt, frosty alpine ice, rebar concrete,
+ *    staggered brick masonry, damp coastal earth, and translucent faceted prismatic glass)
+ *  - Distinct curved surface crusts (grass, bare dirt, high grass, shallow water pools,
+ *    snow/ice glaze with icicles, chamfered concrete curb, brick coping)
+ *  - Dedicated translucent Prismatic Glass layer with real-time WebGL GLSL refraction/shimmer shader!
+ *  - Biome-matched modular SVG background scenery props behind the terrain rim (depth 17)
  */
 export class TerrainArtRenderer {
   constructor(scene, physics, theme) {
@@ -22,13 +114,66 @@ export class TerrainArtRenderer {
     this.theme = theme;
     this.shadowTexKey = 'terrain_shadow';
     this.mainTexKey = 'terrain_main';
+    this.glassTexKey = 'terrain_glass';
     this.shadowSprite = null;
     this.mainSprite = null;
+    this.glassDisplay = null;
+    this.glassIsShader = false;
     this.interiorCanvas = null;
+    this.glassBaseCanvas = null;
     this.decorations = [];
     this.animators = [];
+    this.elapsedTime = 0;
+    this.lightingRgb = [1, 1, 1];
 
     this._initCanvases();
+  }
+
+  /**
+   * Builds a smooth curved CLOCKWISE Path2D matching TerrainPhysics's organic biome zone seam!
+   * (CW winding matches Path2D.rect() so overlapping zones & ledges always add positively under nonzero fill.)
+   */
+  _buildBiomeZonePath(zone) {
+    const H = this.physics.height;
+    const step = 28;
+    const p = new Path2D();
+    p.moveTo(zone.x0 - this.physics.getBiomeSeamOffset(0), 0);
+    p.lineTo(zone.x1 - this.physics.getBiomeSeamOffset(0), 0);
+    for (let y = step; y <= H + step; y += step) {
+      const cy = Math.min(H, y);
+      p.lineTo(zone.x1 - this.physics.getBiomeSeamOffset(cy), cy);
+    }
+    for (let y = H; y >= 0; y -= step) {
+      p.lineTo(zone.x0 - this.physics.getBiomeSeamOffset(y), y);
+    }
+    p.closePath();
+    return p;
+  }
+
+  _buildLedgeBoxPath(ledge) {
+    const p = new Path2D();
+    p.rect(
+      ledge.lx - ledge.lw - 14,
+      ledge.ly - 26,
+      (ledge.lw + 14) * 2,
+      ledge.lh + 48
+    );
+    return p;
+  }
+
+  /**
+   * Returns a single Path2D covering every `glass` biome zone & `glass` floating ledge, or null.
+   */
+  _buildGlassMaskPath() {
+    if (!this.physics.hasGlassBiome()) return null;
+    const path = new Path2D();
+    for (const z of this.physics.biomeZones) {
+      if (z.biome === 'glass') path.addPath(this._buildBiomeZonePath(z));
+    }
+    for (const l of this.physics.floatingLedges) {
+      if (l.biome === 'glass') path.addPath(this._buildLedgeBoxPath(l));
+    }
+    return path;
   }
 
   _drawCorrugatedPeekWindow(ctx, cx, cy, rx, ry, rng) {
@@ -162,10 +307,6 @@ export class TerrainArtRenderer {
     }
   }
 
-  /**
-   * Builds a single Path2D from all closed Marching-Squares contour loops using
-   * smooth C1 quadratic Bezier midpoint curves!
-   */
   _buildSmoothContourPath(contours) {
     const path = new Path2D();
     for (const loop of contours) {
@@ -184,9 +325,6 @@ export class TerrainArtRenderer {
     return path;
   }
 
-  /**
-   * Traces an open polyline as a smooth quadratic Bezier curve into ctx.
-   */
   _traceOpenCurve(ctx, pts, moveToStart = true) {
     const n = pts.length;
     if (n < 2) return;
@@ -201,8 +339,172 @@ export class TerrainArtRenderer {
   }
 
   /**
-   * Pre-renders the rich cardboard interior texture (strata, corrugation, peek windows,
-   * interior boulders, fossils, outcrops, cardstock grain) ONCE into an offscreen canvas.
+   * Paints specialized biome interior cardstock textures (concrete, brick, snow/ice, dirt, shallow_water)
+   * clipped cleanly inside the zone's curved organic boundary!
+   */
+  _paintBiomeInteriorStyle(ctx, biome, clipPath, x0, x1, rng) {
+    const H = this.physics.height;
+    const minX = Math.max(0, Math.floor(x0) - 60);
+    const maxX = Math.min(this.physics.width, Math.ceil(x1) + 60);
+    const spanW = maxX - minX;
+    if (spanW <= 0) return;
+
+    ctx.save();
+    ctx.clip(clipPath);
+
+    if (biome === 'dirt') {
+      const g = ctx.createLinearGradient(0, 260, 0, H);
+      g.addColorStop(0, '#B57B4E');
+      g.addColorStop(0.55, '#9A633C');
+      g.addColorStop(1, '#7D4E2E');
+      ctx.fillStyle = g;
+      ctx.fillRect(minX, 0, spanW, H);
+
+      // Warm terracotta strata & pebbled clay grit
+      for (let b = 0; b < 5; b++) {
+        const yb = 420 + b * 145;
+        ctx.fillStyle = b % 2 === 0 ? 'rgba(84, 42, 18, 0.14)' : 'rgba(246, 224, 194, 0.08)';
+        ctx.beginPath();
+        ctx.moveTo(minX, H);
+        for (let x = minX; x <= maxX; x += 28) {
+          ctx.lineTo(x, yb + Math.sin(x * 0.009 + b) * 22);
+        }
+        ctx.lineTo(maxX, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (let i = 0; i < Math.round(spanW * 0.4); i++) {
+        const px = minX + rng() * spanW;
+        const py = 220 + rng() * (H - 220);
+        ctx.fillStyle = rng() < 0.5 ? 'rgba(65, 36, 18, 0.22)' : 'rgba(235, 206, 174, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, 2 + rng() * 3.5, 1.5 + rng() * 2.2, rng() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (biome === 'shallow_water') {
+      const g = ctx.createLinearGradient(0, 280, 0, H);
+      g.addColorStop(0, '#7E725E');
+      g.addColorStop(0.45, '#665C4C');
+      g.addColorStop(1, '#52493D');
+      ctx.fillStyle = g;
+      ctx.fillRect(minX, 0, spanW, H);
+      // Damp teal-tinted seepage streaks
+      ctx.strokeStyle = 'rgba(110, 178, 194, 0.16)';
+      ctx.lineWidth = 4;
+      for (let x = minX; x < maxX; x += 36) {
+        ctx.beginPath();
+        ctx.moveTo(x, 220);
+        ctx.quadraticCurveTo(x + 14, H * 0.55, x - 8, H);
+        ctx.stroke();
+      }
+    } else if (biome === 'snow_ice') {
+      const g = ctx.createLinearGradient(0, 240, 0, H);
+      g.addColorStop(0, '#B9D6E6');
+      g.addColorStop(0.35, '#8FB5CA');
+      g.addColorStop(0.75, '#7195AD');
+      g.addColorStop(1, '#5A7B93');
+      ctx.fillStyle = g;
+      ctx.fillRect(minX, 0, spanW, H);
+
+      // Crystalline diagonal glacial shear facets!
+      for (let x = minX - 240; x < maxX + 240; x += 72) {
+        ctx.beginPath();
+        ctx.moveTo(x, 140);
+        ctx.lineTo(x + 42, 140);
+        ctx.lineTo(x - 160, H);
+        ctx.lineTo(x - 200, H);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(240, 250, 255, 0.15)';
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < Math.round(spanW * 0.04); i++) {
+        const cx = minX + rng() * spanW;
+        const cy = 240 + rng() * (H - 300);
+        ctx.beginPath();
+        ctx.moveTo(cx - 24, cy - 10);
+        ctx.lineTo(cx, cy + 4);
+        ctx.lineTo(cx + 22, cy - 14);
+        ctx.stroke();
+      }
+    } else if (biome === 'concrete') {
+      const g = ctx.createLinearGradient(0, 240, 0, H);
+      g.addColorStop(0, '#A5ABB2');
+      g.addColorStop(0.5, '#8D949C');
+      g.addColorStop(1, '#727982');
+      ctx.fillStyle = g;
+      ctx.fillRect(minX, 0, spanW, H);
+
+      // Architectural poured-concrete panel seams & form-tie bolt dimples!
+      const panelW = 110;
+      const panelH = 74;
+      ctx.strokeStyle = 'rgba(54, 60, 68, 0.26)';
+      ctx.lineWidth = 2;
+      for (let y = 160; y < H; y += panelH) {
+        ctx.beginPath();
+        ctx.moveTo(minX, y);
+        ctx.lineTo(maxX, y);
+        ctx.stroke();
+        const rowShift = Math.floor(y / panelH) % 2 === 0 ? 0 : panelW * 0.5;
+        for (let x = Math.floor(minX / panelW) * panelW - panelW + rowShift; x < maxX + panelW; x += panelW) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + panelH);
+          ctx.stroke();
+          // Form-tie rivet dots
+          ctx.fillStyle = 'rgba(48, 54, 62, 0.34)';
+          ctx.beginPath();
+          ctx.arc(x + 14, y + 14, 2.2, 0, Math.PI * 2);
+          ctx.arc(x + panelW - 14, y + 14, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Fine concrete aggregate speckle
+      for (let i = 0; i < Math.round(spanW * 0.45); i++) {
+        const px = minX + rng() * spanW;
+        const py = 180 + rng() * (H - 180);
+        ctx.fillStyle = rng() < 0.5 ? 'rgba(245, 248, 250, 0.16)' : 'rgba(42, 47, 54, 0.16)';
+        ctx.fillRect(px, py, 2.2, 2.2);
+      }
+    } else if (biome === 'brick') {
+      // Off-white craft mortar backing
+      ctx.fillStyle = '#E5D8C5';
+      ctx.fillRect(minX, 0, spanW, H);
+
+      const brickW = 46;
+      const brickH = 20;
+      const mortar = 3;
+      const brickTones = ['#BA5C43', '#AD523B', '#C4684D', '#9F4934', '#C06348'];
+
+      for (let row = 0; row * brickH < H; row++) {
+        const y = row * brickH;
+        const offset = (row % 2) * (brickW * 0.5);
+        const startCol = Math.floor((minX - offset) / brickW) - 1;
+        const endCol = Math.ceil((maxX - offset) / brickW) + 1;
+        for (let col = startCol; col <= endCol; col++) {
+          const x = col * brickW + offset;
+          const toneIdx = Math.abs((row * 17 + col * 31) % brickTones.length);
+          ctx.fillStyle = brickTones[toneIdx];
+          ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, brickH - mortar);
+          // Subtle paper top highlight on each brick
+          ctx.fillStyle = 'rgba(255, 244, 228, 0.14)';
+          ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, 3);
+        }
+      }
+      // Subtle depth gradient across the brick wall
+      const shade = ctx.createLinearGradient(0, 320, 0, H);
+      shade.addColorStop(0, 'rgba(30, 14, 8, 0.0)');
+      shade.addColorStop(1, 'rgba(30, 14, 8, 0.24)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(minX, 0, spanW, H);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Pre-renders the opaque multi-biome interior texture once per map into an offscreen canvas.
    */
   _bakeInteriorCanvas() {
     const W = this.physics.width;
@@ -214,6 +516,7 @@ export class TerrainArtRenderer {
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
+    // 1. Classic warm paper-cardboard soil base (used by grass, high_grass, and fallback)
     const soilGrad = ctx.createLinearGradient(0, 320, 0, H);
     soilGrad.addColorStop(0, this.theme.soilBase);
     soilGrad.addColorStop(0.52, this.theme.soilStripe);
@@ -247,7 +550,51 @@ export class TerrainArtRenderer {
       ctx.lineTo(i - H * 0.35, H);
       ctx.stroke();
     }
+    ctx.restore();
 
+    // 2. Overlay distinct specialized biome interiors across curved biome zones & ledges!
+    const customInteriorBiomes = new Set(['dirt', 'shallow_water', 'snow_ice', 'concrete', 'brick']);
+    for (const z of this.physics.biomeZones) {
+      if (customInteriorBiomes.has(z.biome)) {
+        this._paintBiomeInteriorStyle(ctx, z.biome, this._buildBiomeZonePath(z), z.x0, z.x1, artRng);
+      }
+    }
+    for (const l of this.physics.floatingLedges) {
+      if (l.biome && customInteriorBiomes.has(l.biome)) {
+        this._paintBiomeInteriorStyle(
+          ctx,
+          l.biome,
+          this._buildLedgeBoxPath(l),
+          l.lx - l.lw - 14,
+          l.lx + l.lw + 14,
+          artRng
+        );
+      }
+    }
+
+    // 3. Subtle craft paper shadow seam between adjacent mixed biomes!
+    if (this.physics.biomeZones.length > 1) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 1; i < this.physics.biomeZones.length; i++) {
+        const seamX = this.physics.biomeZones[i].x0;
+        ctx.beginPath();
+        for (let y = 0; y <= H; y += 24) {
+          const sx = seamX - this.physics.getBiomeSeamOffset(y);
+          if (y === 0) ctx.moveTo(sx, y);
+          else ctx.lineTo(sx, y);
+        }
+        ctx.strokeStyle = 'rgba(42, 26, 16, 0.24)';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(250, 244, 232, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 4. Corrugated peek windows, boulders & fossils inside organic earthen biomes
     const placedInterior = [];
     const isInsideSolidWithMargin = (cx, cy, radius) => {
       if (!this.physics.isSolid(cx, cy)) return false;
@@ -259,7 +606,7 @@ export class TerrainArtRenderer {
       return true;
     };
 
-    const tryPlaceInterior = (minX, maxX, minDepthBelowTop, boundRadius, padding = 16) => {
+    const tryPlaceInterior = (minX, maxX, minDepthBelowTop, boundRadius, padding = 16, earthyOnly = false) => {
       const wySurf = this.physics.waterY || WATER_Y;
       const clearR = boundRadius + padding;
       for (let attempt = 0; attempt < 30; attempt++) {
@@ -270,6 +617,9 @@ export class TerrainArtRenderer {
         const maxY = wySurf - boundRadius - 12;
         if (maxY <= minY) continue;
         const cy = minY + artRng() * (maxY - minY);
+        const b = this.physics.getBiomeAt(cx, cy);
+        if (b === 'glass') continue;
+        if (earthyOnly && (b === 'concrete' || b === 'brick')) continue;
         if (!isInsideSolidWithMargin(cx, cy, boundRadius)) continue;
         if (placedInterior.some((p) => Math.hypot(cx - p.x, cy - p.y) < clearR + p.r)) continue;
         placedInterior.push({ x: cx, y: cy, r: clearR });
@@ -278,19 +628,20 @@ export class TerrainArtRenderer {
       return null;
     };
 
-    for (let i = 0; i < 14; i++) {
+    const scaleCount = Math.max(0.7, W / 2880);
+    for (let i = 0; i < Math.round(14 * scaleCount); i++) {
       const rx = 30 + artRng() * 30;
       const ry = 18 + artRng() * 18;
-      const pt = tryPlaceInterior(200, W - 200, 48, Math.max(rx, ry) * 1.18, 20);
+      const pt = tryPlaceInterior(180, W - 180, 48, Math.max(rx, ry) * 1.18, 20, true);
       if (pt) this._drawCorrugatedPeekWindow(ctx, pt.x, pt.y, rx, ry, artRng);
     }
 
     const boulderFrames = modularAssets.getFrames('mod_terrain_boulder');
-    for (let i = 0; i < 48; i++) {
-      const isLarge = i < 16;
-      const scale = isLarge ? 0.65 + artRng() * 0.48 : 0.28 + artRng() * 0.3;
+    for (let i = 0; i < Math.round(44 * scaleCount); i++) {
+      const isLarge = i < 14;
+      const scale = isLarge ? 0.65 + artRng() * 0.45 : 0.28 + artRng() * 0.3;
       const boundR = 30 * scale;
-      const pt = tryPlaceInterior(140, W - 140, 34, boundR, 14);
+      const pt = tryPlaceInterior(140, W - 140, 34, boundR, 14, true);
       if (pt && boulderFrames.length) {
         const key = boulderFrames[Math.floor(artRng() * boulderFrames.length)];
         this._stampModularSvg(ctx, key, pt.x, pt.y, scale, (artRng() - 0.5) * 1.1);
@@ -298,30 +649,78 @@ export class TerrainArtRenderer {
     }
 
     const fossilFrames = modularAssets.getFrames('mod_terrain_fossil');
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < Math.round(10 * scaleCount); i++) {
       const scale = 0.75 + artRng() * 0.45;
-      const pt = tryPlaceInterior(220, W - 220, 85, 19 * scale, 22);
+      const pt = tryPlaceInterior(200, W - 200, 85, 19 * scale, 22, true);
       if (pt && fossilFrames.length) {
         this._stampModularSvg(ctx, fossilFrames[0], pt.x, pt.y, scale, artRng() * Math.PI * 2);
       }
     }
 
-    for (let i = 0; i < 1100; i++) {
-      const fx = artRng() * W;
-      const fy = 280 + artRng() * (H - 280);
-      ctx.fillStyle = artRng() > 0.5 ? 'rgba(252, 244, 228, 0.13)' : 'rgba(45, 26, 14, 0.12)';
-      ctx.fillRect(fx, fy, 2 + artRng() * 4, 1.5 + artRng() * 2.5);
-    }
-    ctx.restore();
-
-    // Paint solid destructible rock outcrops onto interior canvas
     this._paintSolidOutcrops(ctx);
 
-    // Subtle cardstock paper grain across the entire interior
     const grainPat = ctx.createPattern(getPaperGrainCanvas(), 'repeat');
     if (grainPat) {
       ctx.fillStyle = grainPat;
       ctx.fillRect(0, 0, W, H);
+    }
+
+    return canvas;
+  }
+
+  /**
+   * Pre-renders the faceted translucent crystal-glass interior fed into our WebGL Glass Shader!
+   */
+  _bakeGlassBaseCanvas() {
+    const W = this.physics.width;
+    const H = this.physics.height;
+    const rng = createSeededRng(this.physics.seed + 909);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 200, 0, H);
+    grad.addColorStop(0, '#CCF4FF');
+    grad.addColorStop(0.45, '#89D8EE');
+    grad.addColorStop(1, '#4EAAC9');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Geometric faceted crystal glass planes
+    for (let x = -180; x < W + 240; x += 86) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 48, 0);
+      ctx.lineTo(x - 190, H);
+      ctx.lineTo(x - 245, H);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(x + 48, 0);
+      ctx.lineTo(x + 86, 0);
+      ctx.lineTo(x + 260, H);
+      ctx.lineTo(x + 220, H);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(195, 232, 255, 0.14)';
+      ctx.fill();
+    }
+
+    // Crisp etched facet hairline cracks & specular stars
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < Math.round((W / 2880) * 65); i++) {
+      const cx = rng() * W;
+      const cy = 180 + rng() * (H - 220);
+      const r = 24 + rng() * 54;
+      const a = rng() * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(a) * r, cy - Math.sin(a) * r);
+      ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      ctx.stroke();
     }
 
     return canvas;
@@ -333,11 +732,23 @@ export class TerrainArtRenderer {
 
     if (this.scene.textures.exists(this.mainTexKey)) this.scene.textures.remove(this.mainTexKey);
     if (this.scene.textures.exists(this.shadowTexKey)) this.scene.textures.remove(this.shadowTexKey);
+    if (this.scene.textures.exists(this.glassTexKey)) this.scene.textures.remove(this.glassTexKey);
 
     this.mainTex = this.scene.textures.createCanvas(this.mainTexKey, W, H);
     this.shadowTex = this.scene.textures.createCanvas(this.shadowTexKey, W, H);
     this.mainCtx = this.mainTex.getContext();
     this.shadowCtx = this.shadowTex.getContext();
+
+    this.hasGlass = this.physics.hasGlassBiome();
+    if (this.hasGlass) {
+      this.glassTex = this.scene.textures.createCanvas(this.glassTexKey, W, H);
+      this.glassCtx = this.glassTex.getContext();
+      this.glassBaseCanvas = this._bakeGlassBaseCanvas();
+    } else {
+      this.glassTex = null;
+      this.glassCtx = null;
+      this.glassBaseCanvas = null;
+    }
 
     this.interiorCanvas = this._bakeInteriorCanvas();
     this._redrawFromContours();
@@ -345,39 +756,87 @@ export class TerrainArtRenderer {
     this.shadowSprite = this.scene.add.image(8, 10, this.shadowTexKey).setOrigin(0, 0).setDepth(18);
     this.mainSprite = this.scene.add.image(0, 0, this.mainTexKey).setOrigin(0, 0).setDepth(20);
 
+    if (this.hasGlass) {
+      this._createGlassDisplay(W, H);
+    }
+
     this._spawnBackgroundSceneryProps(createSeededRng(this.physics.seed + 1337));
   }
 
   /**
-   * Re-extracts smooth 2D Marching-Squares contours and renders the entire terrain
-   * with silky anti-aliased curved edges, scalloped grass ribbons, crater tear bevels,
-   * and crisp torn-white cut-paper perimeter rims!
+   * Attaches the live WebGL Transparent Prismatic Glass Shader (with automatic Canvas fallback).
    */
+  _createGlassDisplay(W, H) {
+    const isWebGL = this.scene.sys?.renderer?.type === Phaser.WEBGL;
+    if (isWebGL && typeof this.scene.add.shader === 'function') {
+      try {
+        const self = this;
+        const shader = this.scene.add.shader(
+          {
+            name: 'GlassTerrainShader',
+            fragmentSource: GLASS_TERRAIN_FRAG,
+            setupUniforms(setUniform) {
+              setUniform('uGlassTex', 0);
+              setUniform('uTime', self.elapsedTime);
+              setUniform('uResolution', [W, H]);
+              setUniform('uTint', self.lightingRgb);
+            },
+          },
+          0,
+          0,
+          W,
+          H,
+          [this.glassTexKey]
+        );
+        shader.setOrigin(0, 0).setDepth(20.2);
+        this.glassDisplay = shader;
+        this.glassIsShader = true;
+        return;
+      } catch (err) {
+        console.warn('Glass WebGL shader fallback to translucent canvas:', err);
+      }
+    }
+
+    this.glassDisplay = this.scene.add
+      .image(0, 0, this.glassTexKey)
+      .setOrigin(0, 0)
+      .setAlpha(0.62)
+      .setDepth(20.2);
+    this.glassIsShader = false;
+  }
+
   _redrawFromContours() {
     const W = this.physics.width;
     const H = this.physics.height;
     const contours = this.physics.extractContours();
     const clipPath = this._buildSmoothContourPath(contours);
+    const glassRegionPath = this.hasGlass ? this._buildGlassMaskPath() : null;
 
-    // 1. Anti-aliased cast shadow silhouette
+    // 1. Anti-aliased cast shadow silhouette (soft aqua caustic tint under translucent glass!)
     const sCtx = this.shadowCtx;
     sCtx.clearRect(0, 0, W, H);
     sCtx.save();
     sCtx.fillStyle = 'rgba(34, 21, 13, 0.28)';
     sCtx.fill(clipPath, 'nonzero');
+    if (glassRegionPath) {
+      sCtx.globalCompositeOperation = 'destination-out';
+      sCtx.fill(glassRegionPath);
+      sCtx.globalCompositeOperation = 'source-over';
+      sCtx.clip(clipPath, 'nonzero');
+      sCtx.fillStyle = 'rgba(72, 168, 198, 0.16)';
+      sCtx.fill(glassRegionPath);
+    }
     sCtx.restore();
     this.shadowTex.refresh();
 
-    // 2. Anti-aliased main cardboard terrain clipped to smooth curved Marching-Squares Path2D!
+    // 2. Anti-aliased opaque multi-biome terrain clipped to smooth curved Marching-Squares Path2D!
     const ctx = this.mainCtx;
     ctx.clearRect(0, 0, W, H);
     ctx.save();
     ctx.clip(clipPath, 'nonzero');
 
-    // Blit pre-baked cardboard interior
     ctx.drawImage(this.interiorCanvas, 0, 0);
 
-    // Helper: check if contour point is on a solid stone outcrop (so grass stops cleanly at rocks!)
     const isOnOutcrop = (x, y) => {
       for (const r of this.physics.solidOutcrops) {
         const dx = (x - r.cx) / (r.rx * 1.08);
@@ -387,24 +846,21 @@ export class TerrainArtRenderer {
       return false;
     };
 
-    // Split each contour into smooth contiguous runs:
-    //  - GRASS runs: upward-facing & untouched original surface & not on stone outcrop
-    //  - CRATER runs: newly exposed interior edges carved by blasts (initialField > 5.5)
-    const grassRuns = [];
+    const surfaceRuns = []; // { biome, pts }
     const craterRuns = [];
 
     for (const loop of contours) {
       const n = loop.length;
       if (n < 4) continue;
 
-      const flags = new Uint8Array(n); // 0 = plain/cliff, 1 = grass, 2 = blasted crater
+      const flags = new Uint8Array(n); // 0 = cliff, 1 = untouched top surface, 2 = blasted crater
+      const biomes = new Array(n);
       const normals = new Array(n);
 
       for (let i = 0; i < n; i++) {
         const prev = loop[(i - 1 + n) % n];
         const next = loop[(i + 1) % n];
         const p = loop[i];
-        // Since solid is on RIGHT of tangent (tx, ty), outward normal (to air) is (ty, -tx)!
         const tx = next.x - prev.x;
         const ty = next.y - prev.y;
         const tLen = Math.hypot(tx, ty) || 1;
@@ -418,44 +874,69 @@ export class TerrainArtRenderer {
         }
         const initVal = this.physics.sampleInitialField(p.x, p.y);
         if (initVal > 5.5) {
-          flags[i] = 2; // Freshly carved blast crater edge!
+          flags[i] = 2;
         } else if (ny < -0.34 && Math.abs(initVal) < 7.5 && !isOnOutcrop(p.x, p.y)) {
-          flags[i] = 1; // Original untouched grassy top!
+          flags[i] = 1;
+          biomes[i] = this.physics.getBiomeAt(p.x, p.y + 4);
         }
       }
 
-      const collectRuns = (targetFlag, outList) => {
-        // Find an index that is NOT targetFlag so we don't split a wraparound run arbitrarily
+      // Collect contiguous crater runs
+      const collectCraterRuns = () => {
         let startIdx = -1;
         for (let i = 0; i < n; i++) {
-          if (flags[i] !== targetFlag) {
-            startIdx = i;
-            break;
-          }
+          if (flags[i] !== 2) { startIdx = i; break; }
         }
         if (startIdx === -1) {
-          // Entire loop has targetFlag
-          outList.push(loop.map((p, i) => ({ x: p.x, y: p.y, nx: normals[i].x, ny: normals[i].y })));
+          craterRuns.push(loop.map((p, i) => ({ x: p.x, y: p.y, nx: normals[i].x, ny: normals[i].y })));
           return;
         }
         let cur = [];
         for (let step = 1; step <= n; step++) {
           const i = (startIdx + step) % n;
-          if (flags[i] === targetFlag) {
+          if (flags[i] === 2) {
             cur.push({ x: loop[i].x, y: loop[i].y, nx: normals[i].x, ny: normals[i].y });
           } else {
-            if (cur.length >= 2) outList.push(cur);
+            if (cur.length >= 2) craterRuns.push(cur);
             cur = [];
           }
         }
-        if (cur.length >= 2) outList.push(cur);
+        if (cur.length >= 2) craterRuns.push(cur);
       };
+      collectCraterRuns();
 
-      collectRuns(1, grassRuns);
-      collectRuns(2, craterRuns);
+      // Collect contiguous per-biome top surface runs!
+      let startTop = -1;
+      for (let i = 0; i < n; i++) {
+        if (flags[i] !== 1) { startTop = i; break; }
+      }
+      if (startTop === -1) startTop = 0;
+      let curRun = [];
+      let curBiome = null;
+      for (let step = 1; step <= n; step++) {
+        const i = (startTop + step) % n;
+        if (flags[i] === 1 && biomes[i] !== 'glass') {
+          const b = biomes[i];
+          const pt = { x: loop[i].x, y: loop[i].y, nx: normals[i].x, ny: normals[i].y };
+          if (curBiome && curBiome !== b) {
+            if (curRun.length >= 2) surfaceRuns.push({ biome: curBiome, pts: curRun });
+            // Overlap 1 point so adjacent biome surface caps join seamlessly!
+            curRun = [curRun[curRun.length - 1] || pt, pt];
+            curBiome = b;
+          } else {
+            curBiome = b;
+            curRun.push(pt);
+          }
+        } else {
+          if (curRun.length >= 2 && curBiome) surfaceRuns.push({ biome: curBiome, pts: curRun });
+          curRun = [];
+          curBiome = null;
+        }
+      }
+      if (curRun.length >= 2 && curBiome) surfaceRuns.push({ biome: curBiome, pts: curRun });
     }
 
-    // 3. Draw smooth curved torn-paper bevel & subtle scorch shade along blasted crater runs!
+    // 3. Torn-paper crater edges on opaque biomes
     if (craterRuns.length > 0) {
       ctx.save();
       ctx.lineCap = 'round';
@@ -474,28 +955,78 @@ export class TerrainArtRenderer {
       ctx.restore();
     }
 
-    // 4. Draw smooth curved scalloped paper grass ribbons along untouched top terrain!
-    for (const run of grassRuns) {
-      this._drawSmoothGrassRibbon(ctx, run);
+    // 4. Biome-specific top surface crusts!
+    for (const item of surfaceRuns) {
+      this._drawBiomeSurfaceRibbon(ctx, item.pts, item.biome);
     }
 
-    // 5. Crisp anti-aliased torn-white cut-paper perimeter rim around EVERY solid silhouette!
+    // 5. Crisp anti-aliased torn-white cut-paper perimeter rim
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(253, 248, 236, 0.92)';
-    ctx.lineWidth = 4.6; // Clipped inside clipPath -> crisp ~2.3px anti-aliased paper rim!
+    ctx.lineWidth = 4.6;
     ctx.stroke(clipPath);
     ctx.restore();
 
+    // 6. Cut out glass regions from opaque canvas so background mountains/sky shine right through!
+    if (glassRegionPath) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fill(glassRegionPath);
+      ctx.restore();
+    }
+
     ctx.restore();
     this.mainTex.refresh();
+
+    // 7. Render translucent faceted Prismatic Glass mask canvas for our WebGL Glass Shader!
+    if (this.hasGlass && this.glassCtx && glassRegionPath) {
+      const gCtx = this.glassCtx;
+      gCtx.clearRect(0, 0, W, H);
+      gCtx.save();
+      gCtx.clip(clipPath, 'nonzero');
+      gCtx.clip(glassRegionPath);
+
+      gCtx.drawImage(this.glassBaseCanvas, 0, 0);
+
+      // Frosted crystalline thickness bevel along glass contours & fractured craters
+      gCtx.save();
+      gCtx.lineJoin = 'round';
+      gCtx.lineCap = 'round';
+      gCtx.strokeStyle = 'rgba(230, 252, 255, 0.72)';
+      gCtx.lineWidth = 13;
+      gCtx.stroke(clipPath);
+
+      gCtx.strokeStyle = 'rgba(255, 255, 255, 0.98)';
+      gCtx.lineWidth = 4.5;
+      gCtx.stroke(clipPath);
+      gCtx.restore();
+
+      // Extra fractured crystalline white-cyan rim along freshly blasted craters in glass!
+      if (craterRuns.length > 0) {
+        gCtx.save();
+        gCtx.lineCap = 'round';
+        gCtx.lineJoin = 'round';
+        for (const run of craterRuns) {
+          gCtx.beginPath();
+          this._traceOpenCurve(gCtx, run, true);
+          gCtx.strokeStyle = 'rgba(245, 254, 255, 0.92)';
+          gCtx.lineWidth = 10;
+          gCtx.stroke();
+        }
+        gCtx.restore();
+      }
+
+      gCtx.restore();
+      this.glassTex.refresh();
+    }
   }
 
   /**
-   * Renders a smooth, anti-aliased scalloped layered paper grass crust along a curved contour run.
+   * Renders distinct tactile surface crusts matching each biome!
    */
-  _drawSmoothGrassRibbon(ctx, run) {
+  _drawBiomeSurfaceRibbon(ctx, run, biomeId) {
     if (run.length < 2) return;
 
     const buildRibbonPath = (baseDepth, waveAmp, waveFreq, phase) => {
@@ -503,10 +1034,11 @@ export class TerrainArtRenderer {
       for (let i = run.length - 1; i >= 0; i--) {
         const p = run[i];
         const scallop =
-          Math.sin(p.x * waveFreq + phase) * waveAmp +
-          Math.cos(p.x * (waveFreq * 0.38)) * (waveAmp * 0.55);
+          waveAmp > 0
+            ? Math.sin(p.x * waveFreq + phase) * waveAmp +
+              Math.cos(p.x * (waveFreq * 0.38)) * (waveAmp * 0.55)
+            : 0;
         const d = Math.max(4, baseDepth + scallop);
-        // Offset inward along -normal (into solid terrain)
         inner.push({ x: p.x - p.nx * d, y: p.y - p.ny * d });
       }
       ctx.beginPath();
@@ -516,14 +1048,150 @@ export class TerrainArtRenderer {
       ctx.closePath();
     };
 
-    // Subtle dangling paper roots beneath the grass lip
+    if (biomeId === 'dirt') {
+      // Bare pebbled earth lip — NO grass!
+      ctx.save();
+      buildRibbonPath(11, 2.2, 0.16, 0.4);
+      ctx.fillStyle = '#C99365';
+      ctx.fill();
+      buildRibbonPath(6, 1.5, 0.2, 1.1);
+      ctx.fillStyle = '#DDB086';
+      ctx.fill();
+      for (let i = 2; i < run.length - 2; i += 4) {
+        const p = run[i];
+        ctx.fillStyle = i % 8 === 0 ? '#7D5132' : '#EED3B6';
+        ctx.beginPath();
+        ctx.arc(p.x - p.nx * 5, p.y - p.ny * 5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (biomeId === 'shallow_water') {
+      // Sparkling ankle-deep translucent aqua puddle surface!
+      ctx.save();
+      buildRibbonPath(18, 2.5, 0.11, 0);
+      ctx.fillStyle = 'rgba(46, 108, 130, 0.46)';
+      ctx.fill();
+      buildRibbonPath(13, 2.2, 0.14, 0.5);
+      ctx.fillStyle = '#5CA8BF';
+      ctx.fill();
+      buildRibbonPath(8, 1.6, 0.18, 1.2);
+      ctx.fillStyle = '#8AD1E3';
+      ctx.fill();
+      // Shimmering white ripple highlights
+      ctx.strokeStyle = 'rgba(248, 253, 255, 0.82)';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      for (let i = 2; i < run.length - 3; i += 6) {
+        const a = run[i];
+        const b = run[i + 2];
+        ctx.beginPath();
+        ctx.moveTo(a.x - a.nx * 3.5, a.y - a.ny * 3.5);
+        ctx.lineTo(b.x - b.nx * 3.5, b.y - b.ny * 3.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (biomeId === 'snow_ice') {
+      // Frosted snowdrift & glazed ice cap + hanging paper icicles!
+      ctx.save();
+      buildRibbonPath(22, 4.0, 0.11, 0);
+      ctx.fillStyle = 'rgba(54, 96, 128, 0.25)';
+      ctx.fill();
+      buildRibbonPath(17, 3.8, 0.11, 0);
+      ctx.fillStyle = '#B8E0F4';
+      ctx.fill();
+      buildRibbonPath(12.5, 3.2, 0.13, 0.5);
+      ctx.fillStyle = '#E4F4FC';
+      ctx.fill();
+      buildRibbonPath(7.5, 2.2, 0.15, 1.0);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      // Little triangular paper icicles under the frosted crust
+      ctx.fillStyle = 'rgba(218, 244, 255, 0.85)';
+      for (let i = 3; i < run.length - 3; i += 7) {
+        const p = run[i];
+        const bx = p.x - p.nx * 14;
+        const by = p.y - p.ny * 14;
+        const len = 8 + (i % 3) * 4;
+        ctx.beginPath();
+        ctx.moveTo(bx - 3.2, by);
+        ctx.lineTo(bx + 3.2, by);
+        ctx.lineTo(bx, by + len);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (biomeId === 'concrete') {
+      // Clean architectural concrete sidewalk cap with expansion joints!
+      ctx.save();
+      buildRibbonPath(17, 0, 0, 0);
+      ctx.fillStyle = 'rgba(42, 47, 54, 0.24)';
+      ctx.fill();
+      buildRibbonPath(13.5, 0, 0, 0);
+      ctx.fillStyle = '#B9BFC6';
+      ctx.fill();
+      buildRibbonPath(7.5, 0, 0, 0);
+      ctx.fillStyle = '#D5DBE0';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(72, 78, 86, 0.42)';
+      ctx.lineWidth = 1.8;
+      for (let i = 4; i < run.length - 2; i += 9) {
+        const p = run[i];
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.nx * 13.5, p.y - p.ny * 13.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (biomeId === 'brick') {
+      // Pale cut-stone architectural coping cap over masonry brick!
+      ctx.save();
+      buildRibbonPath(17, 0, 0, 0);
+      ctx.fillStyle = 'rgba(54, 28, 18, 0.26)';
+      ctx.fill();
+      buildRibbonPath(13, 0, 0, 0);
+      ctx.fillStyle = '#C9BEAD';
+      ctx.fill();
+      buildRibbonPath(7, 0, 0, 0);
+      ctx.fillStyle = '#E5DDD0';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(116, 84, 64, 0.4)';
+      ctx.lineWidth = 1.6;
+      for (let i = 3; i < run.length - 2; i += 7) {
+        const p = run[i];
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.nx * 13, p.y - p.ny * 13);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Lush Grass & High Grass (rich layered scalloped paper grass + roots!)
+    const isHigh = biomeId === 'high_grass';
+    const topCol = isHigh ? '#528A48' : this.theme.grassTop;
+    const shadeCol = isHigh ? '#3C6E36' : this.theme.grassShade;
+    const depthBoost = isHigh ? 5 : 0;
+
     ctx.save();
     ctx.strokeStyle = 'rgba(92, 60, 38, 0.32)';
     ctx.lineWidth = 1.9;
     ctx.lineCap = 'round';
     for (let i = 4; i < run.length - 4; i += 10) {
       const p = run[i];
-      const h = (Math.sin(p.x * 0.17) * 0.5 + 0.5);
+      const h = Math.sin(p.x * 0.17) * 0.5 + 0.5;
       if (h < 0.48) continue;
       const len = 14 + h * 18;
       const sx = p.x - p.nx * 12;
@@ -536,40 +1204,40 @@ export class TerrainArtRenderer {
     }
     ctx.restore();
 
-    // Layered scalloped paper strips: cast shadow -> warm torn lip -> grass shade -> sunlit top!
     ctx.save();
-    buildRibbonPath(21, 3.6, 0.13, 0);
+    buildRibbonPath(21 + depthBoost, 3.6, 0.13, 0);
     ctx.fillStyle = 'rgba(40, 24, 14, 0.22)';
     ctx.fill();
 
-    buildRibbonPath(16.5, 3.4, 0.13, 0);
+    buildRibbonPath(16.5 + depthBoost, 3.4, 0.13, 0);
     ctx.fillStyle = this.theme.tornEdge;
     ctx.fill();
 
-    buildRibbonPath(13, 3.2, 0.13, 0.2);
-    ctx.fillStyle = this.theme.grassShade;
+    buildRibbonPath(13 + depthBoost, 3.2, 0.13, 0.2);
+    ctx.fillStyle = shadeCol;
     ctx.fill();
 
-    buildRibbonPath(8.5, 2.4, 0.16, 1.0);
-    ctx.fillStyle = this.theme.grassTop;
+    buildRibbonPath(8.5 + depthBoost * 0.6, 2.4, 0.16, 1.0);
+    ctx.fillStyle = topCol;
     ctx.fill();
     ctx.restore();
   }
 
   /**
-   * Spawns rich, varied non-blocking background paper scenery strictly BEHIND
-   * the crisp white-rimmed solid terrain (depth 17) with subtle atmospheric paper shading!
+   * Spawns biome-matched non-blocking background paper scenery strictly BEHIND
+   * the terrain rim (depth 17)! Each biome receives authentic thematic props.
    */
   _spawnBackgroundSceneryProps(rng) {
     const W = this.physics.width;
+    const scaleCount = Math.max(0.7, W / 2880);
     const placedXs = [];
 
     const nearOutcrop = (x) =>
       this.physics.solidOutcrops.some((r) => Math.abs(r.cx - x) < r.rx + 26);
 
-    const pickValidSpot = (minGap = 40) => {
+    const pickValidSpot = (minGap = 38) => {
       for (let tries = 0; tries < 28; tries++) {
-        const x = Math.floor(170 + rng() * (W - 340));
+        const x = Math.floor(150 + rng() * Math.max(200, W - 300));
         if (nearOutcrop(x)) continue;
         if (placedXs.some((px) => Math.abs(px - x) < minGap)) continue;
         const y = this.physics.findTopGroundY(x);
@@ -578,14 +1246,20 @@ export class TerrainArtRenderer {
         const yR = this.physics.findTopGroundY(x + 14);
         if (yL === null || yR === null || Math.abs(yL - yR) > 13) continue;
         placedXs.push(x);
-        return { x, y, slope: Math.atan2(yR - yL, 28) };
+        const biome = this.physics.getBiomeAt(x, y + 4);
+        return { x, y, slope: Math.atan2(yR - yL, 28), biome };
       }
       return null;
     };
 
-    const bgTint = this.theme.id === 'alpine' ? 0xeaf0f5 : this.theme.id === 'autumn' ? 0xf6ede2 : 0xf2f4ec;
+    const bgTint = this.theme.id === 'alpine' || this.theme.id === 'coastal'
+      ? 0xeaf0f5
+      : this.theme.id === 'autumn'
+        ? 0xf6ede2
+        : 0xf2f4ec;
 
-    const addBgProp = (texKey, x, y, scale, rot = 0, frames = null, fps = 0, flipX = false) => {
+    const addBgProp = (texKey, x, y, scale, rot = 0, frames = null, fps = 0, flipX = false, alpha = 0.88) => {
+      if (!texKey) return;
       const sp = this.scene.add
         .image(x, y + 6, texKey)
         .setOrigin(0.5, 0.94)
@@ -593,7 +1267,7 @@ export class TerrainArtRenderer {
         .setFlipX(flipX)
         .setRotation(rot)
         .setTint(bgTint)
-        .setAlpha(0.86)
+        .setAlpha(alpha)
         .setDepth(17);
 
       let anim = null;
@@ -604,74 +1278,154 @@ export class TerrainArtRenderer {
       this.decorations.push({ x, y, sprite: sp, anim, destroyed: false });
     };
 
-    const pines = modularAssets.getFrames('mod_terrain_tree_pine');
-    const rounds = modularAssets.getFrames('mod_terrain_tree_round');
-    const birches = modularAssets.getFrames('mod_terrain_tree_birch');
-    for (let i = 0; i < 15; i++) {
-      const pt = pickValidSpot(64);
-      if (!pt) continue;
-      const roll = rng();
-      const key = roll < 0.4 ? pines[0] : roll < 0.72 ? rounds[0] : birches[0];
-      if (!key) continue;
-      addBgProp(key, pt.x, pt.y, 0.74 + rng() * 0.34, pt.slope * 0.18, null, 0, rng() < 0.5);
-    }
+    // Asset pools from our modular SVG manifest
+    const assets = {
+      pine: modularAssets.getFrames('mod_terrain_tree_pine'),
+      round: modularAssets.getFrames('mod_terrain_tree_round'),
+      birch: modularAssets.getFrames('mod_terrain_tree_birch'),
+      snowPine: modularAssets.getFrames('mod_terrain_tree_snow_pine'),
+      iceCrystal: modularAssets.getFrames('mod_terrain_ice_crystal'),
+      cattail: modularAssets.getFrames('mod_terrain_cattail_reed'),
+      lilyPad: modularAssets.getFrames('mod_terrain_lily_pad'),
+      streetlamp: modularAssets.getFrames('mod_terrain_streetlamp'),
+      trafficCone: modularAssets.getFrames('mod_terrain_traffic_cone'),
+      brickPillar: modularAssets.getFrames('mod_terrain_brick_pillar'),
+      glassPrism: modularAssets.getFrames('mod_terrain_glass_prism'),
+      dryShrub: modularAssets.getFrames('mod_terrain_dry_shrub'),
+      signpost: modularAssets.getFrames('mod_terrain_signpost'),
+      fence: modularAssets.getFrames('mod_terrain_fence'),
+      stump: modularAssets.getFrames('mod_terrain_stump'),
+      bush: modularAssets.getFrames('mod_terrain_bush'),
+      fern: modularAssets.getFrames('mod_terrain_fern'),
+      mushroom: modularAssets.getFrames('mod_terrain_mushroom'),
+      tallGrass: modularAssets.getFrames('mod_terrain_tall_grass'),
+      daisy: modularAssets.getFrames('mod_terrain_flower_daisy'),
+      tulip: modularAssets.getFrames('mod_terrain_flower_tulip'),
+      cosmos: modularAssets.getFrames('mod_terrain_flower_cosmos'),
+    };
 
-    const signposts = modularAssets.getFrames('mod_terrain_signpost');
-    const fences = modularAssets.getFrames('mod_terrain_fence');
-    const stumps = modularAssets.getFrames('mod_terrain_stump');
-    for (let i = 0; i < 10; i++) {
-      const pt = pickValidSpot(52);
+    // 1. Large landmark biome props (trees, snow pines, streetlamps, brick pillars, glass spires, cattails)
+    const largeCount = Math.round(24 * scaleCount);
+    for (let i = 0; i < largeCount; i++) {
+      const pt = pickValidSpot(58);
       if (!pt) continue;
-      const roll = rng();
-      if (roll < 0.33 && signposts.length) {
-        addBgProp(signposts[0], pt.x, pt.y, 0.75 + rng() * 0.18, pt.slope * 0.25, null, 0, rng() < 0.5);
-      } else if (roll < 0.66 && fences.length) {
-        addBgProp(fences[0], pt.x, pt.y, 0.75 + rng() * 0.2, pt.slope * 0.6);
-      } else if (stumps.length) {
-        addBgProp(stumps[0], pt.x, pt.y, 0.72 + rng() * 0.22, pt.slope * 0.45, null, 0, rng() < 0.5);
+      const r = rng();
+      const flip = rng() < 0.5;
+      switch (pt.biome) {
+        case 'snow_ice':
+          if (r < 0.55) addBgProp(assets.snowPine[0], pt.x, pt.y, 0.78 + rng() * 0.34, pt.slope * 0.16, null, 0, flip);
+          else if (r < 0.88) addBgProp(assets.iceCrystal[0], pt.x, pt.y, 0.78 + rng() * 0.32, pt.slope * 0.25, assets.iceCrystal, 1.4, flip);
+          else addBgProp(assets.signpost[0], pt.x, pt.y, 0.76, pt.slope * 0.2, null, 0, flip);
+          break;
+        case 'concrete':
+          if (r < 0.52) addBgProp(assets.streetlamp[0], pt.x, pt.y, 0.82 + rng() * 0.18, pt.slope * 0.1, null, 0, flip);
+          else if (r < 0.8) addBgProp(assets.trafficCone[0], pt.x, pt.y, 0.85 + rng() * 0.18, pt.slope * 0.45, null, 0, flip);
+          else addBgProp(assets.signpost[0], pt.x, pt.y, 0.78, pt.slope * 0.18, null, 0, flip);
+          break;
+        case 'brick':
+          if (r < 0.48) addBgProp(assets.brickPillar[0], pt.x, pt.y, 0.78 + rng() * 0.24, pt.slope * 0.15, null, 0, flip);
+          else if (r < 0.8) addBgProp(assets.streetlamp[0], pt.x, pt.y, 0.82 + rng() * 0.16, pt.slope * 0.1, null, 0, flip);
+          else addBgProp(assets.fence[0], pt.x, pt.y, 0.82, pt.slope * 0.55);
+          break;
+        case 'glass':
+          if (r < 0.68) addBgProp(assets.glassPrism[0], pt.x, pt.y, 0.78 + rng() * 0.36, pt.slope * 0.2, assets.glassPrism, 1.5, flip, 0.84);
+          else addBgProp(assets.iceCrystal[0], pt.x, pt.y, 0.74 + rng() * 0.26, pt.slope * 0.22, assets.iceCrystal, 1.6, flip, 0.82);
+          break;
+        case 'shallow_water':
+          if (r < 0.62) addBgProp(assets.cattail[0], pt.x, pt.y, 0.84 + rng() * 0.28, pt.slope * 0.22, assets.cattail, 1.6 + rng() * 0.6, flip);
+          else if (r < 0.88) addBgProp(assets.lilyPad[0], pt.x, pt.y + 2, 0.82 + rng() * 0.25, pt.slope * 0.4, null, 0, flip);
+          else addBgProp(assets.fern[0], pt.x, pt.y, 0.8, pt.slope * 0.3, null, 0, flip);
+          break;
+        case 'dirt':
+          if (r < 0.46) addBgProp(assets.dryShrub[0], pt.x, pt.y, 0.82 + rng() * 0.28, pt.slope * 0.35, null, 0, flip);
+          else if (r < 0.78) addBgProp(assets.stump[0], pt.x, pt.y, 0.78 + rng() * 0.22, pt.slope * 0.45, null, 0, flip);
+          else addBgProp(assets.signpost[0], pt.x, pt.y, 0.78, pt.slope * 0.25, null, 0, flip);
+          break;
+        case 'high_grass':
+          if (r < 0.35) addBgProp(assets.birch[0], pt.x, pt.y, 0.78 + rng() * 0.3, pt.slope * 0.16, null, 0, flip);
+          else if (r < 0.75) addBgProp(assets.tallGrass[0], pt.x, pt.y, 1.05 + rng() * 0.35, pt.slope * 0.25, assets.tallGrass, 1.9 + rng() * 0.7, flip);
+          else addBgProp(assets.fern[0], pt.x, pt.y, 0.92 + rng() * 0.26, pt.slope * 0.3, null, 0, flip);
+          break;
+        default: {
+          // Lush Grass
+          const key = r < 0.38 ? assets.pine[0] : r < 0.7 ? assets.round[0] : assets.birch[0];
+          addBgProp(key, pt.x, pt.y, 0.74 + rng() * 0.34, pt.slope * 0.18, null, 0, flip);
+          break;
+        }
       }
     }
 
-    const bushes = modularAssets.getFrames('mod_terrain_bush');
-    const ferns = modularAssets.getFrames('mod_terrain_fern');
-    const mushrooms = modularAssets.getFrames('mod_terrain_mushroom');
-    const tallGrass = modularAssets.getFrames('mod_terrain_tall_grass');
-    const daisies = modularAssets.getFrames('mod_terrain_flower_daisy');
-    const tulips = modularAssets.getFrames('mod_terrain_flower_tulip');
-    const cosmos = modularAssets.getFrames('mod_terrain_flower_cosmos');
-
-    for (let i = 0; i < 36; i++) {
-      const pt = pickValidSpot(32);
+    // 2. Smaller ground-cover biome foliage & accents
+    const smallCount = Math.round(42 * scaleCount);
+    for (let i = 0; i < smallCount; i++) {
+      const pt = pickValidSpot(30);
       if (!pt) continue;
-      const roll = rng();
-      if (roll < 0.16 && bushes.length) {
-        addBgProp(bushes[0], pt.x, pt.y, 0.68 + rng() * 0.28, pt.slope * 0.4, null, 0, rng() < 0.5);
-      } else if (roll < 0.30 && ferns.length) {
-        addBgProp(ferns[0], pt.x, pt.y, 0.72 + rng() * 0.28, pt.slope * 0.35, null, 0, rng() < 0.5);
-      } else if (roll < 0.44 && mushrooms.length) {
-        addBgProp(mushrooms[0], pt.x, pt.y, 0.72 + rng() * 0.25, pt.slope * 0.3, null, 0, rng() < 0.5);
-      } else if (roll < 0.60 && tallGrass.length) {
-        addBgProp(tallGrass[0], pt.x, pt.y, 0.75 + rng() * 0.28, pt.slope * 0.3, tallGrass, 1.8 + rng() * 0.9, rng() < 0.5);
-      } else if (roll < 0.74 && daisies.length) {
-        addBgProp(daisies[0], pt.x, pt.y, 0.8 + rng() * 0.24, pt.slope * 0.22, daisies, 1.5 + rng() * 0.7, rng() < 0.5);
-      } else if (roll < 0.87 && tulips.length) {
-        addBgProp(tulips[0], pt.x, pt.y, 0.78 + rng() * 0.24, pt.slope * 0.22, tulips, 1.4 + rng() * 0.7, rng() < 0.5);
-      } else if (cosmos.length) {
-        addBgProp(cosmos[0], pt.x, pt.y, 0.8 + rng() * 0.24, pt.slope * 0.22, cosmos, 1.6 + rng() * 0.7, rng() < 0.5);
+      const r = rng();
+      const flip = rng() < 0.5;
+      switch (pt.biome) {
+        case 'snow_ice':
+          addBgProp(assets.iceCrystal[0], pt.x, pt.y, 0.55 + rng() * 0.26, pt.slope * 0.3, assets.iceCrystal, 1.5, flip);
+          break;
+        case 'concrete':
+          if (r < 0.55) addBgProp(assets.trafficCone[0], pt.x, pt.y, 0.72 + rng() * 0.2, pt.slope * 0.4, null, 0, flip);
+          else addBgProp(assets.fence[0], pt.x, pt.y, 0.74, pt.slope * 0.55);
+          break;
+        case 'brick':
+          if (r < 0.5) addBgProp(assets.bush[0], pt.x, pt.y, 0.66 + rng() * 0.22, pt.slope * 0.35, null, 0, flip);
+          else addBgProp(assets.fence[0], pt.x, pt.y, 0.72, pt.slope * 0.55);
+          break;
+        case 'glass':
+          addBgProp(assets.glassPrism[0], pt.x, pt.y, 0.52 + rng() * 0.26, pt.slope * 0.28, assets.glassPrism, 1.8, flip, 0.8);
+          break;
+        case 'shallow_water':
+          if (r < 0.55) addBgProp(assets.lilyPad[0], pt.x, pt.y + 2, 0.76 + rng() * 0.24, pt.slope * 0.35, null, 0, flip);
+          else addBgProp(assets.cattail[0], pt.x, pt.y, 0.68 + rng() * 0.24, pt.slope * 0.25, assets.cattail, 1.8, flip);
+          break;
+        case 'dirt':
+          if (r < 0.6) addBgProp(assets.dryShrub[0], pt.x, pt.y, 0.66 + rng() * 0.24, pt.slope * 0.35, null, 0, flip);
+          else addBgProp(assets.mushroom[0], pt.x, pt.y, 0.68 + rng() * 0.2, pt.slope * 0.3, null, 0, flip);
+          break;
+        case 'high_grass':
+          if (r < 0.58) addBgProp(assets.tallGrass[0], pt.x, pt.y, 0.96 + rng() * 0.38, pt.slope * 0.28, assets.tallGrass, 2.0 + rng() * 0.8, flip);
+          else if (r < 0.8) addBgProp(assets.fern[0], pt.x, pt.y, 0.82 + rng() * 0.28, pt.slope * 0.32, null, 0, flip);
+          else addBgProp(assets.cosmos[0], pt.x, pt.y, 0.84 + rng() * 0.22, pt.slope * 0.22, assets.cosmos, 1.6, flip);
+          break;
+        default:
+          // Lush Grass flowers & foliage
+          if (r < 0.18) addBgProp(assets.bush[0], pt.x, pt.y, 0.68 + rng() * 0.26, pt.slope * 0.4, null, 0, flip);
+          else if (r < 0.34) addBgProp(assets.fern[0], pt.x, pt.y, 0.72 + rng() * 0.26, pt.slope * 0.35, null, 0, flip);
+          else if (r < 0.48) addBgProp(assets.mushroom[0], pt.x, pt.y, 0.72 + rng() * 0.24, pt.slope * 0.3, null, 0, flip);
+          else if (r < 0.64) addBgProp(assets.tallGrass[0], pt.x, pt.y, 0.74 + rng() * 0.24, pt.slope * 0.3, assets.tallGrass, 1.8, flip);
+          else if (r < 0.76) addBgProp(assets.daisy[0], pt.x, pt.y, 0.8 + rng() * 0.24, pt.slope * 0.22, assets.daisy, 1.5, flip);
+          else if (r < 0.88) addBgProp(assets.tulip[0], pt.x, pt.y, 0.78 + rng() * 0.24, pt.slope * 0.22, assets.tulip, 1.4, flip);
+          else addBgProp(assets.cosmos[0], pt.x, pt.y, 0.8 + rng() * 0.24, pt.slope * 0.22, assets.cosmos, 1.6, flip);
+          break;
       }
     }
   }
 
   setLightingTint(tintHex) {
+    const tr = ((tintHex >> 16) & 0xff) / 255;
+    const tg = ((tintHex >> 8) & 0xff) / 255;
+    const tb = (tintHex & 0xff) / 255;
+    this.lightingRgb = [tr, tg, tb];
+
     if (this.mainSprite) {
       this.mainSprite.setTint(tintHex);
     }
+    if (this.glassDisplay && !this.glassIsShader && typeof this.glassDisplay.setTint === 'function') {
+      this.glassDisplay.setTint(tintHex);
+    }
+
     const baseTint =
-      this.theme.id === 'alpine' ? 0xeaf0f5 : this.theme.id === 'autumn' ? 0xf6ede2 : 0xf2f4ec;
-    // Multiply base atmospheric prop tint with current day/night lighting tint
-    const r = Math.round((((baseTint >> 16) & 0xff) * ((tintHex >> 16) & 0xff)) / 255);
-    const g = Math.round((((baseTint >> 8) & 0xff) * ((tintHex >> 8) & 0xff)) / 255);
-    const b = Math.round(((baseTint & 0xff) * (tintHex & 0xff)) / 255);
+      this.theme.id === 'alpine' || this.theme.id === 'coastal'
+        ? 0xeaf0f5
+        : this.theme.id === 'autumn'
+          ? 0xf6ede2
+          : 0xf2f4ec;
+    const r = Math.round(((baseTint >> 16) & 0xff) * tr);
+    const g = Math.round(((baseTint >> 8) & 0xff) * tg);
+    const b = Math.round((baseTint & 0xff) * tb);
     const combined = (r << 16) | (g << 8) | b;
     for (const d of this.decorations) {
       if (!d.destroyed && d.sprite) {
@@ -681,16 +1435,12 @@ export class TerrainArtRenderer {
   }
 
   update(dt) {
+    this.elapsedTime += dt;
     for (const anim of this.animators) {
       anim.update(dt);
     }
   }
 
-  /**
-   * Called after TerrainPhysics.carveCraterMask updates the scalar field:
-   * re-extracts smooth curved Marching-Squares contours so even blast craters
-   * have silky anti-aliased curved torn-paper edges!
-   */
   paintCrater({ cx, cy, r }) {
     this._redrawFromContours();
 
@@ -718,7 +1468,9 @@ export class TerrainArtRenderer {
   destroy() {
     if (this.shadowSprite) this.shadowSprite.destroy();
     if (this.mainSprite) this.mainSprite.destroy();
+    if (this.glassDisplay) this.glassDisplay.destroy();
     this.interiorCanvas = null;
+    this.glassBaseCanvas = null;
     for (const d of this.decorations) {
       if (!d.destroyed && d.sprite) d.sprite.destroy();
     }
