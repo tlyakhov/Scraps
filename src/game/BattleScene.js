@@ -314,7 +314,7 @@ export class BattleScene extends Phaser.Scene {
         .setScale((0.55 + Math.random() * 0.45) / 1.5)
         .setTint(0xfaf3e3)
         .setAlpha(0.55)
-        .setDepth(26);
+        .setDepth(12);
       leaf.phase = Math.random() * Math.PI * 2;
       this.windLeaves.push(leaf);
     }
