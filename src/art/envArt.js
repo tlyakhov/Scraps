@@ -352,9 +352,10 @@ export function buildDioramaBackdrop(scene, theme) {
       }
 
       // Terrain stays super legible even at midnight while feeling unmistakably moonlit!
+      const todMeta = getTimeOfDayMeta(p);
       const terrainTint = tintWithCycle(0xffffff, 0xfce0c5, 0x8ea0c7);
       if (targets.terrainArt && typeof targets.terrainArt.setLightingTint === 'function') {
-        targets.terrainArt.setLightingTint(terrainTint);
+        targets.terrainArt.setLightingTint(terrainTint, todMeta);
       }
       if (targets.scrapDebris && typeof targets.scrapDebris.setLightingTint === 'function') {
         targets.scrapDebris.setLightingTint(terrainTint);
@@ -376,7 +377,7 @@ export function buildDioramaBackdrop(scene, theme) {
       const sdLen = Math.hypot(sunDirX, sunDirY) || 1;
 
       this.lastMeta = {
-        ...getTimeOfDayMeta(p),
+        ...todMeta,
         nightWeight,
         goldenWeight,
         sunDirX: sunDirX / sdLen,

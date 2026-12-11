@@ -25,7 +25,7 @@ const TERRAIN_GEN_CONFIG = Object.freeze({
   UNDERGROUND_SPAWN_SHARE: 0.38,
 });
 
-function createSeededRng(seed) {
+export function createSeededRng(seed) {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;

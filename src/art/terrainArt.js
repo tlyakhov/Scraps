@@ -2045,6 +2045,8 @@ export class TerrainArtRenderer {
    */
   _spawnLandscapeLights(rng) {
     this.lights = [];
+    this.lightsExtinguished = false;
+    this.lightAnimators = [];
     const W = this.physics.width;
     const wy = this.physics.waterY || WATER_Y;
     const margin = Math.max(150, Math.round(W * 0.065));
@@ -2057,6 +2059,12 @@ export class TerrainArtRenderer {
       tiki: modularAssets.getFrames('mod_terrain_light_tiki_torch'),
       lantern: modularAssets.getFrames('mod_terrain_light_lantern_post'),
       crystal: modularAssets.getFrames('mod_terrain_light_crystal_beacon'),
+    };
+    const lampOffKeys = {
+      streetlamp: modularAssets.getFrames('mod_terrain_light_streetlamp_off')[0] || null,
+      tiki: modularAssets.getFrames('mod_terrain_light_tiki_torch_off')[0] || null,
+      lantern: modularAssets.getFrames('mod_terrain_light_lantern_post_off')[0] || null,
+      crystal: modularAssets.getFrames('mod_terrain_light_crystal_beacon_off')[0] || null,
     };
 
     const pickLightKind = (biome) => {
@@ -2087,7 +2095,7 @@ export class TerrainArtRenderer {
 
       const fps = kind === 'tiki' ? 6.0 + rng() * 2.0 : 2.2 + rng() * 0.8;
       const anim = frames.length > 1 ? new ModularFrameAnimator(sp, frames, fps, true) : null;
-      if (anim) this.animators.push(anim);
+      if (anim) this.lightAnimators.push(anim);
 
       // Compute exact world position of the glowing bulb / flame tip
       let bulbDx = 0;
@@ -2136,6 +2144,8 @@ export class TerrainArtRenderer {
         flickerAmp,
         phase: rng() * Math.PI * 2,
         sprite: sp,
+        litFrames: frames,
+        offKey: lampOffKeys[kind] || frames[0],
         anim,
         destroyed: false,
       });
@@ -2186,14 +2196,52 @@ export class TerrainArtRenderer {
   }
 
   getActiveLights() {
+    if (this.lightsExtinguished) return [];
     return this.lights.filter((l) => !l.destroyed);
   }
 
-  setLightingTint(tintHex) {
+  setLightsExtinguished(extinguished, emitWisp = false) {
+    const next = !!extinguished;
+    if (next === this.lightsExtinguished) return;
+    this.lightsExtinguished = next;
+
+    const bgLampOffKey = modularAssets.getFrames('mod_terrain_streetlamp_off')[0] || null;
+    const bgLampOnKey = modularAssets.getFrames('mod_terrain_streetlamp')[0] || null;
+
+    for (const lt of this.lights) {
+      if (lt.destroyed || !lt.sprite) continue;
+      if (next) {
+        if (lt.offKey) lt.sprite.setTexture(lt.offKey);
+        if (emitWisp && lt.kind === 'tiki' && this.scene?.spawnSmokePuff) {
+          this.scene.spawnSmokePuff(lt.lightX, lt.lightY, 0.24, 0xdfe4e8);
+        }
+      } else if (lt.litFrames && lt.litFrames[0]) {
+        lt.sprite.setTexture(lt.litFrames[0]);
+      }
+    }
+
+    if (bgLampOffKey && bgLampOnKey) {
+      for (const d of this.decorations) {
+        if (d.destroyed || !d.sprite) continue;
+        if (d.texKey === bgLampOnKey) {
+          d.sprite.setTexture(next ? bgLampOffKey : bgLampOnKey);
+        }
+      }
+    }
+  }
+
+  setLightingTint(tintHex, timeOfDayMeta = null) {
     const tr = ((tintHex >> 16) & 0xff) / 255;
     const tg = ((tintHex >> 8) & 0xff) / 255;
     const tb = (tintHex & 0xff) / 255;
     this.lightingRgb = [tr, tg, tb];
+
+    if (timeOfDayMeta && typeof timeOfDayMeta.tone === 'string') {
+      const shouldExtinguish = timeOfDayMeta.tone === 'day';
+      const hadPrevState = this._hasAppliedTodState;
+      this._hasAppliedTodState = true;
+      this.setLightsExtinguished(shouldExtinguish, hadPrevState);
+    }
 
     if (this.mainSprite) {
       this.mainSprite.setTint(tintHex);
@@ -2217,11 +2265,13 @@ export class TerrainArtRenderer {
         d.sprite.setTint(combined);
       }
     }
-    // Keep illuminated landscape light fixtures warmly lit even at midnight!
-    const lampTintR = Math.round(255 * (0.72 + 0.28 * tr));
-    const lampTintG = Math.round(255 * (0.72 + 0.28 * tg));
-    const lampTintB = Math.round(255 * (0.72 + 0.28 * tb));
-    const lampTint = (lampTintR << 16) | (lampTintG << 8) | lampTintB;
+
+    // Lit fixtures glow warmly in low light; extinguished daytime fixtures use natural ambient tint!
+    const lampTint = this.lightsExtinguished
+      ? tintHex
+      : (Math.round(255 * (0.72 + 0.28 * tr)) << 16) |
+        (Math.round(255 * (0.72 + 0.28 * tg)) << 8) |
+        Math.round(255 * (0.72 + 0.28 * tb));
     for (const lt of this.lights) {
       if (!lt.destroyed && lt.sprite) {
         lt.sprite.setTint(lampTint);
@@ -2269,6 +2319,11 @@ export class TerrainArtRenderer {
     this.elapsedTime += dt;
     for (const anim of this.animators) {
       anim.update(dt);
+    }
+    if (!this.lightsExtinguished && this.lightAnimators) {
+      for (const anim of this.lightAnimators) {
+        anim.update(dt);
+      }
     }
   }
 
@@ -2418,5 +2473,6 @@ export class TerrainArtRenderer {
     this.decorations = [];
     this.lights = [];
     this.animators = [];
+    this.lightAnimators = [];
   }
 }

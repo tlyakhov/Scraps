@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 108" width="56" height="108">
+  <defs><linearGradient id="pg202_off" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#686D71"/><stop offset="52%" stop-color="#3E464E"/><stop offset="100%" stop-color="#393B3E"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <rect x="17" y="96" width="22" height="9" rx="3" fill="#26170E"/>
+  </g>
+  <rect x="17" y="96" width="22" height="9" rx="3" fill="url(#pg202_off)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="17" y="96" width="22" height="9" rx="3" fill="none"/>
+  </g>
+  <defs><linearGradient id="pg203_off" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#72787D"/><stop offset="52%" stop-color="#4A545E"/><stop offset="100%" stop-color="#42454A"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <rect x="24.5" y="28" width="7" height="70" rx="2.5" fill="#26170E"/>
+  </g>
+  <rect x="24.5" y="28" width="7" height="70" rx="2.5" fill="url(#pg203_off)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="24.5" y="28" width="7" height="70" rx="2.5" fill="none"/>
+  </g>
+  <path d="M20,36 Q28,28 36,36" fill="none" stroke="#4A545E" stroke-width="2.8" stroke-linecap="round"/>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="16,14 40,14 36,32 20,32" fill="#26170E"/>
+  </g>
+  <polygon points="16,14 40,14 36,32 20,32" fill="#CFDCE2"/>
+  <polygon points="19,16 26,16 24,29 21,29" fill="#EBF3F7" opacity="0.72"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="16,14 40,14 36,32 20,32" fill="none"/>
+  </g>
+  <ellipse cx="28" cy="24" rx="2.8" ry="3.8" fill="#8E9BA3"/>
+  <line x1="23" y1="14" x2="24" y2="32" stroke="#424A52" stroke-width="1.4"/>
+  <line x1="33" y1="14" x2="32" y2="32" stroke="#424A52" stroke-width="1.4"/>
+  <defs><linearGradient id="pg204_off" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#666B6E"/><stop offset="52%" stop-color="#3B434B"/><stop offset="100%" stop-color="#37383C"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="12,15 28,3 44,15" fill="#26170E"/>
+  </g>
+  <polygon points="12,15 28,3 44,15" fill="url(#pg204_off)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="12,15 28,3 44,15" fill="none"/>
+  </g>
+  <circle cx="28" cy="3" r="2.4" fill="#B59862"/>
+</svg>

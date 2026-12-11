@@ -81,8 +81,8 @@ void main ()
     }
 
     // 2. Landscape Light Pools & Directional Lamp-Cast Scrap Shadows on the terrain!
-    // Very subtle during bright daytime, vivid and dramatic at twilight & midnight!
-    float lampPower = mix(0.11, 1.0, smoothstep(0.05, 0.72, uNightWeight + uGoldenWeight * 0.42));
+    // Extinguished during bright daytime, vivid and dramatic at sunrise, sunset & midnight!
+    float lampPower = mix(0.0, 1.0, smoothstep(0.04, 0.68, uNightWeight + uGoldenWeight * 0.55));
     vec3 lightPool = vec3(0.0);
     float lampCastShadow = 0.0;
 
@@ -205,7 +205,7 @@ void main ()
         // Focused warm volumetric bloom right around the lamp cage / flame!
         float core = exp(-pow(dist / (rad * 0.16), 2.0));
         float softHalo = exp(-pow(dist / (rad * 0.42), 2.0));
-        float bloomAmt = (core * mix(0.10, 0.46, nightGlow) + softHalo * mix(0.025, 0.24, nightGlow)) * flick;
+        float bloomAmt = (core * mix(0.0, 0.46, nightGlow) + softHalo * mix(0.0, 0.24, nightGlow)) * flick;
         haloRgb += lc.rgb * bloomAmt;
     }
 

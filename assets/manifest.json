@@ -1085,6 +1085,9 @@
       "streetlamp": [
         "assets/svg/terrain/streetlamp.svg"
       ],
+      "streetlamp_off": [
+        "assets/svg/terrain/streetlamp_off.svg"
+      ],
       "traffic_cone": [
         "assets/svg/terrain/traffic_cone.svg"
       ],
@@ -1102,17 +1105,29 @@
         "assets/svg/terrain/light_streetlamp_0.svg",
         "assets/svg/terrain/light_streetlamp_1.svg"
       ],
+      "light_streetlamp_off": [
+        "assets/svg/terrain/light_streetlamp_off.svg"
+      ],
       "light_tiki_torch": [
         "assets/svg/terrain/light_tiki_torch_0.svg",
         "assets/svg/terrain/light_tiki_torch_1.svg"
+      ],
+      "light_tiki_torch_off": [
+        "assets/svg/terrain/light_tiki_torch_off.svg"
       ],
       "light_lantern_post": [
         "assets/svg/terrain/light_lantern_post_0.svg",
         "assets/svg/terrain/light_lantern_post_1.svg"
       ],
+      "light_lantern_post_off": [
+        "assets/svg/terrain/light_lantern_post_off.svg"
+      ],
       "light_crystal_beacon": [
         "assets/svg/terrain/light_crystal_beacon_0.svg",
         "assets/svg/terrain/light_crystal_beacon_1.svg"
+      ],
+      "light_crystal_beacon_off": [
+        "assets/svg/terrain/light_crystal_beacon_off.svg"
       ]
     },
     "marine": {
