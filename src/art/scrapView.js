@@ -1,0 +1,375 @@
+import {
+  SCRAP_MAX_HP,
+  RENDER_DEPTH,
+  FX_CONFIG,
+  COMBAT_CONFIG,
+} from '../game/constants.js';
+import { ScrapRig } from './scrapRig.js';
+import { getHeldWeaponTextureKey } from './weaponArt.js';
+
+const POINTER_OFFSET_Y = -34;
+const POINTER_BOB_SPEED = 0.007;
+const POINTER_BOB_AMP_PX = 5;
+const AIM_MELEE_DIST_PX = 46;
+const AIM_DEFAULT_DIST_PX = 64;
+const AIM_RETICLE_RADIUS_PX = 8.5;
+const AIM_CHARGE_DOT_COUNT = 12;
+const AIM_CHARGE_START_R = 20;
+const AIM_CHARGE_SPAN_R = 56;
+const WEAPON_SWITCH_DURATION_MS = 240;
+const WEAPON_RECOIL_OFFSET_PX = -11;
+const WEAPON_RECOIL_DURATION_MS = 220;
+
+/**
+ * Pure presentation layer for a Scrap character:
+ * owns the modular SVG ScrapRig, held weapon sprite, floating cardstock nameplate/HP bar,
+ * active turn pointer, aim reticle & charge meter, and squash/stretch animation tweens.
+ *
+ * Keeps all Phaser rendering & tween logic cleanly separated from Scrap gameplay state!
+ */
+export class ScrapView {
+  constructor(scene, scrap) {
+    this.scene = scene;
+    this.scrap = scrap;
+
+    this.rig = new ScrapRig(scene, {
+      species: scrap.species,
+      teamId: scrap.teamId,
+      accessories: scrap.accessories,
+    });
+
+    this.hull = this.rig.getWorldCollisionHull();
+    this.headTagOffset = Math.round(this.hull.height + 24);
+
+    const startWeapon = scrap.getSelectedWeapon();
+    this.weaponSprite = scene.add
+      .image(
+        scrap.x,
+        scrap.y - this.hull.centerYOffset,
+        getHeldWeaponTextureKey(startWeapon?.id || 'rocket')
+      )
+      .setOrigin(0.32, 0.5)
+      .setScale(FX_CONFIG.HELD_WEAPON_BASE_SCALE)
+      .setDepth(RENDER_DEPTH.HELD_WEAPON)
+      .setVisible(false);
+
+    this.weaponVisible = false;
+    this.weaponRecoilOffset = 0;
+    this.weaponSwitchScale = 1;
+    this.weaponSwitchSpin = 0;
+    this._switchTween = null;
+
+    this.tagContainer = scene.add
+      .container(scrap.x, scrap.y - this.headTagOffset)
+      .setDepth(RENDER_DEPTH.SCRAP_TAG)
+      .setAlpha(FX_CONFIG.TAG_IDLE_ALPHA);
+    this.tagBg = scene.add.graphics();
+    this.nameText = scene.add
+      .text(0, -6.5, scrap.name, {
+        fontFamily: 'Georgia, "Times New Roman", serif',
+        fontSize: '11.5px',
+        fontStyle: 'bold',
+        color: '#3A2A20',
+      })
+      .setOrigin(0.5, 0.5);
+    this.hpText = scene.add
+      .text(0, 6.5, `${scrap.hp}`, {
+        fontFamily: '"Trebuchet MS", system-ui, sans-serif',
+        fontSize: '10.5px',
+        fontStyle: 'bold',
+        color: scrap.team.colorDark,
+      })
+      .setOrigin(0.5, 0.5);
+
+    this.tagContainer.add([this.tagBg, this.nameText, this.hpText]);
+    this.redrawTag();
+
+    this.pointer = scene.add
+      .image(scrap.x, scrap.y - this.headTagOffset + POINTER_OFFSET_Y, 'mod_fx_pointer_0')
+      .setScale(0.44)
+      .setDepth(RENDER_DEPTH.AIM_OVERLAY)
+      .setVisible(false);
+
+    this.aimGfx = scene.add.graphics().setDepth(RENDER_DEPTH.SCRAP_TAG);
+  }
+
+  syncWeaponTexture(weapon) {
+    if (!weapon) return;
+    const key = getHeldWeaponTextureKey(weapon.id);
+    if (this.scene.textures.exists(key)) {
+      this.weaponSprite.setTexture(key);
+    }
+  }
+
+  setWeaponVisible(visible) {
+    this.weaponVisible = visible;
+    this.weaponSprite.setVisible(visible);
+  }
+
+  playWeaponSwitchAnim(weapon) {
+    this.syncWeaponTexture(weapon);
+    this.weaponVisible = true;
+    this.weaponSprite.setVisible(true);
+
+    if (this._switchTween) {
+      this._switchTween.stop();
+      this._switchTween = null;
+    }
+
+    this.weaponSwitchScale = 0.05;
+    this.weaponSwitchSpin = -0.85;
+    this._switchTween = this.scene.tweens.add({
+      targets: this,
+      weaponSwitchScale: 1.0,
+      weaponSwitchSpin: 0,
+      duration: WEAPON_SWITCH_DURATION_MS,
+      ease: 'Back.easeOut',
+    });
+
+    this.playSquash(1.1, 0.9, 95, 'Quad.easeOut');
+  }
+
+  playShootAnim() {
+    this.weaponRecoilOffset = WEAPON_RECOIL_OFFSET_PX;
+    this.scene.tweens.add({
+      targets: this,
+      weaponRecoilOffset: 0,
+      duration: WEAPON_RECOIL_DURATION_MS,
+      ease: 'Back.easeOut',
+    });
+    this.playSquash(0.88, 1.13, 110, 'Cubic.easeOut');
+  }
+
+  playSquash(squashX, squashY, duration = 110, ease = 'Quad.easeOut') {
+    this.scene.tweens.add({
+      targets: this.rig,
+      squashX,
+      squashY,
+      duration,
+      yoyo: true,
+      ease,
+    });
+  }
+
+  triggerHitFlash() {
+    this.rig.triggerHitFlash(COMBAT_CONFIG.HIT_FLASH_DURATION_SEC);
+  }
+
+  setActiveState(active, timeNow = 0) {
+    const s = this.scrap;
+    this.pointer.setVisible(active && s.alive);
+    this.tagContainer.setAlpha(active ? FX_CONFIG.TAG_ACTIVE_ALPHA : FX_CONFIG.TAG_IDLE_ALPHA);
+    if (active && s.alive) {
+      this.pointer.setPosition(s.x, s.y - this.headTagOffset + POINTER_OFFSET_Y);
+      this.updateHeldWeapon(timeNow);
+    } else {
+      this.weaponVisible = false;
+      this.weaponSprite.setVisible(false);
+      this.aimGfx.clear();
+    }
+  }
+
+  redrawTag() {
+    const s = this.scrap;
+    this.tagBg.clear();
+    const w = Math.max(
+      FX_CONFIG.TAG_WIDTH_MIN_PX,
+      Math.ceil(this.nameText.width) + FX_CONFIG.TAG_PADDING_X_PX
+    );
+    const h = FX_CONFIG.TAG_HEIGHT_PX;
+    this.tagBg.fillStyle(0x2a1b12, 0.16);
+    this.tagBg.fillRoundedRect(-w / 2 + 2, -h / 2 + 3, w, h, 6);
+    this.tagBg.fillStyle(0xf9f3e6, 0.88);
+    this.tagBg.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
+    this.tagBg.fillStyle(s.team.accentHex, 0.95);
+    this.tagBg.fillRoundedRect(-w / 2, -h / 2, w, 4, { tl: 6, tr: 6, bl: 0, br: 0 });
+    const pct = Math.max(0, Math.min(1, s.hp / Math.max(1, s.maxHp || SCRAP_MAX_HP)));
+    this.tagBg.fillStyle(0xdfd3be, 0.9);
+    this.tagBg.fillRoundedRect(-w / 2 + 6, h / 2 - 5.5, w - 12, 3, 1.5);
+    this.tagBg.fillStyle(s.team.accentHex, 0.95);
+    this.tagBg.fillRoundedRect(-w / 2 + 6, h / 2 - 5.5, (w - 12) * pct, 3, 1.5);
+    this.hpText.setText(`${Math.ceil(s.hp)}`);
+  }
+
+  syncVisuals(dt, time) {
+    const s = this.scrap;
+
+    // Resolve animation mode cleanly
+    let mode = 'idle';
+    if (s.shootPoseTimer > 0) {
+      mode = 'shoot';
+    } else if (!s.grounded) {
+      if (s.isKnocked || s.isTumbling || s.isBackflipping) {
+        mode = 'tumble';
+        s.tumbleAnimTimer += dt * (s.isKnocked || s.isTumbling ? 6.5 : 5.0);
+      } else {
+        mode = 'jump';
+      }
+    } else if (s.isSliding) {
+      mode = 'jump';
+    } else if (s.isWalkingNow) {
+      mode = 'walk';
+    }
+
+    let yVisualOffset = 0;
+    let rot = 0;
+    if (!s.grounded) {
+      if (s.isKnocked || s.isTumbling) {
+        const spinRate = s.isKnocked ? FX_CONFIG.KNOCK_SPIN_RATE : FX_CONFIG.TUMBLE_SPIN_RATE;
+        s.currentRotation += dt * spinRate * Math.sign(s.vx || s.facing);
+        rot = s.currentRotation;
+      } else if (s.isBackflipping) {
+        s.backflipAngle += dt * FX_CONFIG.BACKFLIP_SPIN_RATE * -s.facing;
+        rot = s.backflipAngle;
+        s.currentRotation = rot;
+      } else {
+        rot = Phaser.Math.Clamp(s.vy * 0.00085 * s.facing, -0.28, 0.28);
+        s.currentRotation = rot;
+      }
+    } else if (s.isSliding) {
+      yVisualOffset = FX_CONFIG.SLIDE_CROUCH_OFFSET_PX;
+      rot = s.groundAngle * 1.15 - Math.sign(s.slideVx || 1) * FX_CONFIG.SLIDE_LEAN_ANGLE;
+      s.currentRotation = rot;
+    } else if (s.isWalkingNow) {
+      const bounceAmp =
+        this.rig.locomotion === 'bipedal'
+          ? FX_CONFIG.WALK_BIPED_BOUNCE_PX
+          : FX_CONFIG.WALK_QUAD_BOUNCE_PX;
+      yVisualOffset = -Math.abs(Math.sin(s.walkAnimTimer * Math.PI * 0.5)) * bounceAmp;
+      rot = s.groundAngle + Math.sin(s.walkAnimTimer * Math.PI) * 0.055;
+      s.currentRotation = rot;
+    } else {
+      // Planted feet during idle: ZERO container vertical bob or tilt so feet stay glued to landscape
+      yVisualOffset = 0;
+      rot = s.groundAngle;
+      s.currentRotation = rot;
+    }
+
+    const weaponAimActive = s.isActive && this.weaponVisible && !s.isKnocked && !s.isTumbling;
+    this.rig.updateVisuals(dt, {
+      x: s.x,
+      y: s.y + yVisualOffset,
+      facing: s.facing,
+      rot,
+      mode,
+      walkPhase: s.walkAnimTimer,
+      tumblePhase: s.tumbleAnimTimer,
+      hurtActive: s.hurtTimer > 0,
+      grounded: s.grounded,
+      groundAngle: s.groundAngle,
+      time,
+      weaponAimActive,
+      aimAngle: s.aimAngle,
+    });
+
+    this.updateHeldWeapon(time);
+    this.tagContainer.setPosition(s.x, s.y - this.headTagOffset);
+
+    if (s.isActive) {
+      this.pointer.setVisible(true);
+      this.pointer.setPosition(
+        s.x,
+        s.y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
+      );
+      this.drawAimVisuals();
+    } else {
+      this.pointer.setVisible(false);
+      this.aimGfx.clear();
+    }
+  }
+
+  updateHeldWeapon() {
+    const s = this.scrap;
+    if (!s.isActive || !s.alive || !this.weaponVisible || s.isKnocked || s.isTumbling) {
+      this.weaponSprite.setVisible(false);
+      return;
+    }
+    const w = s.getSelectedWeapon();
+    if (!w) {
+      this.weaponSprite.setVisible(false);
+      return;
+    }
+    this.weaponSprite.setVisible(true);
+    const worldAngle = s.getWorldAimAngle();
+    const handPos = this.rig.getWeaponHandWorldPosition(this.weaponRecoilOffset, worldAngle);
+    this.weaponSprite.setPosition(handPos.x, handPos.y);
+    this.weaponSprite.setScale(FX_CONFIG.HELD_WEAPON_BASE_SCALE * this.weaponSwitchScale);
+
+    if (w.targetMap || w.kind === 'mine') {
+      this.weaponSprite.setFlipX(s.facing < 0);
+      this.weaponSprite.setFlipY(false);
+      this.weaponSprite.setRotation(this.weaponSwitchSpin * s.facing);
+    } else {
+      this.weaponSprite.setFlipX(false);
+      this.weaponSprite.setFlipY(s.facing < 0);
+      this.weaponSprite.setRotation(worldAngle + this.weaponSwitchSpin * s.facing);
+    }
+  }
+
+  drawAimVisuals() {
+    const s = this.scrap;
+    this.aimGfx.clear();
+    const weapon = s.getSelectedWeapon();
+    if (!weapon || weapon.targetMap || weapon.kind === 'mine') return;
+
+    const ang = s.getWorldAimAngle();
+    const cx = s.centerX;
+    const cy = s.centerY;
+    const dist = weapon.kind === 'melee' ? AIM_MELEE_DIST_PX : AIM_DEFAULT_DIST_PX;
+    const tx = cx + Math.cos(ang) * dist;
+    const ty = cy + Math.sin(ang) * dist;
+
+    this.aimGfx.lineStyle(2, 0x3a2a20, 0.35);
+    for (let i = 1; i <= 4; i++) {
+      const f0 = i / 5.5;
+      const f1 = (i + 0.45) / 5.5;
+      this.aimGfx.beginPath();
+      this.aimGfx.moveTo(cx + Math.cos(ang) * dist * f0, cy + Math.sin(ang) * dist * f0);
+      this.aimGfx.lineTo(cx + Math.cos(ang) * dist * f1, cy + Math.sin(ang) * dist * f1);
+      this.aimGfx.strokePath();
+    }
+
+    this.aimGfx.fillStyle(0xf9f3e6, 0.92);
+    this.aimGfx.fillCircle(tx, ty, AIM_RETICLE_RADIUS_PX);
+    this.aimGfx.lineStyle(2.5, s.team.accentHex, 1);
+    this.aimGfx.strokeCircle(tx, ty, AIM_RETICLE_RADIUS_PX);
+    this.aimGfx.fillStyle(s.team.accentHex, 1);
+    this.aimGfx.fillCircle(tx, ty, 2.5);
+
+    if (s.isCharging && s.chargeRatio > 0.01) {
+      const lit = Math.ceil(s.chargeRatio * AIM_CHARGE_DOT_COUNT);
+      for (let i = 0; i < lit; i++) {
+        const t = (i + 1) / AIM_CHARGE_DOT_COUNT;
+        const r = AIM_CHARGE_START_R + t * AIM_CHARGE_SPAN_R;
+        const px = cx + Math.cos(ang) * r;
+        const py = cy + Math.sin(ang) * r;
+        const rad = 2.6 + t * 3.8;
+        const col = t < 0.45 ? 0x76a465 : t < 0.78 ? 0xf2b44e : 0xd65a47;
+        this.aimGfx.fillStyle(0x2a1b12, 0.22);
+        this.aimGfx.fillCircle(px + 1, py + 1.5, rad);
+        this.aimGfx.fillStyle(col, 0.96);
+        this.aimGfx.fillCircle(px, py, rad);
+      }
+    }
+  }
+
+  hideForDefeat() {
+    this.rig.setVisible(false);
+    this.weaponSprite.setVisible(false);
+    this.tagContainer.setVisible(false);
+    this.pointer.setVisible(false);
+    this.aimGfx.clear();
+  }
+
+  destroy() {
+    if (this._switchTween) {
+      this._switchTween.stop();
+      this._switchTween = null;
+    }
+    this.rig.destroy();
+    this.weaponSprite.destroy();
+    this.tagContainer.destroy();
+    this.pointer.destroy();
+    this.aimGfx.destroy();
+  }
+}

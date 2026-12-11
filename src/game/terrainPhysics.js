@@ -145,82 +145,96 @@ export class TerrainPhysics {
       return t * t * (3 - 2 * t);
     };
 
-    if (layout === 'flat_cliff') {
-      // Crisp flat testing plateau with sharp ocean cliffs at both ends (scales with map size & terrain%)
-      const padFrac = Math.max(0.06, Math.min(0.28, 0.20 - (fillRatio - 0.48) * 0.25));
-      const xL0 = W * padFrac;
-      const xL1 = xL0 + 105 * sx;
-      const xR1 = W * (1 - padFrac);
-      const xR0 = xR1 - 105 * sx;
-      fillSurface((wx) => {
-        const leftRise = smoothstep(xL0, xL1, wx);
-        const rightDrop = 1 - smoothstep(xR0, xR1, wx);
-        const mask = leftRise * rightDrop;
-        return wySurf + 75 - mask * (wySurf + 75 - platY);
-      });
-    } else if (layout === 'steep_overhang') {
-      const lowY = Math.min(wySurf - 110, platY + Math.round(90 * (H / WORLD_H)));
-      const highY = Math.max(180, platY - Math.round(160 * (H / WORLD_H)));
-      const shelfY = Math.min(wySurf - 125, platY + Math.round(60 * (H / WORLD_H)));
-      fillSurface((wx) => {
-        const u = wx / W;
-        if (u < 0.215 || u > 0.82) return wySurf + 70;
-        const leftEdge = smoothstep(0.215, 0.257, u);
-        const rightEdge = 1 - smoothstep(0.778, 0.82, u);
-        let topY = lowY;
-        if (u >= 0.292 && u <= 0.472) {
-          const t = smoothstep(0.292, 0.472, u);
-          topY = lowY - t * (lowY - highY);
-        } else if (u > 0.472 && u <= 0.618) {
-          topY = highY;
-        } else if (u > 0.618) {
-          const t = smoothstep(0.618, 0.66, u);
-          topY = highY + t * (shelfY - highY);
-        }
-        const mask = leftEdge * rightEdge;
-        return wySurf + 75 - mask * (wySurf + 75 - topY);
-      });
-      this._carveEllipseSdf(W * 0.611, (highY + shelfY) * 0.52, 165 * sx, 68 * (H / WORLD_H), rng);
-      const rockSpots = [
-        { cx: Math.round(W * 0.283), rx: 28, ry: 22 },
-        { cx: Math.round(W * 0.719), rx: 30, ry: 24 },
-      ];
-      for (let i = 0; i < rockSpots.length; i++) {
-        const rs = rockSpots[i];
-        const topY = this.findTopGroundY(rs.cx);
-        if (topY !== null) {
-          const cy = topY - rs.ry * 0.22;
-          const poly = this._makeRockPolygon(rs.cx, cy, rs.rx, rs.ry, rng);
-          this._unionPolygonSdf(poly);
-          this.solidOutcrops.push({ cx: rs.cx, cy, rx: rs.rx, ry: rs.ry, variant: i % 3, poly });
-        }
+    switch (layout) {
+      case 'flat_cliff': {
+        const padFrac = Math.max(0.06, Math.min(0.28, 0.20 - (fillRatio - 0.48) * 0.25));
+        const xL0 = W * padFrac;
+        const xL1 = xL0 + 105 * sx;
+        const xR1 = W * (1 - padFrac);
+        const xR0 = xR1 - 105 * sx;
+        fillSurface((wx) => {
+          const leftRise = smoothstep(xL0, xL1, wx);
+          const rightDrop = 1 - smoothstep(xR0, xR1, wx);
+          const mask = leftRise * rightDrop;
+          return wySurf + 75 - mask * (wySurf + 75 - platY);
+        });
+        break;
       }
-    } else if (layout === 'twin_towers') {
-      const towerY = Math.max(180, platY - Math.round(75 * (H / WORLD_H)));
-      fillSurface((wx) => {
-        const u = wx / W;
-        const leftIsland = smoothstep(0.194, 0.233, u) * (1 - smoothstep(0.41, 0.444, u));
-        const rightIsland = smoothstep(0.556, 0.59, u) * (1 - smoothstep(0.767, 0.806, u));
-        const centerRock = Math.exp(-Math.pow((u - 0.5) / 0.029, 2)) * 0.52;
-        const elev = Math.max(leftIsland, rightIsland, centerRock);
-        return wySurf + 75 - elev * (wySurf + 75 - towerY);
-      });
-    } else if (layout === 'arch_canyon') {
-      fillSurface((wx) => {
-        const u = wx / W;
-        const mask = smoothstep(0.201, 0.25, u) * (1 - smoothstep(0.75, 0.799, u));
-        const gentleArch = Math.sin(Math.max(0, Math.min(1, (u - 0.243) / 0.514)) * Math.PI) * 52;
-        const topY = platY + 5 - gentleArch;
-        return wySurf + 75 - mask * (wySurf + 75 - topY);
-      });
-      this._carveEllipseSdf(W * 0.5, Math.min(wySurf - 55, platY + 175), 295 * sx, Math.min(138, (wySurf - platY) * 0.42), rng);
-      const ledgeY = Math.max(175, platY - 245);
-      this._unionFloatingLedgeSdf(W * 0.361, ledgeY, 165 * sx, 38);
-      this._unionFloatingLedgeSdf(W * 0.639, ledgeY, 165 * sx, 38);
-      this.floatingLedges.push(
-        { lx: W * 0.361, ly: ledgeY, lw: 165 * sx, lh: 38, biome: null },
-        { lx: W * 0.639, ly: ledgeY, lw: 165 * sx, lh: 38, biome: null }
-      );
+
+      case 'steep_overhang': {
+        const lowY = Math.min(wySurf - 110, platY + Math.round(90 * (H / WORLD_H)));
+        const highY = Math.max(180, platY - Math.round(160 * (H / WORLD_H)));
+        const shelfY = Math.min(wySurf - 125, platY + Math.round(60 * (H / WORLD_H)));
+        fillSurface((wx) => {
+          const u = wx / W;
+          if (u < 0.215 || u > 0.82) return wySurf + 70;
+          const leftEdge = smoothstep(0.215, 0.257, u);
+          const rightEdge = 1 - smoothstep(0.778, 0.82, u);
+          let topY = lowY;
+          if (u >= 0.292 && u <= 0.472) {
+            const t = smoothstep(0.292, 0.472, u);
+            topY = lowY - t * (lowY - highY);
+          } else if (u > 0.472 && u <= 0.618) {
+            topY = highY;
+          } else if (u > 0.618) {
+            const t = smoothstep(0.618, 0.66, u);
+            topY = highY + t * (shelfY - highY);
+          }
+          const mask = leftEdge * rightEdge;
+          return wySurf + 75 - mask * (wySurf + 75 - topY);
+        });
+        this._carveEllipseSdf(W * 0.611, (highY + shelfY) * 0.52, 165 * sx, 68 * (H / WORLD_H), rng);
+        const rockSpots = [
+          { cx: Math.round(W * 0.283), rx: 28, ry: 22 },
+          { cx: Math.round(W * 0.719), rx: 30, ry: 24 },
+        ];
+        for (let i = 0; i < rockSpots.length; i++) {
+          const rs = rockSpots[i];
+          const topY = this.findTopGroundY(rs.cx);
+          if (topY !== null) {
+            const cy = topY - rs.ry * 0.22;
+            const poly = this._makeRockPolygon(rs.cx, cy, rs.rx, rs.ry, rng);
+            this._unionPolygonSdf(poly);
+            this.solidOutcrops.push({ cx: rs.cx, cy, rx: rs.rx, ry: rs.ry, variant: i % 3, poly });
+          }
+        }
+        break;
+      }
+
+      case 'twin_towers': {
+        const towerY = Math.max(180, platY - Math.round(75 * (H / WORLD_H)));
+        fillSurface((wx) => {
+          const u = wx / W;
+          const leftIsland = smoothstep(0.194, 0.233, u) * (1 - smoothstep(0.41, 0.444, u));
+          const rightIsland = smoothstep(0.556, 0.59, u) * (1 - smoothstep(0.767, 0.806, u));
+          const centerRock = Math.exp(-Math.pow((u - 0.5) / 0.029, 2)) * 0.52;
+          const elev = Math.max(leftIsland, rightIsland, centerRock);
+          return wySurf + 75 - elev * (wySurf + 75 - towerY);
+        });
+        break;
+      }
+
+      case 'arch_canyon': {
+        fillSurface((wx) => {
+          const u = wx / W;
+          const mask = smoothstep(0.201, 0.25, u) * (1 - smoothstep(0.75, 0.799, u));
+          const gentleArch = Math.sin(Math.max(0, Math.min(1, (u - 0.243) / 0.514)) * Math.PI) * 52;
+          const topY = platY + 5 - gentleArch;
+          return wySurf + 75 - mask * (wySurf + 75 - topY);
+        });
+        this._carveEllipseSdf(W * 0.5, Math.min(wySurf - 55, platY + 175), 295 * sx, Math.min(138, (wySurf - platY) * 0.42), rng);
+        const ledgeY = Math.max(175, platY - 245);
+        this._unionFloatingLedgeSdf(W * 0.361, ledgeY, 165 * sx, 38);
+        this._unionFloatingLedgeSdf(W * 0.639, ledgeY, 165 * sx, 38);
+        this.floatingLedges.push(
+          { lx: W * 0.361, ly: ledgeY, lw: 165 * sx, lh: 38, biome: null },
+          { lx: W * 0.639, ly: ledgeY, lw: 165 * sx, lh: 38, biome: null }
+        );
+        break;
+      }
+
+      default:
+        break;
     }
   }
 
@@ -258,29 +272,37 @@ export class TerrainPhysics {
         (edgeRight * edgeRight * (3 - 2 * edgeRight));
 
       let baseElevation = 0;
-      if (this.archetype === 'classic_hills') {
-        baseElevation =
-          335 +
-          Math.sin(u * Math.PI * 3.2 + 0.4) * 110 +
-          n1(u * 12) * 130 +
-          n2(u * 24) * 52 +
-          n3(u * 54) * 16;
-      } else if (this.archetype === 'twin_peaks') {
-        const peak1 = Math.exp(-Math.pow((u - 0.25) / 0.13, 2)) * 390;
-        const peak2 = Math.exp(-Math.pow((u - 0.75) / 0.13, 2)) * 390;
-        const midBump = Math.exp(-Math.pow((u - 0.5) / 0.09, 2)) * 185;
-        baseElevation =
-          155 + peak1 + peak2 + midBump + n1(u * 12) * 78 + n2(u * 26) * 38 + n3(u * 56) * 14;
-      } else if (this.archetype === 'mesa_valley') {
-        const wave = Math.sin(u * Math.PI * 4 - 0.5);
-        const plateau = Math.tanh(wave * 2.3) * 135;
-        baseElevation =
-          345 + plateau + n1(u * 10) * 95 + n2(u * 24) * 34 + n3(u * 54) * 12;
-      } else {
-        const cove1 = Math.exp(-Math.pow((u - 0.36) / 0.055, 2)) * 310;
-        const cove2 = Math.exp(-Math.pow((u - 0.66) / 0.055, 2)) * 310;
-        baseElevation =
-          375 - cove1 - cove2 + n1(u * 12) * 115 + n2(u * 26) * 48 + n3(u * 54) * 15;
+      switch (this.archetype) {
+        case 'classic_hills':
+          baseElevation =
+            335 +
+            Math.sin(u * Math.PI * 3.2 + 0.4) * 110 +
+            n1(u * 12) * 130 +
+            n2(u * 24) * 52 +
+            n3(u * 54) * 16;
+          break;
+        case 'twin_peaks': {
+          const peak1 = Math.exp(-Math.pow((u - 0.25) / 0.13, 2)) * 390;
+          const peak2 = Math.exp(-Math.pow((u - 0.75) / 0.13, 2)) * 390;
+          const midBump = Math.exp(-Math.pow((u - 0.5) / 0.09, 2)) * 185;
+          baseElevation =
+            155 + peak1 + peak2 + midBump + n1(u * 12) * 78 + n2(u * 26) * 38 + n3(u * 56) * 14;
+          break;
+        }
+        case 'mesa_valley': {
+          const wave = Math.sin(u * Math.PI * 4 - 0.5);
+          const plateau = Math.tanh(wave * 2.3) * 135;
+          baseElevation =
+            345 + plateau + n1(u * 10) * 95 + n2(u * 24) * 34 + n3(u * 54) * 12;
+          break;
+        }
+        default: {
+          const cove1 = Math.exp(-Math.pow((u - 0.36) / 0.055, 2)) * 310;
+          const cove2 = Math.exp(-Math.pow((u - 0.66) / 0.055, 2)) * 310;
+          baseElevation =
+            375 - cove1 - cove2 + n1(u * 12) * 115 + n2(u * 26) * 48 + n3(u * 54) * 15;
+          break;
+        }
       }
 
       const scaledElev = baseElevation * syScale * densityFactor;

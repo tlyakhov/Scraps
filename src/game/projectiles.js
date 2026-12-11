@@ -1,5 +1,6 @@
 import { WORLD_W, WATER_Y, SCRAP_RADIUS } from './constants.js';
 import { getTeamRule } from './matchConfig.js';
+import { WeaponEffectsPresenter } from '../art/weaponEffects.js';
 import {
   RigidBody,
   CircleShape,
@@ -10,6 +11,28 @@ import {
   CAT_TERRAIN,
 } from '../physics/index.js';
 import { sfx } from '../audio/sfx.js';
+
+const WEAPON_CONFIG = Object.freeze({
+  SPAWN_MUZZLE_DIST: 24,
+  SPREAD_OFFSETS: [-0.14, 0, 0.14],
+  AIRSTRIKE_DEFAULT_OFFSET_X: 260,
+  AIRSTRIKE_SPAWN_MARGIN_X: 90,
+  AIRSTRIKE_ALTITUDE_Y: 92,
+  AIRSTRIKE_SPEED: 560,
+  AIRSTRIKE_BOMB_SPACING: 46,
+  AIRSTRIKE_EXIT_MARGIN_X: 160,
+  MINE_ARM_TIME_SEC: 1.8,
+  MINE_TRIGGER_FUSE_SEC: 1.25,
+  WALKER_MIN_DETONATE_AGE_SEC: 0.25,
+  WALKER_RUN_SPEED: 155,
+  WALKER_HOP_VX: 162,
+  WALKER_HOP_VY: -205,
+  BOOMERANG_RETURN_ACCEL: 390,
+  BOOMERANG_SPIN_SPEED: 14,
+  BOUNCY_SPIN_SPEED: 6,
+  DEFAULT_SPIN_SPEED: 4,
+  PROJECTILE_MIN_POWER: 0.08,
+});
 
 const WEAPON_TEX_MAP = {
   rocket: 'proj_rocket',
@@ -48,6 +71,7 @@ const WEAPON_TEX_MAP = {
 export class WeaponSystem {
   constructor(scene) {
     this.scene = scene;
+    this.fx = new WeaponEffectsPresenter(scene);
     this.projectiles = [];
     this.mines = [];
     this.airplanes = [];
@@ -72,41 +96,65 @@ export class WeaponSystem {
     if (!weapon || weapon.ammo <= 0) return { fired: false };
 
     const angle = scrap.getWorldAimAngle();
-    const spawnX = scrap.centerX + Math.cos(angle) * 24;
-    const spawnY = scrap.centerY + Math.sin(angle) * 24;
+    const spawnX = scrap.centerX + Math.cos(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
+    const spawnY = scrap.centerY + Math.sin(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
 
     scrap.playShootAnim();
 
-    if (weapon.kind === 'melee') {
-      this._executeMeleeSlam(scrap, weapon, angle);
-      scrap.consumeSelectedAmmo();
-      return { fired: true, allowRetreat: true };
-    }
+    switch (weapon.kind) {
+      case 'melee':
+        this._executeMeleeSlam(scrap, weapon, angle);
+        scrap.consumeSelectedAmmo();
+        return { fired: true, allowRetreat: true };
 
-    if (weapon.kind === 'airstrike') {
-      const tx = targetPoint ? targetPoint.x : scrap.x + scrap.facing * 260;
-      this._launchAirstrike(scrap, weapon, tx);
-      scrap.consumeSelectedAmmo();
-      return { fired: true, allowRetreat: true };
-    }
+      case 'airstrike': {
+        const tx = targetPoint
+          ? targetPoint.x
+          : scrap.x + scrap.facing * WEAPON_CONFIG.AIRSTRIKE_DEFAULT_OFFSET_X;
+        this._launchAirstrike(scrap, weapon, tx);
+        scrap.consumeSelectedAmmo();
+        return { fired: true, allowRetreat: true };
+      }
 
-    if (weapon.kind === 'mine') {
-      this._dropMine(scrap, weapon);
-      scrap.consumeSelectedAmmo();
-      return { fired: true, allowRetreat: true };
-    }
+      case 'mine':
+        this._dropMine(scrap, weapon);
+        scrap.consumeSelectedAmmo();
+        return { fired: true, allowRetreat: true };
 
-    if (weapon.kind === 'walker') {
-      this._spawnWalker(scrap, weapon);
-      scrap.consumeSelectedAmmo();
-      return { fired: true, allowRetreat: false };
-    }
+      case 'walker':
+        this._spawnWalker(scrap, weapon);
+        scrap.consumeSelectedAmmo();
+        return { fired: true, allowRetreat: false };
 
-    if (weapon.kind === 'spread') {
-      const spreadAngles = [-0.14, 0, 0.14];
-      sfx.playLaunch(1.35);
-      for (const offset of spreadAngles) {
-        const a = angle + offset;
+      case 'spread':
+        sfx.playLaunch(1.35);
+        for (const offset of WEAPON_CONFIG.SPREAD_OFFSETS) {
+          const a = angle + offset;
+          this._spawnProjectile({
+            owner: scrap,
+            weaponId: weapon.id,
+            statWeaponId: weapon.id,
+            kind: 'projectile',
+            x: spawnX,
+            y: spawnY,
+            vx: Math.cos(a) * weapon.maxSpeed,
+            vy: Math.sin(a) * weapon.maxSpeed,
+            windFactor: weapon.windFactor,
+            gravityFactor: weapon.gravityFactor,
+            damage: weapon.damage,
+            blastRadius: weapon.blastRadius,
+            craterRadius: weapon.craterRadius,
+            knockback: weapon.knockback,
+            upwardBoost: weapon.upwardBoost,
+            bounces: false,
+            orientToVelocity: true,
+          });
+        }
+        scrap.consumeSelectedAmmo();
+        return { fired: true, allowRetreat: true };
+
+      case 'dart':
+        sfx.playLaunch(1.65);
         this._spawnProjectile({
           owner: scrap,
           weaponId: weapon.id,
@@ -114,8 +162,8 @@ export class WeaponSystem {
           kind: 'projectile',
           x: spawnX,
           y: spawnY,
-          vx: Math.cos(a) * weapon.maxSpeed,
-          vy: Math.sin(a) * weapon.maxSpeed,
+          vx: Math.cos(angle) * weapon.maxSpeed,
+          vy: Math.sin(angle) * weapon.maxSpeed,
           windFactor: weapon.windFactor,
           gravityFactor: weapon.gravityFactor,
           damage: weapon.damage,
@@ -126,76 +174,56 @@ export class WeaponSystem {
           bounces: false,
           orientToVelocity: true,
         });
+        return { fired: true, isMultiShot: true, allowRetreat: true };
+
+      default: {
+        const clampedPower = Math.max(WEAPON_CONFIG.PROJECTILE_MIN_POWER, Math.min(1, powerRatio));
+        const speed = weapon.minSpeed + (weapon.maxSpeed - weapon.minSpeed) * clampedPower;
+        sfx.playLaunch(weapon.craterRadius >= 60 ? 0.72 : 1.0);
+
+        this._spawnProjectile({
+          owner: scrap,
+          weaponId: weapon.id,
+          statWeaponId: weapon.id,
+          kind: weapon.kind,
+          x: spawnX,
+          y: spawnY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          windFactor: weapon.windFactor ?? 0,
+          gravityFactor: weapon.gravityFactor ?? 1,
+          damage: weapon.damage,
+          blastRadius: weapon.blastRadius,
+          craterRadius: weapon.craterRadius,
+          knockback: weapon.knockback,
+          upwardBoost: weapon.upwardBoost,
+          bounces: !!weapon.bounces,
+          restitution: weapon.restitution ?? 0.55,
+          fuse: weapon.fuse ?? null,
+          clusterCount: weapon.clusterCount ?? 0,
+          emberCount: weapon.emberCount ?? 0,
+          orientToVelocity: weapon.id === 'rocket',
+          spinSpeed:
+            weapon.kind === 'boomerang'
+              ? WEAPON_CONFIG.BOOMERANG_SPIN_SPEED
+              : weapon.bounces
+                ? WEAPON_CONFIG.BOUNCY_SPIN_SPEED
+                : WEAPON_CONFIG.DEFAULT_SPIN_SPEED,
+          boomerangAccel:
+            weapon.kind === 'boomerang'
+              ? -Math.sign(Math.cos(angle) || scrap.facing) * WEAPON_CONFIG.BOOMERANG_RETURN_ACCEL
+              : 0,
+        });
+
+        scrap.consumeSelectedAmmo();
+        return { fired: true, allowRetreat: true };
       }
-      scrap.consumeSelectedAmmo();
-      return { fired: true, allowRetreat: true };
     }
-
-    if (weapon.kind === 'dart') {
-      sfx.playLaunch(1.65);
-      this._spawnProjectile({
-        owner: scrap,
-        weaponId: weapon.id,
-        statWeaponId: weapon.id,
-        kind: 'projectile',
-        x: spawnX,
-        y: spawnY,
-        vx: Math.cos(angle) * weapon.maxSpeed,
-        vy: Math.sin(angle) * weapon.maxSpeed,
-        windFactor: weapon.windFactor,
-        gravityFactor: weapon.gravityFactor,
-        damage: weapon.damage,
-        blastRadius: weapon.blastRadius,
-        craterRadius: weapon.craterRadius,
-        knockback: weapon.knockback,
-        upwardBoost: weapon.upwardBoost,
-        bounces: false,
-        orientToVelocity: true,
-      });
-      return { fired: true, isMultiShot: true, allowRetreat: true };
-    }
-
-    const speed =
-      weapon.minSpeed +
-      (weapon.maxSpeed - weapon.minSpeed) * Math.max(0.08, Math.min(1, powerRatio));
-    sfx.playLaunch(weapon.craterRadius >= 60 ? 0.72 : 1.0);
-
-    this._spawnProjectile({
-      owner: scrap,
-      weaponId: weapon.id,
-      statWeaponId: weapon.id,
-      kind: weapon.kind,
-      x: spawnX,
-      y: spawnY,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      windFactor: weapon.windFactor ?? 0,
-      gravityFactor: weapon.gravityFactor ?? 1,
-      damage: weapon.damage,
-      blastRadius: weapon.blastRadius,
-      craterRadius: weapon.craterRadius,
-      knockback: weapon.knockback,
-      upwardBoost: weapon.upwardBoost,
-      bounces: !!weapon.bounces,
-      restitution: weapon.restitution ?? 0.55,
-      fuse: weapon.fuse ?? null,
-      clusterCount: weapon.clusterCount ?? 0,
-      emberCount: weapon.emberCount ?? 0,
-      orientToVelocity: weapon.id === 'rocket',
-      spinSpeed: weapon.kind === 'boomerang' ? 14 : weapon.bounces ? 6 : 4,
-      boomerangAccel:
-        weapon.kind === 'boomerang'
-          ? -Math.sign(Math.cos(angle) || scrap.facing) * 390
-          : 0,
-    });
-
-    scrap.consumeSelectedAmmo();
-    return { fired: true, allowRetreat: true };
   }
 
   triggerActiveWalker() {
     for (const p of this.projectiles) {
-      if (p.kind === 'walker' && p.age > 0.25) {
+      if (p.kind === 'walker' && p.age > WEAPON_CONFIG.WALKER_MIN_DETONATE_AGE_SEC) {
         this._detonateProjectile(p);
         return true;
       }
@@ -209,21 +237,7 @@ export class WeaponSystem {
     const hitX = scrap.centerX + Math.cos(angle) * 32;
     const hitY = scrap.centerY + Math.sin(angle) * 26;
 
-    const g = this.scene.add.graphics().setDepth(48);
-    g.lineStyle(9, 0xf7f1e3, 0.9);
-    g.beginPath();
-    g.arc(scrap.centerX, scrap.centerY, 38, angle - 0.85, angle + 0.85);
-    g.strokePath();
-    g.lineStyle(4, 0xe7ba5e, 0.95);
-    g.beginPath();
-    g.arc(scrap.centerX, scrap.centerY, 42, angle - 0.7, angle + 0.7);
-    g.strokePath();
-    this.scene.tweens.add({
-      targets: g,
-      alpha: 0,
-      duration: 240,
-      onComplete: () => g.destroy(),
-    });
+    this.fx.playMeleeSwingArc(scrap.centerX, scrap.centerY, angle);
 
     const dmgScale = getTeamRule(this.scene.rules, scrap.teamId).damageScale;
     const kbScale = this.scene.rules?.knockbackScale ?? 1.0;
@@ -255,29 +269,27 @@ export class WeaponSystem {
       }
     }
     if (hitAny) {
-      this.scene.cameras.main.shake(150, 0.005);
+      this.fx.playMeleeHitFeedback();
     }
   }
 
   _launchAirstrike(scrap, weapon, targetX) {
     const W = this.scene.worldW || WORLD_W;
     const dir = targetX >= scrap.x ? 1 : -1;
-    const startX = dir === 1 ? -90 : W + 90;
-    const y = 92;
-    const speed = 560 * dir;
-    const sprite = this.scene.add
-      .image(startX, y, 'proj_airplane')
-      .setScale(0.95)
-      .setFlipX(dir < 0)
-      .setDepth(46);
+    const startX =
+      dir === 1
+        ? -WEAPON_CONFIG.AIRSTRIKE_SPAWN_MARGIN_X
+        : W + WEAPON_CONFIG.AIRSTRIKE_SPAWN_MARGIN_X;
+    const y = WEAPON_CONFIG.AIRSTRIKE_ALTITUDE_Y;
+    const speed = WEAPON_CONFIG.AIRSTRIKE_SPEED * dir;
+    const sprite = this.fx.createAirplaneSprite(startX, y, dir);
 
     sfx.playLaunch(0.85);
 
-    const spacing = 46;
     const dropXs = [];
     const half = (weapon.bombCount - 1) / 2;
     for (let i = 0; i < weapon.bombCount; i++) {
-      dropXs.push(targetX + (i - half) * spacing * dir);
+      dropXs.push(targetX + (i - half) * WEAPON_CONFIG.AIRSTRIKE_BOMB_SPACING * dir);
     }
 
     this.airplanes.push({
@@ -297,8 +309,7 @@ export class WeaponSystem {
     sfx.playBounce(0.9);
     const mx = scrap.x + scrap.facing * 20;
     const my = scrap.y - 8;
-    const sprite = this.scene.add.image(mx, my, 'proj_mine').setScale(0.7).setDepth(28);
-    const indicator = this.scene.add.graphics().setDepth(29);
+    const { sprite, indicator } = this.fx.createMineView('proj_mine', mx, my);
 
     const mine = {
       owner: scrap,
@@ -308,10 +319,10 @@ export class WeaponSystem {
       body: null,
       x: mx,
       y: my,
-      armTimer: 1.8,
+      armTimer: WEAPON_CONFIG.MINE_ARM_TIME_SEC,
       armed: false,
       triggered: false,
-      triggerFuse: 1.25,
+      triggerFuse: WEAPON_CONFIG.MINE_TRIGGER_FUSE_SEC,
       blinkAcc: 0,
       alive: true,
     };
@@ -351,23 +362,7 @@ export class WeaponSystem {
     sfx.playLaunch(1.25);
     const sx = scrap.x + scrap.facing * 18;
     const sy = scrap.y - 12;
-    const sprite = this.scene.add
-      .image(sx, sy, 'proj_zoomie')
-      .setScale(0.82)
-      .setFlipX(scrap.facing < 0)
-      .setDepth(38);
-
-    const fuseText = this.scene.add
-      .text(sx, sy - 20, `${Math.ceil(weapon.fuse)}`, {
-        fontFamily: '"Trebuchet MS", sans-serif',
-        fontSize: '12px',
-        fontStyle: 'bold',
-        color: '#3A2A20',
-        backgroundColor: '#F7F1E3',
-        padding: { x: 4, y: 1 },
-      })
-      .setOrigin(0.5)
-      .setDepth(45);
+    const { sprite, fuseText } = this.fx.createWalkerView(sx, sy, scrap.facing, weapon.fuse);
 
     const walker = {
       owner: scrap,
@@ -441,25 +436,13 @@ export class WeaponSystem {
 
   _spawnProjectile(cfg) {
     const tex = WEAPON_TEX_MAP[cfg.weaponId] || 'proj_rocket';
-    const sprite = this.scene.add
-      .image(cfg.x, cfg.y, tex)
-      .setScale(cfg.weaponId === 'ember' ? 0.85 : 0.76)
-      .setDepth(38);
-
-    let fuseText = null;
-    if (cfg.fuse !== null && cfg.fuse !== undefined) {
-      fuseText = this.scene.add
-        .text(cfg.x, cfg.y - 20, `${Math.ceil(cfg.fuse)}`, {
-          fontFamily: '"Trebuchet MS", sans-serif',
-          fontSize: '11px',
-          fontStyle: 'bold',
-          color: '#3A2A20',
-          backgroundColor: '#F7F1E3',
-          padding: { x: 3, y: 1 },
-        })
-        .setOrigin(0.5)
-        .setDepth(45);
-    }
+    const { sprite, fuseText } = this.fx.createProjectileView(
+      tex,
+      cfg.x,
+      cfg.y,
+      cfg.fuse,
+      cfg.weaponId === 'ember' ? 0.85 : 0.76
+    );
 
     const p = {
       ...cfg,
@@ -717,104 +700,101 @@ export class WeaponSystem {
       weaponId: p.statWeaponId || p.weaponId,
     };
 
-    if (p.kind === 'cluster') {
-      this.scene.createExplosion(p.x, p.y, {
-        damage: p.damage,
-        blastRadius: p.blastRadius,
-        craterRadius: p.craterRadius,
-        knockback: p.knockback,
-        upwardBias: p.upwardBoost || 220,
-        confettiColors: ['#F2B23B', '#FBE69B', '#689C5B'],
-        hitSource,
-      });
-      const count = p.clusterCount || 5;
-      for (let i = 0; i < count; i++) {
-        const spread = -Math.PI * 0.82 + (i / (count - 1)) * (Math.PI * 0.64);
-        const spd = 240 + Math.random() * 140;
-        this._spawnProjectile({
-          owner: p.owner,
-          weaponId: 'yuzu_wedge',
-          statWeaponId: p.statWeaponId || p.weaponId,
-          kind: 'projectile',
-          x: p.x,
-          y: p.y - 6,
-          vx: Math.cos(spread) * spd,
-          vy: Math.sin(spread) * spd - 65,
-          windFactor: 0.25,
-          gravityFactor: 1.0,
-          damage: 24,
-          blastRadius: 34,
-          craterRadius: 28,
-          knockback: 340,
-          upwardBoost: 190,
-          bounces: false,
-          spinSpeed: 10,
-        });
-      }
-      return;
-    }
-
-    if (p.kind === 'napalm') {
-      sfx.playExplosion(0.75);
-      this.scene.spawnPaperConfetti(p.x, p.y, 16, ['#E78A47', '#FCE49A', '#D65A47']);
-      const count = p.emberCount || 11;
-      for (let i = 0; i < count; i++) {
-        const a = -Math.PI * 0.9 + (i / (count - 1)) * Math.PI * 0.8 + (Math.random() - 0.5) * 0.14;
-        const spd = 120 + Math.random() * 210;
-        this._spawnProjectile({
-          owner: p.owner,
-          weaponId: 'ember',
-          statWeaponId: p.statWeaponId || p.weaponId,
-          kind: 'projectile',
-          x: p.x,
-          y: p.y - 5,
-          vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd - 50,
-          windFactor: 0.7,
-          gravityFactor: 0.9,
+    switch (p.kind) {
+      case 'cluster': {
+        this.scene.createExplosion(p.x, p.y, {
           damage: p.damage,
           blastRadius: p.blastRadius,
           craterRadius: p.craterRadius,
           knockback: p.knockback,
-          upwardBoost: p.upwardBoost,
-          bounces: true,
-          restitution: 0.42,
-          fuse: 1.2 + Math.random() * 1.1,
-          spinSpeed: 9,
+          upwardBias: p.upwardBoost || 220,
+          confettiColors: ['#F2B23B', '#FBE69B', '#689C5B'],
+          hitSource,
         });
+        const count = p.clusterCount || 5;
+        for (let i = 0; i < count; i++) {
+          const spread = -Math.PI * 0.82 + (i / (count - 1)) * (Math.PI * 0.64);
+          const spd = 240 + Math.random() * 140;
+          this._spawnProjectile({
+            owner: p.owner,
+            weaponId: 'yuzu_wedge',
+            statWeaponId: p.statWeaponId || p.weaponId,
+            kind: 'projectile',
+            x: p.x,
+            y: p.y - 6,
+            vx: Math.cos(spread) * spd,
+            vy: Math.sin(spread) * spd - 65,
+            windFactor: 0.25,
+            gravityFactor: 1.0,
+            damage: 24,
+            blastRadius: 34,
+            craterRadius: 28,
+            knockback: 340,
+            upwardBoost: 190,
+            bounces: false,
+            spinSpeed: 10,
+          });
+        }
+        return;
       }
-      return;
-    }
 
-    if (p.kind === 'geyser') {
-      this.scene.createExplosion(p.x, p.y, {
-        damage: p.damage,
-        blastRadius: p.blastRadius,
-        craterRadius: p.craterRadius,
-        knockback: p.knockback,
-        upwardBias: p.upwardBoost || 410,
-        confettiColors: ['#76B5C5', '#F7F1E3', '#A8D0E2'],
-        hitSource,
-      });
-      for (let k = 0; k < 8; k++) {
-        this.scene.spawnSmokePuff(
-          p.x + (Math.random() - 0.5) * 28,
-          p.y - k * 14,
-          0.55 + Math.random() * 0.3,
-          0xe6f4f7
-        );
+      case 'napalm': {
+        sfx.playExplosion(0.75);
+        this.scene.spawnPaperConfetti(p.x, p.y, 16, ['#E78A47', '#FCE49A', '#D65A47']);
+        const count = p.emberCount || 11;
+        for (let i = 0; i < count; i++) {
+          const a =
+            -Math.PI * 0.9 + (i / (count - 1)) * Math.PI * 0.8 + (Math.random() - 0.5) * 0.14;
+          const spd = 120 + Math.random() * 210;
+          this._spawnProjectile({
+            owner: p.owner,
+            weaponId: 'ember',
+            statWeaponId: p.statWeaponId || p.weaponId,
+            kind: 'projectile',
+            x: p.x,
+            y: p.y - 5,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd - 50,
+            windFactor: 0.7,
+            gravityFactor: 0.9,
+            damage: p.damage,
+            blastRadius: p.blastRadius,
+            craterRadius: p.craterRadius,
+            knockback: p.knockback,
+            upwardBoost: p.upwardBoost,
+            bounces: true,
+            restitution: 0.42,
+            fuse: 1.2 + Math.random() * 1.1,
+            spinSpeed: 9,
+          });
+        }
+        return;
       }
-      return;
-    }
 
-    this.scene.createExplosion(p.x, p.y, {
-      damage: p.damage,
-      blastRadius: p.blastRadius,
-      craterRadius: p.craterRadius,
-      knockback: p.knockback,
-      upwardBias: p.upwardBoost || 235,
-      hitSource,
-    });
+      case 'geyser':
+        this.scene.createExplosion(p.x, p.y, {
+          damage: p.damage,
+          blastRadius: p.blastRadius,
+          craterRadius: p.craterRadius,
+          knockback: p.knockback,
+          upwardBias: p.upwardBoost || 410,
+          confettiColors: ['#76B5C5', '#F7F1E3', '#A8D0E2'],
+          hitSource,
+        });
+        this.fx.spawnGeyserPlume(p.x, p.y);
+        return;
+
+      default:
+        this.scene.createExplosion(p.x, p.y, {
+          damage: p.damage,
+          blastRadius: p.blastRadius,
+          craterRadius: p.craterRadius,
+          knockback: p.knockback,
+          upwardBias: p.upwardBoost || 235,
+          hitSource,
+        });
+        return;
+    }
   }
 
   _updateMines(dt) {

@@ -675,154 +675,167 @@ export class TerrainArtRenderer {
     ctx.save();
     if (clipPath) ctx.clip(clipPath);
 
-    if (biome === 'grass' || biome === 'high_grass') {
-      this._paintSoilInterior(ctx, minX, maxX, H);
-    } else if (biome === 'dirt') {
-      const g = ctx.createLinearGradient(0, 260, 0, H);
-      g.addColorStop(0, '#B57B4E');
-      g.addColorStop(0.55, '#9A633C');
-      g.addColorStop(1, '#7D4E2E');
-      ctx.fillStyle = g;
-      ctx.fillRect(minX, 0, spanW, H);
+    switch (biome) {
+      case 'grass':
+      case 'high_grass':
+        this._paintSoilInterior(ctx, minX, maxX, H);
+        break;
 
-      // Warm terracotta strata & pebbled clay grit
-      for (let b = 0; b < 5; b++) {
-        const yb = 420 + b * 145;
-        ctx.fillStyle = b % 2 === 0 ? 'rgba(84, 42, 18, 0.14)' : 'rgba(246, 224, 194, 0.08)';
-        ctx.beginPath();
-        ctx.moveTo(minX, H);
-        for (let x = minX; x <= maxX; x += 28) {
-          ctx.lineTo(x, yb + Math.sin(x * 0.009 + b) * 22);
-        }
-        ctx.lineTo(maxX, H);
-        ctx.closePath();
-        ctx.fill();
-      }
-      for (let i = 0; i < Math.round(spanW * 0.4); i++) {
-        const px = minX + rng() * spanW;
-        const py = 220 + rng() * (H - 220);
-        ctx.fillStyle = rng() < 0.5 ? 'rgba(65, 36, 18, 0.22)' : 'rgba(235, 206, 174, 0.22)';
-        ctx.beginPath();
-        ctx.ellipse(px, py, 2 + rng() * 3.5, 1.5 + rng() * 2.2, rng() * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (biome === 'shallow_water') {
-      const g = ctx.createLinearGradient(0, 280, 0, H);
-      g.addColorStop(0, '#7E725E');
-      g.addColorStop(0.45, '#665C4C');
-      g.addColorStop(1, '#52493D');
-      ctx.fillStyle = g;
-      ctx.fillRect(minX, 0, spanW, H);
-      // Damp teal-tinted seepage streaks
-      ctx.strokeStyle = 'rgba(110, 178, 194, 0.16)';
-      ctx.lineWidth = 4;
-      for (let x = minX; x < maxX; x += 36) {
-        ctx.beginPath();
-        ctx.moveTo(x, 220);
-        ctx.quadraticCurveTo(x + 14, H * 0.55, x - 8, H);
-        ctx.stroke();
-      }
-    } else if (biome === 'snow_ice') {
-      const g = ctx.createLinearGradient(0, 240, 0, H);
-      g.addColorStop(0, '#B9D6E6');
-      g.addColorStop(0.35, '#8FB5CA');
-      g.addColorStop(0.75, '#7195AD');
-      g.addColorStop(1, '#5A7B93');
-      ctx.fillStyle = g;
-      ctx.fillRect(minX, 0, spanW, H);
+      case 'dirt': {
+        const g = ctx.createLinearGradient(0, 260, 0, H);
+        g.addColorStop(0, '#B57B4E');
+        g.addColorStop(0.55, '#9A633C');
+        g.addColorStop(1, '#7D4E2E');
+        ctx.fillStyle = g;
+        ctx.fillRect(minX, 0, spanW, H);
 
-      // Crystalline diagonal glacial shear facets!
-      for (let x = minX - 240; x < maxX + 240; x += 72) {
-        ctx.beginPath();
-        ctx.moveTo(x, 140);
-        ctx.lineTo(x + 42, 140);
-        ctx.lineTo(x - 160, H);
-        ctx.lineTo(x - 200, H);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(240, 250, 255, 0.15)';
-        ctx.fill();
-      }
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-      ctx.lineWidth = 1.6;
-      for (let i = 0; i < Math.round(spanW * 0.04); i++) {
-        const cx = minX + rng() * spanW;
-        const cy = 240 + rng() * (H - 300);
-        ctx.beginPath();
-        ctx.moveTo(cx - 24, cy - 10);
-        ctx.lineTo(cx, cy + 4);
-        ctx.lineTo(cx + 22, cy - 14);
-        ctx.stroke();
-      }
-    } else if (biome === 'concrete') {
-      const g = ctx.createLinearGradient(0, 240, 0, H);
-      g.addColorStop(0, '#A5ABB2');
-      g.addColorStop(0.5, '#8D949C');
-      g.addColorStop(1, '#727982');
-      ctx.fillStyle = g;
-      ctx.fillRect(minX, 0, spanW, H);
-
-      // Architectural poured-concrete panel seams & form-tie bolt dimples!
-      const panelW = 110;
-      const panelH = 74;
-      ctx.strokeStyle = 'rgba(54, 60, 68, 0.26)';
-      ctx.lineWidth = 2;
-      for (let y = 160; y < H; y += panelH) {
-        ctx.beginPath();
-        ctx.moveTo(minX, y);
-        ctx.lineTo(maxX, y);
-        ctx.stroke();
-        const rowShift = Math.floor(y / panelH) % 2 === 0 ? 0 : panelW * 0.5;
-        for (let x = Math.floor(minX / panelW) * panelW - panelW + rowShift; x < maxX + panelW; x += panelW) {
+        for (let b = 0; b < 5; b++) {
+          const yb = 420 + b * 145;
+          ctx.fillStyle = b % 2 === 0 ? 'rgba(84, 42, 18, 0.14)' : 'rgba(246, 224, 194, 0.08)';
           ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x, y + panelH);
-          ctx.stroke();
-          // Form-tie rivet dots
-          ctx.fillStyle = 'rgba(48, 54, 62, 0.34)';
-          ctx.beginPath();
-          ctx.arc(x + 14, y + 14, 2.2, 0, Math.PI * 2);
-          ctx.arc(x + panelW - 14, y + 14, 2.2, 0, Math.PI * 2);
+          ctx.moveTo(minX, H);
+          for (let x = minX; x <= maxX; x += 28) {
+            ctx.lineTo(x, yb + Math.sin(x * 0.009 + b) * 22);
+          }
+          ctx.lineTo(maxX, H);
+          ctx.closePath();
           ctx.fill();
         }
-      }
-      // Fine concrete aggregate speckle
-      for (let i = 0; i < Math.round(spanW * 0.45); i++) {
-        const px = minX + rng() * spanW;
-        const py = 180 + rng() * (H - 180);
-        ctx.fillStyle = rng() < 0.5 ? 'rgba(245, 248, 250, 0.16)' : 'rgba(42, 47, 54, 0.16)';
-        ctx.fillRect(px, py, 2.2, 2.2);
-      }
-    } else if (biome === 'brick') {
-      // Off-white craft mortar backing
-      ctx.fillStyle = '#E5D8C5';
-      ctx.fillRect(minX, 0, spanW, H);
-
-      const brickW = 46;
-      const brickH = 20;
-      const mortar = 3;
-      const brickTones = ['#BA5C43', '#AD523B', '#C4684D', '#9F4934', '#C06348'];
-
-      for (let row = 0; row * brickH < H; row++) {
-        const y = row * brickH;
-        const offset = (row % 2) * (brickW * 0.5);
-        const startCol = Math.floor((minX - offset) / brickW) - 1;
-        const endCol = Math.ceil((maxX - offset) / brickW) + 1;
-        for (let col = startCol; col <= endCol; col++) {
-          const x = col * brickW + offset;
-          const toneIdx = Math.abs((row * 17 + col * 31) % brickTones.length);
-          ctx.fillStyle = brickTones[toneIdx];
-          ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, brickH - mortar);
-          // Subtle paper top highlight on each brick
-          ctx.fillStyle = 'rgba(255, 244, 228, 0.14)';
-          ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, 3);
+        for (let i = 0; i < Math.round(spanW * 0.4); i++) {
+          const px = minX + rng() * spanW;
+          const py = 220 + rng() * (H - 220);
+          ctx.fillStyle = rng() < 0.5 ? 'rgba(65, 36, 18, 0.22)' : 'rgba(235, 206, 174, 0.22)';
+          ctx.beginPath();
+          ctx.ellipse(px, py, 2 + rng() * 3.5, 1.5 + rng() * 2.2, rng() * 3, 0, Math.PI * 2);
+          ctx.fill();
         }
+        break;
       }
-      // Subtle depth gradient across the brick wall
-      const shade = ctx.createLinearGradient(0, 320, 0, H);
-      shade.addColorStop(0, 'rgba(30, 14, 8, 0.0)');
-      shade.addColorStop(1, 'rgba(30, 14, 8, 0.24)');
-      ctx.fillStyle = shade;
-      ctx.fillRect(minX, 0, spanW, H);
+
+      case 'shallow_water': {
+        const g = ctx.createLinearGradient(0, 280, 0, H);
+        g.addColorStop(0, '#7E725E');
+        g.addColorStop(0.45, '#665C4C');
+        g.addColorStop(1, '#52493D');
+        ctx.fillStyle = g;
+        ctx.fillRect(minX, 0, spanW, H);
+        ctx.strokeStyle = 'rgba(110, 178, 194, 0.16)';
+        ctx.lineWidth = 4;
+        for (let x = minX; x < maxX; x += 36) {
+          ctx.beginPath();
+          ctx.moveTo(x, 220);
+          ctx.quadraticCurveTo(x + 14, H * 0.55, x - 8, H);
+          ctx.stroke();
+        }
+        break;
+      }
+
+      case 'snow_ice': {
+        const g = ctx.createLinearGradient(0, 240, 0, H);
+        g.addColorStop(0, '#B9D6E6');
+        g.addColorStop(0.35, '#8FB5CA');
+        g.addColorStop(0.75, '#7195AD');
+        g.addColorStop(1, '#5A7B93');
+        ctx.fillStyle = g;
+        ctx.fillRect(minX, 0, spanW, H);
+
+        for (let x = minX - 240; x < maxX + 240; x += 72) {
+          ctx.beginPath();
+          ctx.moveTo(x, 140);
+          ctx.lineTo(x + 42, 140);
+          ctx.lineTo(x - 160, H);
+          ctx.lineTo(x - 200, H);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(240, 250, 255, 0.15)';
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < Math.round(spanW * 0.04); i++) {
+          const cx = minX + rng() * spanW;
+          const cy = 240 + rng() * (H - 300);
+          ctx.beginPath();
+          ctx.moveTo(cx - 24, cy - 10);
+          ctx.lineTo(cx, cy + 4);
+          ctx.lineTo(cx + 22, cy - 14);
+          ctx.stroke();
+        }
+        break;
+      }
+
+      case 'concrete': {
+        const g = ctx.createLinearGradient(0, 240, 0, H);
+        g.addColorStop(0, '#A5ABB2');
+        g.addColorStop(0.5, '#8D949C');
+        g.addColorStop(1, '#727982');
+        ctx.fillStyle = g;
+        ctx.fillRect(minX, 0, spanW, H);
+
+        const panelW = 110;
+        const panelH = 74;
+        ctx.strokeStyle = 'rgba(54, 60, 68, 0.26)';
+        ctx.lineWidth = 2;
+        for (let y = 160; y < H; y += panelH) {
+          ctx.beginPath();
+          ctx.moveTo(minX, y);
+          ctx.lineTo(maxX, y);
+          ctx.stroke();
+          const rowShift = Math.floor(y / panelH) % 2 === 0 ? 0 : panelW * 0.5;
+          for (let x = Math.floor(minX / panelW) * panelW - panelW + rowShift; x < maxX + panelW; x += panelW) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y + panelH);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(48, 54, 62, 0.34)';
+            ctx.beginPath();
+            ctx.arc(x + 14, y + 14, 2.2, 0, Math.PI * 2);
+            ctx.arc(x + panelW - 14, y + 14, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        for (let i = 0; i < Math.round(spanW * 0.45); i++) {
+          const px = minX + rng() * spanW;
+          const py = 180 + rng() * (H - 180);
+          ctx.fillStyle = rng() < 0.5 ? 'rgba(245, 248, 250, 0.16)' : 'rgba(42, 47, 54, 0.16)';
+          ctx.fillRect(px, py, 2.2, 2.2);
+        }
+        break;
+      }
+
+      case 'brick': {
+        ctx.fillStyle = '#E5D8C5';
+        ctx.fillRect(minX, 0, spanW, H);
+
+        const brickW = 46;
+        const brickH = 20;
+        const mortar = 3;
+        const brickTones = ['#BA5C43', '#AD523B', '#C4684D', '#9F4934', '#C06348'];
+
+        for (let row = 0; row * brickH < H; row++) {
+          const y = row * brickH;
+          const offset = (row % 2) * (brickW * 0.5);
+          const startCol = Math.floor((minX - offset) / brickW) - 1;
+          const endCol = Math.ceil((maxX - offset) / brickW) + 1;
+          for (let col = startCol; col <= endCol; col++) {
+            const x = col * brickW + offset;
+            const toneIdx = Math.abs((row * 17 + col * 31) % brickTones.length);
+            ctx.fillStyle = brickTones[toneIdx];
+            ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, brickH - mortar);
+            ctx.fillStyle = 'rgba(255, 244, 228, 0.14)';
+            ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, 3);
+          }
+        }
+        const shade = ctx.createLinearGradient(0, 320, 0, H);
+        shade.addColorStop(0, 'rgba(30, 14, 8, 0.0)');
+        shade.addColorStop(1, 'rgba(30, 14, 8, 0.24)');
+        ctx.fillStyle = shade;
+        ctx.fillRect(minX, 0, spanW, H);
+        break;
+      }
+
+      default:
+        this._paintSoilInterior(ctx, minX, maxX, H);
+        break;
     }
 
     ctx.restore();
@@ -1656,179 +1669,177 @@ export class TerrainArtRenderer {
       ctx.closePath();
     };
 
-    if (biomeId === 'dirt') {
-      // Bare pebbled earth lip — NO grass!
-      ctx.save();
-      buildRibbonPath(11, 2.2, 0.16, 0.4);
-      ctx.fillStyle = '#C99365';
-      ctx.fill();
-      buildRibbonPath(6, 1.5, 0.2, 1.1);
-      ctx.fillStyle = '#DDB086';
-      ctx.fill();
-      for (let i = 2; i < run.length - 2; i += 4) {
-        const p = run[i];
-        ctx.fillStyle = i % 8 === 0 ? '#7D5132' : '#EED3B6';
-        ctx.beginPath();
-        ctx.arc(p.x - p.nx * 5, p.y - p.ny * 5, 2.2, 0, Math.PI * 2);
+    switch (biomeId) {
+      case 'dirt': {
+        ctx.save();
+        buildRibbonPath(11, 2.2, 0.16, 0.4);
+        ctx.fillStyle = '#C99365';
         ctx.fill();
-      }
-      ctx.restore();
-      return;
-    }
-
-    if (biomeId === 'shallow_water') {
-      // Sparkling ankle-deep translucent aqua puddle surface!
-      ctx.save();
-      buildRibbonPath(18, 2.5, 0.11, 0);
-      ctx.fillStyle = 'rgba(46, 108, 130, 0.46)';
-      ctx.fill();
-      buildRibbonPath(13, 2.2, 0.14, 0.5);
-      ctx.fillStyle = '#5CA8BF';
-      ctx.fill();
-      buildRibbonPath(8, 1.6, 0.18, 1.2);
-      ctx.fillStyle = '#8AD1E3';
-      ctx.fill();
-      // Shimmering white ripple highlights
-      ctx.strokeStyle = 'rgba(248, 253, 255, 0.82)';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      for (let i = 2; i < run.length - 3; i += 6) {
-        const a = run[i];
-        const b = run[i + 2];
-        ctx.beginPath();
-        ctx.moveTo(a.x - a.nx * 3.5, a.y - a.ny * 3.5);
-        ctx.lineTo(b.x - b.nx * 3.5, b.y - b.ny * 3.5);
-        ctx.stroke();
-      }
-      ctx.restore();
-      return;
-    }
-
-    if (biomeId === 'snow_ice') {
-      // Frosted snowdrift & glazed ice cap + hanging paper icicles!
-      ctx.save();
-      buildRibbonPath(22, 4.0, 0.11, 0);
-      ctx.fillStyle = 'rgba(54, 96, 128, 0.25)';
-      ctx.fill();
-      buildRibbonPath(17, 3.8, 0.11, 0);
-      ctx.fillStyle = '#B8E0F4';
-      ctx.fill();
-      buildRibbonPath(12.5, 3.2, 0.13, 0.5);
-      ctx.fillStyle = '#E4F4FC';
-      ctx.fill();
-      buildRibbonPath(7.5, 2.2, 0.15, 1.0);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      // Little triangular paper icicles under the frosted crust
-      ctx.fillStyle = 'rgba(218, 244, 255, 0.85)';
-      for (let i = 3; i < run.length - 3; i += 7) {
-        const p = run[i];
-        const bx = p.x - p.nx * 14;
-        const by = p.y - p.ny * 14;
-        const len = 8 + (i % 3) * 4;
-        ctx.beginPath();
-        ctx.moveTo(bx - 3.2, by);
-        ctx.lineTo(bx + 3.2, by);
-        ctx.lineTo(bx, by + len);
-        ctx.closePath();
+        buildRibbonPath(6, 1.5, 0.2, 1.1);
+        ctx.fillStyle = '#DDB086';
         ctx.fill();
+        for (let i = 2; i < run.length - 2; i += 4) {
+          const p = run[i];
+          ctx.fillStyle = i % 8 === 0 ? '#7D5132' : '#EED3B6';
+          ctx.beginPath();
+          ctx.arc(p.x - p.nx * 5, p.y - p.ny * 5, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
       }
-      ctx.restore();
-      return;
-    }
 
-    if (biomeId === 'concrete') {
-      // Clean architectural concrete sidewalk cap with expansion joints!
-      ctx.save();
-      buildRibbonPath(17, 0, 0, 0);
-      ctx.fillStyle = 'rgba(42, 47, 54, 0.24)';
-      ctx.fill();
-      buildRibbonPath(13.5, 0, 0, 0);
-      ctx.fillStyle = '#B9BFC6';
-      ctx.fill();
-      buildRibbonPath(7.5, 0, 0, 0);
-      ctx.fillStyle = '#D5DBE0';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(72, 78, 86, 0.42)';
-      ctx.lineWidth = 1.8;
-      for (let i = 4; i < run.length - 2; i += 9) {
-        const p = run[i];
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - p.nx * 13.5, p.y - p.ny * 13.5);
-        ctx.stroke();
+      case 'shallow_water': {
+        ctx.save();
+        buildRibbonPath(18, 2.5, 0.11, 0);
+        ctx.fillStyle = 'rgba(46, 108, 130, 0.46)';
+        ctx.fill();
+        buildRibbonPath(13, 2.2, 0.14, 0.5);
+        ctx.fillStyle = '#5CA8BF';
+        ctx.fill();
+        buildRibbonPath(8, 1.6, 0.18, 1.2);
+        ctx.fillStyle = '#8AD1E3';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(248, 253, 255, 0.82)';
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        for (let i = 2; i < run.length - 3; i += 6) {
+          const a = run[i];
+          const b = run[i + 2];
+          ctx.beginPath();
+          ctx.moveTo(a.x - a.nx * 3.5, a.y - a.ny * 3.5);
+          ctx.lineTo(b.x - b.nx * 3.5, b.y - b.ny * 3.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
       }
-      ctx.restore();
-      return;
-    }
 
-    if (biomeId === 'brick') {
-      // Pale cut-stone architectural coping cap over masonry brick!
-      ctx.save();
-      buildRibbonPath(17, 0, 0, 0);
-      ctx.fillStyle = 'rgba(54, 28, 18, 0.26)';
-      ctx.fill();
-      buildRibbonPath(13, 0, 0, 0);
-      ctx.fillStyle = '#C9BEAD';
-      ctx.fill();
-      buildRibbonPath(7, 0, 0, 0);
-      ctx.fillStyle = '#E5DDD0';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(116, 84, 64, 0.4)';
-      ctx.lineWidth = 1.6;
-      for (let i = 3; i < run.length - 2; i += 7) {
-        const p = run[i];
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - p.nx * 13, p.y - p.ny * 13);
-        ctx.stroke();
+      case 'snow_ice': {
+        ctx.save();
+        buildRibbonPath(22, 4.0, 0.11, 0);
+        ctx.fillStyle = 'rgba(54, 96, 128, 0.25)';
+        ctx.fill();
+        buildRibbonPath(17, 3.8, 0.11, 0);
+        ctx.fillStyle = '#B8E0F4';
+        ctx.fill();
+        buildRibbonPath(12.5, 3.2, 0.13, 0.5);
+        ctx.fillStyle = '#E4F4FC';
+        ctx.fill();
+        buildRibbonPath(7.5, 2.2, 0.15, 1.0);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.fillStyle = 'rgba(218, 244, 255, 0.85)';
+        for (let i = 3; i < run.length - 3; i += 7) {
+          const p = run[i];
+          const bx = p.x - p.nx * 14;
+          const by = p.y - p.ny * 14;
+          const len = 8 + (i % 3) * 4;
+          ctx.beginPath();
+          ctx.moveTo(bx - 3.2, by);
+          ctx.lineTo(bx + 3.2, by);
+          ctx.lineTo(bx, by + len);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
       }
-      ctx.restore();
-      return;
+
+      case 'concrete': {
+        ctx.save();
+        buildRibbonPath(17, 0, 0, 0);
+        ctx.fillStyle = 'rgba(42, 47, 54, 0.24)';
+        ctx.fill();
+        buildRibbonPath(13.5, 0, 0, 0);
+        ctx.fillStyle = '#B9BFC6';
+        ctx.fill();
+        buildRibbonPath(7.5, 0, 0, 0);
+        ctx.fillStyle = '#D5DBE0';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(72, 78, 86, 0.42)';
+        ctx.lineWidth = 1.8;
+        for (let i = 4; i < run.length - 2; i += 9) {
+          const p = run[i];
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.nx * 13.5, p.y - p.ny * 13.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
+
+      case 'brick': {
+        ctx.save();
+        buildRibbonPath(17, 0, 0, 0);
+        ctx.fillStyle = 'rgba(54, 28, 18, 0.26)';
+        ctx.fill();
+        buildRibbonPath(13, 0, 0, 0);
+        ctx.fillStyle = '#C9BEAD';
+        ctx.fill();
+        buildRibbonPath(7, 0, 0, 0);
+        ctx.fillStyle = '#E5DDD0';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(116, 84, 64, 0.4)';
+        ctx.lineWidth = 1.6;
+        for (let i = 3; i < run.length - 2; i += 7) {
+          const p = run[i];
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.nx * 13, p.y - p.ny * 13);
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
+
+      default: {
+        // Lush Grass & High Grass (rich layered scalloped paper grass + roots)
+        const isHigh = biomeId === 'high_grass';
+        const topCol = isHigh ? '#528A48' : this.theme.grassTop;
+        const shadeCol = isHigh ? '#3C6E36' : this.theme.grassShade;
+        const depthBoost = isHigh ? 5 : 0;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(92, 60, 38, 0.32)';
+        ctx.lineWidth = 1.9;
+        ctx.lineCap = 'round';
+        for (let i = 4; i < run.length - 4; i += 10) {
+          const p = run[i];
+          const h = Math.sin(p.x * 0.17) * 0.5 + 0.5;
+          if (h < 0.48) continue;
+          const len = 14 + h * 18;
+          const sx = p.x - p.nx * 12;
+          const sy = p.y - p.ny * 12;
+          const sway = Math.sin(p.x * 0.09) * 10;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * 0.5, sx + sway, sy + len);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.save();
+        buildRibbonPath(17.5 + depthBoost, 3.3, 0.13, 0);
+        ctx.fillStyle = 'rgba(40, 24, 14, 0.2)';
+        ctx.fill();
+
+        buildRibbonPath(14.4 + depthBoost, 3.2, 0.13, 0);
+        ctx.fillStyle = this.theme.tornEdge;
+        ctx.fill();
+
+        buildRibbonPath(13 + depthBoost, 3.2, 0.13, 0.2);
+        ctx.fillStyle = shadeCol;
+        ctx.fill();
+
+        buildRibbonPath(8.5 + depthBoost * 0.6, 2.4, 0.16, 1.0);
+        ctx.fillStyle = topCol;
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
     }
-
-    // Lush Grass & High Grass (rich layered scalloped paper grass + roots!)
-    const isHigh = biomeId === 'high_grass';
-    const topCol = isHigh ? '#528A48' : this.theme.grassTop;
-    const shadeCol = isHigh ? '#3C6E36' : this.theme.grassShade;
-    const depthBoost = isHigh ? 5 : 0;
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(92, 60, 38, 0.32)';
-    ctx.lineWidth = 1.9;
-    ctx.lineCap = 'round';
-    for (let i = 4; i < run.length - 4; i += 10) {
-      const p = run[i];
-      const h = Math.sin(p.x * 0.17) * 0.5 + 0.5;
-      if (h < 0.48) continue;
-      const len = 14 + h * 18;
-      const sx = p.x - p.nx * 12;
-      const sy = p.y - p.ny * 12;
-      const sway = Math.sin(p.x * 0.09) * 10;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * 0.5, sx + sway, sy + len);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    ctx.save();
-    buildRibbonPath(17.5 + depthBoost, 3.3, 0.13, 0);
-    ctx.fillStyle = 'rgba(40, 24, 14, 0.2)';
-    ctx.fill();
-
-    buildRibbonPath(14.4 + depthBoost, 3.2, 0.13, 0);
-    ctx.fillStyle = this.theme.tornEdge;
-    ctx.fill();
-
-    buildRibbonPath(13 + depthBoost, 3.2, 0.13, 0.2);
-    ctx.fillStyle = shadeCol;
-    ctx.fill();
-
-    buildRibbonPath(8.5 + depthBoost * 0.6, 2.4, 0.16, 1.0);
-    ctx.fillStyle = topCol;
-    ctx.fill();
-    ctx.restore();
   }
 
   /**
@@ -2073,33 +2084,40 @@ export class TerrainArtRenderer {
       const anim = frames.length > 1 ? new ModularFrameAnimator(sp, frames, fps, true) : null;
       if (anim) this.animators.push(anim);
 
-      // Compute exact world position of the glowing bulb / flame tip!
+      // Compute exact world position of the glowing bulb / flame tip
       let bulbDx = 0;
       let bulbDy = -50;
       let color = [1.0, 0.84, 0.52];
       let radius = 330;
       let flickerAmp = 0.05;
-      if (kind === 'streetlamp') {
-        bulbDy = -56 * scale;
-        color = [1.0, 0.87, 0.58];
-        radius = 355;
-        flickerAmp = 0.035;
-      } else if (kind === 'tiki') {
-        bulbDy = -49 * scale;
-        color = [1.0, 0.64, 0.28];
-        radius = 320;
-        flickerAmp = 0.11;
-      } else if (kind === 'lantern') {
-        bulbDx = (flipX ? -9 : 9) * scale;
-        bulbDy = -36 * scale;
-        color = [1.0, 0.78, 0.40];
-        radius = 340;
-        flickerAmp = 0.065;
-      } else if (kind === 'crystal') {
-        bulbDy = -44 * scale;
-        color = [0.64, 0.94, 1.0];
-        radius = 335;
-        flickerAmp = 0.045;
+      switch (kind) {
+        case 'streetlamp':
+          bulbDy = -56 * scale;
+          color = [1.0, 0.87, 0.58];
+          radius = 355;
+          flickerAmp = 0.035;
+          break;
+        case 'tiki':
+          bulbDy = -49 * scale;
+          color = [1.0, 0.64, 0.28];
+          radius = 320;
+          flickerAmp = 0.11;
+          break;
+        case 'lantern':
+          bulbDx = (flipX ? -9 : 9) * scale;
+          bulbDy = -36 * scale;
+          color = [1.0, 0.78, 0.40];
+          radius = 340;
+          flickerAmp = 0.065;
+          break;
+        case 'crystal':
+          bulbDy = -44 * scale;
+          color = [0.64, 0.94, 1.0];
+          radius = 335;
+          flickerAmp = 0.045;
+          break;
+        default:
+          break;
       }
 
       this.lights.push({

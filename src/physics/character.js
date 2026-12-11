@@ -1,6 +1,42 @@
 import { clamp } from './math2d.js';
 
 /**
+ * Named physics tuning constants for art-hull character locomotion,
+ * steep-slope traction loss, sliding, tumbling, and domino collisions.
+ */
+export const CHARACTER_PHYSICS_CONFIG = Object.freeze({
+  WORLD_EDGE_MARGIN_MIN: 24,
+  WORLD_BOUNDS_MIN_X: 6,
+  WORLD_DROWN_MARGIN_X: 60,
+  TERRAIN_PENETRATION_MAX_X: 16,
+  TERRAIN_PENETRATION_MAX_Y: 14,
+  SLOPE_PROBE_SPAN_MIN: 8,
+  SLOPE_PROBE_SPAN_MAX: 13,
+  SLOPE_PROBE_RANGE_Y: 44,
+  TROUGH_RISE_THRESHOLD_PX: 3,
+  TRUE_SLOPE_MAX_RAD: 1.42,
+  VISUAL_SLOPE_MAX_RAD: 0.58,
+  SLIDE_ANGLE_BASE_RAD: 0.18,
+  SLIDE_ANGLE_FRICTION_SCALE: 0.5,
+  TUMBLE_ANGLE_BASE_RAD: 0.72,
+  TUMBLE_ANGLE_FRICTION_SCALE: 0.3,
+  AIR_DRAG_KNOCKED: 0.985,
+  AIR_DRAG_NORMAL: 0.93,
+  WALL_BOUNCE_RESTITUTION: -0.45,
+  HEAD_HOP_SPEED: 95,
+  KNOCK_BOUNCE_MIN_VY: 185,
+  TUMBLE_BOUNCE_MIN_VY: 195,
+  MAX_SLOPE_TUMBLE_BOUNCES: 10,
+  MAX_SLIDE_SPEED: 260,
+  FAST_SLIDE_TRIP_SPEED: 165,
+  CLIFF_LAUNCH_TUMBLE_SPEED: 115,
+  SLIDE_STOP_THRESHOLD: 6,
+  SLIDE_VISUAL_THRESHOLD: 12,
+  CHARACTER_SEPARATION_X_FACTOR: 0.78,
+  CHARACTER_SEPARATION_Y_FACTOR: 0.44,
+});
+
+/**
  * Art-Hull 2D Character Controller integrated directly with the PhysicsWorld!
  *
  * Encapsulates all Scrap locomotion & collision mechanics so game entities contain
@@ -99,7 +135,7 @@ export class CharacterController {
     if (!terrain) return;
     if (!this.bodyOverlapsTerrain(ch.x, ch.y, ch.hull, ch.facing, terrain, 6)) return;
     const W = this.world.worldW;
-    for (let dist = 1; dist <= 16; dist++) {
+    for (let dist = 1; dist <= CHARACTER_PHYSICS_CONFIG.TERRAIN_PENETRATION_MAX_X; dist++) {
       if (!this.bodyOverlapsTerrain(ch.x - dist, ch.y, ch.hull, ch.facing, terrain, 6)) {
         ch.x = Math.max(14, ch.x - dist);
         return;
@@ -109,7 +145,7 @@ export class CharacterController {
         return;
       }
     }
-    for (let dy = 1; dy <= 14; dy++) {
+    for (let dy = 1; dy <= CHARACTER_PHYSICS_CONFIG.TERRAIN_PENETRATION_MAX_Y; dy++) {
       if (!this.bodyOverlapsTerrain(ch.x, ch.y - dy, ch.hull, ch.facing, terrain, 6)) {
         ch.y -= dy;
         return;
@@ -126,8 +162,12 @@ export class CharacterController {
     const friction = clamp(biome?.friction ?? 0.92, 0.08, 1.0);
     return {
       friction,
-      slideAngle: 0.18 + friction * 0.5, // ~14° on snow_ice, ~18° on glass, ~36-38° on grass/dirt/brick
-      tumbleAngle: 0.72 + friction * 0.3, // ~44° on snow_ice, ~46° on glass, ~57-58° on grass/dirt/brick
+      slideAngle:
+        CHARACTER_PHYSICS_CONFIG.SLIDE_ANGLE_BASE_RAD +
+        friction * CHARACTER_PHYSICS_CONFIG.SLIDE_ANGLE_FRICTION_SCALE,
+      tumbleAngle:
+        CHARACTER_PHYSICS_CONFIG.TUMBLE_ANGLE_BASE_RAD +
+        friction * CHARACTER_PHYSICS_CONFIG.TUMBLE_ANGLE_FRICTION_SCALE,
     };
   }
 
@@ -137,25 +177,47 @@ export class CharacterController {
    */
   measureTrueSlopeAngle(ch, terrain) {
     if (!terrain) return 0;
-    const span = Math.max(8, Math.min(13, Math.round(ch.hull?.stanceHalfW ?? 10)));
-    const yL = terrain.findGroundNear(ch.x - span, ch.y, 44, 44);
-    const yR = terrain.findGroundNear(ch.x + span, ch.y, 44, 44);
+    const span = clamp(
+      Math.round(ch.hull?.stanceHalfW ?? 10),
+      CHARACTER_PHYSICS_CONFIG.SLOPE_PROBE_SPAN_MIN,
+      CHARACTER_PHYSICS_CONFIG.SLOPE_PROBE_SPAN_MAX
+    );
+    const rangeY = CHARACTER_PHYSICS_CONFIG.SLOPE_PROBE_RANGE_Y;
+    const yL = terrain.findGroundNear(ch.x - span, ch.y, rangeY, rangeY);
+    const yR = terrain.findGroundNear(ch.x + span, ch.y, rangeY, rangeY);
 
     if (yL !== null && yR !== null) {
       // Narrow trough / crater bottom: both sides rise sharply above feet -> stable basin!
-      if (yL < ch.y - 3 && yR < ch.y - 3) return 0;
+      if (
+        yL < ch.y - CHARACTER_PHYSICS_CONFIG.TROUGH_RISE_THRESHOLD_PX &&
+        yR < ch.y - CHARACTER_PHYSICS_CONFIG.TROUGH_RISE_THRESHOLD_PX
+      ) {
+        return 0;
+      }
       const chordAngle = Math.atan2(yR - yL, span * 2);
-      return clamp(chordAngle, -1.42, 1.42);
+      return clamp(
+        chordAngle,
+        -CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD,
+        CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD
+      );
     }
 
     const n = terrain.getSurfaceNormal(ch.x, ch.y + 2);
     const normalAngle = Math.atan2(n.x, -n.y);
-    return clamp(normalAngle, -1.42, 1.42);
+    return clamp(
+      normalAngle,
+      -CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD,
+      CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD
+    );
   }
 
   computeGroundSlopeAngle(ch, terrain) {
     const trueSlope = this.measureTrueSlopeAngle(ch, terrain);
-    return clamp(trueSlope, -0.58, 0.58);
+    return clamp(
+      trueSlope,
+      -CHARACTER_PHYSICS_CONFIG.VISUAL_SLOPE_MAX_RAD,
+      CHARACTER_PHYSICS_CONFIG.VISUAL_SLOPE_MAX_RAD
+    );
   }
 
   overlapsOtherCharacter(cx, cy, ch, other) {
@@ -278,7 +340,10 @@ export class CharacterController {
 
     if (!ch.grounded) {
       ch.vy += grav * dt;
-      const drag = ch.isKnocked || ch.isTumbling ? 0.985 : 0.93;
+      const drag =
+        ch.isKnocked || ch.isTumbling
+          ? CHARACTER_PHYSICS_CONFIG.AIR_DRAG_KNOCKED
+          : CHARACTER_PHYSICS_CONFIG.AIR_DRAG_NORMAL;
       ch.vx *= Math.pow(drag, dt);
 
       const speed = Math.hypot(ch.vx, ch.vy);
@@ -289,9 +354,15 @@ export class CharacterController {
         const nx = ch.x + ch.vx * subDt;
         const ny = ch.y + ch.vy * subDt;
 
-        if (nx < 6 || nx > W - 6) {
+        if (
+          nx < CHARACTER_PHYSICS_CONFIG.WORLD_BOUNDS_MIN_X ||
+          nx > W - CHARACTER_PHYSICS_CONFIG.WORLD_BOUNDS_MIN_X
+        ) {
           ch.x = nx;
-          if (nx < -60 || nx > W + 60) {
+          if (
+            nx < -CHARACTER_PHYSICS_CONFIG.WORLD_DROWN_MARGIN_X ||
+            nx > W + CHARACTER_PHYSICS_CONFIG.WORLD_DROWN_MARGIN_X
+          ) {
             events.drowned = true;
             return events;
           }
@@ -307,7 +378,7 @@ export class CharacterController {
             // While ascending in a backflip, glide cleanly up the ledge face without bouncing away
             // so preserved backwards momentum carries the character up and onto the ledge!
             if (!risingBackflip) {
-              ch.vx *= -0.45;
+              ch.vx *= CHARACTER_PHYSICS_CONFIG.WALL_BOUNCE_RESTITUTION;
             }
           } else if (!ch.isKnocked && this.findBlockingCharacter(nx, ch.y, ch, characters)) {
             // While ascending in a backflip next to another character, hold X until feet clear their head!

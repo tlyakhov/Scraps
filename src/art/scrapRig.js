@@ -480,48 +480,57 @@ export class ScrapRig {
       const isSloth = this.gait === 'slow_waddle';
       const isBear = this.gait === 'stomp';
 
-      if (mode === 'tumble') {
-        const s = Math.sin(tumblePhase * Math.PI);
-        const c = Math.cos(tumblePhase * Math.PI);
-        legF = -0.95 + s * 0.45;
-        legB = 0.95 - s * 0.45;
-        armF = -2.35 + c * 0.65;
-        armB = -1.85 - c * 0.65;
-        headRot = s * 0.22;
-        hatBounce = -5.5;
-      } else if (mode === 'jump') {
-        legF = -0.58;
-        legB = 0.66;
-        armF = isSloth ? -1.45 : -2.15;
-        armB = isSloth ? -1.15 : -1.75;
-        headRot = -0.09;
-        hatBounce = -3.8;
-      } else if (mode === 'walk') {
-        const freq = isSloth ? 0.68 : isBear ? 0.85 : 1.0;
-        const stride = Math.sin(walkPhase * Math.PI * freq);
-        const legAmp = isSloth ? 0.44 : isBear ? 0.56 : 0.62;
-        const armAmp = isOrangutan ? 0.92 : isSloth ? 0.62 : 0.58;
-        const armBias = isSloth ? -0.45 : isOrangutan ? -0.22 : -0.08;
-        legF = stride * legAmp;
-        legB = -stride * legAmp;
-        armF = armBias - stride * armAmp;
-        armB = armBias + stride * armAmp;
-        headRot = stride * (isOrangutan ? 0.08 : 0.05);
-        extraBodyTilt = stride * (isOrangutan ? 0.09 : isBear ? 0.07 : 0.06);
-        hatBounce = -Math.abs(stride) * (isBear ? 2.8 : 2.0);
-      } else if (mode === 'shoot') {
-        legF = -0.28;
-        legB = 0.34;
-        armF = aimAngle - Math.PI * 0.5 - 0.14;
-        armB = aimAngle - Math.PI * 0.5 + 0.08;
-        headRot = aimAngle * 0.25 - 0.08;
-        hatBounce = -2.0;
-      } else {
-        const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
-        armF = armIdleBias + idleBreath * (isOrangutan ? 0.16 : 0.1);
-        armB = armIdleBias - idleBreath * 0.09;
-        headRot = idleBreath * 0.048;
-        tailRot = idleTailWave * 0.14;
+      switch (mode) {
+        case 'tumble': {
+          const s = Math.sin(tumblePhase * Math.PI);
+          const c = Math.cos(tumblePhase * Math.PI);
+          legF = -0.95 + s * 0.45;
+          legB = 0.95 - s * 0.45;
+          armF = -2.35 + c * 0.65;
+          armB = -1.85 - c * 0.65;
+          headRot = s * 0.22;
+          hatBounce = -5.5;
+          break;
+        }
+        case 'jump':
+          legF = -0.58;
+          legB = 0.66;
+          armF = isSloth ? -1.45 : -2.15;
+          armB = isSloth ? -1.15 : -1.75;
+          headRot = -0.09;
+          hatBounce = -3.8;
+          break;
+        case 'walk': {
+          const freq = isSloth ? 0.68 : isBear ? 0.85 : 1.0;
+          const stride = Math.sin(walkPhase * Math.PI * freq);
+          const legAmp = isSloth ? 0.44 : isBear ? 0.56 : 0.62;
+          const armAmp = isOrangutan ? 0.92 : isSloth ? 0.62 : 0.58;
+          const armBias = isSloth ? -0.45 : isOrangutan ? -0.22 : -0.08;
+          legF = stride * legAmp;
+          legB = -stride * legAmp;
+          armF = armBias - stride * armAmp;
+          armB = armBias + stride * armAmp;
+          headRot = stride * (isOrangutan ? 0.08 : 0.05);
+          extraBodyTilt = stride * (isOrangutan ? 0.09 : isBear ? 0.07 : 0.06);
+          hatBounce = -Math.abs(stride) * (isBear ? 2.8 : 2.0);
+          break;
+        }
+        case 'shoot':
+          legF = -0.28;
+          legB = 0.34;
+          armF = aimAngle - Math.PI * 0.5 - 0.14;
+          armB = aimAngle - Math.PI * 0.5 + 0.08;
+          headRot = aimAngle * 0.25 - 0.08;
+          hatBounce = -2.0;
+          break;
+        default: {
+          const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
+          armF = armIdleBias + idleBreath * (isOrangutan ? 0.16 : 0.1);
+          armB = armIdleBias - idleBreath * 0.09;
+          headRot = idleBreath * 0.048;
+          tailRot = idleTailWave * 0.14;
+          break;
+        }
       }
 
       // Bipedal aiming: smoothly point front & supporting arms along aimAngle!
@@ -566,45 +575,53 @@ export class ScrapRig {
       const isScurry = this.gait === 'scurry';
       const isStride = this.gait === 'stride';
 
-      if (mode === 'tumble') {
-        const s = Math.sin(tumblePhase * Math.PI);
-        bBack = 1.15 + s * 0.25;
-        bFront = -1.25 - s * 0.2;
-        fBack = 1.2 - s * 0.25;
-        fFront = -1.05 + s * 0.28;
-        headRot = s * 0.2;
-        tailRot = -0.55 + s * 0.35;
-        hatBounce = -5.5;
-      } else if (mode === 'jump') {
-        bBack = 0.72;
-        bFront = -0.68;
-        fBack = 0.62;
-        fFront = -0.78;
-        headRot = -0.09;
-        tailRot = -0.32;
-        hatBounce = -3.5;
-      } else if (mode === 'walk') {
-        const freq = isScurry ? 1.45 : isWaddle ? 0.92 : isStride ? 0.85 : 1.05;
-        const amp = isWaddle ? 0.36 : isScurry ? 0.52 : isStride ? 0.42 : 0.5;
-        const stride = Math.sin(walkPhase * Math.PI * freq);
-        bBack = -stride * amp;
-        bFront = stride * amp;
-        fBack = stride * (amp * 1.05);
-        fFront = -stride * (amp * 1.05);
-        headRot = stride * (isWaddle ? 0.035 : isStride ? 0.07 : 0.05);
-        extraBodyTilt = isWaddle ? stride * 0.045 : 0;
-        tailRot = -stride * 0.28;
-        hatBounce = -Math.abs(stride) * (isWaddle ? 1.4 : 2.0);
-      } else if (mode === 'shoot') {
-        bBack = 0.24;
-        bFront = -0.34;
-        fBack = 0.18;
-        fFront = -0.4;
-        headRot = -0.11;
-        hatBounce = -2.0;
-      } else {
-        headRot = idleBreath * 0.045;
-        tailRot = idleTailWave * 0.18;
+      switch (mode) {
+        case 'tumble': {
+          const s = Math.sin(tumblePhase * Math.PI);
+          bBack = 1.15 + s * 0.25;
+          bFront = -1.25 - s * 0.2;
+          fBack = 1.2 - s * 0.25;
+          fFront = -1.05 + s * 0.28;
+          headRot = s * 0.2;
+          tailRot = -0.55 + s * 0.35;
+          hatBounce = -5.5;
+          break;
+        }
+        case 'jump':
+          bBack = 0.72;
+          bFront = -0.68;
+          fBack = 0.62;
+          fFront = -0.78;
+          headRot = -0.09;
+          tailRot = -0.32;
+          hatBounce = -3.5;
+          break;
+        case 'walk': {
+          const freq = isScurry ? 1.45 : isWaddle ? 0.92 : isStride ? 0.85 : 1.05;
+          const amp = isWaddle ? 0.36 : isScurry ? 0.52 : isStride ? 0.42 : 0.5;
+          const stride = Math.sin(walkPhase * Math.PI * freq);
+          bBack = -stride * amp;
+          bFront = stride * amp;
+          fBack = stride * (amp * 1.05);
+          fFront = -stride * (amp * 1.05);
+          headRot = stride * (isWaddle ? 0.035 : isStride ? 0.07 : 0.05);
+          extraBodyTilt = isWaddle ? stride * 0.045 : 0;
+          tailRot = -stride * 0.28;
+          hatBounce = -Math.abs(stride) * (isWaddle ? 1.4 : 2.0);
+          break;
+        }
+        case 'shoot':
+          bBack = 0.24;
+          bFront = -0.34;
+          fBack = 0.18;
+          fFront = -0.4;
+          headRot = -0.11;
+          hatBounce = -2.0;
+          break;
+        default:
+          headRot = idleBreath * 0.045;
+          tailRot = idleTailWave * 0.18;
+          break;
       }
 
       // Blend smoothly into SITTING posture on back legs while front legs hold & aim the weapon!

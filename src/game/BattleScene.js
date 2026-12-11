@@ -11,6 +11,10 @@ import {
   MAP_THEMES,
   ALL_SPECIES_IDS,
   SPECIES_CONFIG,
+  BATTLE_PHASE,
+  CAMERA_CONFIG,
+  TURN_CONFIG,
+  COMBAT_CONFIG,
 } from './constants.js';
 import {
   DEFAULT_MATCH_RULES,
@@ -23,10 +27,11 @@ import {
   buildDioramaBackdrop,
   buildPaperOceanWaves,
 } from '../art/envArt.js';
-import { modularAssets, ModularFrameAnimator } from '../art/modularAssetLoader.js';
+import { modularAssets } from '../art/modularAssetLoader.js';
 import { generateWeaponAndProjectileTextures } from '../art/weaponArt.js';
 import { TerrainArtRenderer } from '../art/terrainArt.js';
 import { LandscapeLightingSystem } from '../art/lightingShader.js';
+import { BattleEffectsPresenter } from '../art/battleEffects.js';
 import { TerrainPhysics } from './terrainPhysics.js';
 import { Scrap } from './scrap.js';
 import { WeaponSystem } from './projectiles.js';
@@ -87,7 +92,6 @@ export class BattleScene extends Phaser.Scene {
     this._initialTeamCounts = { teamA: 4, teamB: 4 };
     this._initialTeamMaxHp = { teamA: 400, teamB: 400 };
     this.fieldAnimators = [];
-    this.fxAnimators = [];
 
     this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
     this.cameras.main.setBackgroundColor('#E8E4DA');
@@ -120,7 +124,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.isPaused = false;
     this.input.keyboard.on('keydown-ESC', () => {
-      if (this.matchRunning && this.phase !== 'TITLE' && this.phase !== 'GAME_OVER') {
+      if (this.matchRunning && this.phase !== BATTLE_PHASE.TITLE && this.phase !== BATTLE_PHASE.GAME_OVER) {
         this.togglePause();
       }
     });
@@ -170,9 +174,9 @@ export class BattleScene extends Phaser.Scene {
       if (this.isDraggingCam && pointer.isDown) {
         const dx = pointer.x - this.dragStartX;
         const dy = pointer.y - this.dragStartY;
-        if (Math.hypot(dx, dy) > 6) {
+        if (Math.hypot(dx, dy) > CAMERA_CONFIG.DRAG_START_THRESHOLD_PX) {
           this.dragMoved = true;
-          this.manualCamTimer = 2.6;
+          this.manualCamTimer = CAMERA_CONFIG.MANUAL_PAN_HOLD_SEC;
           const zoom = this.cameras.main.zoom || 1;
           this.cameras.main.scrollX = this.camStartScrollX - dx / zoom;
           this.cameras.main.scrollY = this.camStartScrollY - dy / zoom;
@@ -191,18 +195,25 @@ export class BattleScene extends Phaser.Scene {
     this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
       if (this.isPaused) return;
       const cam = this.cameras.main;
-      const minZoom = Math.max(0.42, cam.width / (this.worldW || WORLD_W), cam.height / (this.worldH || WORLD_H));
-      this.targetZoom = Phaser.Math.Clamp(this.targetZoom - dy * 0.0006, minZoom, 1.4);
+      const minZoom = Math.max(
+        CAMERA_CONFIG.MIN_ZOOM_FLOOR,
+        cam.width / (this.worldW || WORLD_W),
+        cam.height / (this.worldH || WORLD_H)
+      );
+      this.targetZoom = Phaser.Math.Clamp(
+        this.targetZoom - dy * CAMERA_CONFIG.WHEEL_ZOOM_SENSITIVITY,
+        minZoom,
+        CAMERA_CONFIG.MAX_ZOOM
+      );
     });
 
     this.scale.on('resize', () => this._updateDefaultZoom());
 
     this.matchRunning = false;
-    this.phase = 'TITLE';
+    this.phase = BATTLE_PHASE.TITLE;
     this.bgObjects = [];
     this.waterLayers = [];
     this.hangingClouds = [];
-    this.particles = [];
     this.scraps = [];
     this.terrainPhysics = null;
     this.physicsWorld = null;
@@ -213,6 +224,7 @@ export class BattleScene extends Phaser.Scene {
     this.marineLife = null;
     this.skyBirds = null;
     this.scrapDebris = null;
+    this.fx = null;
 
     modularAssets
       .ensureLoaded(this)
@@ -238,8 +250,12 @@ export class BattleScene extends Phaser.Scene {
   _updateDefaultZoom() {
     const cam = this.cameras.main;
     if (!cam) return;
-    const minZoom = Math.max(0.42, cam.width / (this.worldW || WORLD_W), cam.height / (this.worldH || WORLD_H));
-    this.targetZoom = Phaser.Math.Clamp(this.targetZoom, minZoom, 1.4);
+    const minZoom = Math.max(
+      CAMERA_CONFIG.MIN_ZOOM_FLOOR,
+      cam.width / (this.worldW || WORLD_W),
+      cam.height / (this.worldH || WORLD_H)
+    );
+    this.targetZoom = Phaser.Math.Clamp(this.targetZoom, minZoom, CAMERA_CONFIG.MAX_ZOOM);
   }
 
   togglePause() {
@@ -366,7 +382,6 @@ export class BattleScene extends Phaser.Scene {
     this.hangingClouds = backdrop.hangingClouds;
     this.fieldAnimators = backdrop.fieldAnimators || [];
     this.dayNight = backdrop.dayNight;
-    this.fxAnimators = [];
 
     const startPhase = Number.isFinite(Number(testCase.dayPhase))
       ? ((Number(testCase.dayPhase) % 1) + 1) % 1
@@ -405,17 +420,8 @@ export class BattleScene extends Phaser.Scene {
     });
     this.scrapDebris = new ScrapDebrisSystem(this, this.physicsWorld);
 
-    this.windLeaves = [];
-    for (let i = 0; i < 28; i++) {
-      const leaf = this.add
-        .image(Math.random() * WORLD_W, 100 + Math.random() * (WATER_Y - 220), 'mod_fx_confetti_0')
-        .setScale((0.55 + Math.random() * 0.45) / 1.5)
-        .setTint(0xfaf3e3)
-        .setAlpha(0.55)
-        .setDepth(12);
-      leaf.phase = Math.random() * Math.PI * 2;
-      this.windLeaves.push(leaf);
-    }
+    this.fx = new BattleEffectsPresenter(this);
+    this.fx.initWindLeaves(this.worldW, this.waterY);
 
     const scrapSpecs = Array.isArray(testCase.scraps) && testCase.scraps.length > 0
       ? testCase.scraps
@@ -483,7 +489,6 @@ export class BattleScene extends Phaser.Scene {
 
     this.weapons = new WeaponSystem(this);
     this.ai = new AIController(this, 'medium');
-    this.airstrikePreview = this.add.graphics().setDepth(47);
 
     const firstTeam = this.scraps[0]?.teamId || this.activeSlotIds[0] || 'teamA';
     const firstIdx = Math.max(0, this.activeSlotIds.indexOf(firstTeam));
@@ -566,13 +571,12 @@ export class BattleScene extends Phaser.Scene {
     this.waterLayers = [];
     this.hangingClouds = [];
     this.fieldAnimators = [];
-    this.fxAnimators = [];
-    for (const p of this.particles) {
-      if (p.sprite) p.sprite.destroy();
-    }
-    this.particles = [];
     for (const s of this.scraps) s.destroy();
     this.scraps = [];
+    if (this.fx) {
+      this.fx.destroy();
+      this.fx = null;
+    }
     if (this.landscapeLighting) {
       this.landscapeLighting.destroy();
       this.landscapeLighting = null;
@@ -585,14 +589,6 @@ export class BattleScene extends Phaser.Scene {
     if (this.weapons) {
       this.weapons.destroy();
       this.weapons = null;
-    }
-    if (this.airstrikePreview) {
-      this.airstrikePreview.destroy();
-      this.airstrikePreview = null;
-    }
-    if (this.windLeaves) {
-      for (const l of this.windLeaves) l.destroy();
-      this.windLeaves = [];
     }
     if (this.marineLife) {
       this.marineLife.destroy();
@@ -639,7 +635,6 @@ export class BattleScene extends Phaser.Scene {
     this.hangingClouds = backdrop.hangingClouds;
     this.fieldAnimators = backdrop.fieldAnimators || [];
     this.dayNight = backdrop.dayNight;
-    this.fxAnimators = [];
 
     // Configurable Day/Night Cycle state (default 4 turns = 1 full cycle; 0 = frozen time)
     this.dayCycleStartOffset = rules.startDayPhase ?? 0.06;
@@ -682,22 +677,8 @@ export class BattleScene extends Phaser.Scene {
     });
     this.scrapDebris = new ScrapDebrisSystem(this, this.physicsWorld);
 
-    this.windLeaves = [];
-    const leafCount = Math.max(18, Math.round(28 * (this.worldW / WORLD_W)));
-    for (let i = 0; i < leafCount; i++) {
-      const leaf = this.add
-        .image(
-          Math.random() * this.worldW,
-          100 + Math.random() * Math.max(120, this.waterY - 220),
-          'mod_fx_confetti_0'
-        )
-        .setScale((0.55 + Math.random() * 0.45) / 1.5)
-        .setTint(0xfaf3e3)
-        .setAlpha(0.55)
-        .setDepth(12);
-      leaf.phase = Math.random() * Math.PI * 2;
-      this.windLeaves.push(leaf);
-    }
+    this.fx = new BattleEffectsPresenter(this);
+    this.fx.initWindLeaves(this.worldW, this.waterY);
 
     // Spawn configurable number of Scraps per team (1..8 across 2..4 teams) with configurable spread & HP!
     const activeSlots = TEAM_SLOT_IDS.slice(0, rules.teamCount || 2);
@@ -753,7 +734,6 @@ export class BattleScene extends Phaser.Scene {
     const defaultAiCfg =
       activeSlots.map((id) => this.slotConfigs[id]).find((c) => c?.isAI) || this.slotConfigs.teamB;
     this.ai = new AIController(this, defaultAiCfg?.aiSkill || 'medium');
-    this.airstrikePreview = this.add.graphics().setDepth(47);
 
     this.turnNumber = 0;
     this.currentTeamId = null;
@@ -915,7 +895,7 @@ export class BattleScene extends Phaser.Scene {
     if (!result.fired) return;
 
     this.manualCamTimer = 0;
-    this.airstrikePreview.clear();
+    this.fx?.clearAirstrikeReticle();
 
     if (result.isMultiShot) {
       if (!this._multiShotActive) {
@@ -1071,59 +1051,23 @@ export class BattleScene extends Phaser.Scene {
       this.skyBirds.notifyExplosion(x, y, blastRadius);
     }
 
-    // 2. SFX & camera shake
+    // 2. Explosion audio & presentation FX (delegated to BattleEffectsPresenter!)
     const scale = Math.max(0.55, blastRadius / 46);
     sfx.playExplosion(scale);
-    this.cameras.main.shake(
-      Math.min(340, 140 + blastRadius * 2.2),
-      Math.min(0.014, 0.003 + blastRadius * 0.00014)
-    );
-
-    // 3. Modular multi-frame paper starburst & confetti
-    const starFrames = modularAssets.getFrames('mod_fx_starburst');
-    const star = this.add
-      .image(x, y, starFrames[0] || 'mod_fx_starburst_0')
-      .setScale(0.18 / 1.5)
-      .setRotation(Math.random() * Math.PI)
-      .setDepth(50);
-    const starAnim = starFrames.length > 1 ? new ModularFrameAnimator(star, starFrames, 14, true) : null;
-    if (starAnim) this.fxAnimators.push(starAnim);
-    this.tweens.add({
-      targets: star,
-      scale: (blastRadius * 2.05) / (116 * 1.5),
-      alpha: 0,
-      rotation: star.rotation + 0.45,
-      duration: 320,
-      ease: 'Cubic.easeOut',
-      onComplete: () => {
-        if (starAnim) {
-          const i = this.fxAnimators.indexOf(starAnim);
-          if (i !== -1) this.fxAnimators.splice(i, 1);
-        }
-        star.destroy();
-      },
-    });
-
     const mergedConfetti = impactBiome?.confettiColors
       ? [...confettiColors, ...impactBiome.confettiColors]
       : confettiColors;
-    this.spawnPaperConfetti(x, y, Math.min(32, Math.round(10 + blastRadius * 0.3)), mergedConfetti);
-    for (let i = 0; i < 4; i++) {
-      this.spawnSmokePuff(
-        x + (Math.random() - 0.5) * blastRadius * 0.8,
-        y + (Math.random() - 0.5) * blastRadius * 0.8,
-        0.5 + Math.random() * 0.4,
-        0xf6efe1
-      );
+    if (this.fx) {
+      this.fx.playExplosionFx(x, y, blastRadius, mergedConfetti);
     }
 
-    // 4. Blast damage & airborne knockback launch (with per-team damage scaling & knockback scaling)
+    // 3. Blast damage & airborne knockback launch (with per-team damage scaling & knockback scaling)
     const attackerSlot = hitSource?.attackerTeamId;
     const teamDmgScale = attackerSlot ? getTeamRule(this.rules, attackerSlot).damageScale : 1.0;
-    const effectiveRadius = blastRadius + 28;
+    const effectiveRadius = blastRadius + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
     // Blast any previously fallen Scrap pieces, ragdolls, & mines via PhysicsWorld before shattering newly defeated Scraps
     if (this.physicsWorld) {
-      this.physicsWorld.applyExplosion(x, y, blastRadius + 65, {
+      this.physicsWorld.applyExplosion(x, y, blastRadius + COMBAT_CONFIG.BLAST_DEBRIS_RADIUS_PAD_PX, {
         force: knockback * kbScale,
         upwardBias: upwardBias * kbScale,
       });
@@ -1134,7 +1078,7 @@ export class BattleScene extends Phaser.Scene {
       const dy = s.centerY - y;
       const dist = Math.hypot(dx, dy);
       if (dist < effectiveRadius) {
-        const falloff = 1 - Math.pow(dist / effectiveRadius, 1.25);
+        const falloff = 1 - Math.pow(dist / effectiveRadius, COMBAT_CONFIG.BLAST_FALLOFF_EXPONENT);
         const surfBiome = this.terrainPhysics.getBiomeDefAt(s.x, s.y + 4);
         // Combine surface splash modifier (e.g. high_grass/shallow_water cushion vs glass/brick shatter!)
         const biomeSplashMult =
@@ -1156,7 +1100,10 @@ export class BattleScene extends Phaser.Scene {
         const impX = nx * imp;
         const impY = Math.min(
           ny * imp - upwardBias * totalKb * (0.45 + 0.55 * falloff),
-          -(185 + upwardBias * 0.45 * falloff) * totalKb
+          -(
+            COMBAT_CONFIG.BLAST_MIN_UPWARD_BASE +
+            upwardBias * COMBAT_CONFIG.BLAST_MIN_UPWARD_BIAS_FRAC * falloff
+          ) * totalKb
         );
 
         if (attackerSlot && attackerSlot !== s.teamId) {
@@ -1170,99 +1117,31 @@ export class BattleScene extends Phaser.Scene {
   }
 
   spawnPaperConfetti(x, y, count = 14, hexColors = ['#D65A47', '#F2B44E', '#F7F1E3']) {
-    for (let i = 0; i < count; i++) {
-      const colStr = hexColors[Math.floor(Math.random() * hexColors.length)];
-      const col = Phaser.Display.Color.HexStringToColor(colStr).color;
-      const sp = this.add
-        .image(x, y, 'mod_fx_confetti_0')
-        .setTint(col)
-        .setScale((0.6 + Math.random() * 0.6) / 1.5)
-        .setDepth(49);
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 70 + Math.random() * 220;
-      this.particles.push({
-        sprite: sp,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 95,
-        rotSpeed: (Math.random() - 0.5) * 14,
-        life: 0.75 + Math.random() * 0.65,
-        gravity: 300,
-        drag: 0.96,
-      });
-    }
+    this.fx?.spawnPaperConfetti(x, y, count, hexColors);
   }
 
   spawnSmokePuff(x, y, scale = 0.45, tint = 0xf5efe2) {
-    const sp = this.add
-      .image(x, y, 'mod_fx_puff_0')
-      .setTint(tint)
-      .setScale((scale * 0.65) / 1.5)
-      .setAlpha(0.8)
-      .setDepth(37);
-    this.tweens.add({
-      targets: sp,
-      y: y - 16 - Math.random() * 14,
-      scale: (scale * 1.25) / 1.5,
-      alpha: 0,
-      duration: 460 + Math.random() * 200,
-      ease: 'Quad.easeOut',
-      onComplete: () => sp.destroy(),
-    });
+    this.fx?.spawnSmokePuff(x, y, scale, tint);
   }
 
   spawnWaterSplash(x, y, big = false) {
-    const count = big ? 34 : 18;
-    this.spawnPaperConfetti(x, y - 6, count, [
-      this.theme.waterBack,
-      this.theme.waterFront,
-      '#FAF6EC',
-    ]);
-    if (big) {
-      for (let i = 0; i < 6; i++) {
-        this.spawnSmokePuff(
-          x + (Math.random() - 0.5) * 44,
-          y - 10 - Math.random() * 28,
-          0.65 + Math.random() * 0.35,
-          0xdfeff4
-        );
-      }
-    }
+    this.fx?.spawnWaterSplash(x, y, this.theme, big);
   }
 
   spawnDamageNumber(x, y, text, color) {
-    const lbl = this.add
-      .text(x, y, text, {
-        fontFamily: 'Georgia, serif',
-        fontSize: '18px',
-        fontStyle: 'bold',
-        color,
-        backgroundColor: '#FAF4E8',
-        padding: { x: 6, y: 2 },
-      })
-      .setOrigin(0.5)
-      .setDepth(60);
-
-    this.tweens.add({
-      targets: lbl,
-      y: y - 44,
-      alpha: 0,
-      duration: 1100,
-      ease: 'Cubic.easeOut',
-      onComplete: () => lbl.destroy(),
-    });
+    this.fx?.spawnDamageNumber(x, y, text, color);
   }
 
   update(time, deltaMs) {
     if (!this.assetsReady || this.isPaused) return;
-    const dt = Math.min(0.04, deltaMs / 1000);
+    const dt = Math.min(TURN_CONFIG.MAX_FRAME_DT_SEC, deltaMs / 1000);
 
     this._updateAtmosphere(time, dt);
     for (const a of this.fieldAnimators) a.update(dt);
-    for (const a of this.fxAnimators) a.update(dt);
     if (this.terrainArt) this.terrainArt.update(dt);
     if (this.marineLife) this.marineLife.update(dt, time);
     if (this.skyBirds) this.skyBirds.update(dt);
-    this._updateParticles(dt);
+    if (this.fx) this.fx.update(dt);
 
     if (this.terrainPhysics && this.physicsWorld) {
       this.physicsWorld.setGravity(this.gravity);
@@ -1304,8 +1183,14 @@ export class BattleScene extends Phaser.Scene {
         sfx.playBounce(Math.min(1.0, 0.55 + impactSpeed / 450));
         this.spawnSmokePuff(midX, midY, 0.42, 0xfaf3e3);
 
-        if (impactSpeed > 185) {
-          const bonkDmg = Math.min(14, Math.max(4, Math.round((impactSpeed - 150) * 0.04)));
+        if (impactSpeed > COMBAT_CONFIG.BONK_SPEED_THRESHOLD) {
+          const bonkDmg = Math.min(
+            COMBAT_CONFIG.BONK_DAMAGE_MAX,
+            Math.max(
+              COMBAT_CONFIG.BONK_DAMAGE_MIN,
+              Math.round((impactSpeed - COMBAT_CONFIG.BONK_SPEED_BASE) * COMBAT_CONFIG.BONK_DAMAGE_SCALE)
+            )
+          );
           if (victim) {
             victim.applyDamage(bonkDmg, 0, 0, striker?.lastHitInfo || null);
           } else {
@@ -1382,138 +1267,124 @@ export class BattleScene extends Phaser.Scene {
       cl.stringGfx.strokePath();
     }
 
-    if (this.windLeaves) {
-      const W = this.worldW || WORLD_W;
-      for (const leaf of this.windLeaves) {
-        leaf.x += (this.wind * 0.55 + 12) * dt;
-        leaf.y += Math.sin(t * 2 + leaf.phase) * 14 * dt;
-        leaf.rotation += (this.wind * 0.012 + 0.6) * dt;
-        if (leaf.x > W + 20) leaf.x = -20;
-        if (leaf.x < -20) leaf.x = W + 20;
-      }
-    }
-  }
-
-  _updateParticles(dt) {
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life -= dt;
-      if (p.life <= 0) {
-        p.sprite.destroy();
-        this.particles.splice(i, 1);
-        continue;
-      }
-      p.vy += p.gravity * dt;
-      p.vx *= Math.pow(p.drag, dt * 60);
-      p.sprite.x += p.vx * dt;
-      p.sprite.y += p.vy * dt;
-      p.sprite.rotation += p.rotSpeed * dt;
-      p.sprite.alpha = Math.min(1, p.life / 0.35);
+    if (this.fx) {
+      this.fx.updateWindLeaves(dt, t, this.wind, this.worldW || WORLD_W);
     }
   }
 
   _updateTurnStateMachine(dt) {
-    if (this.phase === 'TURN_INTRO') {
-      this.introTimer -= dt;
-      if (this.introTimer <= 0) {
-        this.phase = 'PLAYING';
-        if (this.activeScrap && this.activeScrap.isAI) {
-          this.ai.startTurn(this.activeScrap);
+    switch (this.phase) {
+      case BATTLE_PHASE.TURN_INTRO:
+        this.introTimer -= dt;
+        if (this.introTimer <= 0) {
+          this.phase = BATTLE_PHASE.PLAYING;
+          if (this.activeScrap && this.activeScrap.isAI) {
+            this.ai.startTurn(this.activeScrap);
+          }
+          this.emitHudState();
         }
-        this.emitHudState();
-      }
-      return;
-    }
-
-    if (this.phase === 'PLAYING') {
-      if (!this.activeScrap || !this.activeScrap.alive) {
-        this.ai.cancel();
-        this.phase = 'SETTLING';
-        this.settleTimer = 0.8;
-        this.emitHudState();
         return;
-      }
 
-      this.turnTimer = Math.max(0, this.turnTimer - dt);
-      const secCeil = Math.ceil(this.turnTimer);
-      if (secCeil <= 5 && secCeil > 0 && secCeil < this.lastTickSecond) {
-        this.lastTickSecond = secCeil;
-        sfx.playBeep(secCeil === 1 ? 940 : 660);
-      }
-
-      if (this.turnTimer <= 0) {
-        this.activeScrap.isCharging = false;
-        this.activeScrap.chargeRatio = 0;
-        this.ai.cancel();
-        this.airstrikePreview.clear();
-        this.phase = 'SETTLING';
-        this.settleTimer = 0.6;
-        this.emitHudState();
-        return;
-      }
-
-      if (!this.activeScrap.isAI) {
-        this._handleHumanControls(dt, true);
-      } else {
-        this.ai.update(dt);
-      }
-
-      this._throttledHudSync(dt);
-      return;
-    }
-
-    if (this.phase === 'FIRING') {
-      if (
-        this.activeScrap &&
-        !this.activeScrap.isAI &&
-        Phaser.Input.Keyboard.JustDown(this.keys.space)
-      ) {
-        this.weapons.triggerActiveWalker();
-      }
-
-      if (!this.weapons.hasActiveProjectiles()) {
-        if (this._resumePlayingAfterShot && this.activeScrap?.alive && this.turnTimer > 1) {
-          this._resumePlayingAfterShot = false;
-          this.phase = 'PLAYING';
-          if (this.activeScrap.isAI) this.ai.startTurn(this.activeScrap);
+      case BATTLE_PHASE.PLAYING: {
+        if (!this.activeScrap || !this.activeScrap.alive) {
+          this.ai.cancel();
+          this.phase = BATTLE_PHASE.SETTLING;
+          this.settleTimer = TURN_CONFIG.SETTLE_AFTER_DEATH_SEC;
           this.emitHudState();
-        } else if (this._allowRetreatAfterShot && this.activeScrap?.alive && this.retreatDuration > 0) {
-          this.phase = 'RETREAT';
-          this.retreatTimer = this.retreatDuration;
+          return;
+        }
+
+        this.turnTimer = Math.max(0, this.turnTimer - dt);
+        const secCeil = Math.ceil(this.turnTimer);
+        if (
+          secCeil <= TURN_CONFIG.URGENT_TICK_START_SEC &&
+          secCeil > 0 &&
+          secCeil < this.lastTickSecond
+        ) {
+          this.lastTickSecond = secCeil;
+          sfx.playBeep(secCeil === 1 ? 940 : 660);
+        }
+
+        if (this.turnTimer <= 0) {
+          this.activeScrap.isCharging = false;
+          this.activeScrap.chargeRatio = 0;
+          this.ai.cancel();
+          this.fx?.clearAirstrikeReticle();
+          this.phase = BATTLE_PHASE.SETTLING;
+          this.settleTimer = TURN_CONFIG.SETTLE_AFTER_TIMEOUT_SEC;
           this.emitHudState();
+          return;
+        }
+
+        if (!this.activeScrap.isAI) {
+          this._handleHumanControls(dt, true);
         } else {
-          this.phase = 'SETTLING';
-          this.settleTimer = 0.85;
+          this.ai.update(dt);
+        }
+
+        this._throttledHudSync(dt);
+        return;
+      }
+
+      case BATTLE_PHASE.FIRING:
+        if (
+          this.activeScrap &&
+          !this.activeScrap.isAI &&
+          Phaser.Input.Keyboard.JustDown(this.keys.space)
+        ) {
+          this.weapons.triggerActiveWalker();
+        }
+
+        if (!this.weapons.hasActiveProjectiles()) {
+          if (this._resumePlayingAfterShot && this.activeScrap?.alive && this.turnTimer > 1) {
+            this._resumePlayingAfterShot = false;
+            this.phase = BATTLE_PHASE.PLAYING;
+            if (this.activeScrap.isAI) this.ai.startTurn(this.activeScrap);
+            this.emitHudState();
+          } else if (
+            this._allowRetreatAfterShot &&
+            this.activeScrap?.alive &&
+            this.retreatDuration > 0
+          ) {
+            this.phase = BATTLE_PHASE.RETREAT;
+            this.retreatTimer = this.retreatDuration;
+            this.emitHudState();
+          } else {
+            this.phase = BATTLE_PHASE.SETTLING;
+            this.settleTimer = TURN_CONFIG.SETTLE_AFTER_SHOT_SEC;
+            this.emitHudState();
+          }
+        }
+        return;
+
+      case BATTLE_PHASE.RETREAT:
+        this.retreatTimer -= dt;
+        if (this.activeScrap?.alive && !this.activeScrap.isAI) {
+          this._handleHumanControls(dt, false);
+        }
+        if (this.retreatTimer <= 0 || !this.activeScrap?.alive) {
+          this.phase = BATTLE_PHASE.SETTLING;
+          this.settleTimer = TURN_CONFIG.SETTLE_AFTER_RETREAT_SEC;
           this.emitHudState();
         }
-      }
-      return;
-    }
+        this._throttledHudSync(dt);
+        return;
 
-    if (this.phase === 'RETREAT') {
-      this.retreatTimer -= dt;
-      if (this.activeScrap?.alive && !this.activeScrap.isAI) {
-        this._handleHumanControls(dt, false);
-      }
-      if (this.retreatTimer <= 0 || !this.activeScrap?.alive) {
-        this.phase = 'SETTLING';
-        this.settleTimer = 0.7;
-        this.emitHudState();
-      }
-      this._throttledHudSync(dt);
-      return;
-    }
+      case BATTLE_PHASE.SETTLING: {
+        const allSettled =
+          !this.weapons.hasActiveProjectiles() && this.scraps.every((s) => s.isSettled());
 
-    if (this.phase === 'SETTLING') {
-      const allSettled =
-        !this.weapons.hasActiveProjectiles() && this.scraps.every((s) => s.isSettled());
-
-      if (allSettled) {
-        this.settleTimer -= dt;
-        if (this.settleTimer <= 0) this._beginNextTurn();
-      } else {
-        this.settleTimer = Math.max(this.settleTimer, 0.35);
+        if (allSettled) {
+          this.settleTimer -= dt;
+          if (this.settleTimer <= 0) this._beginNextTurn();
+        } else {
+          this.settleTimer = Math.max(this.settleTimer, TURN_CONFIG.SETTLE_MIN_REMAINING_SEC);
+        }
+        return;
       }
+
+      default:
+        return;
     }
   }
 
@@ -1557,28 +1428,21 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (!allowWeapons) {
-      this.airstrikePreview.clear();
+      this.fx?.clearAirstrikeReticle();
       return;
     }
 
     const aimUp = this.keys.up.isDown || this.keys.w.isDown;
     const aimDown = this.keys.down.isDown || this.keys.s.isDown;
-    if (aimUp) s.adjustAim(-1.65 * dt);
-    if (aimDown) s.adjustAim(1.65 * dt);
+    if (aimUp) s.adjustAim(-TURN_CONFIG.AIM_RATE_RAD_PER_SEC * dt);
+    if (aimDown) s.adjustAim(TURN_CONFIG.AIM_RATE_RAD_PER_SEC * dt);
 
     const weapon = s.getSelectedWeapon();
-    this.airstrikePreview.clear();
+    this.fx?.clearAirstrikeReticle();
     if (weapon && weapon.targetMap) {
       const ptr = this.input.activePointer;
       const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
-      this.airstrikePreview.lineStyle(2.5, 0xd65a47, 0.85);
-      this.airstrikePreview.strokeCircle(wp.x, wp.y, 20);
-      this.airstrikePreview.beginPath();
-      this.airstrikePreview.moveTo(wp.x - 28, wp.y);
-      this.airstrikePreview.lineTo(wp.x + 28, wp.y);
-      this.airstrikePreview.moveTo(wp.x, 40);
-      this.airstrikePreview.lineTo(wp.x, wp.y + 28);
-      this.airstrikePreview.strokePath();
+      this.fx?.drawAirstrikeReticle(wp.x, wp.y);
 
       if (Phaser.Input.Keyboard.JustDown(this.keys.space)) {
         this.fireActiveWeapon(1.0, { x: wp.x, y: wp.y });
@@ -1594,9 +1458,9 @@ export class BattleScene extends Phaser.Scene {
       if (this.keys.space.isDown) {
         if (!s.isCharging) {
           s.isCharging = true;
-          s.chargeRatio = 0.08;
+          s.chargeRatio = TURN_CONFIG.CHARGE_START_RATIO;
         } else {
-          s.chargeRatio = Math.min(1.0, s.chargeRatio + dt * 0.92);
+          s.chargeRatio = Math.min(1.0, s.chargeRatio + dt * TURN_CONFIG.CHARGE_RATE_PER_SEC);
           if (s.chargeRatio >= 1.0) {
             s.isCharging = false;
             s.chargeRatio = 0;
@@ -1614,7 +1478,7 @@ export class BattleScene extends Phaser.Scene {
 
   _updateCamera(dt) {
     const cam = this.cameras.main;
-    cam.zoom += (this.targetZoom - cam.zoom) * Math.min(1, dt * 8);
+    cam.zoom += (this.targetZoom - cam.zoom) * Math.min(1, dt * CAMERA_CONFIG.ZOOM_LERP_RATE);
 
     if (this.manualCamTimer > 0) {
       this.manualCamTimer -= dt;
@@ -1624,9 +1488,11 @@ export class BattleScene extends Phaser.Scene {
     if (!this.matchRunning) {
       const W = this.worldW || WORLD_W;
       const H = this.worldH || WORLD_H;
-      const panX = W / 2 + Math.sin(performance.now() * 0.00018) * Math.min(520, W * 0.18);
-      cam.scrollX += (panX - cam.width / 2 - cam.scrollX) * Math.min(1, dt * 2.5);
-      cam.scrollY += (H * 0.55 - cam.height / 2 - cam.scrollY) * Math.min(1, dt * 2.5);
+      const panAmp = Math.min(CAMERA_CONFIG.TITLE_PAN_MAX_AMPLITUDE, W * CAMERA_CONFIG.TITLE_PAN_WIDTH_FRAC);
+      const panX = W / 2 + Math.sin(performance.now() * CAMERA_CONFIG.TITLE_PAN_SPEED) * panAmp;
+      const titleLerp = Math.min(1, dt * CAMERA_CONFIG.TITLE_PAN_LERP);
+      cam.scrollX += (panX - cam.width / 2 - cam.scrollX) * titleLerp;
+      cam.scrollY += (H * CAMERA_CONFIG.TITLE_CENTER_Y_FRAC - cam.height / 2 - cam.scrollY) * titleLerp;
       return;
     }
 
@@ -1641,23 +1507,24 @@ export class BattleScene extends Phaser.Scene {
       focusY = proj.y;
     } else if (flyingScrap) {
       focusX = flyingScrap.x;
-      focusY = flyingScrap.y - 30;
+      focusY = flyingScrap.y + CAMERA_CONFIG.FLYING_SCRAP_Y_OFFSET;
     } else if (this.activeScrap && this.activeScrap.alive) {
       focusX = this.activeScrap.x;
-      focusY = this.activeScrap.y - 45;
+      focusY = this.activeScrap.y + CAMERA_CONFIG.ACTIVE_SCRAP_Y_OFFSET;
     }
 
     this.camTargetX = focusX;
     this.camTargetY = focusY;
 
-    const lerp = Math.min(1, dt * (proj ? 7.5 : 4.2));
+    const lerpRate = proj ? CAMERA_CONFIG.FOLLOW_PROJECTILE_LERP : CAMERA_CONFIG.FOLLOW_SCRAP_LERP;
+    const lerp = Math.min(1, dt * lerpRate);
     cam.scrollX += (focusX - cam.width / 2 - cam.scrollX) * lerp;
     cam.scrollY += (focusY - cam.height / 2 - cam.scrollY) * lerp;
   }
 
   _throttledHudSync(dt) {
     this._hudAcc = (this._hudAcc || 0) + dt;
-    if (this._hudAcc >= 0.1) {
+    if (this._hudAcc >= TURN_CONFIG.HUD_SYNC_INTERVAL_SEC) {
       this._hudAcc = 0;
       this.emitHudState();
     }

@@ -45,150 +45,174 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   const idleBreath = mode === 'idle' && animOpts ? Math.sin(t * 4.0) : 0;
   const idleTailWave = mode === 'idle' && animOpts ? Math.sin(t * 5.6) : 0;
 
+  const effectiveMode = isHurt ? 'hurt' : mode;
   if (locomotion === 'bipedal') {
     const isOrangutan = gait === 'knuckle_swing';
     const isSloth = gait === 'slow_waddle';
     const isBear = gait === 'stomp';
 
-    if (mode === 'tumble') {
-      const s = Math.sin(tumblePhase * Math.PI);
-      const c = Math.cos(tumblePhase * Math.PI);
-      legF = -0.95 + s * 0.45;
-      legB = 0.95 - s * 0.45;
-      armF = -2.35 + c * 0.65;
-      armB = -1.85 - c * 0.65;
-      headRot = s * 0.22;
-      hatBounce = -5.5;
-      bodyTilt = t * 5.2;
-      capeSway = 0.42 + s * 0.2;
-    } else if (mode === 'jump') {
-      legF = -0.58;
-      legB = 0.66;
-      armF = isSloth ? -1.45 : -2.15;
-      armB = isSloth ? -1.15 : -1.75;
-      headRot = -0.09;
-      hatBounce = -3.8;
-      bodyBobY = -Math.abs(Math.sin(t * 3.6)) * 18;
-      capeSway = 0.28;
-    } else if (mode === 'walk') {
-      const freq = isSloth ? 0.68 : isBear ? 0.85 : 1.0;
-      const stride = Math.sin(walkPhase * Math.PI * freq);
-      const legAmp = isSloth ? 0.44 : isBear ? 0.56 : 0.62;
-      const armAmp = isOrangutan ? 0.92 : isSloth ? 0.62 : 0.58;
-      const armBias = isSloth ? -0.45 : isOrangutan ? -0.22 : -0.08;
-      legF = stride * legAmp;
-      legB = -stride * legAmp;
-      armF = armBias - stride * armAmp;
-      armB = armBias + stride * armAmp;
-      headRot = stride * (isOrangutan ? 0.08 : 0.05);
-      bodyTilt = stride * (isOrangutan ? 0.09 : isBear ? 0.07 : 0.06);
-      bodyBobY = -Math.abs(stride) * 5;
-      hatBounce = -Math.abs(stride) * (isBear ? 2.8 : 2.0);
-      capeSway = 0.14 + stride * 0.08;
-    } else if (mode === 'shoot') {
-      const aimSweep = -0.35 + Math.sin(t * 2.2) * 0.55;
-      legF = -0.18;
-      legB = 0.22;
-      armF = aimSweep - Math.PI * 0.5;
-      armB = aimSweep - Math.PI * 0.5 + 0.2;
-      headRot = aimSweep * 0.25;
-      hatBounce = -1.5;
-    } else if (isHurt) {
-      headRot = Math.sin(t * 28) * 0.15;
-      armF = -1.1 + Math.sin(t * 32) * 0.25;
-      armB = -0.9 - Math.sin(t * 32) * 0.25;
-      hatBounce = -3.0;
-      bodyTilt = Math.sin(t * 22) * 0.08;
-    } else {
-      // Planted-feet idle: zero whole-body bounce; arms sway & torso/head breathe!
-      const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
-      armF = armIdleBias + idleBreath * (isOrangutan ? 0.16 : 0.1);
-      armB = armIdleBias - idleBreath * 0.09;
-      headRot = idleBreath * 0.048;
-      tailRot = idleTailWave * 0.14;
-      bodyBobY = 0;
+    switch (effectiveMode) {
+      case 'tumble': {
+        const s = Math.sin(tumblePhase * Math.PI);
+        const c = Math.cos(tumblePhase * Math.PI);
+        legF = -0.95 + s * 0.45;
+        legB = 0.95 - s * 0.45;
+        armF = -2.35 + c * 0.65;
+        armB = -1.85 - c * 0.65;
+        headRot = s * 0.22;
+        hatBounce = -5.5;
+        bodyTilt = t * 5.2;
+        capeSway = 0.42 + s * 0.2;
+        break;
+      }
+      case 'jump':
+        legF = -0.58;
+        legB = 0.66;
+        armF = isSloth ? -1.45 : -2.15;
+        armB = isSloth ? -1.15 : -1.75;
+        headRot = -0.09;
+        hatBounce = -3.8;
+        bodyBobY = -Math.abs(Math.sin(t * 3.6)) * 18;
+        capeSway = 0.28;
+        break;
+      case 'walk': {
+        const freq = isSloth ? 0.68 : isBear ? 0.85 : 1.0;
+        const stride = Math.sin(walkPhase * Math.PI * freq);
+        const legAmp = isSloth ? 0.44 : isBear ? 0.56 : 0.62;
+        const armAmp = isOrangutan ? 0.92 : isSloth ? 0.62 : 0.58;
+        const armBias = isSloth ? -0.45 : isOrangutan ? -0.22 : -0.08;
+        legF = stride * legAmp;
+        legB = -stride * legAmp;
+        armF = armBias - stride * armAmp;
+        armB = armBias + stride * armAmp;
+        headRot = stride * (isOrangutan ? 0.08 : 0.05);
+        bodyTilt = stride * (isOrangutan ? 0.09 : isBear ? 0.07 : 0.06);
+        bodyBobY = -Math.abs(stride) * 5;
+        hatBounce = -Math.abs(stride) * (isBear ? 2.8 : 2.0);
+        capeSway = 0.14 + stride * 0.08;
+        break;
+      }
+      case 'shoot': {
+        const aimSweep = -0.35 + Math.sin(t * 2.2) * 0.55;
+        legF = -0.18;
+        legB = 0.22;
+        armF = aimSweep - Math.PI * 0.5;
+        armB = aimSweep - Math.PI * 0.5 + 0.2;
+        headRot = aimSweep * 0.25;
+        hatBounce = -1.5;
+        break;
+      }
+      case 'hurt':
+        headRot = Math.sin(t * 28) * 0.15;
+        armF = -1.1 + Math.sin(t * 32) * 0.25;
+        armB = -0.9 - Math.sin(t * 32) * 0.25;
+        hatBounce = -3.0;
+        bodyTilt = Math.sin(t * 22) * 0.08;
+        break;
+      default: {
+        const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
+        armF = armIdleBias + idleBreath * (isOrangutan ? 0.16 : 0.1);
+        armB = armIdleBias - idleBreath * 0.09;
+        headRot = idleBreath * 0.048;
+        tailRot = idleTailWave * 0.14;
+        bodyBobY = 0;
+        break;
+      }
     }
   } else {
     const isWaddle = gait === 'waddle';
     const isScurry = gait === 'scurry';
     const isStride = gait === 'stride';
 
-    if (mode === 'tumble') {
-      const s = Math.sin(tumblePhase * Math.PI);
-      bBack = 1.15 + s * 0.25;
-      bFront = -1.25 - s * 0.2;
-      fBack = 1.2 - s * 0.25;
-      fFront = -1.05 + s * 0.28;
-      headRot = s * 0.2;
-      tailRot = -0.55 + s * 0.35;
-      hatBounce = -5.5;
-      bodyTilt = t * 5.2;
-      capeSway = 0.42 + s * 0.2;
-    } else if (mode === 'jump') {
-      bBack = 0.72;
-      bFront = -0.68;
-      fBack = 0.62;
-      fFront = -0.78;
-      headRot = -0.09;
-      tailRot = -0.32;
-      hatBounce = -3.5;
-      bodyBobY = -Math.abs(Math.sin(t * 3.6)) * 18;
-      capeSway = 0.28;
-    } else if (mode === 'walk') {
-      const freq = isScurry ? 1.45 : isWaddle ? 0.92 : isStride ? 0.85 : 1.05;
-      const amp = isWaddle ? 0.36 : isScurry ? 0.52 : isStride ? 0.42 : 0.5;
-      const stride = Math.sin(walkPhase * Math.PI * freq);
-      bBack = -stride * amp;
-      bFront = stride * amp;
-      fBack = stride * (amp * 1.05);
-      fFront = -stride * (amp * 1.05);
-      headRot = stride * (isWaddle ? 0.035 : isStride ? 0.07 : 0.05);
-      bodyTilt = isWaddle ? stride * 0.055 : stride * 0.035;
-      bodyBobY = -Math.abs(stride) * 5;
-      tailRot = -stride * 0.28;
-      hatBounce = -Math.abs(stride) * (isWaddle ? 1.4 : 2.0);
-      capeSway = 0.14 + stride * 0.08;
-    } else if (mode === 'shoot') {
-      // Quadruped sitting on back legs & aiming with lifted front paws!
-      const aimSweep = -0.35 + Math.sin(t * 2.2) * 0.55;
-      const sitTilt = -0.36;
-      bodyTilt = sitTilt;
-      bodyBobY = 4;
-      bBack = 0.46;
-      fBack = 0.54;
-      fFront = aimSweep - Math.PI * 0.5 - sitTilt;
-      bFront = fFront + 0.18;
-      headRot = 0.28 + aimSweep * 0.24;
-      hatBounce = -1.5;
-    } else if (isHurt) {
-      headRot = Math.sin(t * 28) * 0.14;
-      hatBounce = -3.0;
-      bodyTilt = Math.sin(t * 22) * 0.07;
-    } else {
-      // Planted-feet idle: zero whole-body bounce; head nods, torso breathes, tail wags!
-      headRot = idleBreath * 0.045;
-      tailRot = idleTailWave * 0.18;
-      bodyBobY = 0;
+    switch (effectiveMode) {
+      case 'tumble': {
+        const s = Math.sin(tumblePhase * Math.PI);
+        bBack = 1.15 + s * 0.25;
+        bFront = -1.25 - s * 0.2;
+        fBack = 1.2 - s * 0.25;
+        fFront = -1.05 + s * 0.28;
+        headRot = s * 0.2;
+        tailRot = -0.55 + s * 0.35;
+        hatBounce = -5.5;
+        bodyTilt = t * 5.2;
+        capeSway = 0.42 + s * 0.2;
+        break;
+      }
+      case 'jump':
+        bBack = 0.72;
+        bFront = -0.68;
+        fBack = 0.62;
+        fFront = -0.78;
+        headRot = -0.09;
+        tailRot = -0.32;
+        hatBounce = -3.5;
+        bodyBobY = -Math.abs(Math.sin(t * 3.6)) * 18;
+        capeSway = 0.28;
+        break;
+      case 'walk': {
+        const freq = isScurry ? 1.45 : isWaddle ? 0.92 : isStride ? 0.85 : 1.05;
+        const amp = isWaddle ? 0.36 : isScurry ? 0.52 : isStride ? 0.42 : 0.5;
+        const stride = Math.sin(walkPhase * Math.PI * freq);
+        bBack = -stride * amp;
+        bFront = stride * amp;
+        fBack = stride * (amp * 1.05);
+        fFront = -stride * (amp * 1.05);
+        headRot = stride * (isWaddle ? 0.035 : isStride ? 0.07 : 0.05);
+        bodyTilt = isWaddle ? stride * 0.055 : stride * 0.035;
+        bodyBobY = -Math.abs(stride) * 5;
+        tailRot = -stride * 0.28;
+        hatBounce = -Math.abs(stride) * (isWaddle ? 1.4 : 2.0);
+        capeSway = 0.14 + stride * 0.08;
+        break;
+      }
+      case 'shoot': {
+        const aimSweep = -0.35 + Math.sin(t * 2.2) * 0.55;
+        const sitTilt = -0.36;
+        bodyTilt = sitTilt;
+        bodyBobY = 4;
+        bBack = 0.46;
+        fBack = 0.54;
+        fFront = aimSweep - Math.PI * 0.5 - sitTilt;
+        bFront = fFront + 0.18;
+        headRot = 0.28 + aimSweep * 0.24;
+        hatBounce = -1.5;
+        break;
+      }
+      case 'hurt':
+        headRot = Math.sin(t * 28) * 0.14;
+        hatBounce = -3.0;
+        bodyTilt = Math.sin(t * 22) * 0.07;
+        break;
+      default:
+        headRot = idleBreath * 0.045;
+        tailRot = idleTailWave * 0.18;
+        bodyBobY = 0;
+        break;
     }
   }
 
-  // Pick multi-frame face bank & frame index
   let faceState = 'idle';
   let faceFrameIdx = 0;
-  if (isHurt) {
-    faceState = 'hurt';
-    faceFrameIdx = Math.floor(t * 7.5) % 3;
-  } else if (mode === 'shoot') {
-    faceState = 'shoot';
-    faceFrameIdx = Math.floor(t * 4.5) % 2;
-  } else if (mode === 'jump' || mode === 'tumble') {
-    faceState = 'shock';
-    faceFrameIdx = Math.floor(t * 6.5) % 2;
-  } else {
-    faceState = 'idle';
-    // Natural periodic blink every ~2.8s!
-    const blinkCycle = t % 2.8;
-    faceFrameIdx = animOpts && blinkCycle > 2.62 ? 1 : 0;
+  switch (effectiveMode) {
+    case 'hurt':
+      faceState = 'hurt';
+      faceFrameIdx = Math.floor(t * 7.5) % 3;
+      break;
+    case 'shoot':
+      faceState = 'shoot';
+      faceFrameIdx = Math.floor(t * 4.5) % 2;
+      break;
+    case 'jump':
+    case 'tumble':
+      faceState = 'shock';
+      faceFrameIdx = Math.floor(t * 6.5) % 2;
+      break;
+    default: {
+      faceState = 'idle';
+      const blinkCycle = t % 2.8;
+      faceFrameIdx = animOpts && blinkCycle > 2.62 ? 1 : 0;
+      break;
+    }
   }
 
   // Fit preview cleanly inside canvas

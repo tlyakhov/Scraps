@@ -1,7 +1,22 @@
-import { WORLD_W, WORLD_H, WATER_Y } from './constants.js';
+import { WORLD_W, WORLD_H, WATER_Y, RENDER_DEPTH, BIRD_STATE } from './constants.js';
 import { modularAssets } from '../art/modularAssetLoader.js';
 
 const BIRD_SPECIES = ['bird_cream', 'bird_slate', 'bird_ochre'];
+
+const BIRD_STRATUM_CONFIG = Object.freeze({
+  far: { depth: RENDER_DEPTH.BIRDS_FAR, scroll: 0.3, scaleMin: 0.34, scaleSpan: 0.1, alpha: 0.72, speedMin: 46, speedSpan: 22 },
+  mid: { depth: RENDER_DEPTH.BIRDS_MID, scroll: 0.48, scaleMin: 0.46, scaleSpan: 0.12, alpha: 0.84, speedMin: 60, speedSpan: 28 },
+  near: { depth: RENDER_DEPTH.BIRDS_NEAR, scroll: 1.0, scaleMin: 0.52, scaleSpan: 0.13, alpha: 0.92, speedMin: 76, speedSpan: 34 },
+});
+
+const SKY_BIRD_CONFIG = Object.freeze({
+  EXPLOSION_STARTLE_PAD_PX: 270,
+  LANDING_TOUCHDOWN_DIST_PX: 7,
+  LANDING_TIMEOUT_SEC: 9.0,
+  FLOCK_MAX_ACTIVE: 2,
+  VFORM_MIN_GEESE: 5,
+  VFORM_EXTRA_GEESE: 3,
+});
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -54,13 +69,14 @@ export class PaperSkyBirds {
 
   _getSkyBounds(stratum) {
     const { W, wy } = this._getWorldSize();
-    if (stratum === 'far') {
-      return { minX: -120, maxX: W * 0.65 + 480, minY: 64, maxY: Math.max(240, wy * 0.62) };
+    switch (stratum) {
+      case 'far':
+        return { minX: -120, maxX: W * 0.65 + 480, minY: 64, maxY: Math.max(240, wy * 0.62) };
+      case 'mid':
+        return { minX: -120, maxX: W * 0.8 + 420, minY: 74, maxY: Math.max(280, wy * 0.72) };
+      default:
+        return { minX: 90, maxX: W - 90, minY: 90, maxY: Math.max(280, wy - 190) };
     }
-    if (stratum === 'mid') {
-      return { minX: -120, maxX: W * 0.8 + 420, minY: 74, maxY: Math.max(280, wy * 0.72) };
-    }
-    return { minX: 90, maxX: W - 90, minY: 90, maxY: Math.max(280, wy - 190) };
   }
 
   _getRidgeY(stratum, x) {
@@ -99,12 +115,7 @@ export class PaperSkyBirds {
     const perchFrames = modularAssets.getFrames(`mod_sky_${species}_perch`);
     if (!flyFrames.length) return null;
 
-    const cfg =
-      stratum === 'far'
-        ? { depth: 4.2, scroll: 0.3, scaleMin: 0.34, scaleSpan: 0.1, alpha: 0.72, speedMin: 46, speedSpan: 22 }
-        : stratum === 'mid'
-          ? { depth: 6.2, scroll: 0.48, scaleMin: 0.46, scaleSpan: 0.12, alpha: 0.84, speedMin: 60, speedSpan: 28 }
-          : { depth: 17.3, scroll: 1.0, scaleMin: 0.52, scaleSpan: 0.13, alpha: 0.92, speedMin: 76, speedSpan: 34 };
+    const cfg = BIRD_STRATUM_CONFIG[stratum] || BIRD_STRATUM_CONFIG.near;
 
     const scale = (cfg.scaleMin + Math.random() * cfg.scaleSpan) / 1.5;
     const sprite = this.scene.add
@@ -429,10 +440,10 @@ export class PaperSkyBirds {
    * foreground-sky birds nearby so they burst dramatically into the air!
    */
   notifyExplosion(x, y, blastRadius = 50) {
-    const startleR = blastRadius + 270;
+    const startleR = blastRadius + SKY_BIRD_CONFIG.EXPLOSION_STARTLE_PAD_PX;
     for (const b of this.birds) {
       if (b.stratum !== 'near') continue;
-      if (b.state !== 'perched' && b.state !== 'landing') continue;
+      if (b.state !== BIRD_STATE.PERCHED && b.state !== BIRD_STATE.LANDING) continue;
       if (Math.hypot(b.x - x, b.y - y) <= startleR) {
         this._enterTakeoff(b, true, x);
       }
@@ -536,71 +547,67 @@ export class PaperSkyBirds {
     const bounds = this._getSkyBounds(b.stratum);
     b.stateTimer -= dt;
 
-    // 1. PERCHED on a background tree, signpost, fence, lamp, or pillar
-    if (b.state === 'perched') {
-      if (!b.perch || b.perch.ref?.destroyed) {
-        this._enterTakeoff(b, true);
+    switch (b.state) {
+      case BIRD_STATE.PERCHED: {
+        if (!b.perch || b.perch.ref?.destroyed) {
+          this._enterTakeoff(b, true);
+          return;
+        }
+        b.hopPhase += dt * 3.2;
+        b.lookTimer -= dt;
+        if (b.lookTimer <= 0) {
+          b.lookTimer = 1.2 + Math.random() * 2.6;
+          b.facing = -b.facing;
+        }
+        const gentleBob = Math.sin(b.hopPhase) > 0.85 ? -1.4 : 0;
+        b.x = b.perch.x;
+        b.y = b.perch.y + gentleBob;
+        b.sprite.setTexture(b.perchFrame);
+        b.sprite.setFlipX(b.facing < 0);
+        b.sprite.setRotation(0);
+        b.sprite.setPosition(b.x, b.y);
+
+        if (b.stateTimer <= 0) {
+          if (this.lighting.nightWeight > 0.65 && Math.random() < 0.45) {
+            b.stateTimer = 3.5 + Math.random() * 4.0;
+          } else {
+            this._enterTakeoff(b, false);
+          }
+        }
         return;
       }
-      b.hopPhase += dt * 3.2;
-      b.lookTimer -= dt;
-      if (b.lookTimer <= 0) {
-        b.lookTimer = 1.2 + Math.random() * 2.6;
-        b.facing = -b.facing;
-      }
-      const gentleBob = Math.sin(b.hopPhase) > 0.85 ? -1.4 : 0;
-      b.x = b.perch.x;
-      b.y = b.perch.y + gentleBob;
-      b.sprite.setTexture(b.perchFrame);
-      b.sprite.setFlipX(b.facing < 0);
-      b.sprite.setRotation(0);
-      b.sprite.setPosition(b.x, b.y);
 
-      if (b.stateTimer <= 0) {
-        // Birds roost slightly longer at night, take off eagerly in daylight!
-        if (this.lighting.nightWeight > 0.65 && Math.random() < 0.45) {
-          b.stateTimer = 3.5 + Math.random() * 4.0;
-        } else {
-          this._enterTakeoff(b, false);
+      case BIRD_STATE.TAKEOFF:
+        b.vy += 45 * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.flapPhase += dt * (b.flapRate * 1.55);
+        if (b.stateTimer <= 0) {
+          if (Math.random() < 0.42) this._enterLanding(b);
+          else this._enterCircle(b);
         }
-      }
-      return;
-    }
+        break;
 
-    // 2. TAKEOFF burst from a background prop
-    if (b.state === 'takeoff') {
-      b.vy += 45 * dt; // gently flatten climb arc
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.flapPhase += dt * (b.flapRate * 1.55); // rapid energetic takeoff beats!
-      if (b.stateTimer <= 0) {
-        const r = Math.random();
-        if (r < 0.42) this._enterLanding(b);
-        else this._enterCircle(b);
-      }
-    }
-
-    // 3. LANDING approach onto a reserved background scenery prop
-    else if (b.state === 'landing') {
-      if (!b.perch || b.perch.ref?.destroyed || b.stateTimer <= 0) {
-        this._enterCircle(b);
-      } else {
+      case BIRD_STATE.LANDING: {
+        if (!b.perch || b.perch.ref?.destroyed || b.stateTimer <= 0) {
+          this._enterCircle(b);
+          break;
+        }
         const dx = b.perch.x - b.x;
         const dy = b.perch.y - b.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < 7) {
+        if (dist < SKY_BIRD_CONFIG.LANDING_TOUCHDOWN_DIST_PX) {
           b.x = b.perch.x;
           b.y = b.perch.y;
           b.vx = 0;
           b.vy = 0;
-          b.state = 'perched';
+          b.state = BIRD_STATE.PERCHED;
           b.stateTimer = 3.5 + Math.random() * 6.5;
           b.sprite.setTexture(b.perchFrame);
           b.sprite.setRotation(0);
           b.sprite.setPosition(b.x, b.y);
           return;
         }
-        // Swoop slightly above the perch first, then flare gently onto it
         const approachOffset = dist > 55 ? -26 : -dist * 0.25;
         const desiredSpeed = clamp(dist * 1.35, 34, b.baseSpeed * 1.25);
         const adx = dx;
@@ -614,80 +621,80 @@ export class PaperSkyBirds {
         b.y += b.vy * dt;
         b.flapPhase += dt * (dist < 65 ? b.flapRate * 1.5 : b.flapRate * 1.05);
         b.isGliding = false;
+        break;
       }
-    }
 
-    // 4. THERMAL CIRCLING in the open sky (alternating flaps & outstretched glides!)
-    else if (b.state === 'circle') {
-      b.circleAngle += b.circleOmega * dt;
-      const tx = b.circleCx + Math.cos(b.circleAngle) * b.circleRx;
-      const ty = b.circleCy + Math.sin(b.circleAngle) * b.circleRy;
-      const dx = tx - b.x;
-      const dy = ty - b.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      const spd = Math.min(b.baseSpeed * 1.1, Math.max(b.baseSpeed * 0.65, dist * 1.8));
-      b.vx += ((dx / dist) * spd - b.vx) * Math.min(1, dt * 3.0);
-      b.vy += ((dy / dist) * spd - b.vy) * Math.min(1, dt * 3.0);
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
+      case BIRD_STATE.CIRCLE: {
+        b.circleAngle += b.circleOmega * dt;
+        const tx = b.circleCx + Math.cos(b.circleAngle) * b.circleRx;
+        const ty = b.circleCy + Math.sin(b.circleAngle) * b.circleRy;
+        const dx = tx - b.x;
+        const dy = ty - b.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const spd = Math.min(b.baseSpeed * 1.1, Math.max(b.baseSpeed * 0.65, dist * 1.8));
+        b.vx += ((dx / dist) * spd - b.vx) * Math.min(1, dt * 3.0);
+        b.vy += ((dy / dist) * spd - b.vy) * Math.min(1, dt * 3.0);
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
 
-      b.glideTimer -= dt;
-      if (b.glideTimer <= 0) {
-        b.isGliding = !b.isGliding;
-        b.glideTimer = b.isGliding ? 1.1 + Math.random() * 1.6 : 1.4 + Math.random() * 1.8;
-      }
-      if (!b.isGliding) b.flapPhase += dt * b.flapRate;
+        b.glideTimer -= dt;
+        if (b.glideTimer <= 0) {
+          b.isGliding = !b.isGliding;
+          b.glideTimer = b.isGliding ? 1.1 + Math.random() * 1.6 : 1.4 + Math.random() * 1.8;
+        }
+        if (!b.isGliding) b.flapPhase += dt * b.flapRate;
 
-      if (b.stateTimer <= 0) {
-        if (b.stratum === 'near') {
-          if (Math.random() < (this.lighting.nightWeight > 0.5 ? 0.72 : 0.48)) {
-            this._enterLanding(b);
+        if (b.stateTimer <= 0) {
+          if (b.stratum === 'near') {
+            if (Math.random() < (this.lighting.nightWeight > 0.5 ? 0.72 : 0.48)) {
+              this._enterLanding(b);
+            } else {
+              this._enterCircle(b);
+            }
+          } else if (Math.random() < 0.6) {
+            this._enterMountainWeave(b);
           } else {
             this._enterCircle(b);
           }
-        } else {
-          if (Math.random() < 0.6) this._enterMountainWeave(b);
-          else this._enterCircle(b);
         }
+        break;
       }
-    }
 
-    // 5. MOUNTAIN WEAVE (dipping behind far/mid paper mountain silhouettes & soaring back out!)
-    else if (b.state === 'mountain_weave') {
-      const targetVx = b.weaveDir * b.baseSpeed;
-      const ridgeY = this._getRidgeY(b.stratum, b.x);
-      // Sinusoidal altitude wave centered right around the mountain ridge so birds clearly pass behind peaks!
-      const wave = Math.sin(b.x * b.weaveFreq + b.weavePhase);
-      const targetY = clamp(
-        ridgeY - 30 + wave * 125,
-        bounds.minY + 25,
-        Math.min(this._getWorldSize().wy - 40, ridgeY + 95)
-      );
-      const targetVy = clamp((targetY - b.y) * 1.35, -75, 75);
-      b.vx += (targetVx - b.vx) * Math.min(1, dt * 2.5);
-      b.vy += (targetVy - b.vy) * Math.min(1, dt * 2.4);
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
+      case BIRD_STATE.MOUNTAIN_WEAVE: {
+        const targetVx = b.weaveDir * b.baseSpeed;
+        const ridgeY = this._getRidgeY(b.stratum, b.x);
+        const wave = Math.sin(b.x * b.weaveFreq + b.weavePhase);
+        const targetY = clamp(
+          ridgeY - 30 + wave * 125,
+          bounds.minY + 25,
+          Math.min(this._getWorldSize().wy - 40, ridgeY + 95)
+        );
+        const targetVy = clamp((targetY - b.y) * 1.35, -75, 75);
+        b.vx += (targetVx - b.vx) * Math.min(1, dt * 2.5);
+        b.vy += (targetVy - b.vy) * Math.min(1, dt * 2.4);
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
 
-      if (b.x > bounds.maxX) b.weaveDir = -1;
-      if (b.x < bounds.minX) b.weaveDir = 1;
+        if (b.x > bounds.maxX) b.weaveDir = -1;
+        if (b.x < bounds.minX) b.weaveDir = 1;
 
-      b.isGliding = b.vy > 14;
-      if (!b.isGliding) b.flapPhase += dt * b.flapRate;
+        b.isGliding = b.vy > 14;
+        if (!b.isGliding) b.flapPhase += dt * b.flapRate;
 
-      if (b.stateTimer <= 0) {
-        if (Math.random() < 0.45) this._enterCircle(b);
-        else this._enterMountainWeave(b);
+        if (b.stateTimer <= 0) {
+          if (Math.random() < 0.45) this._enterCircle(b);
+          else this._enterMountainWeave(b);
+        }
+        break;
       }
-    }
 
-    // 6. FLOCKING (2–4 birds flying together with Boids cohesion, alignment & separation!)
-    else if (b.state === 'flock') {
-      const fl = this.flocks.find((f) => f.id === b.flockId);
-      if (!fl) {
-        b.flockId = null;
-        this._enterCircle(b);
-      } else {
+      case BIRD_STATE.FLOCK: {
+        const fl = this.flocks.find((f) => f.id === b.flockId);
+        if (!fl) {
+          b.flockId = null;
+          this._enterCircle(b);
+          break;
+        }
         let cohX = 0;
         let cohY = 0;
         let aliX = 0;
@@ -738,7 +745,12 @@ export class PaperSkyBirds {
         b.y += b.vy * dt;
         b.isGliding = b.vy > 18 && Math.sin(b.flapPhase * 0.35) > 0.4;
         if (!b.isGliding) b.flapPhase += dt * (b.flapRate * 1.08);
+        break;
       }
+
+      default:
+        this._enterCircle(b);
+        break;
     }
 
     // Update flying visuals (orientation, pitch & wingbeat frame)
