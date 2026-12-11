@@ -86,12 +86,13 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
       hatBounce = -Math.abs(stride) * (isBear ? 2.8 : 2.0);
       capeSway = 0.14 + stride * 0.08;
     } else if (mode === 'shoot') {
-      legF = -0.28;
-      legB = 0.34;
-      armF = -0.95;
-      armB = -0.65;
-      headRot = -0.1;
-      hatBounce = -2.0;
+      const aimSweep = -0.35 + Math.sin(t * 2.2) * 0.55;
+      legF = -0.18;
+      legB = 0.22;
+      armF = aimSweep - Math.PI * 0.5;
+      armB = aimSweep - Math.PI * 0.5 + 0.2;
+      headRot = aimSweep * 0.25;
+      hatBounce = -1.5;
     } else if (isHurt) {
       headRot = Math.sin(t * 28) * 0.15;
       armF = -1.1 + Math.sin(t * 32) * 0.25;
@@ -148,12 +149,17 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
       hatBounce = -Math.abs(stride) * (isWaddle ? 1.4 : 2.0);
       capeSway = 0.14 + stride * 0.08;
     } else if (mode === 'shoot') {
-      bBack = 0.24;
-      bFront = -0.34;
-      fBack = 0.18;
-      fFront = -0.4;
-      headRot = -0.11;
-      hatBounce = -2.0;
+      // Quadruped sitting on back legs & aiming with lifted front paws!
+      const aimSweep = -0.35 + Math.sin(t * 2.2) * 0.55;
+      const sitTilt = -0.36;
+      bodyTilt = sitTilt;
+      bodyBobY = 4;
+      bBack = 0.46;
+      fBack = 0.54;
+      fFront = aimSweep - Math.PI * 0.5 - sitTilt;
+      bFront = fFront + 0.18;
+      headRot = 0.28 + aimSweep * 0.24;
+      hatBounce = -1.5;
     } else if (isHurt) {
       headRot = Math.sin(t * 28) * 0.14;
       hatBounce = -3.0;
@@ -296,9 +302,6 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   const ha = rig.anchors.hat;
   if (acc.extra === 'bandaid') drawAcc('extra', 'bandaid', ha[0] - 6, ha[1] + 9 + hatBounce, 0.5, 0.5);
   else if (acc.extra === 'flower') drawAcc('extra', 'flower', ha[0] - 10, ha[1] + 2 + hatBounce, 0.5, 0.5);
-  else if (acc.extra === 'yuzu' && (!acc.hat || acc.hat === 'none')) {
-    drawAcc('extra', 'yuzu', ha[0], ha[1] - 5 + hatBounce, 0.5, 0.5);
-  }
 
   if (acc.hat && acc.hat !== 'none') {
     drawAcc('hat', acc.hat, ha[0], ha[1] + 2 + hatBounce, 0.5, 0.86, 1, 1, 0, 12);

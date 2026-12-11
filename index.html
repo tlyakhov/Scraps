@@ -172,6 +172,7 @@
         <button id="btn-start-match" class="primary-btn">Start Scraps Match</button>
         <button id="btn-manage-teams" class="secondary-btn">Customize Teams &amp; Stats</button>
         <button id="btn-open-debug" class="secondary-btn debug-open-btn">Scrap Debug View</button>
+        <button id="btn-open-testcases" class="secondary-btn debug-open-btn">Test Cases</button>
       </div>
 
       <div class="title-controls-note">
@@ -398,6 +399,96 @@
     </div>
   </div>
 
+  <!-- Test Case / Scenario Creator, Saver & Loader Modal -->
+  <div id="testcase-modal" class="modal-backdrop hidden">
+    <div class="paper-card testcase-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="tm-header">
+        <div>
+          <div class="title-kicker">Physics, Collision &amp; Weapon Debug Lab</div>
+          <h2>Test Cases &amp; Saved States</h2>
+        </div>
+        <button id="btn-close-testcases" class="secondary-btn">Close</button>
+      </div>
+
+      <div class="tm-body tc-body">
+        <!-- Sidebar: Built-in Presets + Saved Custom Test Cases -->
+        <div class="tm-sidebar">
+          <button id="btn-tc-new" class="primary-btn tm-create-btn">+ New Test Case</button>
+          <button id="btn-tc-snapshot" class="secondary-btn tc-snap-btn hidden">📸 Snapshot Live Match</button>
+          <div id="tc-list" class="tm-team-list tc-list"></div>
+        </div>
+
+        <!-- Right Editor Panel -->
+        <div class="tm-detail tc-detail">
+          <div class="tm-editor-card">
+            <div class="tm-section-head">
+              <h3>Landscape &amp; Environment</h3>
+              <div class="tc-mini-actions">
+                <button type="button" id="btn-tc-add-crater" class="mini-craft-btn">+ Center Crater</button>
+                <button type="button" id="btn-tc-clear-craters" class="mini-craft-btn">Clear Craters (<span id="tc-crater-count">0</span>)</button>
+              </div>
+            </div>
+
+            <div class="tm-field-row">
+              <div class="tm-field grow">
+                <label for="tc-name-input">Test Case Name</label>
+                <input id="tc-name-input" class="paper-input" type="text" maxlength="36" placeholder="e.g. Cliff Domino Knockback..." />
+              </div>
+              <div class="tm-field">
+                <label for="tc-theme-select">Paper Theme</label>
+                <select id="tc-theme-select" class="paper-select-sm">
+                  <option value="meadow">Meadow Diorama</option>
+                  <option value="autumn">Autumn Scrapbook</option>
+                  <option value="coastal">Alpine Harbor</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="tm-field-row">
+              <div class="tm-field grow">
+                <label for="tc-layout-select">Landscape Layout</label>
+                <select id="tc-layout-select" class="paper-select-sm"></select>
+              </div>
+              <div class="tm-field" style="width: 112px;">
+                <label for="tc-seed-input">Terrain Seed</label>
+                <input id="tc-seed-input" class="paper-input-sm" type="number" min="1" max="999999" value="1024" />
+              </div>
+            </div>
+
+            <div class="tm-field-row">
+              <div class="tm-field grow">
+                <label for="tc-wind-range">Wind: <span id="tc-wind-val">0</span></label>
+                <input id="tc-wind-range" type="range" min="-185" max="185" step="5" value="0" />
+              </div>
+              <div class="tm-field grow">
+                <label for="tc-phase-range">Time of Day: <span id="tc-phase-val">Daytime (0.18)</span></label>
+                <input id="tc-phase-range" type="range" min="0" max="0.98" step="0.02" value="0.18" />
+              </div>
+            </div>
+
+            <!-- Scrap Placement List -->
+            <div class="tc-scraps-wrap">
+              <div class="tm-section-head">
+                <span class="tm-subhead" style="margin:0;">Placed Scraps (<span id="tc-scrap-count">0</span>)</span>
+                <button type="button" id="btn-tc-add-scrap" class="mini-craft-btn">+ Add Scrap</button>
+              </div>
+              <div id="tc-scraps-list" class="tc-scraps-list"></div>
+            </div>
+
+            <div class="tm-editor-actions tc-actions">
+              <button id="btn-tc-run" class="primary-btn tm-save-btn">Load &amp; Run</button>
+              <button id="btn-tc-save" class="secondary-btn tc-save-secondary">Save Test Case</button>
+              <span id="tc-status" class="tm-save-status"></span>
+              <button id="btn-tc-delete" class="danger-btn">Delete</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Pause Modal (Escape) -->
   <div id="pause-modal" class="modal-backdrop hidden">
     <div class="paper-card pause-card">
@@ -408,6 +499,8 @@
       <p class="title-sub">Press <strong>Esc</strong> anytime to jump right back into the diorama.</p>
       <div class="pause-actions">
         <button id="btn-resume" class="primary-btn">Resume Match</button>
+        <button id="btn-pause-reload-tc" class="secondary-btn hidden">Reload Test Case</button>
+        <button id="btn-pause-testcases" class="secondary-btn">Test Cases / Save State</button>
         <button id="btn-pause-newmap" class="secondary-btn">Restart (New Map)</button>
         <button id="btn-pause-title" class="secondary-btn">Back to Title Screen</button>
       </div>

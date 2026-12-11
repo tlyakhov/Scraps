@@ -44,7 +44,7 @@ export class Scrap {
     this.facing = opts.facing || 1;
     this.aimAngle = -0.35;
 
-    this.hp = SCRAP_MAX_HP;
+    this.hp = Number.isFinite(opts.hp) ? Math.max(1, Math.min(SCRAP_MAX_HP, Math.round(opts.hp))) : SCRAP_MAX_HP;
     this.alive = true;
     this.drowned = false;
     this.grounded = false;
@@ -64,7 +64,9 @@ export class Scrap {
     this.currentRotation = 0;
 
     this.weapons = getWeaponsForSpecies(this.species);
-    this.selectedWeaponIndex = 0;
+    this.selectedWeaponIndex = Number.isFinite(opts.selectedWeaponIndex)
+      ? Math.max(0, Math.min(this.weapons.length - 1, Math.round(opts.selectedWeaponIndex)))
+      : 0;
 
     // Modular multi-component SVG Scrap rig (distinct proportions + bipedal/quadruped!)
     this.rig = new ScrapRig(scene, {
@@ -78,7 +80,11 @@ export class Scrap {
     this.headTagOffset = Math.round(this.hull.height + 24);
 
     this.weaponSprite = scene.add
-      .image(this.x, this.y - this.hull.centerYOffset, getHeldWeaponTextureKey(this.weapons[0].id))
+      .image(
+        this.x,
+        this.y - this.hull.centerYOffset,
+        getHeldWeaponTextureKey(this.weapons[this.selectedWeaponIndex].id)
+      )
       .setOrigin(0.32, 0.5)
       .setScale(0.58)
       .setDepth(32)
@@ -814,6 +820,7 @@ export class Scrap {
       this.currentRotation = rot;
     }
 
+    const weaponAimActive = this.isActive && this.weaponVisible && !this.isKnocked;
     this.rig.updateVisuals(dt, {
       x: this.x,
       y: this.y + yVisualOffset,
@@ -826,6 +833,8 @@ export class Scrap {
       grounded: this.grounded,
       groundAngle: this.groundAngle,
       time,
+      weaponAimActive,
+      aimAngle: this.aimAngle,
     });
 
     this.isWalkingNow = false;
@@ -872,14 +881,10 @@ export class Scrap {
     }
     this.weaponSprite.setVisible(true);
     const worldAngle = this.getWorldAimAngle();
-    const shoulderY = this.y - this.hull.centerYOffset;
-    const bob = Math.sin(time * 0.006) * 1.2;
 
-    const baseDist = 9 + this.weaponRecoilOffset;
-    const wx = this.x + Math.cos(worldAngle) * baseDist + this.facing * 4;
-    const wy = shoulderY + yVisualOffset + bob + Math.sin(worldAngle) * baseDist;
-
-    this.weaponSprite.setPosition(wx, wy);
+    // Attach weapon directly to the bipedal hand or sitting quadruped front paw!
+    const handPos = this.rig.getWeaponHandWorldPosition(this.weaponRecoilOffset, worldAngle);
+    this.weaponSprite.setPosition(handPos.x, handPos.y);
     this.weaponSprite.setScale(0.58 * this.weaponSwitchScale);
 
     if (w.targetMap || w.kind === 'mine') {

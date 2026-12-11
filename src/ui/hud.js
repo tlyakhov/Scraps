@@ -4,6 +4,7 @@ import { modularAssets } from '../art/modularAssetLoader.js';
 import { renderScrapPreviewCanvas, renderScrapAnimatedCanvas } from '../art/scrapRenderer.js';
 import { ALL_SPECIES_IDS, SPECIES_CONFIG } from '../game/constants.js';
 import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
+import { LANDSCAPE_PRESETS, testCaseStore } from '../game/testCaseStore.js';
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices, VOICE_EVENTS } from '../audio/scrapVoices.js';
 
@@ -97,6 +98,32 @@ export class PaperHUD {
       btnStart: document.getElementById('btn-start-match'),
       btnManageTeams: document.getElementById('btn-manage-teams'),
       btnOpenDebug: document.getElementById('btn-open-debug'),
+      btnOpenTestCases: document.getElementById('btn-open-testcases'),
+
+      // Test Cases & Saved States Modal
+      testcaseModal: document.getElementById('testcase-modal'),
+      btnCloseTestCases: document.getElementById('btn-close-testcases'),
+      btnTcNew: document.getElementById('btn-tc-new'),
+      btnTcSnapshot: document.getElementById('btn-tc-snapshot'),
+      tcList: document.getElementById('tc-list'),
+      tcNameInput: document.getElementById('tc-name-input'),
+      tcThemeSelect: document.getElementById('tc-theme-select'),
+      tcLayoutSelect: document.getElementById('tc-layout-select'),
+      tcSeedInput: document.getElementById('tc-seed-input'),
+      tcWindRange: document.getElementById('tc-wind-range'),
+      tcWindVal: document.getElementById('tc-wind-val'),
+      tcPhaseRange: document.getElementById('tc-phase-range'),
+      tcPhaseVal: document.getElementById('tc-phase-val'),
+      tcCraterCount: document.getElementById('tc-crater-count'),
+      btnTcAddCrater: document.getElementById('btn-tc-add-crater'),
+      btnTcClearCraters: document.getElementById('btn-tc-clear-craters'),
+      tcScrapCount: document.getElementById('tc-scrap-count'),
+      tcScrapsList: document.getElementById('tc-scraps-list'),
+      btnTcAddScrap: document.getElementById('btn-tc-add-scrap'),
+      btnTcRun: document.getElementById('btn-tc-run'),
+      btnTcSave: document.getElementById('btn-tc-save'),
+      tcStatus: document.getElementById('tc-status'),
+      btnTcDelete: document.getElementById('btn-tc-delete'),
 
       // Scrap Debug Showcase Modal
       debugModal: document.getElementById('debug-modal'),
@@ -143,6 +170,8 @@ export class PaperHUD {
 
       btnPause: document.getElementById('btn-pause'),
       btnResume: document.getElementById('btn-resume'),
+      btnPauseReloadTc: document.getElementById('btn-pause-reload-tc'),
+      btnPauseTestCases: document.getElementById('btn-pause-testcases'),
       btnPauseNewMap: document.getElementById('btn-pause-newmap'),
       btnPauseTitle: document.getElementById('btn-pause-title'),
       btnSkip: document.getElementById('btn-skip'),
@@ -166,6 +195,8 @@ export class PaperHUD {
     this.debugStartTime = 0;
     this.debugManualFlashUntil = 0;
     this.debugCanvases = [];
+    this.tcReturnTarget = 'title';
+    this.editingTestCase = null;
 
     this._populateStaticDropdowns();
     this._renderMatchupSelectors();
@@ -197,6 +228,11 @@ export class PaperHUD {
     if (this.els.dbgVoice) {
       this.els.dbgVoice.innerHTML = VOICE_EVENTS.map(
         (v) => `<option value="${v.id}">${v.label}</option>`
+      ).join('');
+    }
+    if (this.els.tcLayoutSelect) {
+      this.els.tcLayoutSelect.innerHTML = LANDSCAPE_PRESETS.map(
+        (p) => `<option value="${p.id}">${p.label}</option>`
       ).join('');
     }
   }
@@ -426,6 +462,15 @@ export class PaperHUD {
     this.els.btnCloseTeams.addEventListener('click', () => this._closeTeamManager());
     this.els.btnOpenDebug.addEventListener('click', () => this._openDebugShowcase());
     this.els.btnCloseDebug.addEventListener('click', () => this._closeDebugShowcase());
+    this.els.btnOpenTestCases.addEventListener('click', () => this._openTestCases('title'));
+    this.els.btnCloseTestCases.addEventListener('click', () => this._closeTestCases());
+    this.els.btnPauseTestCases.addEventListener('click', () => this._openTestCases('pause'));
+    this.els.btnPauseReloadTc.addEventListener('click', () => {
+      this.els.btnPauseReloadTc.blur();
+      this.els.pauseModal.classList.add('hidden');
+      this.scene.reloadActiveTestCase();
+    });
+    this._bindTestCaseEvents();
     this.els.btnDbgFlash.addEventListener('click', () => {
       this.debugManualFlashUntil = performance.now() + 110;
     });
@@ -753,8 +798,306 @@ export class PaperHUD {
     this.debugRafId = requestAnimationFrame(tick);
   }
 
+  _formatDayPhaseLabel(phase) {
+    const p = ((Number(phase) || 0) % 1 + 1) % 1;
+    let label = 'Daytime';
+    if (p < 0.14 || p > 0.92) label = 'Sunrise';
+    else if (p < 0.38) label = 'Daytime';
+    else if (p < 0.56) label = 'Sunset';
+    else label = 'Midnight';
+    return `${label} (${p.toFixed(2)})`;
+  }
+
+  _openTestCases(returnTarget = 'title') {
+    this.tcReturnTarget = returnTarget;
+    this.els.titleModal.classList.add('hidden');
+    this.els.pauseModal.classList.add('hidden');
+    this.els.testcaseModal.classList.remove('hidden');
+
+    const canSnapshot = returnTarget === 'pause' && this.scene.matchRunning;
+    this.els.btnTcSnapshot.classList.toggle('hidden', !canSnapshot);
+
+    const all = testCaseStore.getAll();
+    if (!this.editingTestCase || !all.some((tc) => tc.id === this.editingTestCase.id)) {
+      this.editingTestCase = JSON.parse(JSON.stringify(all[0]));
+    }
+    this.els.tcStatus.textContent = '';
+    this._renderTestCaseModal();
+  }
+
+  _closeTestCases() {
+    this.els.testcaseModal.classList.add('hidden');
+    if (this.tcReturnTarget === 'pause') {
+      this.els.pauseModal.classList.remove('hidden');
+    } else {
+      this.els.titleModal.classList.remove('hidden');
+    }
+  }
+
+  _bindTestCaseEvents() {
+    this.els.btnTcNew.addEventListener('click', () => {
+      this.editingTestCase = testCaseStore.createBlank();
+      this.els.tcStatus.textContent = 'New draft ready — click Save Test Case to store.';
+      this._renderTestCaseModal();
+      this.els.tcNameInput.focus();
+      this.els.tcNameInput.select();
+    });
+
+    this.els.btnTcSnapshot.addEventListener('click', () => {
+      const snap = this.scene.captureLiveTestCase();
+      const saved = testCaseStore.save(snap);
+      this.editingTestCase = JSON.parse(JSON.stringify(saved));
+      this.els.tcStatus.textContent = 'Live battlefield state saved!';
+      this._renderTestCaseModal();
+    });
+
+    this.els.tcNameInput.addEventListener('input', () => {
+      if (!this.editingTestCase) return;
+      this.editingTestCase.name = this.els.tcNameInput.value;
+    });
+
+    this.els.tcThemeSelect.addEventListener('change', () => {
+      if (!this.editingTestCase) return;
+      this.editingTestCase.themeId = this.els.tcThemeSelect.value;
+    });
+
+    this.els.tcLayoutSelect.addEventListener('change', () => {
+      if (!this.editingTestCase) return;
+      this.editingTestCase.layout = this.els.tcLayoutSelect.value;
+    });
+
+    this.els.tcSeedInput.addEventListener('input', () => {
+      if (!this.editingTestCase) return;
+      this.editingTestCase.seed = Number(this.els.tcSeedInput.value) || 1024;
+    });
+
+    this.els.tcWindRange.addEventListener('input', () => {
+      if (!this.editingTestCase) return;
+      const w = Number(this.els.tcWindRange.value) || 0;
+      this.editingTestCase.wind = w;
+      this.els.tcWindVal.textContent = w > 0 ? `+${w} →` : w < 0 ? `${w} ←` : '0 (Calm)';
+    });
+
+    this.els.tcPhaseRange.addEventListener('input', () => {
+      if (!this.editingTestCase) return;
+      const ph = Number(this.els.tcPhaseRange.value) || 0;
+      this.editingTestCase.dayPhase = ph;
+      this.els.tcPhaseVal.textContent = this._formatDayPhaseLabel(ph);
+    });
+
+    this.els.btnTcAddCrater.addEventListener('click', () => {
+      if (!this.editingTestCase) return;
+      if (!Array.isArray(this.editingTestCase.craters)) this.editingTestCase.craters = [];
+      const offset = (this.editingTestCase.craters.length % 5 - 2) * 90;
+      this.editingTestCase.craters.push({ cx: 1440 + offset, cy: 810, r: 52 });
+      this.els.tcCraterCount.textContent = `${this.editingTestCase.craters.length}`;
+      this.els.tcStatus.textContent = `Added crater (${this.editingTestCase.craters.length} total).`;
+    });
+
+    this.els.btnTcClearCraters.addEventListener('click', () => {
+      if (!this.editingTestCase) return;
+      this.editingTestCase.craters = [];
+      this.els.tcCraterCount.textContent = '0';
+      this.els.tcStatus.textContent = 'Cleared pre-carved craters.';
+    });
+
+    this.els.btnTcAddScrap.addEventListener('click', () => {
+      if (!this.editingTestCase) return;
+      if (this.editingTestCase.scraps.length >= 12) {
+        this.els.tcStatus.textContent = 'Maximum 12 Scraps per test case.';
+        return;
+      }
+      const idx = this.editingTestCase.scraps.length;
+      const sp = ALL_SPECIES_IDS[idx % ALL_SPECIES_IDS.length];
+      const teamId = idx % 2 === 0 ? 'teamA' : 'teamB';
+      this.editingTestCase.scraps.push({
+        teamId,
+        isAI: false,
+        species: sp,
+        name: SPECIES_CONFIG[sp].defaultName,
+        x: Math.min(2200, 960 + idx * 120),
+        y: 800,
+        snapToGround: true,
+        facing: teamId === 'teamA' ? 1 : -1,
+        hp: 100,
+        selectedWeaponIndex: 0,
+        accessories: getDefaultAccessories(sp),
+      });
+      this._renderTestCaseScraps();
+    });
+
+    this.els.btnTcSave.addEventListener('click', () => {
+      if (!this.editingTestCase) return;
+      const wasPreset = !!this.editingTestCase.builtin;
+      const saved = testCaseStore.save(this.editingTestCase);
+      this.editingTestCase = JSON.parse(JSON.stringify(saved));
+      this.els.tcStatus.textContent = wasPreset
+        ? 'Saved as new custom test case!'
+        : 'Test case saved!';
+      this._renderTestCaseModal();
+    });
+
+    this.els.btnTcDelete.addEventListener('click', () => {
+      if (!this.editingTestCase || this.editingTestCase.builtin) return;
+      if (testCaseStore.delete(this.editingTestCase.id)) {
+        const all = testCaseStore.getAll();
+        this.editingTestCase = JSON.parse(JSON.stringify(all[0]));
+        this.els.tcStatus.textContent = 'Deleted custom test case.';
+        this._renderTestCaseModal();
+      }
+    });
+
+    this.els.btnTcRun.addEventListener('click', () => {
+      if (!this.editingTestCase) return;
+      this.els.btnTcRun.blur();
+      this.els.testcaseModal.classList.add('hidden');
+      this.els.titleModal.classList.add('hidden');
+      this.els.pauseModal.classList.add('hidden');
+      this.els.gameoverModal.classList.add('hidden');
+      this.els.hudLayer.classList.remove('hidden');
+      this.scene.startTestCase(this.editingTestCase);
+    });
+  }
+
+  _renderTestCaseModal() {
+    const all = testCaseStore.getAll();
+    this.els.tcList.innerHTML = '';
+
+    for (const tc of all) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `tm-team-item ${this.editingTestCase?.id === tc.id ? 'selected' : ''}`;
+      btn.innerHTML = `
+        <span class="tm-item-name">${this._escapeHtml(tc.name)}</span>
+        <span class="tm-item-meta">
+          <span class="tc-badge ${tc.builtin ? '' : 'saved'}">${tc.builtin ? 'Preset' : 'Saved'}</span>
+          <span>${tc.scraps.length} Scraps • ${tc.craters.length} craters</span>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        this.editingTestCase = JSON.parse(JSON.stringify(tc));
+        this.els.tcStatus.textContent = '';
+        this._renderTestCaseModal();
+      });
+      this.els.tcList.appendChild(btn);
+    }
+
+    const tc = this.editingTestCase;
+    if (!tc) return;
+
+    this.els.tcNameInput.value = tc.name;
+    this.els.tcThemeSelect.value = tc.themeId || 'meadow';
+    this.els.tcLayoutSelect.value = tc.layout || 'flat_cliff';
+    this.els.tcSeedInput.value = tc.seed || 1024;
+    this.els.tcWindRange.value = tc.wind || 0;
+    this.els.tcWindVal.textContent =
+      tc.wind > 0 ? `+${tc.wind} →` : tc.wind < 0 ? `${tc.wind} ←` : '0 (Calm)';
+    this.els.tcPhaseRange.value = tc.dayPhase ?? 0.16;
+    this.els.tcPhaseVal.textContent = this._formatDayPhaseLabel(tc.dayPhase ?? 0.16);
+    this.els.tcCraterCount.textContent = `${(tc.craters || []).length}`;
+    this.els.btnTcDelete.disabled = !!tc.builtin;
+    this.els.btnTcSave.textContent = tc.builtin ? 'Save Copy' : 'Save Test Case';
+
+    this._renderTestCaseScraps();
+  }
+
+  _renderTestCaseScraps() {
+    const tc = this.editingTestCase;
+    if (!tc) return;
+    this.els.tcScrapCount.textContent = `${tc.scraps.length}`;
+    this.els.tcScrapsList.innerHTML = '';
+
+    const speciesOptions = ALL_SPECIES_IDS.map(
+      (id) => `<option value="${id}">${SPECIES_CONFIG[id].label}</option>`
+    ).join('');
+
+    tc.scraps.forEach((sc, idx) => {
+      const row = document.createElement('div');
+      row.className = 'tc-scrap-row';
+      row.innerHTML = `
+        <select class="paper-select-sm tc-sc-team" title="Team">
+          <option value="teamA">Team A</option>
+          <option value="teamB">Team B</option>
+        </select>
+        <select class="paper-select-sm tc-sc-ctrl" title="Control">
+          <option value="human">Human</option>
+          <option value="cpu">CPU</option>
+        </select>
+        <select class="paper-select-sm tc-sc-species" title="Species">${speciesOptions}</select>
+        <input class="paper-input-sm left-align tc-sc-name" type="text" maxlength="14" title="Scrap Name" />
+        <input class="paper-input-sm tc-sc-x" type="number" min="120" max="2760" step="20" title="World X" />
+        <select class="paper-select-sm tc-sc-facing" title="Facing">
+          <option value="1">Face →</option>
+          <option value="-1">Face ←</option>
+        </select>
+        <input class="paper-input-sm tc-sc-hp" type="number" min="1" max="100" title="HP" />
+        <select class="paper-select-sm tc-sc-wpn" title="Start Weapon">
+          <option value="0">W1</option>
+          <option value="1">W2</option>
+          <option value="2">W3</option>
+          <option value="3">W4</option>
+          <option value="4">W5</option>
+        </select>
+        <button type="button" class="tc-remove-btn" title="Remove Scrap">×</button>
+      `;
+
+      const selTeam = row.querySelector('.tc-sc-team');
+      const selCtrl = row.querySelector('.tc-sc-ctrl');
+      const selSp = row.querySelector('.tc-sc-species');
+      const inpName = row.querySelector('.tc-sc-name');
+      const inpX = row.querySelector('.tc-sc-x');
+      const selFace = row.querySelector('.tc-sc-facing');
+      const inpHp = row.querySelector('.tc-sc-hp');
+      const selWpn = row.querySelector('.tc-sc-wpn');
+      const btnDel = row.querySelector('.tc-remove-btn');
+
+      selTeam.value = sc.teamId === 'teamB' ? 'teamB' : 'teamA';
+      selCtrl.value = sc.isAI ? 'cpu' : 'human';
+      selSp.value = sc.species;
+      inpName.value = sc.name;
+      inpX.value = sc.x;
+      selFace.value = sc.facing < 0 ? '-1' : '1';
+      inpHp.value = sc.hp;
+      selWpn.value = String(sc.selectedWeaponIndex || 0);
+      btnDel.disabled = tc.scraps.length <= 1;
+
+      selTeam.addEventListener('change', () => { sc.teamId = selTeam.value; });
+      selCtrl.addEventListener('change', () => { sc.isAI = selCtrl.value === 'cpu'; });
+      selSp.addEventListener('change', () => {
+        const prevDef = SPECIES_CONFIG[sc.species]?.defaultName;
+        sc.species = selSp.value;
+        if (!sc.name || sc.name === prevDef) {
+          sc.name = SPECIES_CONFIG[sc.species].defaultName;
+          inpName.value = sc.name;
+        }
+        sc.accessories = getDefaultAccessories(sc.species);
+      });
+      inpName.addEventListener('input', () => { sc.name = inpName.value; });
+      inpX.addEventListener('input', () => {
+        sc.x = Number(inpX.value) || 1200;
+        sc.snapToGround = true;
+      });
+      selFace.addEventListener('change', () => { sc.facing = Number(selFace.value); });
+      inpHp.addEventListener('input', () => { sc.hp = Number(inpHp.value) || 100; });
+      selWpn.addEventListener('change', () => { sc.selectedWeaponIndex = Number(selWpn.value) || 0; });
+      btnDel.addEventListener('click', () => {
+        if (tc.scraps.length <= 1) return;
+        tc.scraps.splice(idx, 1);
+        this._renderTestCaseScraps();
+      });
+
+      this.els.tcScrapsList.appendChild(row);
+    });
+  }
+
   setPaused(isPaused) {
     this.els.pauseModal.classList.toggle('hidden', !isPaused);
+    if (!isPaused && this.els.testcaseModal) {
+      this.els.testcaseModal.classList.add('hidden');
+    }
+    if (this.els.btnPauseReloadTc) {
+      this.els.btnPauseReloadTc.classList.toggle('hidden', !this.scene.activeTestCase);
+    }
   }
 
   _animatePinwheel() {
@@ -837,13 +1180,15 @@ export class PaperHUD {
       this.els.hudTeamBName.textContent = `${b.name} (${formatTeamRole(b)})`;
     }
 
-    const aPct = Math.max(0, Math.min(100, (state.teamAHp / state.maxTeamHp) * 100));
-    const bPct = Math.max(0, Math.min(100, (state.teamBHp / state.maxTeamHp) * 100));
+    const maxA = state.maxTeamAHp || state.maxTeamHp || 400;
+    const maxB = state.maxTeamBHp || state.maxTeamHp || 400;
+    const aPct = Math.max(0, Math.min(100, (state.teamAHp / maxA) * 100));
+    const bPct = Math.max(0, Math.min(100, (state.teamBHp / maxB) * 100));
     this.els.teamAHpFill.style.width = `${aPct}%`;
     this.els.teamBHpFill.style.width = `${bPct}%`;
 
-    this._renderPips(this.els.teamAPips, state.teamAAlive, 'teamA');
-    this._renderPips(this.els.teamBPips, state.teamBAlive, 'teamB');
+    this._renderPips(this.els.teamAPips, state.teamAAlive, 'teamA', state.teamATotal || 4);
+    this._renderPips(this.els.teamBPips, state.teamBAlive, 'teamB', state.teamBTotal || 4);
 
     this.els.timerCard.classList.remove('urgent', 'retreat');
     if (state.phase === 'RETREAT') {
@@ -915,9 +1260,10 @@ export class PaperHUD {
     }
   }
 
-  _renderPips(container, aliveCount, slotId) {
+  _renderPips(container, aliveCount, slotId, totalCount = 4) {
+    const slots = Math.max(1, Math.min(8, totalCount));
     let html = '';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < slots; i++) {
       html += `<span class="pip ${i < aliveCount ? `alive ${slotId}` : ''}"></span>`;
     }
     container.innerHTML = html;

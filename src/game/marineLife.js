@@ -92,7 +92,8 @@ export class PaperMarineLife {
       dir,
       speed,
       age: 0,
-      leapPhase: 0,
+      leapPhase: -Math.PI * 0.5,
+      pitch: 0,
       wasAboveWater: false,
       splashCd: 0,
     };
@@ -122,22 +123,27 @@ export class PaperMarineLife {
       if (v.splashCd > 0) v.splashCd -= dt;
 
       if (v.type === 'dolphin') {
-        v.leapPhase += dt * 1.45;
-        const arc = Math.sin(v.leapPhase);
-        const leapOffset = arc > -0.15 ? -Math.pow(Math.max(0, arc + 0.15), 1.35) * 76 : 16;
-        const nextY = WATER_Y + 12 + leapOffset;
-        const dy = nextY - v.y;
-        v.y = nextY;
+        const omega = 1.42;
+        v.leapPhase += dt * omega;
+        const s = Math.sin(v.leapPhase);
+        const c = Math.cos(v.leapPhase);
+        // Smooth C1-continuous porpoising trajectory (zero discontinuity at water entry/exit!)
+        const leapOffset = -s * 50 - (s > 0 ? s * s * 28 : 0);
+        v.y = WATER_Y + 18 + leapOffset;
 
-        const pitch = Math.atan2(dy, v.speed * dt * 1.4);
+        // Analytical tangent velocity for silky-smooth nose pitch into and out of dives
+        const vy = (-50 - (s > 0 ? 56 * s : 0)) * c * omega;
+        const targetPitch = Phaser.Math.Clamp(Math.atan2(vy, v.speed * 1.3), -0.78, 0.78);
+        v.pitch += (targetPitch - v.pitch) * Math.min(1, dt * 12);
+
         v.sprite.setPosition(v.x, v.y);
-        v.sprite.setRotation(v.dir === 1 ? pitch : -pitch);
+        v.sprite.setRotation(v.dir === 1 ? v.pitch : -v.pitch);
 
-        const above = v.y < WATER_Y - 10;
+        const above = v.y < WATER_Y - 8;
         if (above !== v.wasAboveWater && v.splashCd <= 0) {
           v.splashCd = 0.45;
-          for (let k = 0; k < 4; k++) {
-            this._spawnBubble(v.x + (Math.random() - 0.5) * 26, WATER_Y - 4, 41);
+          for (let k = 0; k < 5; k++) {
+            this._spawnBubble(v.x + (Math.random() - 0.5) * 26, WATER_Y - 2, 41);
           }
         }
         v.wasAboveWater = above;

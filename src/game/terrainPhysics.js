@@ -34,8 +34,10 @@ function make1DNoise(rng, count) {
  *   for islands, overhangs, caverns, solid rock outcrops, and dynamically blasted craters!
  */
 export class TerrainPhysics {
-  constructor(seed) {
+  constructor(seed, terrainSpec = null) {
     this.seed = seed || Math.floor(Math.random() * 999999);
+    this.terrainSpec = terrainSpec || { layout: 'random', craters: [] };
+    this.layout = this.terrainSpec.layout || 'random';
     this.width = WORLD_W;
     this.height = WORLD_H;
 
@@ -61,6 +63,131 @@ export class TerrainPhysics {
 
   _generateScalarField() {
     const rng = createSeededRng(this.seed);
+    const W = this.width;
+    const H = this.height;
+    const cols = this.cols;
+    const rows = this.rows;
+
+    if (this.layout && this.layout !== 'random') {
+      this._generatePresetLayout(this.layout, rng);
+    } else {
+      this._generateRandomIsland(rng);
+    }
+
+    // Ensure outer border ring stays strictly negative (air) so all contours close cleanly
+    this._enforceBorderAir();
+
+    // Snapshot original untouched terrain SDF so renderer distinguishes grass vs blasted craters!
+    this.initialField = new Float32Array(this.field);
+
+    // Replay any saved craters from a test case / match snapshot deterministically!
+    if (Array.isArray(this.terrainSpec?.craters) && this.terrainSpec.craters.length > 0) {
+      const craterRng = createSeededRng((this.seed ^ 0x51a7c3) >>> 0);
+      for (const c of this.terrainSpec.craters) {
+        if (Number.isFinite(c?.cx) && Number.isFinite(c?.cy)) {
+          this.carveCraterMask(c.cx, c.cy, c.r || 44, craterRng);
+        }
+      }
+      this._enforceBorderAir();
+    }
+  }
+
+  _generatePresetLayout(layout, rng) {
+    const W = this.width;
+    const H = this.height;
+    const cols = this.cols;
+    const rows = this.rows;
+    this.archetype = layout;
+    this.solidOutcrops = [];
+    this.field.fill(-64);
+
+    const fillSurface = (evalY) => {
+      for (let gy = 1; gy < rows - 1; gy++) {
+        const wy = this._gridToWorldY(gy);
+        const rowOff = gy * cols;
+        for (let gx = 1; gx < cols - 1; gx++) {
+          const wx = this._gridToWorldX(gx);
+          const sy = evalY(wx);
+          const dTop = wy - sy;
+          const dBot = H - 2 - wy;
+          this.field[rowOff + gx] = Math.max(-80, Math.min(80, Math.min(dTop, dBot)));
+        }
+      }
+    };
+
+    const smoothstep = (edge0, edge1, x) => {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    if (layout === 'flat_cliff') {
+      // Crisp flat testing plateau (x: 680..2160 at y = 820) with sharp ocean cliffs at both ends!
+      fillSurface((wx) => {
+        const leftRise = smoothstep(580, 685, wx);
+        const rightDrop = 1 - smoothstep(2155, 2260, wx);
+        const mask = leftRise * rightDrop;
+        return WATER_Y + 75 - mask * (WATER_Y + 75 - 820);
+      });
+    } else if (layout === 'steep_overhang') {
+      // Climbable ramp (x: 780..1360), high mesa (1360..1760), cavern overhang, and lower shelf (1780..2260)
+      fillSurface((wx) => {
+        if (wx < 620 || wx > 2360) return WATER_Y + 70;
+        const leftEdge = smoothstep(620, 740, wx);
+        const rightEdge = 1 - smoothstep(2240, 2360, wx);
+        let topY = 910;
+        if (wx >= 840 && wx <= 1360) {
+          const t = smoothstep(840, 1360, wx);
+          topY = 910 - t * 250; // smooth steep slope up to 660
+        } else if (wx > 1360 && wx <= 1780) {
+          topY = 660;
+        } else if (wx > 1780) {
+          const t = smoothstep(1780, 1900, wx);
+          topY = 660 + t * 220; // drops down to 880 shelf
+        }
+        const mask = leftEdge * rightEdge;
+        return WATER_Y + 75 - mask * (WATER_Y + 75 - topY);
+      });
+      // Carve a pronounced overhang cavity under the right wall of the mesa!
+      this._carveEllipseSdf(1760, 785, 165, 68, rng);
+      // Add two solid destructible rock outcrops on the shelf & ramp foot
+      const rockSpots = [
+        { cx: 815, rx: 28, ry: 22 },
+        { cx: 2070, rx: 30, ry: 24 },
+      ];
+      for (let i = 0; i < rockSpots.length; i++) {
+        const rs = rockSpots[i];
+        const topY = this.findTopGroundY(rs.cx);
+        if (topY !== null) {
+          const cy = topY - rs.ry * 0.22;
+          const poly = this._makeRockPolygon(rs.cx, cy, rs.rx, rs.ry, rng);
+          this._unionPolygonSdf(poly);
+          this.solidOutcrops.push({ cx: rs.cx, cy, rx: rs.rx, ry: rs.ry, variant: i % 3, poly });
+        }
+      }
+    } else if (layout === 'twin_towers') {
+      // Two elevated flat-top cliffs separated by an open ocean chasm + low center rock pillar
+      fillSurface((wx) => {
+        const leftIsland = smoothstep(560, 670, wx) * (1 - smoothstep(1180, 1280, wx));
+        const rightIsland = smoothstep(1600, 1700, wx) * (1 - smoothstep(2210, 2320, wx));
+        const centerRock = Math.exp(-Math.pow((wx - 1440) / 82, 2)) * 0.52;
+        const elev = Math.max(leftIsland, rightIsland, centerRock);
+        return WATER_Y + 75 - elev * (WATER_Y + 75 - 735);
+      });
+    } else if (layout === 'arch_canyon') {
+      // Grand central paper bridge with wide open archway + 2 symmetrical floating ledges!
+      fillSurface((wx) => {
+        const mask = smoothstep(580, 720, wx) * (1 - smoothstep(2160, 2300, wx));
+        const gentleArch = Math.sin(Math.max(0, Math.min(1, (wx - 700) / 1480)) * Math.PI) * 52;
+        const topY = 825 - gentleArch;
+        return WATER_Y + 75 - mask * (WATER_Y + 75 - topY);
+      });
+      this._carveEllipseSdf(W * 0.5, 995, 295, 138, rng);
+      this._unionFloatingLedgeSdf(1040, 565, 165, 38);
+      this._unionFloatingLedgeSdf(1840, 565, 165, 38);
+    }
+  }
+
+  _generateRandomIsland(rng) {
     const W = this.width;
     const H = this.height;
     const cols = this.cols;
@@ -176,12 +303,6 @@ export class TerrainPhysics {
         break;
       }
     }
-
-    // Ensure outer border ring stays strictly negative (air) so all contours close cleanly
-    this._enforceBorderAir();
-
-    // Snapshot original untouched terrain SDF so renderer distinguishes grass vs blasted craters!
-    this.initialField = new Float32Array(this.field);
   }
 
   _enforceBorderAir() {
@@ -331,12 +452,12 @@ export class TerrainPhysics {
   /**
    * Smoothly carves an organic blast crater directly out of the 2D scalar field!
    */
-  carveCraterMask(cx, cy, radius) {
+  carveCraterMask(cx, cy, radius, rng = Math.random) {
     const r = Math.max(10, radius);
     const steps = 28;
     const radii = [];
     for (let i = 0; i < steps; i++) {
-      radii.push(r * (0.92 + Math.random() * 0.16));
+      radii.push(r * (0.92 + rng() * 0.16));
     }
 
     const getRadiusAtAngle = (ang) => {

@@ -30,7 +30,6 @@ export const ACCESSORY_CATALOG = {
   ],
   extra: [
     { id: 'none', label: 'None' },
-    { id: 'yuzu', label: 'Head Yuzu' },
     { id: 'flower', label: 'Paper Flower' },
     { id: 'backpack', label: 'Craft Pack' },
     { id: 'wings', label: 'Origami Wings' },
@@ -43,6 +42,19 @@ export function getDefaultAccessories(species) {
     hat: 'none',
     outfit: 'none',
     neckwear: species === 'giraffe' ? 'knit_scarf' : species === 'cat' ? 'bowtie' : 'bandana',
-    extra: species === 'capybara' ? 'yuzu' : 'none',
+    extra: 'none',
+  };
+}
+
+export function sanitizeAccessories(raw, species = 'capybara') {
+  const def = getDefaultAccessories(species);
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const valid = (slot, val) =>
+    ACCESSORY_CATALOG[slot].some((item) => item.id === val) ? val : def[slot];
+  return {
+    hat: valid('hat', src.hat),
+    outfit: valid('outfit', src.outfit),
+    neckwear: valid('neckwear', src.neckwear),
+    extra: valid('extra', src.extra),
   };
 }

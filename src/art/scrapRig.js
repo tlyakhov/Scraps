@@ -242,7 +242,7 @@ export class ScrapRig {
     this.currentFaceState = 'idle';
     this.blinkTimer = 2.0 + Math.random() * 2.5;
 
-    // Head-top Extras (yuzu, flower, bandaid) — faces stay completely unobstructed!
+    // Head-top Extras (flower, bandaid) — faces stay completely unobstructed!
     this.headExtraSprite = null;
     this.headExtraBaseY = 0;
     const ha = this.rig.anchors.hat;
@@ -263,17 +263,6 @@ export class ScrapRig {
         this.headExtraBaseY = ha[1] + 2;
         this.headExtraSprite = scene.add
           .image(ha[0] - 10, this.headExtraBaseY, frames[0])
-          .setOrigin(0.5, 0.5)
-          .setScale(0.5);
-        this.allSprites.push(this.headExtraSprite);
-        this.headGroup.add(this.headExtraSprite);
-      }
-    } else if (this.acc.extra === 'yuzu' && (!this.acc.hat || this.acc.hat === 'none')) {
-      const frames = modularAssets.getFrames(`mod_acc_extra_yuzu_${teamId}`);
-      if (frames.length) {
-        this.headExtraBaseY = ha[1] - 5;
-        this.headExtraSprite = scene.add
-          .image(ha[0], this.headExtraBaseY, frames[0])
           .setOrigin(0.5, 0.5)
           .setScale(0.5);
         this.allSprites.push(this.headExtraSprite);
@@ -321,6 +310,26 @@ export class ScrapRig {
 
     this.squashX = 1;
     this.squashY = 1;
+    this.sitBlend = 0; // Smoothly blends quadrupeds into sitting posture when aiming a weapon!
+    this.aimHandLocal = { x: 14, y: 0 };
+  }
+
+  /**
+   * Computes exact world-space coordinates of the Scrap's aiming hand (bipedal)
+   * or lifted front paw (sitting quadruped) so held weapons attach directly to it!
+   */
+  getWeaponHandWorldPosition(recoilOffset = 0, worldAimAngle = 0) {
+    const lx = this.aimHandLocal.x;
+    const ly = this.aimHandLocal.y;
+    const sx = lx * this.container.scaleX;
+    const sy = ly * this.container.scaleY;
+    const r = this.container.rotation;
+    const cr = Math.cos(r);
+    const sr = Math.sin(r);
+    return {
+      x: this.container.x + sx * cr - sy * sr + Math.cos(worldAimAngle) * recoilOffset,
+      y: this.container.y + sx * sr + sy * cr + Math.sin(worldAimAngle) * recoilOffset,
+    };
   }
 
   /**
@@ -391,7 +400,24 @@ export class ScrapRig {
     this.faceAnimator.setBank(bankId, fps, true);
   }
 
-  updateVisuals(dt, { x, y, facing, rot, mode, walkPhase, tumblePhase, hurtActive, grounded, groundAngle, time }) {
+  updateVisuals(
+    dt,
+    {
+      x,
+      y,
+      facing,
+      rot,
+      mode,
+      walkPhase,
+      tumblePhase,
+      hurtActive,
+      grounded,
+      groundAngle,
+      time,
+      weaponAimActive = false,
+      aimAngle = -0.35,
+    }
+  ) {
     // 0. White damage flash decay (2-3 frames crisp white silhouette!)
     if (this.hitFlashTimer > 0) {
       this.hitFlashTimer -= dt;
@@ -431,15 +457,23 @@ export class ScrapRig {
     }
 
     // 3. Separate BIPEDAL vs QUADRUPED limb articulation!
-    //    During IDLE, feet & legs stay 100% PLANTED on the terrain while torso, head, tail & arms breathe!
+    //    - During IDLE, feet & legs stay 100% PLANTED on the terrain while torso, head, tail & arms breathe.
+    //    - When AIMING A WEAPON:
+    //      * BIPEDAL Scraps point their arms/hands smoothly along `aimAngle`!
+    //      * QUADRUPED Scraps sit back onto their hind legs and lift their front paws to hold & aim!
     let headRot = 0;
     let tailRot = 0;
     let hatBounce = 0;
     let extraBodyTilt = 0;
+    let sitSinkY = 0;
     const idleBreath = mode === 'idle' ? Math.sin(time * 0.004 + x * 0.02) : 0;
     const idleTailWave = mode === 'idle' ? Math.sin(time * 0.0056 + x * 0.03) : 0;
 
+    const canAimPosture =
+      weaponAimActive && grounded && !hurtActive && mode !== 'tumble' && mode !== 'jump';
+
     if (this.locomotion === 'bipedal') {
+      this.sitBlend = 0;
       let legF = 0, legB = 0, armF = 0, armB = 0;
       const isOrangutan = this.gait === 'knuckle_swing';
       const isSloth = this.gait === 'slow_waddle';
@@ -477,17 +511,24 @@ export class ScrapRig {
       } else if (mode === 'shoot') {
         legF = -0.28;
         legB = 0.34;
-        armF = -0.95;
-        armB = -0.65;
-        headRot = -0.1;
+        armF = aimAngle - Math.PI * 0.5 - 0.14;
+        armB = aimAngle - Math.PI * 0.5 + 0.08;
+        headRot = aimAngle * 0.25 - 0.08;
         hatBounce = -2.0;
       } else {
-        // Planted-feet idle: legs stay at 0 while arms sway & chest/head breathe gently!
         const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
         armF = armIdleBias + idleBreath * (isOrangutan ? 0.16 : 0.1);
         armB = armIdleBias - idleBreath * 0.09;
         headRot = idleBreath * 0.048;
         tailRot = idleTailWave * 0.14;
+      }
+
+      // Bipedal aiming: smoothly point front & supporting arms along aimAngle!
+      if (canAimPosture && mode !== 'walk') {
+        const targetArm = aimAngle - Math.PI * 0.5;
+        armF = targetArm + (mode === 'shoot' ? -0.15 : 0);
+        armB = targetArm + 0.22;
+        headRot = aimAngle * 0.25 + idleBreath * 0.025;
       }
 
       if (hurtActive && grounded) {
@@ -502,6 +543,10 @@ export class ScrapRig {
       if (this.armFront) {
         this.armFront.rotation = armF;
         this.armFront.y = this.armFrontBaseY + idleBreath * 1.1;
+        // Exact hand tip position in container-local coordinates!
+        const armReach = (this.armFront.height * 0.5) * 0.72;
+        this.aimHandLocal.x = this.armFront.x - Math.sin(armF) * armReach;
+        this.aimHandLocal.y = this.armFront.y + Math.cos(armF) * armReach;
       }
       if (this.armBack) {
         this.armBack.rotation = armB;
@@ -509,7 +554,12 @@ export class ScrapRig {
       }
       if (this.tailSprite) this.tailSprite.rotation = tailRot;
     } else {
-      // QUADRUPED gait tuning per species!
+      // QUADRUPED gait + SITTING WEAPON AIMING posture!
+      const shouldSit = canAimPosture && mode !== 'walk';
+      const targetSit = shouldSit ? 1 : 0;
+      this.sitBlend += (targetSit - this.sitBlend) * Math.min(1, dt * (shouldSit ? 10 : 12));
+      const sit = this.sitBlend;
+
       let bBack = 0, bFront = 0, fBack = 0, fFront = 0;
       const isWaddle = this.gait === 'waddle';
       const isScurry = this.gait === 'scurry';
@@ -552,9 +602,29 @@ export class ScrapRig {
         headRot = -0.11;
         hatBounce = -2.0;
       } else {
-        // Planted-feet idle: legs stay at 0 while head nods, torso breathes, and tail wags!
         headRot = idleBreath * 0.045;
         tailRot = idleTailWave * 0.18;
+      }
+
+      // Blend smoothly into SITTING posture on back legs while front legs hold & aim the weapon!
+      if (sit > 0.005) {
+        const sitTilt = -0.36 * sit; // Lean chest back & up onto hind legs
+        extraBodyTilt += sitTilt;
+        sitSinkY = 3.2 * sit; // Keep hind feet planted cleanly on the ground!
+
+        // Plant hind legs forward beneath the sitting rump
+        const sitHindB = 0.46;
+        const sitHindF = 0.54;
+        bBack = bBack + (sitHindB - bBack) * sit;
+        fBack = fBack + (sitHindF - fBack) * sit;
+
+        // Lift BOTH front legs up to hold and aim the weapon toward `aimAngle`!
+        const pawAimRot = aimAngle - Math.PI * 0.5 - sitTilt + (mode === 'shoot' ? -0.14 : 0);
+        fFront = fFront + (pawAimRot - fFront) * sit;
+        bFront = bFront + (pawAimRot + 0.18 - bFront) * sit;
+
+        // Counter-tilt head forward so the sitting quadruped looks down the weapon sights!
+        headRot += (0.28 + aimAngle * 0.24) * sit;
       }
 
       if (hurtActive && grounded) {
@@ -565,7 +635,13 @@ export class ScrapRig {
       if (this.bBackLeg) this.bBackLeg.rotation = bBack;
       if (this.bFrontLeg) this.bFrontLeg.rotation = bFront;
       if (this.fBackLeg) this.fBackLeg.rotation = fBack;
-      if (this.fFrontLeg) this.fFrontLeg.rotation = fFront;
+      if (this.fFrontLeg) {
+        this.fFrontLeg.rotation = fFront;
+        // Exact lifted front-paw position in container-local coordinates!
+        const pawReach = (this.fFrontLeg.height * 0.5) * 0.72;
+        this.aimHandLocal.x = this.fFrontLeg.x - Math.sin(fFront) * pawReach;
+        this.aimHandLocal.y = this.fFrontLeg.y + Math.cos(fFront) * pawReach;
+      }
       if (this.tailSprite) this.tailSprite.rotation = tailRot;
     }
 
@@ -609,7 +685,7 @@ export class ScrapRig {
     // Slight lift on steep slopes prevents rotated outer feet/belly from clipping into solid ground!
     const slopeClearance = grounded ? Math.abs(Math.sin(groundAngle)) * 1.6 : 0;
     const centerY = grounded
-      ? y - currentOffset - slopeClearance
+      ? y - currentOffset - slopeClearance + sitSinkY
       : y - this.visualCenterOffset;
 
     this.container.setPosition(x, centerY);

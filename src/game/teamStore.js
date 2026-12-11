@@ -22,6 +22,7 @@ function createEmptyStats() {
 function makeScrapMember(species, name, accessories = null) {
   const sp = SPECIES_CONFIG[species] ? species : 'capybara';
   const rawAcc = accessories || {};
+  const extraVal = rawAcc.extra === 'yuzu' ? 'none' : (rawAcc.extra ?? getDefaultAccessories(sp).extra);
   return {
     species: sp,
     name: (name || SPECIES_CONFIG[sp].defaultName).trim().slice(0, 14),
@@ -30,7 +31,7 @@ function makeScrapMember(species, name, accessories = null) {
       hat: rawAcc.hat ?? getDefaultAccessories(sp).hat,
       outfit: rawAcc.outfit ?? getDefaultAccessories(sp).outfit,
       neckwear: rawAcc.neckwear ?? getDefaultAccessories(sp).neckwear,
-      extra: rawAcc.extra ?? getDefaultAccessories(sp).extra,
+      extra: extraVal,
     },
   };
 }
@@ -43,7 +44,7 @@ function getDefaultTeams() {
       type: 'human',
       aiSkill: 'medium',
       scraps: [
-        makeScrapMember('capybara', 'Biscuit', { hat: 'none', outfit: 'belt', neckwear: 'bandana', extra: 'yuzu' }),
+        makeScrapMember('capybara', 'Biscuit', { hat: 'none', outfit: 'belt', neckwear: 'bandana', extra: 'none' }),
         makeScrapMember('giraffe', 'Noodle', { hat: 'beret', outfit: 'striped_tee', neckwear: 'knit_scarf', extra: 'none' }),
         makeScrapMember('dog', 'Waffles', { hat: 'beanie', outfit: 'overalls', neckwear: 'bandana', extra: 'none' }),
         makeScrapMember('cat', 'Mochi', { hat: 'none', outfit: 'tutu', neckwear: 'bowtie', extra: 'flower' }),

@@ -1228,12 +1228,7 @@ def generate_accessories():
         '  <circle cx="40" cy="24" r="3.5" fill="#FBE396"/>',
     ]))]
 
-    # ---- EXTRAS (5 options) ----
-    acc["extra"]["yuzu"] = [write_svg("accessories/extra_yuzu.svg", 36, 36, "\n".join([
-        paper_shape('<ellipse cx="17" cy="21" rx="9.5" ry="8.5" fill="#F2A83B"/>'),
-        '  <ellipse cx="14" cy="18" rx="3" ry="2" transform="rotate(-22 14 18)" fill="#FAD37A"/>',
-        paper_shape('<polygon points="17,13 26,8 28,14 20,15" fill="#679C5B"/>', bevel=False),
-    ]))]
+    # ---- EXTRAS (4 options) ----
     acc["extra"]["flower"] = [write_svg("accessories/extra_flower.svg", 32, 32, "\n".join([
         *[
             f'  <ellipse cx="{16 + math.cos(i * math.tau / 5) * 6:.1f}" cy="{16 + math.sin(i * math.tau / 5) * 6:.1f}" rx="4.6" ry="3.2" transform="rotate({i * 72} {16 + math.cos(i * math.tau / 5) * 6:.1f} {16 + math.sin(i * math.tau / 5) * 6:.1f})" fill="#F29182"/>'
@@ -1662,9 +1657,12 @@ def generate_field_elements():
 
 def main():
     os.makedirs(SVG_DIR, exist_ok=True)
-    # Remove old face-blocking eyewear SVGs!
+    # Remove old face-blocking eyewear & removed yuzu SVGs!
     for stale in glob.glob(os.path.join(SVG_DIR, "accessories", "eye_*.svg")):
         os.remove(stale)
+    yuzu_path = os.path.join(SVG_DIR, "accessories", "extra_yuzu.svg")
+    if os.path.exists(yuzu_path):
+        os.remove(yuzu_path)
 
     manifest = {
         "version": 3,

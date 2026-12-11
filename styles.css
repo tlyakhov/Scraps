@@ -1494,6 +1494,133 @@ body {
   }
 }
 
+/* Test Cases Modal */
+.testcase-card {
+  width: min(1020px, 95vw);
+  max-height: 92vh;
+  padding: 22px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tc-body {
+  grid-template-columns: 255px 1fr;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.tc-list {
+  max-height: 430px;
+}
+
+.tc-snap-btn {
+  width: 100%;
+  font-size: 13px;
+  padding: 8px 12px;
+  background: #e6f2f7;
+  color: var(--cpu-dark);
+}
+
+.tc-snap-btn:hover {
+  background: #d9ebf3;
+}
+
+.tc-detail {
+  overflow-y: auto;
+  max-height: 74vh;
+  padding-right: 2px;
+}
+
+.tc-mini-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.tc-badge {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(58, 42, 32, 0.1);
+  color: var(--ink-soft);
+}
+
+.tc-badge.saved {
+  background: rgba(118, 164, 101, 0.24);
+  color: #3d6230;
+}
+
+.tc-scraps-wrap {
+  background: rgba(250, 244, 230, 0.72);
+  border-radius: 9px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tc-scraps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.tc-scrap-row {
+  display: grid;
+  grid-template-columns: 56px 66px 104px 86px 64px 56px 52px 46px 26px;
+  gap: 5px;
+  align-items: center;
+  background: #fffcf5;
+  padding: 5px 6px;
+  border-radius: 7px;
+  box-shadow: 0 1px 2px rgba(58, 42, 32, 0.12);
+}
+
+.tc-scrap-row select,
+.tc-scrap-row input[type="text"],
+.tc-scrap-row input[type="number"] {
+  font-size: 11px;
+  padding: 4px 5px;
+}
+
+.tc-remove-btn {
+  border: none;
+  background: #f6dfd9;
+  color: var(--human-dark);
+  font-weight: 800;
+  border-radius: 5px;
+  height: 24px;
+  cursor: pointer;
+}
+
+.tc-remove-btn:hover {
+  background: #f1cec6;
+}
+
+.tc-save-secondary {
+  font-size: 13.5px;
+  padding: 8px 16px;
+}
+
+.tc-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .tc-body {
+    grid-template-columns: 1fr;
+  }
+  .tc-scrap-row {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
 /* Victory Modal */
 .victory-card {
   width: min(450px, 92vw);

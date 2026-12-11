@@ -51,6 +51,13 @@ export class BattleScene extends Phaser.Scene {
 
     this.assetsReady = false;
     this._pendingStartOptions = null;
+    this._pendingTestCase = null;
+    this.activeTestCase = null;
+    this.terrainSeed = 0;
+    this.terrainSpec = { layout: 'random', craters: [] };
+    this.carvedCraters = [];
+    this._testCaseFixedWind = null;
+    this._initialTeamCounts = { teamA: 4, teamB: 4 };
     this.fieldAnimators = [];
     this.fxAnimators = [];
 
@@ -179,7 +186,11 @@ export class BattleScene extends Phaser.Scene {
       .ensureLoaded(this)
       .then(() => {
         this.assetsReady = true;
-        if (this._pendingStartOptions) {
+        if (this._pendingTestCase) {
+          const tc = this._pendingTestCase;
+          this._pendingTestCase = null;
+          this.startTestCase(tc);
+        } else if (this._pendingStartOptions) {
           const opts = this._pendingStartOptions;
           this._pendingStartOptions = null;
           this.startMatch(opts);
@@ -217,6 +228,8 @@ export class BattleScene extends Phaser.Scene {
 
   returnToTitle() {
     this.setPaused(false);
+    this.activeTestCase = null;
+    this._testCaseFixedWind = null;
     if (!this.assetsReady) return;
     this._setupMatch(this.selectedThemeId, false);
   }
@@ -224,6 +237,8 @@ export class BattleScene extends Phaser.Scene {
   startMatch(options = {}) {
     sfx.unlock();
     this.setPaused(false);
+    this.activeTestCase = null;
+    this._testCaseFixedWind = null;
     if (!this.assetsReady) {
       this._pendingStartOptions = options;
       return;
@@ -242,6 +257,193 @@ export class BattleScene extends Phaser.Scene {
       teamB: { ...tB, slotId: 'teamB', isAI: tB.type === 'cpu' },
     };
     this._setupMatch(this.selectedThemeId, true);
+  }
+
+  startTestCase(testCase) {
+    if (!testCase) return;
+    sfx.unlock();
+    this.setPaused(false);
+    if (!this.assetsReady) {
+      this._pendingTestCase = testCase;
+      return;
+    }
+
+    this._clearMatch();
+    this.activeTestCase = JSON.parse(JSON.stringify(testCase));
+    this.theme = this._pickTheme(testCase.themeId || 'meadow');
+
+    const backdrop = buildDioramaBackdrop(this, this.theme);
+    this.bgObjects = backdrop.bgObjects;
+    this.sunObj = backdrop.sunObj;
+    this.moonObj = backdrop.moonObj;
+    this.hangingClouds = backdrop.hangingClouds;
+    this.fieldAnimators = backdrop.fieldAnimators || [];
+    this.dayNight = backdrop.dayNight;
+    this.fxAnimators = [];
+
+    const startPhase = Number.isFinite(Number(testCase.dayPhase))
+      ? ((Number(testCase.dayPhase) % 1) + 1) % 1
+      : 0.16;
+    this.dayCycleStartOffset = startPhase;
+    this.dayPhase = startPhase;
+    this.targetDayPhase = startPhase;
+    this._lastTodLabel = '';
+
+    this.terrainSeed = Number(testCase.seed) || 1337;
+    const initialCraters = Array.isArray(testCase.craters)
+      ? testCase.craters.map((c) => ({ cx: c.cx, cy: c.cy, r: c.r }))
+      : [];
+    this.terrainSpec = {
+      layout: testCase.layout || 'flat_cliff',
+      craters: initialCraters,
+    };
+    this.carvedCraters = initialCraters.map((c) => ({ ...c }));
+
+    this.terrainPhysics = new TerrainPhysics(this.terrainSeed, this.terrainSpec);
+    this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
+
+    this.waterLayers = buildPaperOceanWaves(this, this.theme);
+    this.marineLife = new PaperMarineLife(this);
+
+    this.windLeaves = [];
+    for (let i = 0; i < 28; i++) {
+      const leaf = this.add
+        .image(Math.random() * WORLD_W, 100 + Math.random() * (WATER_Y - 220), 'mod_fx_confetti_0')
+        .setScale((0.55 + Math.random() * 0.45) / 1.5)
+        .setTint(0xfaf3e3)
+        .setAlpha(0.55)
+        .setDepth(12);
+      leaf.phase = Math.random() * Math.PI * 2;
+      this.windLeaves.push(leaf);
+    }
+
+    const scrapSpecs = Array.isArray(testCase.scraps) && testCase.scraps.length > 0
+      ? testCase.scraps
+      : [{ teamId: 'teamA', isAI: false, species: 'capybara', name: 'Biscuit', x: 1200, y: 800, snapToGround: true, facing: 1, hp: 100 }];
+
+    const teamASpecs = scrapSpecs.filter((s) => s.teamId !== 'teamB');
+    const teamBSpecs = scrapSpecs.filter((s) => s.teamId === 'teamB');
+    const teamAAllAI = teamASpecs.length > 0 && teamASpecs.every((s) => s.isAI);
+    const teamBAllAI = teamBSpecs.length > 0 && teamBSpecs.every((s) => s.isAI);
+
+    this.slotConfigs = {
+      teamA: {
+        id: 'tc_teamA',
+        name: 'Team A (Test)',
+        type: teamAAllAI ? 'cpu' : 'human',
+        aiSkill: 'medium',
+        slotId: 'teamA',
+        isAI: teamAAllAI,
+      },
+      teamB: {
+        id: 'tc_teamB',
+        name: 'Team B (Test)',
+        type: teamBAllAI ? 'cpu' : 'human',
+        aiSkill: 'medium',
+        slotId: 'teamB',
+        isAI: teamBAllAI,
+      },
+    };
+
+    this.scraps = scrapSpecs.map((spec, idx) => {
+      const teamId = spec.teamId === 'teamB' ? 'teamB' : 'teamA';
+      const x = Phaser.Math.Clamp(Number(spec.x) || 1200 + idx * 120, 100, WORLD_W - 100);
+      let y = Number(spec.y) || 780;
+      if (spec.snapToGround !== false) {
+        const groundY = this.terrainPhysics.findTopGroundY(x);
+        if (groundY !== null) y = groundY;
+      }
+      return new Scrap(this, {
+        id: `tc_${teamId}_${idx}`,
+        teamId,
+        isAI: !!spec.isAI,
+        species: spec.species || 'capybara',
+        name: spec.name || `Scrap ${idx + 1}`,
+        accessories: spec.accessories || {},
+        x,
+        y,
+        facing: Number(spec.facing) < 0 ? -1 : 1,
+        hp: spec.hp ?? 100,
+        selectedWeaponIndex: spec.selectedWeaponIndex ?? 0,
+      });
+    });
+
+    this._initialTeamCounts = {
+      teamA: this.scraps.filter((s) => s.teamId === 'teamA').length,
+      teamB: this.scraps.filter((s) => s.teamId === 'teamB').length,
+    };
+
+    this.weapons = new WeaponSystem(this);
+    this.ai = new AIController(this, 'medium');
+    this.airstrikePreview = this.add.graphics().setDepth(47);
+
+    const firstTeam = this.scraps[0]?.teamId || 'teamA';
+    this.turnNumber = 0;
+    this.currentTeamId = firstTeam === 'teamA' ? 'teamB' : 'teamA';
+    this.teamTurnIndex = { teamA: -1, teamB: -1 };
+    this.activeScrap = null;
+    this.turnTimer = TURN_DURATION;
+    this.lastTickSecond = 6;
+    this.retreatTimer = 0;
+    this.settleTimer = 0;
+    this.introTimer = 0;
+    this.shotsRemainingThisTurn = 1;
+    this._testCaseFixedWind = Number.isFinite(Number(testCase.wind)) ? Math.round(Number(testCase.wind)) : 0;
+    this.wind = this._testCaseFixedWind;
+
+    this.matchLog = {
+      teamA: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
+      teamB: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
+    };
+    this.matchStats = {
+      turns: 0,
+      themeName: `${this.theme.name} • ${testCase.name}`,
+    };
+
+    const cam = this.cameras.main;
+    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, 0.96, 1.18);
+    cam.setZoom(this.targetZoom);
+    const first = this.scraps[0];
+    cam.centerOn(first ? first.x : WORLD_W / 2, first ? first.y - 45 : 740);
+
+    this.matchRunning = true;
+    this._beginNextTurn();
+  }
+
+  reloadActiveTestCase() {
+    if (this.activeTestCase) {
+      this.startTestCase(this.activeTestCase);
+    }
+  }
+
+  captureLiveTestCase(customName = '') {
+    const aliveScraps = this.scraps.filter((s) => s.alive);
+    const sourceScraps = aliveScraps.length > 0 ? aliveScraps : this.scraps;
+    return {
+      name:
+        (customName || '').trim() ||
+        `Snapshot Turn ${Math.max(1, this.turnNumber)} (${this.theme?.name || 'Meadow'})`,
+      description: `Captured live state on turn ${Math.max(1, this.turnNumber)} with ${this.carvedCraters.length} crater(s) and ${sourceScraps.length} Scrap(s).`,
+      themeId: this.theme?.id || 'meadow',
+      layout: this.terrainSpec?.layout || 'random',
+      seed: this.terrainSeed || 1337,
+      wind: Math.round(this.wind || 0),
+      dayPhase: Number(((((this.dayPhase || 0.16) % 1) + 1) % 1).toFixed(2)),
+      craters: this.carvedCraters.map((c) => ({ cx: c.cx, cy: c.cy, r: c.r })),
+      scraps: sourceScraps.map((s) => ({
+        teamId: s.teamId,
+        isAI: !!s.isAI,
+        species: s.species,
+        name: s.name,
+        x: Math.round(s.x),
+        y: Math.round(s.y),
+        snapToGround: false,
+        facing: s.facing < 0 ? -1 : 1,
+        hp: Math.max(1, Math.round(s.hp)),
+        selectedWeaponIndex: s.selectedWeaponIndex || 0,
+        accessories: { ...s.accessories },
+      })),
+    };
   }
 
   _pickTheme(themeId) {
@@ -315,7 +517,11 @@ export class BattleScene extends Phaser.Scene {
 
     // Decoupled terrain physics + modular cardboard terrain art
     const seed = Math.floor(Math.random() * 999999);
-    this.terrainPhysics = new TerrainPhysics(seed);
+    this.terrainSeed = seed;
+    this.terrainSpec = { layout: 'random', craters: [] };
+    this.carvedCraters = [];
+    this._initialTeamCounts = { teamA: 4, teamB: 4 };
+    this.terrainPhysics = new TerrainPhysics(seed, this.terrainSpec);
     this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
 
     this.waterLayers = buildPaperOceanWaves(this, this.theme);
@@ -428,13 +634,19 @@ export class BattleScene extends Phaser.Scene {
     const aAlive = this.scraps.filter((s) => s.alive && s.teamId === 'teamA');
     const bAlive = this.scraps.filter((s) => s.alive && s.teamId === 'teamB');
 
-    if (aAlive.length === 0 || bAlive.length === 0) {
+    const startedBothTeams =
+      this._initialTeamCounts.teamA > 0 && this._initialTeamCounts.teamB > 0;
+    const allDead = aAlive.length === 0 && bAlive.length === 0;
+    if (allDead || (startedBothTeams && (aAlive.length === 0 || bAlive.length === 0))) {
       const winnerSlot = aAlive.length > 0 ? 'teamA' : bAlive.length > 0 ? 'teamB' : 'draw';
       this._triggerGameOver(winnerSlot);
       return;
     }
 
-    this.currentTeamId = this.currentTeamId === 'teamA' ? 'teamB' : 'teamA';
+    let nextTeamId = this.currentTeamId === 'teamA' ? 'teamB' : 'teamA';
+    if (nextTeamId === 'teamA' && aAlive.length === 0) nextTeamId = 'teamB';
+    if (nextTeamId === 'teamB' && bAlive.length === 0) nextTeamId = 'teamA';
+    this.currentTeamId = nextTeamId;
     const teamScraps = this.scraps.filter((s) => s.teamId === this.currentTeamId);
 
     let idx = this.teamTurnIndex[this.currentTeamId];
@@ -455,11 +667,15 @@ export class BattleScene extends Phaser.Scene {
     this.activeScrap.setActive(true);
 
     const slotCfg = this.slotConfigs[this.currentTeamId];
-    if (slotCfg.isAI) {
+    if (nextScrap.isAI) {
       this.ai.setDifficulty(slotCfg.aiSkill || 'medium');
     }
 
-    this.wind = Math.round((Math.random() * 2 - 1) * MAX_WIND);
+    if (this.activeTestCase && this.turnNumber === 0 && this._testCaseFixedWind !== null) {
+      this.wind = this._testCaseFixedWind;
+    } else {
+      this.wind = Math.round((Math.random() * 2 - 1) * MAX_WIND);
+    }
     this.turnNumber++;
     this.matchStats.turns = this.turnNumber;
     // Advance target Day/Night phase smoothly by 1/4 of a full cycle per turn (4 turns = full cycle!)
@@ -470,7 +686,7 @@ export class BattleScene extends Phaser.Scene {
     this.manualCamTimer = 0;
 
     this.phase = 'TURN_INTRO';
-    this.introTimer = 1.15;
+    this.introTimer = this.activeTestCase && this.turnNumber === 1 ? 0.55 : 1.15;
 
     sfx.playTurnStart();
     scrapVoices.play(nextScrap.species, 'turnStart', {
@@ -482,7 +698,7 @@ export class BattleScene extends Phaser.Scene {
         slotId: this.currentTeamId,
         teamPalette: TEAMS[this.currentTeamId],
         teamName: slotCfg.name,
-        isAI: slotCfg.isAI,
+        isAI: nextScrap.isAI,
         aiSkill: slotCfg.aiSkill,
         scrapName: nextScrap.name,
         speciesLabel: nextScrap.speciesCfg.label,
@@ -598,12 +814,14 @@ export class BattleScene extends Phaser.Scene {
     if (this.activeScrap) this.activeScrap.setActive(false);
     this.ai.cancel();
 
-    teamStore.recordMatchResult({
-      teamAId: this.slotConfigs.teamA.id,
-      teamBId: this.slotConfigs.teamB.id,
-      winnerSlot,
-      matchLog: this.matchLog,
-    });
+    if (!this.activeTestCase) {
+      teamStore.recordMatchResult({
+        teamAId: this.slotConfigs.teamA.id,
+        teamBId: this.slotConfigs.teamB.id,
+        winnerSlot,
+        matchLog: this.matchLog,
+      });
+    }
 
     const winnerIsHuman =
       winnerSlot === 'teamA'
@@ -652,6 +870,11 @@ export class BattleScene extends Phaser.Scene {
 
     // 1. Functional mask carve + visual torn-paper crater paint
     const craterPoly = this.terrainPhysics.carveCraterMask(x, y, craterRadius);
+    this.carvedCraters.push({
+      cx: Math.round(x),
+      cy: Math.round(y),
+      r: Math.round(craterRadius),
+    });
     this.terrainArt.paintCrater(craterPoly);
 
     // 2. SFX & camera shake
@@ -1336,8 +1559,13 @@ export class BattleScene extends Phaser.Scene {
       teamAHp,
       teamBHp,
       maxTeamHp: 400,
+      maxTeamAHp: Math.max(100, (this._initialTeamCounts?.teamA || 4) * 100),
+      maxTeamBHp: Math.max(100, (this._initialTeamCounts?.teamB || 4) * 100),
+      teamATotal: Math.max(1, this._initialTeamCounts?.teamA || 4),
+      teamBTotal: Math.max(1, this._initialTeamCounts?.teamB || 4),
       teamAAlive: this.scraps.filter((s) => s.teamId === 'teamA' && s.alive).length,
       teamBAlive: this.scraps.filter((s) => s.teamId === 'teamB' && s.alive).length,
+      activeTestCaseName: this.activeTestCase?.name || null,
       slotConfigs: {
         teamA: { ...this.slotConfigs.teamA },
         teamB: { ...this.slotConfigs.teamB },
