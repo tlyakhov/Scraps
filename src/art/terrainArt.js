@@ -61,36 +61,36 @@ void main ()
     float bCh = texture2D(uGlassTex, uv - disp).b;
     vec3 refracted = mix(base.rgb, vec3(rCh, gCh, bCh), 0.55);
 
-    // 3. Animated diagonal crystal specular glare beams sweeping across the glass!
-    float diag = (worldPos.x * 0.0105 + worldPos.y * 0.0155) - uTime * 0.52;
-    float sweepA = pow(max(0.0, sin(diag)), 10.0) * 0.42;
-    float sweepB = pow(max(0.0, sin(diag * 2.1 + 1.9 + sin(worldPos.y * 0.018) * 0.7)), 14.0) * 0.28;
+    // 3. Subtle, low-opacity diagonal crystal specular glare beams sweeping across the glass
+    float diag = (worldPos.x * 0.0105 + worldPos.y * 0.0155) - uTime * 0.34;
+    float sweepA = pow(max(0.0, sin(diag)), 10.0) * 0.09;
+    float sweepB = pow(max(0.0, sin(diag * 2.1 + 1.9 + sin(worldPos.y * 0.018) * 0.7)), 14.0) * 0.06;
 
-    // 4. Gentle shimmering internal caustics
-    float c1 = sin(worldPos.x * 0.026 + uTime * 0.95 + sin(worldPos.y * 0.022) * 1.4);
-    float c2 = cos(worldPos.y * 0.031 - uTime * 0.78 + cos(worldPos.x * 0.019) * 1.2);
-    float caustic = smoothstep(0.55, 1.0, (c1 * c2) * 0.5 + 0.5) * 0.24;
+    // 4. Whisper-soft internal caustics
+    float c1 = sin(worldPos.x * 0.026 + uTime * 0.55 + sin(worldPos.y * 0.022) * 1.4);
+    float c2 = cos(worldPos.y * 0.031 - uTime * 0.45 + cos(worldPos.x * 0.019) * 1.2);
+    float caustic = smoothstep(0.58, 1.0, (c1 * c2) * 0.5 + 0.5) * 0.05;
 
-    // 5. Prismatic rainbow iridescence along curved glass bevels
-    float prismAngle = worldPos.x * 0.016 - worldPos.y * 0.012 + uTime * 0.65;
+    // 5. Delicate prismatic iridescence along curved glass bevels
+    float prismAngle = worldPos.x * 0.016 - worldPos.y * 0.012 + uTime * 0.35;
     vec3 prism = vec3(
         0.55 + 0.45 * sin(prismAngle),
         0.55 + 0.45 * sin(prismAngle + 2.094),
         0.55 + 0.45 * sin(prismAngle + 4.188)
     );
 
-    // Combine luminous translucent glass body + specular + caustic + chromatic Fresnel rim
-    vec3 glassCol = mix(vec3(0.58, 0.88, 0.97), refracted, 0.68);
+    // Combine translucent glass body + understated specular + subtle Fresnel rim
+    vec3 glassCol = mix(vec3(0.58, 0.88, 0.97), refracted, 0.72);
     glassCol += vec3(0.86, 0.97, 1.0) * (sweepA + sweepB + caustic);
-    glassCol += prism * (edgeMask * 0.34 + sweepB * 0.22);
-    glassCol += vec3(0.96, 0.99, 1.0) * (edgeMask * 0.48);
+    glassCol += prism * (edgeMask * 0.12 + sweepB * 0.08);
+    glassCol += vec3(0.96, 0.99, 1.0) * (edgeMask * 0.28);
 
-    // Blend cleanly with day/night ambient tint (keep glass luminous at night!)
-    vec3 nightAwareTint = mix(vec3(1.0), uTint, 0.72);
+    // Blend cleanly with day/night ambient tint
+    vec3 nightAwareTint = mix(vec3(1.0), uTint, 0.75);
     glassCol *= nightAwareTint;
 
-    // True semi-transparency: clear glass interior (~0.44), sparkling opaque Fresnel rims (~0.88)!
-    float outAlpha = base.a * clamp(0.44 + edgeMask * 0.44 + (sweepA + sweepB) * 0.36 + caustic * 0.16, 0.0, 0.94);
+    // True semi-transparency: clear glass interior (~0.42), delicate Fresnel rims (~0.76)
+    float outAlpha = base.a * clamp(0.42 + edgeMask * 0.34 + (sweepA + sweepB) * 0.10 + caustic * 0.05, 0.0, 0.84);
 
     // Output premultiplied RGBA for Phaser 4 WebGL normal blending!
     gl_FragColor = vec4(glassCol * outAlpha, outAlpha);
