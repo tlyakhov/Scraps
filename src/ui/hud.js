@@ -5,6 +5,7 @@ import { renderScrapPreviewCanvas, renderScrapAnimatedCanvas } from '../art/scra
 import { ALL_SPECIES_IDS, SPECIES_CONFIG } from '../game/constants.js';
 import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
 import { sfx } from '../audio/sfx.js';
+import { scrapVoices, VOICE_EVENTS } from '../audio/scrapVoices.js';
 
 const RANDOM_TEAM_NAMES = [
   'Paper Tigers',
@@ -103,6 +104,7 @@ export class PaperHUD {
       dbgOutfit: document.getElementById('dbg-outfit'),
       dbgNeckwear: document.getElementById('dbg-neckwear'),
       dbgExtra: document.getElementById('dbg-extra'),
+      dbgVoice: document.getElementById('dbg-voice'),
       btnDbgFlash: document.getElementById('btn-dbg-flash'),
       dbgShowHull: document.getElementById('dbg-show-hull'),
       debugSpeciesGrid: document.getElementById('debug-species-grid'),
@@ -184,11 +186,16 @@ export class PaperHUD {
     fillAcc(this.els.tmAccNeckwear, ACCESSORY_CATALOG.neckwear);
     fillAcc(this.els.tmAccExtra, ACCESSORY_CATALOG.extra);
 
-    // Populate Debug Showcase fashion dropdowns
+    // Populate Debug Showcase fashion & voice action dropdowns
     fillAcc(this.els.dbgHat, ACCESSORY_CATALOG.hat, true);
     fillAcc(this.els.dbgOutfit, ACCESSORY_CATALOG.outfit, true);
     fillAcc(this.els.dbgNeckwear, ACCESSORY_CATALOG.neckwear, true);
     fillAcc(this.els.dbgExtra, ACCESSORY_CATALOG.extra, true);
+    if (this.els.dbgVoice) {
+      this.els.dbgVoice.innerHTML = VOICE_EVENTS.map(
+        (v) => `<option value="${v.id}">${v.label}</option>`
+      ).join('');
+    }
   }
 
   _renderMatchupSelectors() {
@@ -419,6 +426,19 @@ export class PaperHUD {
     this.els.btnDbgFlash.addEventListener('click', () => {
       this.debugManualFlashUntil = performance.now() + 110;
     });
+    this.els.dbgAnim.addEventListener('change', () => {
+      const animToVoice = {
+        idle: 'turnStart',
+        walk: 'turnStart',
+        jump: 'jump',
+        tumble: 'knockback',
+        shoot: 'shoot',
+        hurt: 'hurt',
+      };
+      if (this.els.dbgVoice && animToVoice[this.els.dbgAnim.value]) {
+        this.els.dbgVoice.value = animToVoice[this.els.dbgAnim.value];
+      }
+    });
 
     this.els.btnCreateTeam.addEventListener('click', () => {
       const created = teamStore.createTeam({
@@ -472,6 +492,7 @@ export class PaperHUD {
       if (!scrap.name || scrap.name === prevDefault) {
         scrap.name = SPECIES_CONFIG[nextSpecies].defaultName;
       }
+      scrapVoices.play(nextSpecies, 'turnStart', { force: true });
       this._renderScrapSlotEditor();
     });
 
@@ -651,6 +672,11 @@ export class PaperHUD {
 
       const tile = document.createElement('div');
       tile.className = 'debug-scrap-tile';
+      tile.title = `Click to hear ${cfg.label}'s cartoon voice!`;
+
+      const badge = document.createElement('span');
+      badge.className = 'debug-voice-badge';
+      badge.textContent = '🔊 Voice';
 
       const canvas = document.createElement('canvas');
       canvas.width = 180;
@@ -664,6 +690,15 @@ export class PaperHUD {
       meta.className = 'debug-tile-meta';
       meta.textContent = `${loco} • ${gait}`;
 
+      tile.addEventListener('click', () => {
+        const voiceEvent = this.els.dbgVoice?.value || 'turnStart';
+        scrapVoices.play(species, voiceEvent, { entityId: `dbg_${species}`, force: true });
+        tile.classList.add('speaking');
+        clearTimeout(tile._speakTimer);
+        tile._speakTimer = setTimeout(() => tile.classList.remove('speaking'), 420);
+      });
+
+      tile.appendChild(badge);
       tile.appendChild(canvas);
       tile.appendChild(title);
       tile.appendChild(meta);

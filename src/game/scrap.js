@@ -16,6 +16,7 @@ import {
 import { ScrapRig } from '../art/scrapRig.js';
 import { getHeldWeaponTextureKey } from '../art/weaponArt.js';
 import { sfx } from '../audio/sfx.js';
+import { scrapVoices } from '../audio/scrapVoices.js';
 
 /**
  * Functional Scrap character controller powered by a modular SVG ScrapRig.
@@ -278,7 +279,7 @@ export class Scrap {
     const changed = idx !== this.selectedWeaponIndex;
     this.selectedWeaponIndex = idx;
     if (animate && (changed || !this.weaponVisible)) {
-      this.playWeaponSwitchAnim();
+      this.playWeaponSwitchAnim(changed);
     } else {
       this._syncWeaponTexture();
     }
@@ -294,12 +295,15 @@ export class Scrap {
     }
   }
 
-  playWeaponSwitchAnim() {
+  playWeaponSwitchAnim(playVoice = false) {
     if (!this.alive) return;
     this._syncWeaponTexture();
     this.weaponVisible = true;
     this.weaponSprite.setVisible(true);
     sfx.playWeaponSwitch();
+    if (playVoice) {
+      scrapVoices.play(this.species, 'weaponSwitch', { entityId: this.id });
+    }
 
     if (this._switchTween) {
       this._switchTween.stop();
@@ -331,6 +335,7 @@ export class Scrap {
   playShootAnim() {
     if (!this.alive) return;
     this.shootPoseTimer = 0.42;
+    scrapVoices.play(this.species, 'shoot', { entityId: this.id });
 
     this.weaponRecoilOffset = -11;
     this.scene.tweens.add({
@@ -498,10 +503,12 @@ export class Scrap {
       this.vx = this.facing * SCRAP_BACKFLIP_VX;
       this.vy = SCRAP_BACKFLIP_VY;
       sfx.playJump(true);
+      scrapVoices.play(this.species, 'backflip', { entityId: this.id });
     } else {
       this.vx = this.facing * SCRAP_JUMP_VX;
       this.vy = SCRAP_JUMP_VY;
       sfx.playJump(false);
+      scrapVoices.play(this.species, 'jump', { entityId: this.id });
     }
     return true;
   }
@@ -553,6 +560,20 @@ export class Scrap {
 
     if (this.hp <= 0) {
       this.die(false);
+    } else {
+      // Expressive cartoon animal verbal reaction!
+      if (dmg > 0) {
+        scrapVoices.play(this.species, 'hurt', { entityId: this.id, force: true });
+        if (impMag > 165) {
+          scrapVoices.play(this.species, 'knockback', {
+            entityId: this.id,
+            delaySec: 0.16,
+            force: true,
+          });
+        }
+      } else if (impMag > 165) {
+        scrapVoices.play(this.species, 'knockback', { entityId: this.id, force: true });
+      }
     }
   }
 
@@ -569,6 +590,7 @@ export class Scrap {
 
     if (fromWater) {
       sfx.playSplash();
+      scrapVoices.play(this.species, 'drown', { entityId: this.id, force: true });
       this.scene.spawnWaterSplash(this.x, WATER_Y, true);
       this.scene.spawnDamageNumber(this.x, WATER_Y - 38, 'SPLASH! DROWNED!', '#2E6F8E');
       this.rig.setVisible(false);
@@ -576,6 +598,7 @@ export class Scrap {
       this.tagContainer.setVisible(false);
     } else {
       sfx.playExplosion(0.75);
+      scrapVoices.play(this.species, 'defeat', { entityId: this.id, force: true });
       this.scene.spawnPaperConfetti(this.x, this.centerY, 24, [
         this.team.color,
         '#F7F1E3',

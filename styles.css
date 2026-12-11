@@ -1385,6 +1385,41 @@ body {
   flex-direction: column;
   align-items: center;
   box-shadow: var(--paper-shadow-sm);
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.debug-scrap-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(214, 90, 71, 0.45);
+  box-shadow: 0 5px 12px rgba(48, 32, 20, 0.14);
+}
+
+.debug-scrap-tile.speaking {
+  border-color: var(--human);
+  box-shadow: 0 0 0 2px rgba(214, 90, 71, 0.25), 0 5px 14px rgba(48, 32, 20, 0.16);
+}
+
+.debug-voice-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(250, 244, 232, 0.92);
+  color: var(--ink-soft);
+  border: 1px solid rgba(90, 66, 46, 0.16);
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+.debug-scrap-tile.speaking .debug-voice-badge {
+  background: var(--human);
+  color: #fffaf0;
+  border-color: var(--human-dark);
 }
 
 .debug-scrap-tile canvas {

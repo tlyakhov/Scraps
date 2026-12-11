@@ -22,6 +22,7 @@ import { AIController } from './ai.js';
 import { PaperMarineLife } from './marineLife.js';
 import { teamStore } from './teamStore.js';
 import { sfx } from '../audio/sfx.js';
+import { scrapVoices } from '../audio/scrapVoices.js';
 
 /**
  * Main Phaser 4 Battle Scene for Scraps.
@@ -457,6 +458,10 @@ export class BattleScene extends Phaser.Scene {
     this.introTimer = 1.15;
 
     sfx.playTurnStart();
+    scrapVoices.play(nextScrap.species, 'turnStart', {
+      entityId: nextScrap.id,
+      delaySec: 0.17,
+    });
     if (this.hudCallbacks?.onTurnBanner) {
       this.hudCallbacks.onTurnBanner({
         slotId: this.currentTeamId,
@@ -592,6 +597,16 @@ export class BattleScene extends Phaser.Scene {
           ? !this.slotConfigs.teamB.isAI
           : true;
     sfx.playVictory(winnerIsHuman);
+    if (winnerSlot === 'teamA' || winnerSlot === 'teamB') {
+      const winners = this.scraps.filter((s) => s.alive && s.teamId === winnerSlot);
+      winners.forEach((s, idx) => {
+        scrapVoices.play(s.species, 'victory', {
+          entityId: s.id,
+          delaySec: 0.32 + idx * 0.22,
+          force: true,
+        });
+      });
+    }
     this.emitHudState();
     if (this.hudCallbacks?.onGameOver) {
       this.hudCallbacks.onGameOver({

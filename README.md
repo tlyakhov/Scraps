@@ -21,5 +21,5 @@ Then open `http://127.0.0.1:8080/` in your browser.
 - `tools/build_svg_assets.py` — Generator script that builds all modular SVG assets and `assets/manifest.json`.
 - `src/art/` — Modular SVG/PNG loader & `ModularFrameAnimator` (`modularAssetLoader.js`), articulated multi-part `ScrapRig` (`scrapRig.js`), live preview compositor (`scrapRenderer.js`), accessory catalog (`accessories.js`), weapon art (`weaponArt.js`), backdrop (`envArt.js`), and cardboard terrain renderer (`terrainArt.js`).
 - `src/game/` — Functional gameplay systems (destructible terrain solidity & collision physics, Scrap movement/slopes/knockback, ballistic & special weapons, 3-level AI solver, marine life swimming AI, persistent team & statistics store, turn-based Phaser 4 scene).
-- `src/audio/` — Procedural Web Audio craft SFX synthesizer.
+- `src/audio/` — Procedural Web Audio craft SFX (`sfx.js`) and species-specific cartoon animal formant voice synthesizer (`scrapVoices.js`) covering all 10 animals across 10 actions & reactions.
 - `src/ui/` — Tactile paper-craft HUD, Team & Scrap Wardrobe customizer, pause menu, and career stats scrapbook.
