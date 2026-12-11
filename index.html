@@ -107,6 +107,42 @@
       </div>
     </div>
 
+    <!-- Open Training Mode Field Manual Textbox -->
+    <aside id="training-guide-box" class="paper-card training-guide-box hidden" aria-label="Training Guide">
+      <div class="tg-header">
+        <div class="tg-title-wrap">
+          <div id="tg-icon" class="tg-icon"></div>
+          <div>
+            <div class="tg-kicker">TRAINING DRILL • INFINITE AMMO</div>
+            <h3 id="tg-title" class="tg-title">Paper Rocket</h3>
+          </div>
+        </div>
+        <button type="button" id="btn-tg-toggle" class="tg-toggle-btn" title="Collapse / Expand training guide">−</button>
+      </div>
+      <div id="tg-body" class="tg-body">
+        <div class="tg-section">
+          <div class="tg-section-label">How to Use</div>
+          <p id="tg-how" class="tg-text"></p>
+        </div>
+        <div class="tg-section">
+          <div class="tg-section-label">Aiming Tips</div>
+          <p id="tg-aim" class="tg-text"></p>
+        </div>
+        <div class="tg-section">
+          <div class="tg-section-label">When to Use</div>
+          <p id="tg-when" class="tg-text"></p>
+        </div>
+        <div id="tg-covers" class="tg-covers"></div>
+        <div class="tg-actions">
+          <button type="button" id="btn-tg-select-tool" class="tg-btn tg-btn-accent" title="Switch back to this drill's featured weapon or tool">Featured Tool</button>
+          <button type="button" id="btn-tg-reset" class="tg-btn" title="Restore terrain and Scrap positions">Reset Drill</button>
+          <button type="button" id="btn-tg-prev" class="tg-btn" title="Previous training drill">← Prev</button>
+          <button type="button" id="btn-tg-next" class="tg-btn" title="Next training drill">Next →</button>
+          <button type="button" id="btn-tg-menu" class="tg-btn" title="Browse all training drills">All Drills</button>
+        </div>
+      </div>
+    </aside>
+
     <!-- Bottom 8-Weapon Paper Arsenal Bar -->
     <div class="hud-bottom">
       <div class="hud-info-pills">
@@ -152,6 +188,7 @@
 
       <div class="main-menu-stack">
         <button id="btn-open-deathmatch" class="primary-btn main-menu-btn">Standard Deathmatch</button>
+        <button id="btn-open-training" class="secondary-btn training-open-btn main-menu-btn">Training Mode</button>
         <button id="btn-open-custom" class="secondary-btn custom-open-btn main-menu-btn">Full-Custom Mode</button>
         <button id="btn-manage-teams" class="secondary-btn main-menu-btn">Customize Teams &amp; Stats</button>
         <div class="main-menu-tools">
@@ -273,6 +310,32 @@
 
       <div class="title-controls-note">
         45-second turns • Shared Rocket &amp; Grenade + 3 unique weapons per Scrap • Last team standing wins!
+      </div>
+    </div>
+  </div>
+
+  <!-- Training Mode Submenu Modal -->
+  <div id="training-modal" class="modal-backdrop hidden">
+    <div class="paper-card title-card training-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="tm-header">
+        <div style="text-align: left;">
+          <div class="title-kicker">Interactive Target Range • Infinite Ammo</div>
+          <h2>Training Mode</h2>
+        </div>
+        <button id="btn-close-training" class="secondary-btn">Back to Title</button>
+      </div>
+
+      <p class="training-intro">
+        Practice every weapon and utility tool against a stationary Target Dummy on an easy-to-traverse diorama. Each drill includes an open Field Manual with controls, aiming tips, and match tactics.
+      </p>
+
+      <div id="training-category-bar" class="training-category-bar"></div>
+      <div id="training-scenario-grid" class="training-scenario-grid"></div>
+
+      <div class="title-controls-note">
+        Infinite ammo on all 8 slots • No turn timer • Target Dummy auto-respawns when knocked out!
       </div>
     </div>
   </div>
@@ -847,6 +910,7 @@
       <p class="title-sub">Press <strong>Esc</strong> anytime to jump right back into the diorama.</p>
       <div class="pause-actions">
         <button id="btn-resume" class="primary-btn">Resume Match</button>
+        <button id="btn-pause-training-menu" class="secondary-btn hidden">Choose Training Drill</button>
         <button id="btn-pause-reload-tc" class="secondary-btn hidden">Reload Test Case</button>
         <button id="btn-pause-testcases" class="secondary-btn">Test Cases / Save State</button>
         <button id="btn-pause-newmap" class="secondary-btn">Restart (New Map)</button>

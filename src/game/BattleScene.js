@@ -23,6 +23,10 @@ import {
   resolveWorldMetrics,
   getTeamRule,
 } from './matchConfig.js';
+import {
+  TRAINING_CONFIG,
+  resolveTrainingWeaponIndex,
+} from './trainingScenarios.js';
 import { getDefaultAccessories } from '../art/accessories.js';
 import {
   buildDioramaBackdrop,
@@ -229,12 +233,21 @@ export class BattleScene extends Phaser.Scene {
     this.skyBirds = null;
     this.scrapDebris = null;
     this.fx = null;
+    this.isTrainingMode = false;
+    this.activeTrainingScenario = null;
+    this._pendingTrainingScenario = null;
+    this._trainingDummyRespawnEvent = null;
+    this._trainingPlayerRespawnEvent = null;
 
     modularAssets
       .ensureLoaded(this)
       .then(() => {
         this.assetsReady = true;
-        if (this._pendingTestCase) {
+        if (this._pendingTrainingScenario) {
+          const drill = this._pendingTrainingScenario;
+          this._pendingTrainingScenario = null;
+          this.startTrainingScenario(drill);
+        } else if (this._pendingTestCase) {
           const tc = this._pendingTestCase;
           this._pendingTestCase = null;
           this.startTestCase(tc);
@@ -281,6 +294,8 @@ export class BattleScene extends Phaser.Scene {
   returnToTitle() {
     this.setPaused(false);
     this.activeTestCase = null;
+    this.isTrainingMode = false;
+    this.activeTrainingScenario = null;
     this.isCustomMode = false;
     this._testCaseFixedWind = null;
     if (!this.assetsReady) return;
@@ -291,6 +306,8 @@ export class BattleScene extends Phaser.Scene {
     sfx.unlock();
     this.setPaused(false);
     this.activeTestCase = null;
+    this.isTrainingMode = false;
+    this.activeTrainingScenario = null;
     this._testCaseFixedWind = null;
     if (!this.assetsReady) {
       this._pendingStartOptions = options;
@@ -366,6 +383,8 @@ export class BattleScene extends Phaser.Scene {
 
     this._clearMatch();
     this.activeTestCase = JSON.parse(JSON.stringify(testCase));
+    this.isTrainingMode = false;
+    this.activeTrainingScenario = null;
     this.isCustomMode = false;
     this.rules = normalizeMatchRules(DEFAULT_MATCH_RULES);
     this.worldW = WORLD_W;
@@ -530,6 +549,230 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  startTrainingScenario(scenario) {
+    if (!scenario) return;
+    sfx.unlock();
+    this.setPaused(false);
+    if (!this.assetsReady) {
+      this._pendingTrainingScenario = scenario;
+      return;
+    }
+
+    this._clearMatch();
+    this.activeTestCase = null;
+    this.isCustomMode = false;
+    this.isTrainingMode = true;
+    this.activeTrainingScenario = scenario;
+    this._testCaseFixedWind = null;
+
+    this.rules = normalizeMatchRules({
+      ...DEFAULT_MATCH_RULES,
+      ammoMode: 'unlimited',
+      dayCycleTurns: 0,
+      retreatDuration: 1.2,
+      suddenDeathTurn: 0,
+    });
+    this.worldW = WORLD_W;
+    this.worldH = WORLD_H;
+    this.waterY = WATER_Y;
+    this.targetWaterY = WATER_Y;
+    this.gravity = GRAVITY;
+    this.maxWind = MAX_WIND;
+    this.turnDuration = TURN_DURATION;
+    this.retreatDuration = this.rules.retreatDuration;
+    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
+    this.theme = this._pickTheme(scenario.themeId || 'meadow');
+
+    const backdrop = buildDioramaBackdrop(this, this.theme);
+    this.bgObjects = backdrop.bgObjects;
+    this.sunObj = backdrop.sunObj;
+    this.moonObj = backdrop.moonObj;
+    this.hangingClouds = backdrop.hangingClouds;
+    this.fieldAnimators = backdrop.fieldAnimators || [];
+    this.dayNight = backdrop.dayNight;
+
+    const startPhase = Number.isFinite(Number(scenario.dayPhase))
+      ? ((Number(scenario.dayPhase) % 1) + 1) % 1
+      : 0.16;
+    this.dayCycleStartOffset = startPhase;
+    this.dayPhase = startPhase;
+    this.targetDayPhase = startPhase;
+    this._lastTodLabel = '';
+
+    this.terrainSeed = Number(scenario.seed) || 1101;
+    this.terrainSpec = {
+      layout: scenario.layout || 'training_range',
+      themeId: this.theme.id,
+      biomeMix: scenario.biomeMix || 'meadow_classic',
+      craters: [],
+    };
+    this.carvedCraters = [];
+    this.wind = Number.isFinite(Number(scenario.wind)) ? Math.round(Number(scenario.wind)) : 0;
+
+    this.terrainPhysics = new TerrainPhysics(this.terrainSeed, this.terrainSpec);
+    this.physicsWorld = new PhysicsWorld({
+      gravity: this.gravity,
+      wind: this.wind,
+      terrain: this.terrainPhysics,
+    });
+    this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
+    this.landscapeLighting = new LandscapeLightingSystem(this, this.terrainArt);
+
+    this.waterLayers = buildPaperOceanWaves(this, this.theme);
+    this.marineLife = new PaperMarineLife(this);
+    this.skyBirds = new PaperSkyBirds(this, {
+      terrainArt: this.terrainArt,
+      mountainRidges: backdrop.mountainRidges,
+    });
+    this.scrapDebris = new ScrapDebrisSystem(this, this.physicsWorld);
+    this.fx = new BattleEffectsPresenter(this);
+    this.fx.initWindLeaves(this.worldW, this.waterY);
+
+    this.activeSlotIds = [TRAINING_CONFIG.PLAYER_TEAM_ID, TRAINING_CONFIG.DUMMY_TEAM_ID];
+    this.slotConfigs = {
+      [TRAINING_CONFIG.PLAYER_TEAM_ID]: {
+        id: 'training_player',
+        name: 'Trainee',
+        type: 'human',
+        aiSkill: 'medium',
+        slotId: TRAINING_CONFIG.PLAYER_TEAM_ID,
+        isAI: false,
+      },
+      [TRAINING_CONFIG.DUMMY_TEAM_ID]: {
+        id: 'training_dummy',
+        name: 'Target Dummy',
+        type: 'human',
+        aiSkill: 'easy',
+        slotId: TRAINING_CONFIG.DUMMY_TEAM_ID,
+        isAI: false,
+      },
+    };
+
+    const playerScrap = this._createTrainingScrap('player');
+    const dummyScrap = this._createTrainingScrap('dummy');
+    this.scraps = [playerScrap, dummyScrap];
+
+    this._initialTeamCounts = {
+      [TRAINING_CONFIG.PLAYER_TEAM_ID]: 1,
+      [TRAINING_CONFIG.DUMMY_TEAM_ID]: 1,
+    };
+    this._initialTeamMaxHp = {
+      [TRAINING_CONFIG.PLAYER_TEAM_ID]: playerScrap.maxHp,
+      [TRAINING_CONFIG.DUMMY_TEAM_ID]: dummyScrap.maxHp,
+    };
+    this.teamTurnIndex = {
+      [TRAINING_CONFIG.PLAYER_TEAM_ID]: -1,
+      [TRAINING_CONFIG.DUMMY_TEAM_ID]: -1,
+    };
+    this.matchLog = {
+      [TRAINING_CONFIG.PLAYER_TEAM_ID]: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
+      [TRAINING_CONFIG.DUMMY_TEAM_ID]: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
+    };
+
+    this.weapons = new WeaponSystem(this);
+    this.ai = new AIController(this, 'easy');
+
+    this.turnNumber = 0;
+    this.currentTeamId = TRAINING_CONFIG.DUMMY_TEAM_ID;
+    this.activeScrap = null;
+    this.turnTimer = TURN_DURATION;
+    this.lastTickSecond = 6;
+    this.retreatTimer = 0;
+    this.settleTimer = 0;
+    this.introTimer = 0;
+    this.shotsRemainingThisTurn = 1;
+    this.matchStats = {
+      turns: 0,
+      themeName: `Training • ${scenario.title}`,
+    };
+
+    const cam = this.cameras.main;
+    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, 0.94, 1.12);
+    cam.setZoom(this.targetZoom);
+    const midX = (playerScrap.x + dummyScrap.x) * 0.5;
+    const midY = (playerScrap.y + dummyScrap.y) * 0.5 - 50;
+    cam.centerOn(midX, midY);
+
+    this.matchRunning = true;
+    this._beginNextTurn();
+  }
+
+  _createTrainingScrap(role) {
+    const sc = this.activeTrainingScenario;
+    const isPlayer = role === 'player';
+    const x = isPlayer ? sc.player.x : sc.dummy.x;
+    const groundY = this.terrainPhysics.findTopGroundY(x);
+    const y = groundY !== null ? groundY : this.waterY - 260;
+    const species = isPlayer ? sc.species : sc.dummy.species;
+    const weaponIdx = isPlayer ? resolveTrainingWeaponIndex(sc) : 0;
+
+    return new Scrap(this, {
+      id: `train_${role}_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`,
+      teamId: isPlayer ? TRAINING_CONFIG.PLAYER_TEAM_ID : TRAINING_CONFIG.DUMMY_TEAM_ID,
+      isAI: false,
+      species,
+      name: isPlayer ? sc.scrapName : sc.dummy.name || 'Target Dummy',
+      accessories: getDefaultAccessories(species),
+      x,
+      y,
+      facing: isPlayer ? sc.player.facing : sc.dummy.facing,
+      hp: isPlayer ? 100 : sc.dummy.hp || TRAINING_CONFIG.DUMMY_DEFAULT_HP,
+      maxHp: isPlayer ? 100 : sc.dummy.hp || TRAINING_CONFIG.DUMMY_DEFAULT_HP,
+      ammoMode: 'unlimited',
+      selectedWeaponIndex: weaponIdx,
+    });
+  }
+
+  _respawnTrainingScrap(role) {
+    if (!this.isTrainingMode || !this.activeTrainingScenario || !this.matchRunning) return;
+    const targetTeam =
+      role === 'player' ? TRAINING_CONFIG.PLAYER_TEAM_ID : TRAINING_CONFIG.DUMMY_TEAM_ID;
+    const prevWeaponIdx =
+      role === 'player'
+        ? this.scraps.find((s) => s.teamId === targetTeam)?.selectedWeaponIndex ??
+          resolveTrainingWeaponIndex(this.activeTrainingScenario)
+        : 0;
+
+    // Remove dead Scrap(s) on this side and replace with a fresh full-HP Scrap
+    for (let i = this.scraps.length - 1; i >= 0; i--) {
+      if (this.scraps[i].teamId === targetTeam) {
+        if (this.activeScrap === this.scraps[i]) this.activeScrap = null;
+        this.scraps[i].destroy();
+        this.scraps.splice(i, 1);
+      }
+    }
+
+    const fresh = this._createTrainingScrap(role);
+    if (role === 'player') {
+      fresh.selectedWeaponIndex = prevWeaponIdx;
+      this.scraps.unshift(fresh);
+    } else {
+      this.scraps.push(fresh);
+    }
+
+    this.spawnPaperConfetti(fresh.x, fresh.centerY, 14, ['#F7F1E3', '#E7BA5E', '#6D9C60']);
+    this.spawnSmokePuff(fresh.x, fresh.centerY, 0.45, 0xfaf3e3);
+    if (role === 'dummy') {
+      this.spawnDamageNumber(fresh.x, fresh.y - 48, 'FRESH TARGET READY!', '#2E6F8E');
+    } else {
+      this.activeScrap = fresh;
+      fresh.setActive(true);
+    }
+    this.emitHudState();
+  }
+
+  reloadActiveTrainingScenario() {
+    if (this.isTrainingMode && this.activeTrainingScenario) {
+      this.startTrainingScenario(this.activeTrainingScenario);
+    }
+  }
+
+  selectTrainingFeaturedWeapon() {
+    if (!this.isTrainingMode || !this.activeTrainingScenario || !this.activeScrap) return;
+    const idx = resolveTrainingWeaponIndex(this.activeTrainingScenario);
+    this.selectActiveWeapon(idx);
+  }
+
   captureLiveTestCase(customName = '') {
     const aliveScraps = this.scraps.filter((s) => s.alive);
     const sourceScraps = aliveScraps.length > 0 ? aliveScraps : this.scraps;
@@ -569,6 +812,14 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _clearMatch() {
+    if (this._trainingDummyRespawnEvent) {
+      this._trainingDummyRespawnEvent.remove(false);
+      this._trainingDummyRespawnEvent = null;
+    }
+    if (this._trainingPlayerRespawnEvent) {
+      this._trainingPlayerRespawnEvent.remove(false);
+      this._trainingPlayerRespawnEvent = null;
+    }
     for (const obj of this.bgObjects) obj.destroy();
     this.bgObjects = [];
     for (const wl of this.waterLayers) wl.img.destroy();
@@ -771,6 +1022,47 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _beginNextTurn() {
+    if (this.isTrainingMode && this.activeTrainingScenario) {
+      let player = this.scraps.find((s) => s.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID && s.alive);
+      if (!player) {
+        this._respawnTrainingScrap('player');
+        player = this.scraps.find((s) => s.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID && s.alive);
+      }
+      const dummyAlive = this.scraps.some((s) => s.teamId === TRAINING_CONFIG.DUMMY_TEAM_ID && s.alive);
+      if (!dummyAlive && !this._trainingDummyRespawnEvent) {
+        this._respawnTrainingScrap('dummy');
+      }
+      if (!player) return;
+
+      this.currentTeamId = TRAINING_CONFIG.PLAYER_TEAM_ID;
+      if (this.activeScrap && this.activeScrap !== player) this.activeScrap.setActive(false);
+      this.activeScrap = player;
+      this.activeScrap.ensureValidWeapon();
+      this.activeScrap.setActive(true);
+
+      this.wind = Number.isFinite(Number(this.activeTrainingScenario.wind))
+        ? Math.round(Number(this.activeTrainingScenario.wind))
+        : 0;
+      this.turnNumber++;
+      this.matchStats.turns = this.turnNumber;
+      this.turnTimer = TURN_DURATION;
+      this.lastTickSecond = 6;
+      this.shotsRemainingThisTurn = 1;
+      this.manualCamTimer = 0;
+
+      this.phase = BATTLE_PHASE.TURN_INTRO;
+      this.introTimer = this.turnNumber === 1 ? TRAINING_CONFIG.INTRO_DURATION_SEC : 0.15;
+      if (this.turnNumber === 1) {
+        sfx.playTurnStart();
+        scrapVoices.play(player.species, 'turnStart', {
+          entityId: player.id,
+          delaySec: 0.15,
+        });
+      }
+      this.emitHudState();
+      return;
+    }
+
     const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
     const aliveSlots = slots.filter((id) => this.scraps.some((s) => s.alive && s.teamId === id));
     const startedMultiTeams =
@@ -957,7 +1249,41 @@ export class BattleScene extends Phaser.Scene {
   }
 
   recordScrapElimination(victim, fromWater) {
-    if (!this.matchRunning || !this.matchLog) return;
+    if (!this.matchRunning) return;
+    if (this.isTrainingMode && this.activeTrainingScenario) {
+      if (victim.teamId === TRAINING_CONFIG.DUMMY_TEAM_ID) {
+        this.spawnDamageNumber(
+          victim.x,
+          Math.min(victim.y - 54, this.waterY - 68),
+          'TARGET KNOCKED OUT!',
+          '#4B8F52'
+        );
+        if (this._trainingDummyRespawnEvent) {
+          this._trainingDummyRespawnEvent.remove(false);
+        }
+        this._trainingDummyRespawnEvent = this.time.delayedCall(
+          TRAINING_CONFIG.DUMMY_RESPAWN_DELAY_MS,
+          () => {
+            this._trainingDummyRespawnEvent = null;
+            this._respawnTrainingScrap('dummy');
+          }
+        );
+      } else if (victim.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID) {
+        if (this._trainingPlayerRespawnEvent) {
+          this._trainingPlayerRespawnEvent.remove(false);
+        }
+        this._trainingPlayerRespawnEvent = this.time.delayedCall(
+          TRAINING_CONFIG.PLAYER_RESPAWN_DELAY_MS,
+          () => {
+            this._trainingPlayerRespawnEvent = null;
+            this._respawnTrainingScrap('player');
+          }
+        );
+      }
+      return;
+    }
+
+    if (!this.matchLog) return;
     const hit = victim.lastHitInfo;
     const hasEnemyAttacker =
       hit &&
@@ -1309,26 +1635,28 @@ export class BattleScene extends Phaser.Scene {
           return;
         }
 
-        this.turnTimer = Math.max(0, this.turnTimer - dt);
-        const secCeil = Math.ceil(this.turnTimer);
-        if (
-          secCeil <= TURN_CONFIG.URGENT_TICK_START_SEC &&
-          secCeil > 0 &&
-          secCeil < this.lastTickSecond
-        ) {
-          this.lastTickSecond = secCeil;
-          sfx.playBeep(secCeil === 1 ? 940 : 660);
-        }
+        if (!this.isTrainingMode) {
+          this.turnTimer = Math.max(0, this.turnTimer - dt);
+          const secCeil = Math.ceil(this.turnTimer);
+          if (
+            secCeil <= TURN_CONFIG.URGENT_TICK_START_SEC &&
+            secCeil > 0 &&
+            secCeil < this.lastTickSecond
+          ) {
+            this.lastTickSecond = secCeil;
+            sfx.playBeep(secCeil === 1 ? 940 : 660);
+          }
 
-        if (this.turnTimer <= 0) {
-          this.activeScrap.isCharging = false;
-          this.activeScrap.chargeRatio = 0;
-          this.ai.cancel();
-          this.fx?.clearAirstrikeReticle();
-          this.phase = BATTLE_PHASE.SETTLING;
-          this.settleTimer = TURN_CONFIG.SETTLE_AFTER_TIMEOUT_SEC;
-          this.emitHudState();
-          return;
+          if (this.turnTimer <= 0) {
+            this.activeScrap.isCharging = false;
+            this.activeScrap.chargeRatio = 0;
+            this.ai.cancel();
+            this.fx?.clearAirstrikeReticle();
+            this.phase = BATTLE_PHASE.SETTLING;
+            this.settleTimer = TURN_CONFIG.SETTLE_AFTER_TIMEOUT_SEC;
+            this.emitHudState();
+            return;
+          }
         }
 
         if (!this.activeScrap.isAI) {
@@ -1607,6 +1935,8 @@ export class BattleScene extends Phaser.Scene {
       teamAAlive: bySlot.teamA?.alive ?? 0,
       teamBAlive: bySlot.teamB?.alive ?? 0,
       activeTestCaseName: this.activeTestCase?.name || null,
+      isTrainingMode: !!this.isTrainingMode,
+      trainingScenario: this.isTrainingMode ? this.activeTrainingScenario : null,
       slotConfigs: slotConfigsSnap,
       activeScrap: this.activeScrap
         ? {

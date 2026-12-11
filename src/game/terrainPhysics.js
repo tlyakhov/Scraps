@@ -234,6 +234,65 @@ export class TerrainPhysics {
         break;
       }
 
+      case 'training_range': {
+        // Wide, gently rolling meadow firing range — 100% walkable end-to-end
+        const baseY = Math.round(wySurf - 360 * (H / WORLD_H));
+        fillSurface((wx) => {
+          const u = wx / W;
+          const mask = smoothstep(0.14, 0.18, u) * (1 - smoothstep(0.82, 0.86, u));
+          const roll = Math.sin((u - 0.5) * Math.PI * 3.5) * 18;
+          const topY = baseY + roll;
+          return wySurf + 75 - mask * (wySurf + 75 - topY);
+        });
+        break;
+      }
+
+      case 'training_bunker': {
+        // Easily traversable flat range with a central earthen hillock for cover/digging/arc drills
+        const baseY = Math.round(wySurf - 340 * (H / WORLD_H));
+        fillSurface((wx) => {
+          const u = wx / W;
+          const mask = smoothstep(0.15, 0.19, u) * (1 - smoothstep(0.81, 0.85, u));
+          const mound = Math.exp(-Math.pow((u - 0.5) / 0.044, 2)) * 105;
+          const topY = baseY - mound;
+          return wySurf + 75 - mask * (wySurf + 75 - topY);
+        });
+        break;
+      }
+
+      case 'training_cliff': {
+        // Accessible low floor + crisp climbable cliff step (~145px) for Grappling Hook drills
+        const lowY = Math.round(wySurf - 275 * (H / WORLD_H));
+        const highY = Math.round(wySurf - 425 * (H / WORLD_H));
+        fillSurface((wx) => {
+          const u = wx / W;
+          const mask = smoothstep(0.16, 0.2, u) * (1 - smoothstep(0.8, 0.84, u));
+          let topY = lowY;
+          if (u >= 0.47 && u <= 0.5) {
+            topY = lowY - smoothstep(0.47, 0.5, u) * (lowY - highY);
+          } else if (u > 0.5 && u <= 0.68) {
+            topY = highY;
+          } else if (u > 0.68) {
+            topY = highY + smoothstep(0.68, 0.77, u) * (lowY - highY);
+          }
+          return wySurf + 75 - mask * (wySurf + 75 - topY);
+        });
+        break;
+      }
+
+      case 'training_step': {
+        // Flat range terminating in a clean coastal drop-off into water for knockback/drowning drills
+        const baseY = Math.round(wySurf - 320 * (H / WORLD_H));
+        fillSurface((wx) => {
+          const u = wx / W;
+          const leftRise = smoothstep(0.18, 0.22, u);
+          const rightCliff = 1 - smoothstep(0.555, 0.578, u);
+          const mask = leftRise * rightCliff;
+          return wySurf + 75 - mask * (wySurf + 75 - baseY);
+        });
+        break;
+      }
+
       default:
         break;
     }

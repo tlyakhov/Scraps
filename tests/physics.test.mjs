@@ -24,6 +24,10 @@ import {
   getWeaponsForSpecies,
 } from '../src/game/constants.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
+import {
+  TRAINING_SCENARIOS,
+  resolveTrainingWeaponIndex,
+} from '../src/game/trainingScenarios.js';
 
 // =============================================================================
 // Lightweight Zero-Dependency Assertion Harness (works in JSC, Node, & Browser)
@@ -1182,6 +1186,64 @@ test('Shovel tunnel carving and parabolic Grappling Hook arc climb onto high gro
   assert(anchor !== null, 'Parabolic grappling hook anchored cleanly onto the high cliff');
   assert(peakY < anchor.y - 25, `Hook followed a true parabolic arc peaking above anchor (peakY=${peakY.toFixed(1)}, anchorY=${anchor.y.toFixed(1)})`);
   assert(anchor.x >= 596 && anchor.y <= 450, `Hook landed on top of the high cliff ledge (x=${anchor.x.toFixed(1)}, y=${anchor.y.toFixed(1)})`);
+});
+
+// -----------------------------------------------------------------------------
+// 15. Training Mode Scenarios & Easily Traversable Landscapes
+// -----------------------------------------------------------------------------
+test('All 17 training scenarios have valid weapons, complete guides, and accessible terrain spawns', () => {
+  assert(TRAINING_SCENARIOS.length === 17, `Expected 17 training scenarios (got ${TRAINING_SCENARIOS.length})`);
+  const layoutsTested = new Set();
+
+  for (const sc of TRAINING_SCENARIOS) {
+    const weapons = getWeaponsForSpecies(sc.species);
+    const idx = resolveTrainingWeaponIndex(sc);
+    assert(
+      weapons[idx] && weapons[idx].id === sc.weaponId,
+      `${sc.id}: resolved weapon index ${idx} does not match ${sc.weaponId}`
+    );
+    assert(
+      sc.guide?.howToUse?.length > 15 &&
+        sc.guide?.aimingTips?.length > 15 &&
+        sc.guide?.whenToUse?.length > 15,
+      `${sc.id}: training guide must include howToUse, aimingTips, and whenToUse`
+    );
+
+    const terrain = new TerrainPhysics(sc.seed, {
+      layout: sc.layout,
+      themeId: sc.themeId,
+      biomeMix: sc.biomeMix || 'meadow_classic',
+    });
+    const py = terrain.findTopGroundY(sc.player.x);
+    const dy = terrain.findTopGroundY(sc.dummy.x);
+    assert(
+      py !== null && py < terrain.waterY - 80,
+      `${sc.id} (${sc.layout}): player spawn x=${sc.player.x} must sit safely above water (y=${py})`
+    );
+    assert(
+      dy !== null && dy < terrain.waterY - 80,
+      `${sc.id} (${sc.layout}): dummy spawn x=${sc.dummy.x} must sit safely above water (y=${dy})`
+    );
+    layoutsTested.add(sc.layout);
+
+    if (sc.layout === 'training_cliff') {
+      assert(
+        py - dy > 100,
+        `${sc.id}: training_cliff dummy must sit elevated on the high ledge above player (dy=${dy}, py=${py})`
+      );
+    }
+    if (sc.layout === 'training_range') {
+      // Every x between player and dummy must have smooth, continuous walkable ground
+      for (let x = Math.min(sc.player.x, sc.dummy.x); x <= Math.max(sc.player.x, sc.dummy.x); x += 24) {
+        const gy = terrain.findTopGroundY(x);
+        assert(gy !== null && gy < terrain.waterY - 120, `training_range continuous ground at x=${x}`);
+      }
+    }
+  }
+
+  for (const l of ['training_range', 'training_bunker', 'training_cliff', 'training_step']) {
+    assert(layoutsTested.has(l), `Training layout ${l} covered by scenarios`);
+  }
 });
 
 // -----------------------------------------------------------------------------

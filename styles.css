@@ -2076,3 +2076,314 @@ body {
     display: none;
   }
 }
+
+/* =========================================================
+   Training Mode Submenu & Open Field Manual Textbox
+   ========================================================= */
+.training-open-btn {
+  background: #e9f3e3;
+  color: #315628;
+  box-shadow: 0 3px 0 #b8cfa9, 0 5px 12px rgba(42, 28, 18, 0.12);
+}
+
+.training-open-btn:hover {
+  background: #f2faec;
+}
+
+.training-card {
+  width: min(860px, 95vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px 18px;
+}
+
+.training-intro {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
+.training-category-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.training-scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  padding: 2px 4px 6px 2px;
+  max-height: 54vh;
+}
+
+.training-drill-card {
+  border: none;
+  text-align: left;
+  background: var(--cream-deep);
+  border-radius: 10px;
+  padding: 11px 12px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 2px 0 rgba(58, 42, 32, 0.16), 0 4px 10px rgba(42, 28, 18, 0.08);
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  color: var(--ink);
+  position: relative;
+}
+
+.training-drill-card:hover {
+  transform: translateY(-2px);
+  background: #fffaf0;
+  box-shadow: 0 4px 0 var(--human), 0 8px 16px rgba(42, 28, 18, 0.14);
+}
+
+.training-drill-card.cat-utility:hover {
+  box-shadow: 0 4px 0 #6d9c60, 0 8px 16px rgba(42, 28, 18, 0.14);
+}
+
+.training-drill-card.cat-special:hover {
+  box-shadow: 0 4px 0 var(--gold), 0 8px 16px rgba(42, 28, 18, 0.14);
+}
+
+.td-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.td-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(250, 244, 230, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 3px rgba(42, 28, 18, 0.12);
+}
+
+.td-title {
+  font-family: Georgia, serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.td-sub {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  line-height: 1.3;
+}
+
+.td-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(90, 68, 52, 0.18);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.td-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.td-badge.core {
+  background: #fde8e2;
+  color: var(--human-dark);
+}
+
+.td-badge.utility {
+  background: #e3f0dc;
+  color: #345c2a;
+}
+
+.td-badge.special {
+  background: #faeed0;
+  color: #845916;
+}
+
+.td-species {
+  color: var(--ink-soft);
+}
+
+/* Open In-Game Training Guide Textbox */
+.training-guide-box {
+  position: fixed;
+  top: 86px;
+  left: 16px;
+  width: min(334px, calc(100vw - 32px));
+  padding: 11px 13px 11px;
+  pointer-events: auto;
+  z-index: 26;
+  background: rgba(250, 244, 230, 0.95);
+  border-left: 4px solid #6d9c60;
+}
+
+.training-guide-box.hidden {
+  display: none;
+}
+
+.training-guide-box.collapsed .tg-body {
+  display: none;
+}
+
+.tg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tg-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tg-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--cream-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--paper-shadow-sm);
+}
+
+.tg-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #46723a;
+}
+
+.tg-title {
+  margin: 1px 0 0;
+  font-family: Georgia, serif;
+  font-size: 16px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.tg-toggle-btn {
+  border: none;
+  background: var(--cream-deep);
+  color: var(--ink);
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 0 rgba(58, 42, 32, 0.16);
+}
+
+.tg-toggle-btn:hover {
+  background: #fffaf0;
+}
+
+.tg-body {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1.5px dashed rgba(90, 68, 52, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: calc(100vh - 280px);
+  overflow-y: auto;
+}
+
+.tg-section-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--human-dark);
+  margin-bottom: 2px;
+}
+
+.tg-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.tg-covers {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--ink-soft);
+  background: rgba(235, 224, 202, 0.6);
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.tg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.tg-btn {
+  border: none;
+  background: var(--cream-deep);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(58, 42, 32, 0.15);
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+
+.tg-btn:hover {
+  background: #fffaf0;
+  transform: translateY(-1px);
+}
+
+.tg-btn-accent {
+  background: #e3f0dc;
+  color: #315628;
+}
+
+.tg-btn-accent:hover {
+  background: #eef7e9;
+}
+
+.timer-card.training {
+  background: #e9f3e3;
+}
+
+.timer-card.training .timer-label {
+  color: #3d6932;
+}
+
+.timer-card.training .timer-value {
+  color: #2f5425;
+}

@@ -6,6 +6,10 @@ import { ALL_SPECIES_IDS, SPECIES_CONFIG, TEAMS, TEAM_SLOT_IDS } from '../game/c
 import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
 import { LANDSCAPE_PRESETS, testCaseStore } from '../game/testCaseStore.js';
 import {
+  TRAINING_CATEGORIES,
+  TRAINING_SCENARIOS,
+} from '../game/trainingScenarios.js';
+import {
   MAP_SIZE_PRESETS,
   TERRAIN_ARCHETYPE_OPTIONS,
   START_TIME_OPTIONS,
@@ -159,10 +163,31 @@ export class PaperHUD {
       btnCloseDeathmatch: document.getElementById('btn-close-deathmatch'),
       btnDmTeams: document.getElementById('btn-dm-teams'),
       btnStart: document.getElementById('btn-start-match'),
+      btnOpenTraining: document.getElementById('btn-open-training'),
       btnOpenCustom: document.getElementById('btn-open-custom'),
       btnManageTeams: document.getElementById('btn-manage-teams'),
       btnOpenDebug: document.getElementById('btn-open-debug'),
       btnOpenTestCases: document.getElementById('btn-open-testcases'),
+
+      // Training Mode Submenu & Open Field Manual Textbox
+      trainingModal: document.getElementById('training-modal'),
+      btnCloseTraining: document.getElementById('btn-close-training'),
+      trainingCategoryBar: document.getElementById('training-category-bar'),
+      trainingScenarioGrid: document.getElementById('training-scenario-grid'),
+      trainingGuideBox: document.getElementById('training-guide-box'),
+      tgIcon: document.getElementById('tg-icon'),
+      tgTitle: document.getElementById('tg-title'),
+      btnTgToggle: document.getElementById('btn-tg-toggle'),
+      tgHow: document.getElementById('tg-how'),
+      tgAim: document.getElementById('tg-aim'),
+      tgWhen: document.getElementById('tg-when'),
+      tgCovers: document.getElementById('tg-covers'),
+      btnTgSelectTool: document.getElementById('btn-tg-select-tool'),
+      btnTgReset: document.getElementById('btn-tg-reset'),
+      btnTgPrev: document.getElementById('btn-tg-prev'),
+      btnTgNext: document.getElementById('btn-tg-next'),
+      btnTgMenu: document.getElementById('btn-tg-menu'),
+      btnPauseTrainingMenu: document.getElementById('btn-pause-training-menu'),
 
       // Full-Custom Game Mode Modal
       customModal: document.getElementById('custom-modal'),
@@ -348,6 +373,9 @@ export class PaperHUD {
     this.debugManualFlashUntil = 0;
     this.debugCanvases = [];
     this.tcReturnTarget = 'title';
+    this.trainingReturnTarget = 'title';
+    this.selectedTrainingCategory = 'all';
+    this.lastRenderedTrainingId = null;
     this.editingTestCase = null;
     this.customDraft = matchConfigStore.getRules();
 
@@ -859,6 +887,7 @@ export class PaperHUD {
     this.els.btnOpenCustom.addEventListener('click', () => this._openCustomModal());
     this.els.btnCloseCustom.addEventListener('click', () => this._closeCustomModal());
     this._bindCustomModeEvents();
+    this._bindTrainingEvents();
 
     this.els.btnStart.addEventListener('click', () => {
       this.els.btnStart.blur();
@@ -928,11 +957,159 @@ export class PaperHUD {
       this.els.btnPauseTitle.blur();
       this.els.pauseModal.classList.add('hidden');
       this.els.deathmatchModal?.classList.add('hidden');
+      this.els.trainingModal?.classList.add('hidden');
+      this.els.trainingGuideBox?.classList.add('hidden');
       this.els.hudLayer.classList.add('hidden');
       this._renderMatchupSelectors();
       this.els.titleModal.classList.remove('hidden');
       this.scene.returnToTitle();
     });
+  }
+
+  _bindTrainingEvents() {
+    this.els.btnOpenTraining?.addEventListener('click', () => {
+      this._openTrainingModal('title');
+    });
+    this.els.btnCloseTraining?.addEventListener('click', () => {
+      this._closeTrainingModal();
+    });
+    this.els.btnPauseTrainingMenu?.addEventListener('click', () => {
+      this.els.btnPauseTrainingMenu.blur();
+      this._openTrainingModal('pause');
+    });
+    this.els.trainingCategoryBar?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-training-cat]');
+      if (!btn) return;
+      this.selectedTrainingCategory = btn.dataset.trainingCat || 'all';
+      this._renderTrainingModal();
+    });
+    this.els.btnTgToggle?.addEventListener('click', () => {
+      this.els.btnTgToggle.blur();
+      const collapsed = this.els.trainingGuideBox.classList.toggle('collapsed');
+      this.els.btnTgToggle.textContent = collapsed ? '+' : '−';
+    });
+    this.els.btnTgSelectTool?.addEventListener('click', () => {
+      this.els.btnTgSelectTool.blur();
+      this.scene.selectTrainingFeaturedWeapon();
+    });
+    this.els.btnTgReset?.addEventListener('click', () => {
+      this.els.btnTgReset.blur();
+      this.scene.reloadActiveTrainingScenario();
+    });
+    this.els.btnTgPrev?.addEventListener('click', () => {
+      this.els.btnTgPrev.blur();
+      this._stepTrainingScenario(-1);
+    });
+    this.els.btnTgNext?.addEventListener('click', () => {
+      this.els.btnTgNext.blur();
+      this._stepTrainingScenario(1);
+    });
+    this.els.btnTgMenu?.addEventListener('click', () => {
+      this.els.btnTgMenu.blur();
+      this.scene.setPaused(true);
+      this._openTrainingModal('game');
+    });
+  }
+
+  _openTrainingModal(returnTarget = 'title') {
+    this.trainingReturnTarget = returnTarget;
+    this.els.titleModal.classList.add('hidden');
+    this.els.deathmatchModal?.classList.add('hidden');
+    this.els.pauseModal.classList.add('hidden');
+    this.els.trainingModal?.classList.remove('hidden');
+    this._renderTrainingModal();
+  }
+
+  _closeTrainingModal() {
+    this.els.trainingModal?.classList.add('hidden');
+    switch (this.trainingReturnTarget) {
+      case 'pause':
+        this.els.pauseModal.classList.remove('hidden');
+        break;
+      case 'game':
+        this.scene.setPaused(false);
+        break;
+      default:
+        this.els.titleModal.classList.remove('hidden');
+        break;
+    }
+  }
+
+  _renderTrainingModal() {
+    if (!this.els.trainingCategoryBar || !this.els.trainingScenarioGrid) return;
+    this.els.trainingCategoryBar.innerHTML = TRAINING_CATEGORIES.map(
+      (cat) =>
+        `<button type="button" class="theme-pill ${cat.id === this.selectedTrainingCategory ? 'active' : ''}" data-training-cat="${cat.id}">${cat.label}</button>`
+    ).join('');
+
+    const list =
+      this.selectedTrainingCategory === 'all'
+        ? TRAINING_SCENARIOS
+        : TRAINING_SCENARIOS.filter((s) => s.category === this.selectedTrainingCategory);
+
+    const catLabels = { core: 'Core', utility: 'Utility', special: 'Special' };
+    this.els.trainingScenarioGrid.innerHTML = '';
+    for (const sc of list) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `training-drill-card cat-${sc.category}`;
+      const spLabel = SPECIES_CONFIG[sc.species]?.label || sc.species;
+      card.innerHTML = `
+        <div class="td-head">
+          <div class="td-icon">${getWeaponIconSvg(sc.weaponId)}</div>
+          <div>
+            <div class="td-title">${this._escapeHtml(sc.title)}</div>
+            <div class="td-sub">${this._escapeHtml(sc.subtitle)}</div>
+          </div>
+        </div>
+        <div class="td-footer">
+          <span class="td-badge ${sc.category}">${catLabels[sc.category] || sc.category}</span>
+          <span class="td-species">${this._escapeHtml(sc.scrapName)} (${this._escapeHtml(spLabel)}) →</span>
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        card.blur();
+        this._launchTrainingScenario(sc);
+      });
+      this.els.trainingScenarioGrid.appendChild(card);
+    }
+  }
+
+  _launchTrainingScenario(scenario) {
+    if (!scenario) return;
+    this.els.trainingModal?.classList.add('hidden');
+    this.els.titleModal.classList.add('hidden');
+    this.els.deathmatchModal?.classList.add('hidden');
+    this.els.pauseModal.classList.add('hidden');
+    this.els.gameoverModal.classList.add('hidden');
+    this.els.hudLayer.classList.remove('hidden');
+    this.lastRenderedTrainingId = null;
+    this._renderTrainingGuide(scenario);
+    this.scene.startTrainingScenario(scenario);
+  }
+
+  _stepTrainingScenario(delta) {
+    const curId = this.scene.activeTrainingScenario?.id;
+    const curIdx = Math.max(0, TRAINING_SCENARIOS.findIndex((s) => s.id === curId));
+    const nextIdx = (curIdx + delta + TRAINING_SCENARIOS.length) % TRAINING_SCENARIOS.length;
+    this._launchTrainingScenario(TRAINING_SCENARIOS[nextIdx]);
+  }
+
+  _renderTrainingGuide(scenario) {
+    if (!this.els.trainingGuideBox || !scenario) return;
+    this.lastRenderedTrainingId = scenario.id;
+    this.els.trainingGuideBox.classList.remove('hidden', 'collapsed');
+    if (this.els.btnTgToggle) this.els.btnTgToggle.textContent = '−';
+    if (this.els.tgIcon) this.els.tgIcon.innerHTML = getWeaponIconSvg(scenario.weaponId);
+    if (this.els.tgTitle) this.els.tgTitle.textContent = scenario.title;
+    if (this.els.tgHow) this.els.tgHow.textContent = scenario.guide?.howToUse || '';
+    if (this.els.tgAim) this.els.tgAim.textContent = scenario.guide?.aimingTips || '';
+    if (this.els.tgWhen) this.els.tgWhen.textContent = scenario.guide?.whenToUse || '';
+    if (this.els.tgCovers) {
+      const covers = scenario.guide?.alsoCovers || '';
+      this.els.tgCovers.textContent = covers;
+      this.els.tgCovers.classList.toggle('hidden', !covers);
+    }
   }
 
   _openDebugShowcase() {
@@ -1052,6 +1229,10 @@ export class PaperHUD {
   }
 
   _restartCurrentMode() {
+    if (this.scene.isTrainingMode && this.scene.activeTrainingScenario) {
+      this.scene.reloadActiveTrainingScenario();
+      return;
+    }
     if (this.scene.isCustomMode) {
       this.scene.startMatch({ rules: matchConfigStore.getRules(), isCustomMode: true });
     } else {
@@ -1544,6 +1725,14 @@ export class PaperHUD {
     if (this.els.btnPauseReloadTc) {
       this.els.btnPauseReloadTc.classList.toggle('hidden', !this.scene.activeTestCase);
     }
+    if (this.els.btnPauseTrainingMenu) {
+      this.els.btnPauseTrainingMenu.classList.toggle('hidden', !this.scene.isTrainingMode);
+    }
+    if (this.els.btnPauseNewMap) {
+      this.els.btnPauseNewMap.textContent = this.scene.isTrainingMode
+        ? 'Reset Training Drill'
+        : 'Restart (New Map)';
+    }
   }
 
   _animatePinwheel() {
@@ -1678,8 +1867,13 @@ export class PaperHUD {
       panel.card.classList.toggle('eliminated', alive <= 0);
     }
 
-    this.els.timerCard.classList.remove('urgent', 'retreat');
-    if (state.phase === 'RETREAT') {
+    this.els.timerCard.classList.remove('urgent', 'retreat', 'training');
+    if (state.isTrainingMode) {
+      this.els.timerCard.classList.add('training');
+      this.els.timerLabel.textContent = state.phase === 'RETREAT' ? 'RETREAT' : 'DRILL';
+      this.els.timerValue.textContent =
+        state.phase === 'RETREAT' ? `${Math.max(0, Math.ceil(state.retreatTimer))}s` : '∞';
+    } else if (state.phase === 'RETREAT') {
       this.els.timerCard.classList.add('retreat');
       this.els.timerLabel.textContent = 'RETREAT';
       this.els.timerValue.textContent = `${Math.max(0, Math.ceil(state.retreatTimer))}s`;
@@ -1690,6 +1884,21 @@ export class PaperHUD {
       if (secs <= 5 && state.phase === 'PLAYING') {
         this.els.timerCard.classList.add('urgent');
       }
+    }
+
+    if (this.els.trainingGuideBox) {
+      if (state.isTrainingMode && state.trainingScenario) {
+        if (this.lastRenderedTrainingId !== state.trainingScenario.id) {
+          this._renderTrainingGuide(state.trainingScenario);
+        }
+        this.els.trainingGuideBox.classList.remove('hidden');
+      } else {
+        this.els.trainingGuideBox.classList.add('hidden');
+        this.lastRenderedTrainingId = null;
+      }
+    }
+    if (this.els.btnNewMap) {
+      this.els.btnNewMap.textContent = state.isTrainingMode ? 'Reset Drill' : 'New Map';
     }
 
     this.currentWind = state.wind;
@@ -1716,11 +1925,13 @@ export class PaperHUD {
     }
 
     const isHumanControl =
+      !state.isTrainingMode &&
       state.activeScrap &&
       !state.activeScrap.isAI &&
       (state.phase === 'PLAYING' || state.phase === 'RETREAT');
     this.els.btnSkip.disabled = !isHumanControl;
     this.els.btnSkip.style.opacity = isHumanControl ? '1' : '0.45';
+    this.els.btnSkip.classList.toggle('hidden', !!state.isTrainingMode);
 
     const sc = state.activeScrap;
     if (sc) {
