@@ -132,13 +132,47 @@ export class WeaponSystem {
     return true;
   }
 
+  _resolveMuzzleSpawn(originX, originY, angle, dist, bounces) {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const terrain = this.scene.terrainPhysics;
+    if (terrain) {
+      for (let d = 4; d <= dist; d += 3) {
+        const px = originX + cos * d;
+        const py = originY + sin * d;
+        if (terrain.isSolid(px, py)) {
+          if (bounces) {
+            return {
+              x: originX + cos * Math.max(2, d - 4),
+              y: originY + sin * Math.max(2, d - 4),
+              immediateImpact: false,
+            };
+          }
+          return { x: px, y: py, immediateImpact: true };
+        }
+      }
+    }
+    return {
+      x: originX + cos * dist,
+      y: originY + sin * dist,
+      immediateImpact: false,
+    };
+  }
+
   fireWeapon(scrap, powerRatio = 0.7, targetPoint = null) {
     const weapon = scrap.getSelectedWeapon();
     if (!weapon || weapon.ammo <= 0) return { fired: false };
 
     const angle = scrap.getWorldAimAngle();
-    const spawnX = scrap.centerX + Math.cos(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
-    const spawnY = scrap.centerY + Math.sin(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
+    const muzzle = this._resolveMuzzleSpawn(
+      scrap.centerX,
+      scrap.centerY,
+      angle,
+      WEAPON_CONFIG.SPAWN_MUZZLE_DIST,
+      !!weapon.bounces
+    );
+    const spawnX = muzzle.x;
+    const spawnY = muzzle.y;
 
     scrap.playShootAnim();
 
@@ -192,13 +226,20 @@ export class WeaponSystem {
         sfx.playLaunch(1.35);
         for (const offset of WEAPON_CONFIG.SPREAD_OFFSETS) {
           const a = angle + offset;
+          const m = this._resolveMuzzleSpawn(
+            scrap.centerX,
+            scrap.centerY,
+            a,
+            WEAPON_CONFIG.SPAWN_MUZZLE_DIST,
+            false
+          );
           this._spawnProjectile({
             owner: scrap,
             weaponId: weapon.id,
             statWeaponId: weapon.id,
             kind: 'projectile',
-            x: spawnX,
-            y: spawnY,
+            x: m.x,
+            y: m.y,
             vx: Math.cos(a) * weapon.maxSpeed,
             vy: Math.sin(a) * weapon.maxSpeed,
             windFactor: weapon.windFactor,
@@ -210,6 +251,7 @@ export class WeaponSystem {
             upwardBoost: weapon.upwardBoost,
             bounces: false,
             orientToVelocity: true,
+            immediateImpact: m.immediateImpact,
           });
         }
         scrap.consumeSelectedAmmo();
@@ -235,6 +277,7 @@ export class WeaponSystem {
           upwardBoost: weapon.upwardBoost,
           bounces: false,
           orientToVelocity: true,
+          immediateImpact: muzzle.immediateImpact,
         });
         return { fired: true, isMultiShot: true, allowRetreat: true };
 
@@ -265,6 +308,7 @@ export class WeaponSystem {
           clusterCount: weapon.clusterCount ?? 0,
           emberCount: weapon.emberCount ?? 0,
           orientToVelocity: weapon.id === 'rocket',
+          immediateImpact: muzzle.immediateImpact,
           spinSpeed:
             weapon.kind === 'boomerang'
               ? WEAPON_CONFIG.BOOMERANG_SPIN_SPEED
@@ -690,10 +734,21 @@ export class WeaponSystem {
 
     sfx.playLaunch(0.85);
 
+    // Lead bomb release horizontally so the carpet lands centered right on the player's target reticle!
+    const g = (this.scene.gravity || 520) * 0.95;
+    const dropY = y + 14;
+    const targetGroundY =
+      this.scene.terrainPhysics?.findTopGroundY(targetX) ?? ((this.scene.waterY || WATER_Y) - 260);
+    const dy = Math.max(120, targetGroundY - dropY);
+    const vy0 = 75;
+    const tFall = (-vy0 + Math.sqrt(vy0 * vy0 + 2 * g * dy)) / Math.max(1, g);
+    const driftX = speed * 0.22 * tFall;
+    const releaseCenterX = Math.max(20, Math.min(W - 20, targetX - driftX));
+
     const dropXs = [];
     const half = (weapon.bombCount - 1) / 2;
     for (let i = 0; i < weapon.bombCount; i++) {
-      dropXs.push(targetX + (i - half) * WEAPON_CONFIG.AIRSTRIKE_BOMB_SPACING * dir);
+      dropXs.push(releaseCenterX + (i - half) * WEAPON_CONFIG.AIRSTRIKE_BOMB_SPACING * dir);
     }
 
     this.airplanes.push({
@@ -711,8 +766,15 @@ export class WeaponSystem {
 
   _dropMine(scrap, weapon) {
     sfx.playBounce(0.9);
-    const mx = scrap.x + scrap.facing * 20;
-    const my = scrap.y - 8;
+    const dropPos = this._resolveMuzzleSpawn(
+      scrap.x,
+      scrap.y - 8,
+      scrap.facing > 0 ? 0 : Math.PI,
+      20,
+      true
+    );
+    const mx = dropPos.x;
+    const my = dropPos.y;
     const { sprite, indicator } = this.fx.createMineView('proj_mine', mx, my);
 
     const mine = {
@@ -764,8 +826,15 @@ export class WeaponSystem {
 
   _spawnWalker(scrap, weapon) {
     sfx.playLaunch(1.25);
-    const sx = scrap.x + scrap.facing * 18;
-    const sy = scrap.y - 12;
+    const dropPos = this._resolveMuzzleSpawn(
+      scrap.x,
+      scrap.y - 12,
+      scrap.facing > 0 ? 0 : Math.PI,
+      18,
+      true
+    );
+    const sx = dropPos.x;
+    const sy = dropPos.y;
     const { sprite, fuseText } = this.fx.createWalkerView(sx, sy, scrap.facing, weapon.fuse);
 
     const walker = {
@@ -904,6 +973,11 @@ export class WeaponSystem {
     if (this.scene.physicsWorld) this.scene.physicsWorld.addBody(body);
 
     this.projectiles.push(p);
+
+    if (cfg.immediateImpact && !cfg.bounces) {
+      body._destroyed = true;
+      this._detonateProjectile(p);
+    }
     return p;
   }
 
@@ -1149,8 +1223,15 @@ export class WeaponSystem {
       }
 
       case 'napalm': {
-        sfx.playExplosion(0.75);
-        this.scene.spawnPaperConfetti(p.x, p.y, 16, ['#E78A47', '#FCE49A', '#D65A47']);
+        this.scene.createExplosion(p.x, p.y, {
+          damage: p.damage,
+          blastRadius: p.blastRadius + 14,
+          craterRadius: p.craterRadius,
+          knockback: p.knockback,
+          upwardBias: p.upwardBoost || 150,
+          confettiColors: ['#E78A47', '#FCE49A', '#D65A47'],
+          hitSource,
+        });
         const count = p.emberCount || 11;
         for (let i = 0; i < count; i++) {
           const a =

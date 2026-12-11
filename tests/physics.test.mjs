@@ -18,11 +18,15 @@ import {
 import { TerrainPhysics } from '../src/game/terrainPhysics.js';
 import {
   ALL_SPECIES_IDS,
+  SHARED_WEAPONS,
+  SPECIES_CONFIG,
+  COMBAT_CONFIG,
   SCRAP_BACKFLIP_VX,
   SCRAP_BACKFLIP_VY,
   UTILITY_CONFIG,
   getWeaponsForSpecies,
 } from '../src/game/constants.js';
+import { WeaponSystem } from '../src/game/projectiles.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
 import {
   TRAINING_SCENARIOS,
@@ -1487,6 +1491,124 @@ test('Random terrains frequently generate swiss-cheese caverns and safely spawn 
   ]);
   const swissUg = [...swissSpawns.teamA, ...swissSpawns.teamB].filter((p) => p.isUnderground).length;
   assert(swissUg >= 2, `swiss_cheese archetype should spawn >= 2 Scraps inside holes (got ${swissUg})`);
+});
+
+// -----------------------------------------------------------------------------
+// 18. Exhaustive Close-Range Self-Splash Verification (All 29 Splash Weapons)
+// -----------------------------------------------------------------------------
+test('All 29 splash-damage weapons hurt the firing Scrap when detonated at close range', () => {
+  const seen = new Set();
+  const splashWeapons = [];
+  for (const w of SHARED_WEAPONS) {
+    if (w.blastRadius > 0 && !seen.has(w.id)) { seen.add(w.id); splashWeapons.push(w); }
+  }
+  for (const sp of Object.values(SPECIES_CONFIG)) {
+    for (const w of sp.uniqueWeapons) {
+      if (w.blastRadius > 0 && !seen.has(w.id)) { seen.add(w.id); splashWeapons.push(w); }
+    }
+  }
+  assert(splashWeapons.length === 29, `Expected 29 splash weapons, found ${splashWeapons.length}`);
+
+  const noopObj = () => ({
+    x: 0, y: 0, rotation: 0,
+    setDepth() { return this; },
+    setScale() { return this; },
+    setFlipX() { return this; },
+    setOrigin() { return this; },
+    setPosition(x, y) { this.x = x; this.y = y; return this; },
+    setRotation(r) { this.rotation = r; return this; },
+    setText() { return this; },
+    clear() { return this; },
+    lineStyle() { return this; },
+    fillStyle() { return this; },
+    beginPath() { return this; },
+    moveTo() { return this; },
+    lineTo() { return this; },
+    arc() { return this; },
+    strokePath() { return this; },
+    fillPath() { return this; },
+    fillCircle() { return this; },
+    strokeCircle() { return this; },
+    destroy() {},
+  });
+
+  for (const weapon of splashWeapons) {
+    const terrain = new TerrainPhysics(2026, { layout: 'training_range', themeId: 'meadow' });
+    const groundY = terrain.findTopGroundY(1300);
+    terrain.addWoodenBarrier(1322, groundY - 30, Math.PI * 0.5, 90, 18);
+
+    const world = new PhysicsWorld({ gravity: 520, wind: 0, waterY: terrain.waterY, terrain });
+    let totalSelfDamage = 0;
+    const shooter = {
+      id: 'self_tester',
+      teamId: 'teamA',
+      alive: true,
+      x: 1300,
+      y: groundY,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      aimAngle: weapon.bounces ? 0.65 : 0.05,
+      hull: { centerYOffset: 16 },
+      get centerX() { return this.x; },
+      get centerY() { return this.y - this.hull.centerYOffset; },
+      getWorldAimAngle() { return this.facing === 1 ? this.aimAngle : Math.PI - this.aimAngle; },
+      getSelectedWeapon() { return { ...weapon }; },
+      playShootAnim() {},
+      consumeSelectedAmmo() {},
+      applyDamage(dmg) { totalSelfDamage += dmg; },
+    };
+
+    const scene = {
+      worldW: terrain.width,
+      worldH: terrain.height,
+      waterY: terrain.waterY,
+      gravity: 520,
+      wind: 0,
+      terrainPhysics: terrain,
+      physicsWorld: world,
+      scraps: [shooter],
+      add: { graphics: noopObj, image: noopObj, text: noopObj },
+      tweens: { add() {} },
+      cameras: { main: { shake() {} } },
+      spawnPaperConfetti() {},
+      spawnSmokePuff() {},
+      spawnWaterSplash() {},
+      createExplosion(ex, ey, opts) {
+        terrain.carveCraterMask(ex, ey, opts.craterRadius || 30);
+        const effRad = (opts.blastRadius || 40) + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
+        for (const s of this.scraps) {
+          if (!s.alive) continue;
+          const dist = Math.hypot(s.centerX - ex, s.centerY - ey);
+          if (dist < effRad) {
+            const falloff = 1 - Math.pow(dist / effRad, COMBAT_CONFIG.BLAST_FALLOFF_EXPONENT);
+            const dmg = Math.max(1, Math.round((opts.damage || 30) * falloff));
+            s.applyDamage(dmg);
+          }
+        }
+      },
+    };
+
+    const ws = new WeaponSystem(scene);
+    const targetPoint = weapon.kind === 'airstrike' ? { x: shooter.x, y: shooter.y } : null;
+    const res = ws.fireWeapon(shooter, weapon.bounces ? 0.08 : 0.5, targetPoint);
+    assert(res.fired, `${weapon.id} failed to fire`);
+
+    let triggeredWalker = false;
+    for (let step = 0; step < 390; step++) {
+      world.stepFixed(1 / 60);
+      ws.update(1 / 60, terrain, 0);
+      if (weapon.kind === 'walker' && !triggeredWalker && step >= 18) {
+        triggeredWalker = ws.triggerActiveWalker();
+      }
+      if (totalSelfDamage > 0 && !ws.hasActiveProjectiles()) break;
+    }
+
+    assert(
+      totalSelfDamage > 0,
+      `Splash weapon '${weapon.id}' (kind=${weapon.kind}) must damage own Scrap at close range`
+    );
+  }
 });
 
 // -----------------------------------------------------------------------------
