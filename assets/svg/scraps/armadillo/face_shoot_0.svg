@@ -1,7 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40" width="52" height="40">
-  <ellipse cx="16.4" cy="25.0" rx="5.6" ry="3.3" fill="#EC8F82" opacity="0.68"/>
-  <ellipse cx="15.4" cy="24.1" rx="2.0" ry="1.0" fill="#FFF7EE" opacity="0.42"/>
-  <polygon points="12.8,11.8 25.2,15.8 25.2,19.8 12.8,17.4" fill="#35241B"/>
-  <circle cx="20.4" cy="16.6" r="1.2" fill="#FFF9EE"/>
-  <ellipse cx="46" cy="20" rx="3.8" ry="3.0" fill="#523E32"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 52" width="64" height="52">
+  <ellipse cx="26.5" cy="41.2" rx="4.8" ry="2.8" fill="#EC8F82" opacity="0.66"/>
+  <ellipse cx="25.7" cy="40.5" rx="1.7" ry="0.9" fill="#FFF7EE" opacity="0.42"/>
+  <g transform="translate(31.5,34.8) scale(0.94,0.94)">
+    <polygon points="-5.4,-3.6 5.4,-0.2 5.4,3.4 -5.4,1.2" fill="#35241B"/>
+    <circle cx="1.2" cy="0.5" r="1.1" fill="#FFF9EE"/>
+  </g>
+  <ellipse cx="57.2" cy="38.2" rx="3.8" ry="2.9" fill="#523E32"/>
 </svg>

@@ -1,9 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40" width="52" height="40">
-  <ellipse cx="16.4" cy="25.0" rx="5.6" ry="3.3" fill="#EC8F82" opacity="0.68"/>
-  <ellipse cx="15.4" cy="24.1" rx="2.0" ry="1.0" fill="#FFF7EE" opacity="0.42"/>
-  <path d="M13.2,10.8 L24.8,21.2 M24.8,10.8 L13.2,21.2" fill="none" stroke="#35241B" stroke-width="3.6" stroke-linecap="round"/>
-  <ellipse cx="27.5" cy="28.5" rx="5.2" ry="4.0" fill="#4A3327"/>
-  <ellipse cx="27.5" cy="30.0" rx="3.1" ry="1.9" fill="#E57A7A"/>
-  <circle cx="8.5" cy="18" r="3.2" fill="#7CC2DD"/>
-  <ellipse cx="46" cy="20" rx="3.8" ry="3.0" fill="#523E32"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 52" width="64" height="52">
+  <ellipse cx="26.5" cy="41.2" rx="4.8" ry="2.8" fill="#EC8F82" opacity="0.66"/>
+  <ellipse cx="25.7" cy="40.5" rx="1.7" ry="0.9" fill="#FFF7EE" opacity="0.42"/>
+  <g transform="translate(31.5,34.8) scale(0.94,0.94)">
+    <path d="M-4.6,-4.2 L4.6,4.2 M4.6,-4.2 L-4.6,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round"/>
+  </g>
+  <ellipse cx="47.5" cy="42.8" rx="4.4" ry="3.4" fill="#4A3327"/>
+  <ellipse cx="47.5" cy="44.0" rx="2.6" ry="1.6" fill="#E57A7A"/>
+  <circle cx="23.2" cy="37.2" r="2.7" fill="#7CC2DD"/>
+  <ellipse cx="57.2" cy="38.2" rx="3.8" ry="2.9" fill="#523E32"/>
 </svg>

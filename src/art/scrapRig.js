@@ -213,7 +213,7 @@ export class ScrapRig {
     // 5. Articulated Head Sub-Container (enlarged head + bold species face + extra + hat!)
     const hp = this.rig.headPos;
     const headScale = this.rig.headScale || 1.28;
-    const faceScale = this.rig.faceScale || 1.18;
+    const faceScale = this.rig.faceScale ?? 1.0;
     const headLift = this.rig.headLift || -5;
     this.headBaseX = hp[0] - this.pivotX;
     this.headBaseY = hp[1] + headLift - this.pivotY;

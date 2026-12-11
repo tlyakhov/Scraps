@@ -150,194 +150,221 @@ def paper_shape(el, bevel=True, shadow=True, sdx=1.8, sdy=2.4, sop=0.22, outline
 
 
 # =============================================================================
-# 1. SPECIES-SPECIFIC LAIKA / LITTLEBIGPLANET EXPRESSIVE FACES (ViewBox 52 x 40)
-#    Sculpted eye sockets, glossy button-doll eyes with dual catchlights, rosy
-#    folded cheeks, and adorable readable expressions!
+# 1. SPECIES-SPECIFIC LAIKA / LITTLEBIGPLANET EXPRESSIVE FACES (1:1 HEAD-MATCHED!)
+#    Every face SVG uses the EXACT same viewBox (vw x vh) as its head.svg with
+#    faceOffset=[0,0], faceScale=1.0 so eyes, cheeks, noses, whiskers & mouths
+#    align with sub-pixel accuracy and true 3/4 vs side-profile perspective!
 # =============================================================================
-def build_face_svgs(prefix, opts=None):
+def build_face_svgs(prefix, vw, vh, opts=None):
     opts = opts or {}
-    eye_style = opts.get("eye_style", "round")  # round | capy | cat | fox | sloth | giraffe | primate | bear | beady
+    eye_style = opts.get("eye_style", "round")
     cheek_color = opts.get("cheek", "#EC8F82")
-    nose_markup = opts.get("nose", '<ellipse cx="40" cy="21" rx="4.4" ry="3.4" fill="#322118"/>')
+    nose_markup = opts.get("nose", "")
     mouth_idle = opts.get("mouth_idle", "")
     whiskers = opts.get("whiskers", "")
-    tongue = opts.get("tongue", False)
-    eye_x = opts.get("eye_x", 22)
-    eye_y = opts.get("eye_y", 15)
+    tongue_pos = opts.get("tongue_pos", None)  # (tx, ty)
+    eyes = opts.get("eyes", [(24, 24, 1.0, 1.0)])  # 1 eye for profile, 2 eyes for 3/4-front!
+    cheeks = opts.get("cheeks", [])
+    mouth_pos = opts.get("mouth_pos", (38, 36))
     brow_col = opts.get("brow_col", "#4A3327")
     show_cheek = opts.get("show_cheek", True)
+    mx, my = mouth_pos
 
-    # Soft Laika/LBP rosy felt cheek patch + subtle craft stitch accent
-    cheek = (
-        f'  <ellipse cx="{eye_x - 2.6}" cy="{eye_y + 9.0}" rx="5.6" ry="3.3" fill="{cheek_color}" opacity="0.68"/>\n'
-        f'  <ellipse cx="{eye_x - 3.6}" cy="{eye_y + 8.1}" rx="2.0" ry="1.0" fill="#FFF7EE" opacity="0.42"/>'
-        if show_cheek else ""
-    )
-    # Recessed stop-motion eye socket soft halo behind eye for sculptural depth
-    socket = (
-        f'  <ellipse cx="{eye_x}" cy="{eye_y + 0.8}" rx="6.6" ry="6.2" fill="#3B2316" opacity="0.12"/>'
-    )
-    tongue_idle = (
-        '  <rect x="30" y="25" width="7.2" height="7.8" rx="3.5" fill="#EC7A7A" stroke="#5A2A2A" stroke-width="0.9"/>\n'
-        '  <line x1="33.6" y1="26" x2="33.6" y2="30.5" stroke="#C65656" stroke-width="1.1" stroke-linecap="round"/>'
-        if tongue else ""
-    )
-    tongue_big = (
-        '  <rect x="30" y="25" width="7.8" height="9.8" rx="3.8" fill="#EC7A7A" stroke="#5A2A2A" stroke-width="0.9"/>'
-        if tongue else ""
-    )
+    cheek_parts = []
+    if show_cheek:
+        for idx, (cx, cy) in enumerate(cheeks):
+            rx = 4.8 if idx == 0 else 3.8
+            ry = 2.8 if idx == 0 else 2.4
+            cheek_parts.append(
+                f'  <ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{cheek_color}" opacity="0.66"/>\n'
+                f'  <ellipse cx="{cx - 0.8}" cy="{cy - 0.7}" rx="{rx * 0.36:.1f}" ry="{ry * 0.32:.1f}" fill="#FFF7EE" opacity="0.42"/>'
+            )
+    cheek_markup = "\n".join(cheek_parts)
 
-    # ---- IDLE 0: Expressive glossy Laika / LBP button-doll eyes with dual catchlights! ----
-    if eye_style == "capy":
-        # Iconic zen half-lidded capybara eye — warm, glossy, super cute!
-        eye_idle0 = (
-            f"{socket}\n"
-            f'  <ellipse cx="{eye_x}" cy="{eye_y + 1.0}" rx="6.0" ry="3.6" fill="#2A1B14"/>\n'
-            f'  <path d="M{eye_x - 6.8},{eye_y - 1.2} Q{eye_x},{eye_y - 4.8} {eye_x + 6.8},{eye_y - 0.8} '
-            f'Q{eye_x},{eye_y + 0.6} {eye_x - 6.8},{eye_y - 1.2} Z" fill="#9E6A45" stroke="#4D301D" stroke-width="1.2"/>\n'
-            f'  <circle cx="{eye_x + 2.2}" cy="{eye_y + 0.8}" r="1.5" fill="#FFFDF6"/>\n'
-            f'  <circle cx="{eye_x - 1.8}" cy="{eye_y + 2.1}" r="0.8" fill="#FBE5C2" opacity="0.8"/>'
+    tongue_idle = ""
+    tongue_big = ""
+    if tongue_pos:
+        tx, ty = tongue_pos
+        tongue_idle = (
+            f'  <rect x="{tx - 3.2:.1f}" y="{ty:.1f}" width="6.4" height="6.8" rx="3.2" fill="#EC7A7A" stroke="#5A2A2A" stroke-width="0.9"/>\n'
+            f'  <line x1="{tx:.1f}" y1="{ty + 1:.1f}" x2="{tx:.1f}" y2="{ty + 4.8:.1f}" stroke="#C65656" stroke-width="1.0" stroke-linecap="round"/>'
         )
-    elif eye_style == "cat":
-        # Glossy emerald button-almond feline eye with dual specular pearls!
-        eye_idle0 = (
-            f"{socket}\n"
-            f'  <path d="M{eye_x - 7.0},{eye_y + 0.4} Q{eye_x},{eye_y - 7.2} {eye_x + 7.0},{eye_y - 1.0} '
-            f'Q{eye_x},{eye_y + 6.8} {eye_x - 7.0},{eye_y + 0.4} Z" fill="#77AD6A" stroke="#36241B" stroke-width="1.35"/>\n'
-            f'  <ellipse cx="{eye_x + 0.5}" cy="{eye_y - 0.2}" rx="2.5" ry="4.6" fill="#221814"/>\n'
-            f'  <circle cx="{eye_x + 2.3}" cy="{eye_y - 2.3}" r="1.9" fill="#FFFDF6"/>\n'
-            f'  <circle cx="{eye_x - 1.8}" cy="{eye_y + 2.2}" r="1.0" fill="#E8FAD8" opacity="0.85"/>'
-        )
-    elif eye_style == "fox":
-        # Clever sculpted vulpine eye with golden iris rim & bright catchlights
-        eye_idle0 = (
-            f"{socket}\n"
-            f'  <path d="M{eye_x - 6.6},{eye_y + 1.4} Q{eye_x},{eye_y - 6.0} {eye_x + 6.8},{eye_y - 2.0} '
-            f'Q{eye_x + 1},{eye_y + 5.2} {eye_x - 6.6},{eye_y + 1.4} Z" fill="#291B14" stroke="#5E2D16" stroke-width="1.2"/>\n'
-            f'  <circle cx="{eye_x + 2.0}" cy="{eye_y - 1.6}" r="1.9" fill="#FFFDF6"/>\n'
-            f'  <circle cx="{eye_x - 1.6}" cy="{eye_y + 1.6}" r="0.95" fill="#F8D29B" opacity="0.82"/>\n'
-            f'  <path d="M{eye_x - 6.0},{eye_y - 5.2} Q{eye_x},{eye_y - 7.6} {eye_x + 6.0},{eye_y - 5.2}" fill="none" stroke="#8C3915" stroke-width="2.0" stroke-linecap="round"/>'
-        )
-    elif eye_style == "sloth":
-        # Cozy Laika button-gloss sleepy eye with gentle arched upper lid
-        eye_idle0 = (
-            f'  <ellipse cx="{eye_x}" cy="{eye_y + 0.2}" rx="4.9" ry="4.6" fill="#231914"/>\n'
-            f'  <circle cx="{eye_x + 1.7}" cy="{eye_y - 1.5}" r="1.8" fill="#FFFDF6"/>\n'
-            f'  <circle cx="{eye_x - 1.5}" cy="{eye_y + 1.8}" r="0.9" fill="#E9DEC9" opacity="0.8"/>\n'
-            f'  <path d="M{eye_x - 5.8},{eye_y - 2.5} Q{eye_x},{eye_y - 5.4} {eye_x + 5.8},{eye_y - 1.6}" fill="none" stroke="#231914" stroke-width="2.1" stroke-linecap="round"/>'
-        )
-    elif eye_style == "giraffe":
-        # Big gentle glossy doll eye with cute fluttery origami lashes!
-        eye_idle0 = (
-            f"{socket}\n"
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="5.1" ry="5.8" fill="#2B1C14" stroke="#5A3A24" stroke-width="1.1"/>\n'
-            f'  <circle cx="{eye_x + 1.8}" cy="{eye_y - 2.0}" r="2.0" fill="#FFFDF6"/>\n'
-            f'  <circle cx="{eye_x - 1.5}" cy="{eye_y + 2.2}" r="1.0" fill="#FBE6C2" opacity="0.85"/>\n'
-            f'  <path d="M{eye_x - 4.8},{eye_y - 4.0} L{eye_x - 8.0},{eye_y - 6.2} M{eye_x - 2.2},{eye_y - 5.2} L{eye_x - 4.4},{eye_y - 8.0}" '
-            f'stroke="#3B291F" stroke-width="1.9" stroke-linecap="round"/>'
-        )
-    elif eye_style == "primate":
-        # Soulful Laika puppet eye with warm cream sclera & glossy amber-dark iris!
-        eye_idle0 = (
-            f"{socket}\n"
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="5.4" ry="5.5" fill="#FAF2E2" stroke="#6B3219" stroke-width="1.2"/>\n'
-            f'  <circle cx="{eye_x + 0.8}" cy="{eye_y + 0.3}" r="3.7" fill="#2A1910"/>\n'
-            f'  <circle cx="{eye_x + 2.2}" cy="{eye_y - 1.5}" r="1.7" fill="#FFFDF6"/>\n'
-            f'  <circle cx="{eye_x - 0.8}" cy="{eye_y + 2.0}" r="0.9" fill="#F2C89B" opacity="0.82"/>\n'
-            f'  <path d="M{eye_x - 6.0},{eye_y - 5.8} Q{eye_x},{eye_y - 8.2} {eye_x + 6.0},{eye_y - 5.2}" fill="none" stroke="{brow_col}" stroke-width="2.5" stroke-linecap="round"/>'
-        )
-    elif eye_style == "bear":
-        # Endearing plush teddy-bear glossy button eye + warm tan felt eyebrow dot!
-        eye_idle0 = (
-            f"{socket}\n"
-            f'  <ellipse cx="{eye_x}" cy="{eye_y - 7.4}" rx="3.8" ry="2.0" fill="#D4A67C"/>\n'
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="4.9" ry="5.3" fill="#24160F" stroke="#4D2F1E" stroke-width="1.1"/>\n'
-            f'  <circle cx="{eye_x + 1.7}" cy="{eye_y - 1.8}" r="1.9" fill="#FFFDF6"/>\n'
-            f'  <circle cx="{eye_x - 1.4}" cy="{eye_y + 2.0}" r="0.95" fill="#E8C6A2" opacity="0.8"/>'
-        )
-    elif eye_style == "beady":
-        # Bright glossy handcrafted button eye with warm lid rim
-        eye_idle0 = (
-            f"{socket}\n"
-            f'  <circle cx="{eye_x}" cy="{eye_y}" r="4.8" fill="#261A13" stroke="#6B5342" stroke-width="1.1"/>\n'
-            f'  <circle cx="{eye_x + 1.6}" cy="{eye_y - 1.7}" r="1.8" fill="#FFFDF6"/>\n'
-            f'  <circle cx="{eye_x - 1.4}" cy="{eye_y + 1.7}" r="0.9" fill="#EBD8C0" opacity="0.8"/>\n'
-            f'  <path d="M{eye_x - 4.8},{eye_y - 4.8} Q{eye_x},{eye_y - 6.4} {eye_x + 4.8},{eye_y - 4.2}" fill="none" stroke="#8C735F" stroke-width="1.7" stroke-linecap="round"/>'
-        )
-    else:
-        # Adorable oversized LittleBigPlanet glossy button eye (Dog, Zebra)
-        eye_idle0 = (
-            f"{socket}\n"
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="5.2" ry="5.7" fill="#261811" stroke="#5C3D28" stroke-width="1.1"/>\n'
-            f'  <circle cx="{eye_x + 1.8}" cy="{eye_y - 2.0}" r="2.1" fill="#FFFDF6"/>\n'
-            f'  <circle cx="{eye_x - 1.6}" cy="{eye_y + 2.1}" r="1.0" fill="#F8DFC0" opacity="0.82"/>\n'
-            f'  <path d="M{eye_x - 5.2},{eye_y - 6.8} Q{eye_x},{eye_y - 9.0} {eye_x + 5.2},{eye_y - 6.2}" fill="none" stroke="{brow_col}" stroke-width="2.2" stroke-linecap="round"/>'
+        tongue_big = (
+            f'  <rect x="{tx - 3.5:.1f}" y="{ty:.1f}" width="7.0" height="8.4" rx="3.5" fill="#EC7A7A" stroke="#5A2A2A" stroke-width="0.9"/>'
         )
 
-    # IDLE 1 (gentle happy blink!)
-    eye_idle1 = (
-        f'  <path d="M{eye_x - 5.5},{eye_y + 1} Q{eye_x},{eye_y - 3.4} {eye_x + 5.5},{eye_y + 1}" '
-        f'fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round"/>'
+    def wrap_eye(ex, ey, sx, sy, inner):
+        if abs(sx - 1.0) < 0.01 and abs(sy - 1.0) < 0.01:
+            return f'  <g transform="translate({ex},{ey})">\n{inner}\n  </g>'
+        return f'  <g transform="translate({ex},{ey}) scale({sx},{sy})">\n{inner}\n  </g>'
+
+    def render_idle_eye(is_far=False):
+        sock = '    <ellipse cx="0" cy="0.6" rx="5.8" ry="5.4" fill="#3B2316" opacity="0.11"/>'
+        if eye_style == "capy":
+            return (
+                f"{sock}\n"
+                '    <ellipse cx="0" cy="0.9" rx="5.6" ry="3.3" fill="#2A1B14"/>\n'
+                '    <path d="M-6.2,-1.1 Q0,-4.4 6.2,-0.7 Q0,0.6 -6.2,-1.1 Z" fill="#9E6A45" stroke="#4D301D" stroke-width="1.15"/>\n'
+                '    <circle cx="2.0" cy="0.7" r="1.4" fill="#FFFDF6"/>\n'
+                '    <circle cx="-1.6" cy="1.9" r="0.75" fill="#FBE5C2" opacity="0.8"/>'
+            )
+        if eye_style == "cat":
+            # Mirrored slant for far eye so both almond cat eyes frame the nose naturally!
+            if is_far:
+                return (
+                    f"{sock}\n"
+                    '    <path d="M-6.2,-0.8 Q0,-6.4 6.4,0.4 Q0,6.2 -6.2,-0.8 Z" fill="#77AD6A" stroke="#36241B" stroke-width="1.3"/>\n'
+                    '    <ellipse cx="0.2" cy="-0.2" rx="2.2" ry="4.2" fill="#221814"/>\n'
+                    '    <circle cx="1.8" cy="-2.0" r="1.7" fill="#FFFDF6"/>\n'
+                    '    <circle cx="-1.6" cy="1.9" r="0.9" fill="#E8FAD8" opacity="0.85"/>'
+                )
+            return (
+                f"{sock}\n"
+                '    <path d="M-6.4,0.4 Q0,-6.4 6.2,-0.8 Q0,6.2 -6.4,0.4 Z" fill="#77AD6A" stroke="#36241B" stroke-width="1.3"/>\n'
+                '    <ellipse cx="0.4" cy="-0.2" rx="2.3" ry="4.2" fill="#221814"/>\n'
+                '    <circle cx="2.0" cy="-2.0" r="1.75" fill="#FFFDF6"/>\n'
+                '    <circle cx="-1.6" cy="1.9" r="0.9" fill="#E8FAD8" opacity="0.85"/>'
+            )
+        if eye_style == "fox":
+            return (
+                f"{sock}\n"
+                '    <path d="M-5.8,1.2 Q0,-5.2 6.0,-1.8 Q1,4.6 -5.8,1.2 Z" fill="#291B14" stroke="#5E2D16" stroke-width="1.15"/>\n'
+                '    <circle cx="1.8" cy="-1.4" r="1.7" fill="#FFFDF6"/>\n'
+                '    <circle cx="-1.4" cy="1.4" r="0.85" fill="#F8D29B" opacity="0.82"/>\n'
+                '    <path d="M-5.4,-4.6 Q0,-6.8 5.4,-4.6" fill="none" stroke="#8C3915" stroke-width="1.8" stroke-linecap="round"/>'
+            )
+        if eye_style == "sloth":
+            return (
+                '    <ellipse cx="0" cy="0.2" rx="4.3" ry="4.1" fill="#231914"/>\n'
+                '    <circle cx="1.4" cy="-1.3" r="1.6" fill="#FFFDF6"/>\n'
+                '    <circle cx="-1.2" cy="1.5" r="0.8" fill="#E9DEC9" opacity="0.8"/>\n'
+                '    <path d="M-5.0,-2.0 Q0,-4.6 5.0,-1.4" fill="none" stroke="#231914" stroke-width="1.8" stroke-linecap="round"/>'
+            )
+        if eye_style == "giraffe":
+            return (
+                f"{sock}\n"
+                '    <ellipse cx="0" cy="0" rx="4.4" ry="5.0" fill="#2B1C14" stroke="#5A3A24" stroke-width="1.0"/>\n'
+                '    <circle cx="1.5" cy="-1.7" r="1.75" fill="#FFFDF6"/>\n'
+                '    <circle cx="-1.3" cy="1.9" r="0.9" fill="#FBE6C2" opacity="0.85"/>\n'
+                '    <path d="M-4.2,-3.4 L-7.0,-5.4 M-1.9,-4.4 L-3.8,-6.9" stroke="#3B291F" stroke-width="1.7" stroke-linecap="round"/>'
+            )
+        if eye_style == "primate":
+            return (
+                f"{sock}\n"
+                '    <ellipse cx="0" cy="0" rx="4.6" ry="4.7" fill="#FAF2E2" stroke="#6B3219" stroke-width="1.1"/>\n'
+                '    <circle cx="0.6" cy="0.2" r="3.1" fill="#2A1910"/>\n'
+                '    <circle cx="1.8" cy="-1.3" r="1.45" fill="#FFFDF6"/>\n'
+                '    <circle cx="-0.7" cy="1.7" r="0.8" fill="#F2C89B" opacity="0.82"/>\n'
+                f'    <path d="M-5.0,-5.0 Q0,-7.0 5.0,-4.6" fill="none" stroke="{brow_col}" stroke-width="2.1" stroke-linecap="round"/>'
+            )
+        if eye_style == "bear":
+            return (
+                f"{sock}\n"
+                '    <ellipse cx="0" cy="-6.6" rx="3.3" ry="1.7" fill="#D4A67C"/>\n'
+                '    <ellipse cx="0" cy="0" rx="4.3" ry="4.7" fill="#24160F" stroke="#4D2F1E" stroke-width="1.05"/>\n'
+                '    <circle cx="1.5" cy="-1.5" r="1.7" fill="#FFFDF6"/>\n'
+                '    <circle cx="-1.2" cy="1.7" r="0.85" fill="#E8C6A2" opacity="0.8"/>'
+            )
+        if eye_style == "beady":
+            return (
+                f"{sock}\n"
+                '    <circle cx="0" cy="0" r="4.1" fill="#261A13" stroke="#6B5342" stroke-width="1.0"/>\n'
+                '    <circle cx="1.3" cy="-1.4" r="1.55" fill="#FFFDF6"/>\n'
+                '    <circle cx="-1.2" cy="1.4" r="0.8" fill="#EBD8C0" opacity="0.8"/>\n'
+                '    <path d="M-4.2,-4.0 Q0,-5.4 4.2,-3.6" fill="none" stroke="#8C735F" stroke-width="1.5" stroke-linecap="round"/>'
+            )
+        # round (Dog, Zebra)
+        return (
+            f"{sock}\n"
+            '    <ellipse cx="0" cy="0" rx="4.6" ry="5.1" fill="#261811" stroke="#5C3D28" stroke-width="1.05"/>\n'
+            '    <circle cx="1.6" cy="-1.8" r="1.85" fill="#FFFDF6"/>\n'
+            '    <circle cx="-1.4" cy="1.8" r="0.9" fill="#F8DFC0" opacity="0.82"/>\n'
+            f'    <path d="M-4.6,-6.0 Q0,-8.0 4.6,-5.6" fill="none" stroke="{brow_col}" stroke-width="1.9" stroke-linecap="round"/>'
+        )
+
+    def build_eyes_layer(inner_fn):
+        return "\n".join(
+            wrap_eye(ex, ey, sx, sy, inner_fn(idx == 1))
+            for idx, (ex, ey, sx, sy) in enumerate(eyes)
+        )
+
+    # All 4 animation states rendered with true 1-eye (profile) or 2-eye (3/4 front) perspective!
+    idle0_eyes = build_eyes_layer(lambda is_far: render_idle_eye(is_far))
+    idle1_eyes = build_eyes_layer(
+        lambda _f: '    <path d="M-4.8,0.8 Q0,-3.0 4.8,0.8" fill="none" stroke="#35241B" stroke-width="2.6" stroke-linecap="round"/>'
+    )
+    shoot0_eyes = build_eyes_layer(
+        lambda is_far: (
+            '    <polygon points="-5.2,-0.2 5.2,-3.6 5.2,1.2 -5.2,3.4" fill="#35241B"/>\n'
+            '    <circle cx="1.0" cy="0.5" r="1.1" fill="#FFF9EE"/>'
+            if is_far else
+            '    <polygon points="-5.4,-3.6 5.4,-0.2 5.4,3.4 -5.4,1.2" fill="#35241B"/>\n'
+            '    <circle cx="1.2" cy="0.5" r="1.1" fill="#FFF9EE"/>'
+        )
+    )
+    shoot1_eyes = build_eyes_layer(
+        lambda is_far: (
+            '    <polygon points="-5.2,0.4 5.2,-2.6 5.2,1.8 -5.2,3.8" fill="#35241B"/>'
+            if is_far else
+            '    <polygon points="-5.4,-2.6 5.4,0.6 5.4,3.8 -5.4,1.8" fill="#35241B"/>'
+        )
+    ) + f'\n  <ellipse cx="{mx}" cy="{my}" rx="3.4" ry="2.9" fill="#4A3327"/>'
+
+    shock0_eyes = build_eyes_layer(
+        lambda _f: (
+            '    <circle cx="0" cy="0" r="5.6" fill="#FAF5EA" stroke="#35241B" stroke-width="1.1"/>\n'
+            '    <circle cx="0.6" cy="0" r="2.8" fill="#35241B"/>\n'
+            '    <circle cx="1.6" cy="-1.3" r="1.3" fill="#FFF9EE"/>'
+        )
+    ) + f'\n  <ellipse cx="{mx}" cy="{my}" rx="3.8" ry="4.4" fill="#4A3327"/>'
+
+    shock1_eyes = build_eyes_layer(
+        lambda _f: (
+            '    <circle cx="0" cy="0" r="5.9" fill="#FAF5EA" stroke="#35241B" stroke-width="1.1"/>\n'
+            '    <circle cx="-0.6" cy="0.5" r="2.5" fill="#35241B"/>\n'
+            '    <circle cx="1.2" cy="-1.5" r="1.3" fill="#FFF9EE"/>'
+        )
+    ) + f'\n  <ellipse cx="{mx}" cy="{my + 0.5}" rx="4.2" ry="4.9" fill="#4A3327"/>'
+
+    tear_x, tear_y = eyes[0][0] - 6.5, eyes[0][1] + 5.2
+    hurt0_eyes = build_eyes_layer(
+        lambda is_far: (
+            '    <path d="M4.8,-4.2 L-3.6,0 L4.8,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>'
+            if is_far else
+            '    <path d="M-5.0,-4.2 L3.6,0 L-5.0,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>'
+        )
+    ) + (
+        f'\n  <path d="M{mx - 4.5},{my + 1.5} Q{mx},{my - 2.6} {mx + 4.5},{my + 1.5}" fill="none" stroke="#4A3327" stroke-width="2.5" stroke-linecap="round"/>\n'
+        f'  <circle cx="{tear_x:.1f}" cy="{tear_y:.1f}" r="2.6" fill="#7CC2DD"/>'
     )
 
-    # SHOOT 0 & 1 (determined firing brow + open yell)
-    eye_shoot0 = (
-        f'  <polygon points="{eye_x - 6.2},{eye_y - 4.2} {eye_x + 6.2},{eye_y - 0.2} {eye_x + 6.2},{eye_y + 3.8} {eye_x - 6.2},{eye_y + 1.4}" fill="#35241B"/>\n'
-        f'  <circle cx="{eye_x + 1.4}" cy="{eye_y + 0.6}" r="1.2" fill="#FFF9EE"/>'
-    )
-    eye_shoot1 = (
-        f'  <polygon points="{eye_x - 6.2},{eye_y - 3.0} {eye_x + 6.2},{eye_y + 0.8} {eye_x + 6.2},{eye_y + 4.4} {eye_x - 6.2},{eye_y + 2.0}" fill="#35241B"/>\n'
-        f'  <ellipse cx="{eye_x + 9}" cy="{eye_y + 12}" rx="3.8" ry="3.3" fill="#4A3327"/>'
+    hurt1_eyes = build_eyes_layer(
+        lambda _f: '    <path d="M-4.6,-4.2 L4.6,4.2 M4.6,-4.2 L-4.6,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round"/>'
+    ) + (
+        f'\n  <ellipse cx="{mx}" cy="{my}" rx="4.4" ry="3.4" fill="#4A3327"/>\n'
+        f'  <ellipse cx="{mx}" cy="{my + 1.2}" rx="2.6" ry="1.6" fill="#E57A7A"/>\n'
+        f'  <circle cx="{tear_x - 1.8:.1f}" cy="{tear_y - 2.8:.1f}" r="2.7" fill="#7CC2DD"/>'
     )
 
-    # SHOCK 0 & 1 (wide-eyed airborne panic!)
-    eye_shock0 = (
-        f'  <circle cx="{eye_x}" cy="{eye_y}" r="6.6" fill="#FAF5EA"/>\n'
-        f'  <circle cx="{eye_x + 0.8}" cy="{eye_y}" r="3.4" fill="#35241B"/>\n'
-        f'  <circle cx="{eye_x + 2.0}" cy="{eye_y - 1.6}" r="1.5" fill="#FFF9EE"/>\n'
-        f'  <ellipse cx="{eye_x + 9}" cy="{eye_y + 12}" rx="4.2" ry="5.0" fill="#4A3327"/>'
-    )
-    eye_shock1 = (
-        f'  <circle cx="{eye_x}" cy="{eye_y}" r="7.0" fill="#FAF5EA"/>\n'
-        f'  <circle cx="{eye_x - 0.8}" cy="{eye_y + 0.6}" r="3.1" fill="#35241B"/>\n'
-        f'  <circle cx="{eye_x + 1.4}" cy="{eye_y - 1.8}" r="1.5" fill="#FFF9EE"/>\n'
-        f'  <ellipse cx="{eye_x + 9}" cy="{eye_y + 12.5}" rx="4.8" ry="5.6" fill="#4A3327"/>'
-    )
-
-    # HURT 0, 1, 2 (bold, super-readable 3-frame animated hurt cycle!)
-    eye_hurt0 = (
-        f'  <path d="M{eye_x - 6.2},{eye_y - 5.2} L{eye_x + 4.2},{eye_y} L{eye_x - 6.2},{eye_y + 5.2}" '
-        f'fill="none" stroke="#35241B" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>\n'
-        f'  <path d="M{eye_x + 3.5},{eye_y + 12.5} Q{eye_x + 8.5},{eye_y + 8.2} {eye_x + 13.5},{eye_y + 13}" '
-        f'fill="none" stroke="#4A3327" stroke-width="2.9" stroke-linecap="round"/>\n'
-        f'  <circle cx="{eye_x - 7.8}" cy="{eye_y + 5.8}" r="3.0" fill="#7CC2DD"/>'
-    )
-    eye_hurt1 = (
-        f'  <path d="M{eye_x - 5.8},{eye_y - 5.2} L{eye_x + 5.8},{eye_y + 5.2} M{eye_x + 5.8},{eye_y - 5.2} L{eye_x - 5.8},{eye_y + 5.2}" '
-        f'fill="none" stroke="#35241B" stroke-width="3.6" stroke-linecap="round"/>\n'
-        f'  <ellipse cx="{eye_x + 8.5}" cy="{eye_y + 12.5}" rx="5.2" ry="4.0" fill="#4A3327"/>\n'
-        f'  <ellipse cx="{eye_x + 8.5}" cy="{eye_y + 14.0}" rx="3.1" ry="1.9" fill="#E57A7A"/>\n'
-        f'  <circle cx="{eye_x - 10.5}" cy="{eye_y + 2}" r="3.2" fill="#7CC2DD"/>'
-    )
-    eye_hurt2 = (
-        f'  <circle cx="{eye_x}" cy="{eye_y}" r="6.6" fill="#FAF5EA"/>\n'
-        f'  <path d="M{eye_x},{eye_y} m-1.3,0 a1.9,1.9 0 1,1 3.8,0 a4.2,4.2 0 1,1 -8.0,0" '
-        f'fill="none" stroke="#35241B" stroke-width="2.5" stroke-linecap="round"/>\n'
-        f'  <path d="M{eye_x + 2},{eye_y + 12.5} Q{eye_x + 5.5},{eye_y + 9.2} {eye_x + 9},{eye_y + 12.5} Q{eye_x + 12.5},{eye_y + 15} {eye_x + 15},{eye_y + 11}" '
-        f'fill="none" stroke="#4A3327" stroke-width="2.7" stroke-linecap="round"/>\n'
-        f'  <polygon points="{eye_x - 8.8},{eye_y - 9.8} {eye_x - 6.2},{eye_y - 15} {eye_x - 3.6},{eye_y - 9.8}" fill="#F2B44E"/>'
+    hurt2_eyes = build_eyes_layer(
+        lambda _f: (
+            '    <circle cx="0" cy="0" r="5.5" fill="#FAF5EA" stroke="#35241B" stroke-width="1.0"/>\n'
+            '    <path d="M-1.1,0 a1.6,1.6 0 1,1 3.2,0 a3.5,3.5 0 1,1 -6.8,0" fill="none" stroke="#35241B" stroke-width="2.1" stroke-linecap="round"/>'
+        )
+    ) + (
+        f'\n  <path d="M{mx - 5.2},{my + 0.5} Q{mx - 2.2},{my - 2.4} {mx},{my + 0.5} Q{mx + 2.4},{my + 2.8} {mx + 5.2},{my - 0.6}" fill="none" stroke="#4A3327" stroke-width="2.3" stroke-linecap="round"/>'
     )
 
     def make(name, eye_part, extra=""):
-        content = "\n".join(x for x in [cheek, eye_part, f"  {nose_markup}", whiskers, extra] if x)
-        return write_svg(f"scraps/{prefix}/face_{name}.svg", 52, 40, content)
+        content = "\n".join(x for x in [cheek_markup, eye_part, f"  {nose_markup}" if nose_markup else "", whiskers, extra] if x)
+        return write_svg(f"scraps/{prefix}/face_{name}.svg", vw, vh, content)
 
     idle_extras = "\n".join(x for x in [mouth_idle, tongue_idle] if x)
     return {
-        "idle": [make("idle_0", eye_idle0, idle_extras), make("idle_1", eye_idle1, idle_extras)],
-        "shoot": [make("shoot_0", eye_shoot0), make("shoot_1", eye_shoot1)],
-        "shock": [make("shock_0", eye_shock0, tongue_big), make("shock_1", eye_shock1, tongue_big)],
-        "hurt": [make("hurt_0", eye_hurt0), make("hurt_1", eye_hurt1), make("hurt_2", eye_hurt2)],
+        "idle": [make("idle_0", idle0_eyes, idle_extras), make("idle_1", idle1_eyes, idle_extras)],
+        "shoot": [make("shoot_0", shoot0_eyes), make("shoot_1", shoot1_eyes)],
+        "shock": [make("shock_0", shock0_eyes, tongue_big), make("shock_1", shock1_eyes, tongue_big)],
+        "hurt": [make("hurt_0", hurt0_eyes), make("hurt_1", hurt1_eyes), make("hurt_2", hurt2_eyes)],
     }
 
 
@@ -469,17 +496,18 @@ def generate_all_scraps():
             '  <ellipse cx="11" cy="12" rx="2.7" ry="4.0" transform="rotate(-22 11 12)" fill="#E0B896"/>',
         ])
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 76, 50, {
         "eye_style": "capy",
-        "eye_x": 17,
-        "eye_y": 14,
+        "eyes": [(33.5, 19.0, 1.0, 1.0)],
+        "cheeks": [(30.0, 28.5)],
+        "mouth_pos": (61.5, 31.5),
         "nose": (
-            '<path d="M36,12 Q42,10 47,13 Q48,18 45,21 L38,21 Q35,17 36,12 Z" fill="#462F22"/>\n'
-            '  <circle cx="40" cy="16" r="1.4" fill="#2A1A12"/>\n'
-            '  <circle cx="45" cy="16.5" r="1.3" fill="#2A1A12"/>'
+            '<path d="M57.5,18.0 Q63.5,16.2 68.0,19.2 Q68.8,23.5 66.2,26.0 L59.8,26.0 Q56.8,22.5 57.5,18.0 Z" fill="#462F22"/>\n'
+            '  <circle cx="61.5" cy="21.8" r="1.4" fill="#2A1A12"/>\n'
+            '  <circle cx="65.8" cy="22.2" r="1.3" fill="#2A1A12"/>'
         ),
         "mouth_idle": (
-            '  <path d="M42,21 L42,25 M37,27 Q42,24 46,27" fill="none" stroke="#462F22" stroke-width="2.1" stroke-linecap="round"/>'
+            '  <path d="M63.0,26.0 L63.0,29.5 M57.8,31.5 Q62.5,28.8 66.5,31.5" fill="none" stroke="#462F22" stroke-width="2.1" stroke-linecap="round"/>'
         ),
     })
     scraps_manifest[sp] = {
@@ -497,7 +525,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [54, 80],
             "headPos": [92, 59],
-            "faceOffset": [10, 3],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "legs": {
                 "bBack": [27, 94], "bFront": [76, 94],
                 "fBack": [37, 96], "fFront": [84, 96],
@@ -555,15 +584,16 @@ def generate_all_scraps():
             '  <ellipse cx="6" cy="17" rx="5" ry="4" transform="rotate(-22 6 17)" fill="#7D4E2D"/>',
         ])
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 68, 48, {
         "eye_style": "giraffe",
-        "eye_x": 19,
-        "eye_y": 15,
+        "eyes": [(33.0, 22.5, 0.96, 0.96)],
+        "cheeks": [(29.5, 29.8)],
+        "mouth_pos": (52.0, 32.0),
         "nose": (
-            '<ellipse cx="38" cy="19" rx="2.6" ry="1.8" transform="rotate(-18 38 19)" fill="#6B4229"/>\n'
-            '  <ellipse cx="43.5" cy="19.5" rx="2.1" ry="1.5" transform="rotate(14 43.5 19.5)" fill="#6B4229"/>'
+            '<ellipse cx="51.0" cy="26.2" rx="2.5" ry="1.7" transform="rotate(-18 51.0 26.2)" fill="#6B4229"/>\n'
+            '  <ellipse cx="56.2" cy="26.8" rx="2.0" ry="1.4" transform="rotate(14 56.2 26.8)" fill="#6B4229"/>'
         ),
-        "mouth_idle": '  <path d="M35,25 Q40,28.5 45,25" fill="none" stroke="#6B4229" stroke-width="2.0" stroke-linecap="round"/>',
+        "mouth_idle": '  <path d="M47.5,31.8 Q52.2,34.8 57.0,31.5" fill="none" stroke="#6B4229" stroke-width="2.0" stroke-linecap="round"/>',
     })
     scraps_manifest[sp] = {
         "locomotion": "quadruped",
@@ -580,7 +610,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [60, 48],
             "headPos": [85, 10],
-            "faceOffset": [5, 3],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "tailPos": [36, 72],
             "legs": {
                 "bBack": [43, 76], "bFront": [72, 76],
@@ -618,8 +649,8 @@ def generate_all_scraps():
             paper_shape('<path d="M16,40 Q31,30 61,34 Q61,48 41,51 Q18,51 16,40 Z" fill="#F7EBD8"/>', shadow=False, bevel=False, outline=False),
             craft_stitch("M20,39 Q38,32 57,36", "#C8925C", 0.55),
             '  <ellipse cx="38" cy="24" rx="4.5" ry="2.6" fill="#F7EBD8"/>',
-            '  <circle cx="48" cy="42" r="1.2" fill="#B88250" opacity="0.65"/>',
-            '  <circle cx="52" cy="40" r="1.2" fill="#B88250" opacity="0.65"/>',
+            '  <circle cx="43.5" cy="39.5" r="1.2" fill="#B88250" opacity="0.65"/>',
+            '  <circle cx="47.0" cy="37.8" r="1.2" fill="#B88250" opacity="0.65"/>',
             paper_shape('<polygon points="26,20 13,17 6,31 12,42 23,37" fill="#B8763A"/>', sdx=1.5, sdy=2),
             origami_crease(16, 20, 14, 39, 0.42),
         ])
@@ -631,17 +662,18 @@ def generate_all_scraps():
             '  <circle cx="15" cy="10" r="5.5" fill="#F6E8D2"/>',
         ])
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 68, 58, {
         "eye_style": "round",
-        "eye_x": 20,
-        "eye_y": 15,
-        "tongue": True,
+        "eyes": [(37.5, 30.0, 1.0, 1.0)],
+        "cheeks": [(31.5, 39.0)],
+        "mouth_pos": (51.5, 42.5),
+        "tongue_pos": (48.0, 42.5),
         "nose": (
-            '<ellipse cx="42" cy="19" rx="5.6" ry="4.4" fill="#36241B"/>\n'
-            '  <ellipse cx="40.5" cy="17.4" rx="2.0" ry="1.1" fill="#FFF9EE" opacity="0.55"/>'
+            '<ellipse cx="57.2" cy="34.5" rx="5.2" ry="4.0" fill="#36241B"/>\n'
+            '  <ellipse cx="55.8" cy="33.1" rx="1.9" ry="1.0" fill="#FFF9EE" opacity="0.55"/>'
         ),
         "mouth_idle": (
-            '  <path d="M41,23 L41,26 M34,26 Q38,29 41,26 Q44,29 47,26" fill="none" stroke="#4A3327" stroke-width="2.1" stroke-linecap="round"/>'
+            '  <path d="M55.0,38.4 L55.0,41.6 M46.5,41.8 Q50.8,45.0 55.0,41.6 Q57.2,43.8 59.5,41.5" fill="none" stroke="#4A3327" stroke-width="2.1" stroke-linecap="round"/>'
         ),
     })
     scraps_manifest[sp] = {
@@ -659,7 +691,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [60, 75],
             "headPos": [82, 37],
-            "faceOffset": [5, 4],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "tailPos": [34, 70],
             "legs": {
                 "bBack": [43, 88], "bFront": [77, 88],
@@ -706,16 +739,20 @@ def generate_all_scraps():
         f"scraps/{sp}/tail.svg", 28, 52,
         paper_shape('<path d="M18,48 Q0,38 4,12 Q6,0 16,2 Q20,6 14,15 Q10,32 25,40 Z" fill="#5C565B"/>')
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 64, 58, {
         "eye_style": "cat",
-        "eye_x": 20,
-        "eye_y": 15,
-        "nose": '<polygon points="31,19 38,19 34.5,23.5" fill="#E38A84"/>',
-        "mouth_idle": '  <path d="M29,26 Q32,29 34.5,25.5 Q37,29 40,26" fill="none" stroke="#5C4942" stroke-width="2.0" stroke-linecap="round"/>',
+        "eyes": [(23.5, 33.5, 1.0, 1.0), (43.5, 33.0, 0.86, 0.96)],
+        "cheeks": [(17.5, 41.0), (48.0, 40.5)],
+        "mouth_pos": (34.5, 45.2),
+        "nose": '<polygon points="31.0,37.8 38.0,37.8 34.5,42.0" fill="#E38A84"/>',
+        "mouth_idle": '  <path d="M29.0,45.2 Q31.8,48.4 34.5,44.8 Q37.2,48.4 40.0,45.2" fill="none" stroke="#5C4942" stroke-width="2.0" stroke-linecap="round"/>',
         "whiskers": (
-            '  <line x1="36" y1="21" x2="50" y2="17" stroke="#8C7E72" stroke-width="1.8" stroke-linecap="round"/>\n'
-            '  <line x1="36" y1="23.5" x2="51" y2="23.5" stroke="#8C7E72" stroke-width="1.8" stroke-linecap="round"/>\n'
-            '  <line x1="36" y1="26" x2="49" y2="29" stroke="#8C7E72" stroke-width="1.8" stroke-linecap="round"/>'
+            '  <line x1="18.0" y1="39.0" x2="5.0" y2="36.5" stroke="#8C7E72" stroke-width="1.65" stroke-linecap="round"/>\n'
+            '  <line x1="17.5" y1="41.5" x2="4.5" y2="41.5" stroke="#8C7E72" stroke-width="1.65" stroke-linecap="round"/>\n'
+            '  <line x1="18.0" y1="44.0" x2="6.0" y2="46.0" stroke="#8C7E72" stroke-width="1.65" stroke-linecap="round"/>\n'
+            '  <line x1="47.0" y1="38.5" x2="59.0" y2="36.0" stroke="#8C7E72" stroke-width="1.65" stroke-linecap="round"/>\n'
+            '  <line x1="47.5" y1="41.0" x2="59.5" y2="41.0" stroke="#8C7E72" stroke-width="1.65" stroke-linecap="round"/>\n'
+            '  <line x1="47.0" y1="43.5" x2="58.5" y2="45.5" stroke="#8C7E72" stroke-width="1.65" stroke-linecap="round"/>'
         ),
     })
     scraps_manifest[sp] = {
@@ -733,7 +770,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [62, 74],
             "headPos": [80, 38],
-            "faceOffset": [6, 5],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "tailPos": [36, 74],
             "legs": {
                 "bBack": [44, 89], "bFront": [75, 89],
@@ -773,22 +811,23 @@ def generate_all_scraps():
             origami_crease(13, 23, 13, 47, 0.35),
             origami_crease(53, 24, 53, 46, 0.32),
             paper_shape('<ellipse cx="38" cy="32" rx="17.5" ry="16.5" fill="#E6BA90"/>', bevel=False),
-            '  <ellipse cx="44" cy="39" rx="11" ry="8.5" fill="#D49E70"/>',
+            '  <ellipse cx="39.5" cy="39.5" rx="11.2" ry="7.8" fill="#D49E70"/>',
             craft_stitch("M24,25 Q38,14 51,25", "#FFF4E2", 0.5),
             '  <path d="M23,22 Q38,17 51,23" fill="none" stroke="#8C3717" stroke-width="3.6" stroke-linecap="round"/>',
         ])
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 68, 60, {
         "eye_style": "primate",
-        "eye_x": 20,
-        "eye_y": 15,
+        "eyes": [(30.5, 29.0, 0.94, 0.94), (45.5, 29.0, 0.84, 0.90)],
+        "cheeks": [(25.0, 36.8), (50.0, 36.5)],
+        "mouth_pos": (39.0, 42.0),
         "brow_col": "#8A3516",
         "nose": (
-            '<ellipse cx="33" cy="20" rx="4.4" ry="2.4" fill="#BA8258"/>\n'
-            '  <circle cx="31.5" cy="20" r="1.4" fill="#5A3420"/>\n'
-            '  <circle cx="35.2" cy="20" r="1.4" fill="#5A3420"/>'
+            '<ellipse cx="39.0" cy="35.5" rx="4.4" ry="2.4" fill="#BA8258"/>\n'
+            '  <circle cx="37.2" cy="35.6" r="1.35" fill="#5A3420"/>\n'
+            '  <circle cx="40.8" cy="35.6" r="1.35" fill="#5A3420"/>'
         ),
-        "mouth_idle": '  <path d="M26,27 Q34,32 42,26" fill="none" stroke="#5A3420" stroke-width="2.4" stroke-linecap="round"/>',
+        "mouth_idle": '  <path d="M31.5,41.8 Q39.0,46.6 46.5,41.2" fill="none" stroke="#5A3420" stroke-width="2.4" stroke-linecap="round"/>',
     })
     scraps_manifest[sp] = {
         "locomotion": "bipedal",
@@ -807,7 +846,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [62, 68],
             "headPos": [66, 26],
-            "faceOffset": [8, 3],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "legs": {
                 "back": [53, 92],
                 "front": [72, 92],
@@ -845,21 +885,21 @@ def generate_all_scraps():
             origami_facet("16,9 30,5 46,9 52,22 10,22", "light", 0.22),
             paper_shape('<path d="M16,24 Q16,10 31,13 Q37,14 42,11 Q54,13 53,27 Q53,43 35,44 Q16,43 16,24 Z" fill="#F6EFE2"/>', bevel=False),
             craft_stitch("M18,26 Q19,40 35,42 Q50,40 51,27", "#B8AB9B", 0.62),
-            '  <path d="M21,21 Q30,17 38,24 Q37,33 27,31 Q19,29 21,21 Z" fill="#5E5247"/>',
-            '  <path d="M44,21 Q51,18 54,25 Q52,32 45,30 Q41,28 44,21 Z" fill="#5E5247"/>',
+            '  <path d="M18,22 Q26,17 34,23 Q34,32 25,31 Q17,29 18,22 Z" fill="#5E5247"/>',
+            '  <path d="M40,22 Q47,18 52,24 Q51,31 44,30 Q39,28 40,22 Z" fill="#5E5247"/>',
         ])
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 62, 54, {
         "eye_style": "sloth",
-        "eye_x": 18,
-        "eye_y": 15,
+        "eyes": [(26.5, 25.5, 0.92, 0.92), (45.0, 25.2, 0.80, 0.88)],
         "show_cheek": False,
+        "mouth_pos": (36.5, 37.5),
         "nose": (
-            '<ellipse cx="31" cy="19" rx="4.4" ry="3.1" fill="#42362E"/>\n'
-            '  <ellipse cx="30" cy="17.9" rx="1.5" ry="0.9" fill="#FFF9EE" opacity="0.45"/>'
+            '<ellipse cx="37.0" cy="30.8" rx="4.2" ry="2.9" fill="#42362E"/>\n'
+            '  <ellipse cx="36.0" cy="29.8" rx="1.4" ry="0.85" fill="#FFF9EE" opacity="0.45"/>'
         ),
         "mouth_idle": (
-            '  <path d="M22,25.5 Q30,31 38,24.5" fill="none" stroke="#42362E" stroke-width="2.3" stroke-linecap="round"/>'
+            '  <path d="M29.0,36.8 Q36.5,41.6 44.0,36.0" fill="none" stroke="#42362E" stroke-width="2.3" stroke-linecap="round"/>'
         ),
     })
     scraps_manifest[sp] = {
@@ -879,7 +919,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [62, 70],
             "headPos": [66, 28],
-            "faceOffset": [5, 2],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "legs": {
                 "back": [53, 92],
                 "front": [71, 92],
@@ -937,16 +978,17 @@ def generate_all_scraps():
             '  <ellipse cx="6" cy="16" rx="5" ry="4" fill="#3E3B3B"/>',
         ])
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 62, 48, {
         "eye_style": "round",
-        "eye_x": 19,
-        "eye_y": 15,
+        "eyes": [(30.5, 24.0, 0.92, 0.92)],
+        "cheeks": [(27.0, 31.2)],
+        "mouth_pos": (49.5, 35.5),
         "brow_col": "#3C3838",
         "nose": (
-            '<ellipse cx="39" cy="21" rx="2.6" ry="2.0" transform="rotate(-15 39 21)" fill="#242020"/>\n'
-            '  <ellipse cx="44" cy="21.5" rx="2.2" ry="1.7" transform="rotate(15 44 21.5)" fill="#242020"/>'
+            '<ellipse cx="47.8" cy="29.5" rx="2.5" ry="1.9" transform="rotate(-15 47.8 29.5)" fill="#1E1A1A"/>\n'
+            '  <ellipse cx="53.2" cy="30.2" rx="2.1" ry="1.6" transform="rotate(15 53.2 30.2)" fill="#1E1A1A"/>'
         ),
-        "mouth_idle": '  <path d="M36,27 Q41,29.5 46,26.5" fill="none" stroke="#242020" stroke-width="2.0" stroke-linecap="round"/>',
+        "mouth_idle": '  <path d="M45.0,35.6 Q49.8,38.0 54.5,35.0" fill="none" stroke="#1E1A1A" stroke-width="2.0" stroke-linecap="round"/>',
     })
     scraps_manifest[sp] = {
         "locomotion": "quadruped",
@@ -963,7 +1005,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [61, 62],
             "headPos": [86, 30],
-            "faceOffset": [3, 3],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "tailPos": [36, 70],
             "legs": {
                 "bBack": [42, 84], "bFront": [74, 84],
@@ -1000,20 +1043,21 @@ def generate_all_scraps():
             '  <ellipse cx="12" cy="17" rx="3.0" ry="7.5" transform="rotate(-22 12 17)" fill="#EAB8A8"/>',
             paper_shape('<polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="#E1CBB3"/>'),
             origami_facet("9,29 22,19 41,25 57,36 12,35", "light", 0.25),
-            paper_shape('<polygon points="10,25 24,19 43,27 39,33 24,28 10,32" fill="#A58E79"/>', bevel=False, sdx=1, sdy=1.2),
-            '  <path d="M18,24 L17,30 M26,24 L25,30 M34,26 L32,31" stroke="#6E5A49" stroke-width="1.6" opacity="0.65"/>',
+            paper_shape('<polygon points="10,24 23,18 42,25 39,29 24,25 11,29" fill="#A58E79"/>', bevel=False, sdx=1, sdy=1.2),
+            '  <path d="M18,22 L17,27 M26,22 L25,27 M34,24 L32,28" stroke="#6E5A49" stroke-width="1.6" opacity="0.65"/>',
         ])
     )
     tail = write_svg(
         f"scraps/{sp}/tail.svg", 30, 22,
         paper_shape('<polygon points="26,4 4,13 9,19 29,12" fill="#9A8876"/>')
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 64, 52, {
         "eye_style": "beady",
-        "eye_x": 19,
-        "eye_y": 16,
-        "nose": '<ellipse cx="46" cy="20" rx="3.8" ry="3.0" fill="#523E32"/>',
-        "mouth_idle": '  <path d="M34,25 Q40,27.5 45,24.5" fill="none" stroke="#6E5546" stroke-width="1.9" stroke-linecap="round"/>',
+        "eyes": [(31.5, 34.8, 0.94, 0.94)],
+        "cheeks": [(26.5, 41.2)],
+        "mouth_pos": (47.5, 42.8),
+        "nose": '<ellipse cx="57.2" cy="38.2" rx="3.8" ry="2.9" fill="#523E32"/>',
+        "mouth_idle": '  <path d="M42.5,42.5 Q47.8,45.0 52.8,42.2" fill="none" stroke="#6E5546" stroke-width="1.9" stroke-linecap="round"/>',
     })
     scraps_manifest[sp] = {
         "locomotion": "quadruped",
@@ -1030,7 +1074,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [57, 76],
             "headPos": [93, 66],
-            "faceOffset": [6, 8],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "tailPos": [26, 86],
             "legs": {
                 "bBack": [38, 92], "bFront": [74, 92],
@@ -1080,18 +1125,19 @@ def generate_all_scraps():
             '  <polygon points="6,12 15,3 25,13 14,23" fill="#FAF3E6"/>',
         ])
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 68, 58, {
         "eye_style": "fox",
-        "eye_x": 18,
-        "eye_y": 15,
+        "eyes": [(33.5, 30.8, 0.98, 0.98)],
+        "cheeks": [(28.5, 40.5)],
+        "mouth_pos": (49.5, 44.8),
         "nose": (
-            '<ellipse cx="45" cy="19" rx="4.5" ry="3.4" fill="#32251F"/>\n'
-            '  <circle cx="44" cy="18" r="1.2" fill="#FFF9EE" opacity="0.5"/>'
+            '<ellipse cx="61.5" cy="38.2" rx="4.4" ry="3.3" fill="#32251F"/>\n'
+            '  <circle cx="60.5" cy="37.2" r="1.2" fill="#FFF9EE" opacity="0.5"/>'
         ),
-        "mouth_idle": '  <path d="M32,26 Q38,29.5 44,25" fill="none" stroke="#4D3529" stroke-width="2.0" stroke-linecap="round"/>',
+        "mouth_idle": '  <path d="M43.5,44.8 Q49.5,48.2 55.2,43.8" fill="none" stroke="#4D3529" stroke-width="2.0" stroke-linecap="round"/>',
         "whiskers": (
-            '  <line x1="36" y1="22" x2="48" y2="21" stroke="#B89E8A" stroke-width="1.4" stroke-linecap="round"/>\n'
-            '  <line x1="36" y1="24.5" x2="47" y2="26.5" stroke="#B89E8A" stroke-width="1.4" stroke-linecap="round"/>'
+            '  <line x1="46.0" y1="41.5" x2="57.0" y2="40.5" stroke="#B89E8A" stroke-width="1.35" stroke-linecap="round"/>\n'
+            '  <line x1="46.0" y1="44.0" x2="56.5" y2="45.5" stroke="#B89E8A" stroke-width="1.35" stroke-linecap="round"/>'
         ),
     })
     scraps_manifest[sp] = {
@@ -1109,7 +1155,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [60, 75],
             "headPos": [84, 36],
-            "faceOffset": [8, 5],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "tailPos": [36, 78],
             "legs": {
                 "bBack": [43, 87], "bFront": [76, 87],
@@ -1140,31 +1187,32 @@ def generate_all_scraps():
     head = write_svg(
         f"scraps/{sp}/head.svg", 66, 56,
         "\n".join([
-            paper_shape('<circle cx="42" cy="11" r="9" fill="#6B4631"/>', bevel=False),
-            '  <circle cx="42" cy="12" r="4.5" fill="#A67A5A"/>',
+            paper_shape('<circle cx="45" cy="11" r="9" fill="#6B4631"/>', bevel=False),
+            '  <circle cx="45" cy="12" r="4.5" fill="#A67A5A"/>',
             paper_shape('<polygon points="8,30 15,13 32,7 49,13 56,30 49,47 31,52 14,47" fill="#8C5F43"/>'),
             origami_facet("15,13 32,7 49,13 54,26 10,26", "light", 0.22),
             origami_crease(32, 8, 31, 50, 0.36),
             paper_shape('<circle cx="15" cy="12" r="9.5" fill="#82563C"/>', bevel=False),
             '  <circle cx="15" cy="13" r="4.8" fill="#BA8E6D"/>',
-            paper_shape('<ellipse cx="48" cy="36" rx="13.2" ry="10.4" fill="#D5A982"/>', bevel=False, sdx=1, sdy=1.5),
-            craft_stitch("M37,32 Q36,41 44,45", "#F8ECDA", 0.56),
+            paper_shape('<ellipse cx="38.5" cy="37.5" rx="13.2" ry="10.2" fill="#D5A982"/>', bevel=False, sdx=1, sdy=1.5),
+            craft_stitch("M27,34 Q27,42 35,46", "#F8ECDA", 0.56),
         ])
     )
     tail = write_svg(
         f"scraps/{sp}/tail.svg", 18, 18,
         paper_shape('<circle cx="9" cy="9" r="7" fill="#6B4631"/>')
     )
-    faces = build_face_svgs(sp, {
+    faces = build_face_svgs(sp, 66, 56, {
         "eye_style": "bear",
-        "eye_x": 19,
-        "eye_y": 15,
+        "eyes": [(25.5, 25.5, 0.94, 0.94), (44.0, 25.0, 0.84, 0.90)],
+        "cheeks": [(19.0, 33.5), (49.5, 33.0)],
+        "mouth_pos": (38.5, 42.5),
         "nose": (
-            '<path d="M35,17 Q41,15 47,17 Q48,22 41,24 Q34,22 35,17 Z" fill="#352218"/>\n'
-            '  <ellipse cx="39.5" cy="18.2" rx="2.2" ry="1.0" fill="#FFF9EE" opacity="0.4"/>'
+            '<path d="M33.0,32.2 Q38.5,30.2 44.0,32.2 Q44.8,36.8 38.5,38.8 Q32.2,36.8 33.0,32.2 Z" fill="#352218"/>\n'
+            '  <ellipse cx="37.0" cy="33.4" rx="2.1" ry="0.95" fill="#FFF9EE" opacity="0.42"/>'
         ),
         "mouth_idle": (
-            '  <path d="M41,24 L41,28 M35,29 Q38,31 41,28 Q44,31 47,29" fill="none" stroke="#462E22" stroke-width="2.2" stroke-linecap="round"/>'
+            '  <path d="M38.5,38.8 L38.5,42.2 M33.2,43.0 Q35.8,45.2 38.5,42.2 Q41.2,45.2 43.8,43.0" fill="none" stroke="#462E22" stroke-width="2.2" stroke-linecap="round"/>'
         ),
     })
     scraps_manifest[sp] = {
@@ -1184,7 +1232,8 @@ def generate_all_scraps():
         "rig": {
             "bodyPos": [62, 68],
             "headPos": [67, 25],
-            "faceOffset": [7, 4],
+            "faceOffset": [0, 0],
+            "faceScale": 1.0,
             "tailPos": [36, 86],
             "legs": {
                 "back": [51, 92],

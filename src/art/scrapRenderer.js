@@ -285,7 +285,7 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
 
   // 5. Enlarged Head + Bold Species Face + Head Extra + Hat
   const headScale = rig.headScale || 1.28;
-  const faceScale = rig.faceScale || 1.18;
+  const faceScale = rig.faceScale ?? 1.0;
   const headLift = rig.headLift || -5;
   targetCtx.save();
   targetCtx.translate(hp[0], hp[1] + headLift + idleBreath * 1.6);

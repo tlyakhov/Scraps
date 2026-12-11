@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40" width="52" height="40">
-  <ellipse cx="17.4" cy="24.0" rx="5.6" ry="3.3" fill="#EC8F82" opacity="0.68"/>
-  <ellipse cx="16.4" cy="23.1" rx="2.0" ry="1.0" fill="#FFF7EE" opacity="0.42"/>
-  <polygon points="13.8,12.0 26.2,15.8 26.2,19.4 13.8,17.0" fill="#35241B"/>
-  <ellipse cx="29" cy="27" rx="3.8" ry="3.3" fill="#4A3327"/>
-  <ellipse cx="42" cy="19" rx="5.6" ry="4.4" fill="#36241B"/>
-  <ellipse cx="40.5" cy="17.4" rx="2.0" ry="1.1" fill="#FFF9EE" opacity="0.55"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 58" width="68" height="58">
+  <ellipse cx="31.5" cy="39.0" rx="4.8" ry="2.8" fill="#EC8F82" opacity="0.66"/>
+  <ellipse cx="30.7" cy="38.3" rx="1.7" ry="0.9" fill="#FFF7EE" opacity="0.42"/>
+  <g transform="translate(37.5,30.0)">
+    <polygon points="-5.4,-2.6 5.4,0.6 5.4,3.8 -5.4,1.8" fill="#35241B"/>
+  </g>
+  <ellipse cx="51.5" cy="42.5" rx="3.4" ry="2.9" fill="#4A3327"/>
+  <ellipse cx="57.2" cy="34.5" rx="5.2" ry="4.0" fill="#36241B"/>
+  <ellipse cx="55.8" cy="33.1" rx="1.9" ry="1.0" fill="#FFF9EE" opacity="0.55"/>
 </svg>

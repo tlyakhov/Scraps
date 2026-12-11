@@ -30,11 +30,11 @@
   <polygon points="9,29 22,19 41,25 57,36 12,35" fill="#FFFDF6" opacity="0.25"/>
   <defs><linearGradient id="pg82" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#B9A692"/><stop offset="52%" stop-color="#A58E79"/><stop offset="100%" stop-color="#87715F"/></linearGradient></defs>
   <g transform="translate(1,1.2)" opacity="0.22">
-    <polygon points="10,25 24,19 43,27 39,33 24,28 10,32" fill="#26170E"/>
+    <polygon points="10,24 23,18 42,25 39,29 24,25 11,29" fill="#26170E"/>
   </g>
-  <polygon points="10,25 24,19 43,27 39,33 24,28 10,32" fill="url(#pg82)"/>
+  <polygon points="10,24 23,18 42,25 39,29 24,25 11,29" fill="url(#pg82)"/>
   <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <polygon points="10,25 24,19 43,27 39,33 24,28 10,32" fill="none"/>
+    <polygon points="10,24 23,18 42,25 39,29 24,25 11,29" fill="none"/>
   </g>
-  <path d="M18,24 L17,30 M26,24 L25,30 M34,26 L32,31" stroke="#6E5A49" stroke-width="1.6" opacity="0.65"/>
+  <path d="M18,22 L17,27 M26,22 L25,27 M34,24 L32,28" stroke="#6E5A49" stroke-width="1.6" opacity="0.65"/>
 </svg>

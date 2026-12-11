@@ -41,9 +41,10 @@
           59
         ],
         "faceOffset": [
-          10,
-          3
+          0,
+          0
         ],
+        "faceScale": 1.18,
         "legs": {
           "bBack": [
             27,
@@ -81,7 +82,6 @@
           ]
         },
         "headScale": 1.24,
-        "faceScale": 1.18,
         "headLift": -4
       }
     },
@@ -125,9 +125,10 @@
           10
         ],
         "faceOffset": [
-          5,
-          3
+          0,
+          0
         ],
+        "faceScale": 1.22,
         "tailPos": [
           36,
           72
@@ -169,7 +170,6 @@
           ]
         },
         "headScale": 1.34,
-        "faceScale": 1.22,
         "headLift": -6
       }
     },
@@ -213,9 +213,10 @@
           37
         ],
         "faceOffset": [
-          5,
-          4
+          0,
+          0
         ],
+        "faceScale": 1.18,
         "tailPos": [
           34,
           70
@@ -257,7 +258,6 @@
           ]
         },
         "headScale": 1.28,
-        "faceScale": 1.18,
         "headLift": -5
       }
     },
@@ -301,9 +301,10 @@
           38
         ],
         "faceOffset": [
-          6,
-          5
+          0,
+          0
         ],
+        "faceScale": 1.18,
         "tailPos": [
           36,
           74
@@ -345,7 +346,6 @@
           ]
         },
         "headScale": 1.3,
-        "faceScale": 1.18,
         "headLift": -5
       }
     },
@@ -391,9 +391,10 @@
           26
         ],
         "faceOffset": [
-          8,
-          3
+          0,
+          0
         ],
+        "faceScale": 1.2,
         "legs": {
           "back": [
             53,
@@ -433,7 +434,6 @@
           ]
         },
         "headScale": 1.28,
-        "faceScale": 1.2,
         "headLift": -7
       }
     },
@@ -479,9 +479,10 @@
           28
         ],
         "faceOffset": [
-          5,
-          2
+          0,
+          0
         ],
+        "faceScale": 1.2,
         "legs": {
           "back": [
             53,
@@ -521,7 +522,6 @@
           ]
         },
         "headScale": 1.3,
-        "faceScale": 1.2,
         "headLift": -6
       }
     },
@@ -565,9 +565,10 @@
           30
         ],
         "faceOffset": [
-          3,
-          3
+          0,
+          0
         ],
+        "faceScale": 1.2,
         "tailPos": [
           36,
           70
@@ -609,7 +610,6 @@
           ]
         },
         "headScale": 1.32,
-        "faceScale": 1.2,
         "headLift": -5
       }
     },
@@ -653,9 +653,10 @@
           66
         ],
         "faceOffset": [
-          6,
-          8
+          0,
+          0
         ],
+        "faceScale": 1.2,
         "tailPos": [
           26,
           86
@@ -697,7 +698,6 @@
           ]
         },
         "headScale": 1.3,
-        "faceScale": 1.2,
         "headLift": -4
       }
     },
@@ -741,9 +741,10 @@
           36
         ],
         "faceOffset": [
-          8,
-          5
+          0,
+          0
         ],
+        "faceScale": 1.18,
         "tailPos": [
           36,
           78
@@ -785,7 +786,6 @@
           ]
         },
         "headScale": 1.28,
-        "faceScale": 1.18,
         "headLift": -5
       }
     },
@@ -831,9 +831,10 @@
           25
         ],
         "faceOffset": [
-          7,
-          4
+          0,
+          0
         ],
+        "faceScale": 1.18,
         "tailPos": [
           36,
           86
@@ -877,7 +878,6 @@
           ]
         },
         "headScale": 1.26,
-        "faceScale": 1.18,
         "headLift": -6
       }
     }

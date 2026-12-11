@@ -1,9 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40" width="52" height="40">
-  <ellipse cx="17.4" cy="24.0" rx="5.6" ry="3.3" fill="#EC8F82" opacity="0.68"/>
-  <ellipse cx="16.4" cy="23.1" rx="2.0" ry="1.0" fill="#FFF7EE" opacity="0.42"/>
-  <path d="M14.5,16 Q20,11.6 25.5,16" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round"/>
-  <ellipse cx="33" cy="20" rx="4.4" ry="2.4" fill="#BA8258"/>
-  <circle cx="31.5" cy="20" r="1.4" fill="#5A3420"/>
-  <circle cx="35.2" cy="20" r="1.4" fill="#5A3420"/>
-  <path d="M26,27 Q34,32 42,26" fill="none" stroke="#5A3420" stroke-width="2.4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 60" width="68" height="60">
+  <ellipse cx="25.0" cy="36.8" rx="4.8" ry="2.8" fill="#EC8F82" opacity="0.66"/>
+  <ellipse cx="24.2" cy="36.099999999999994" rx="1.7" ry="0.9" fill="#FFF7EE" opacity="0.42"/>
+  <ellipse cx="50.0" cy="36.5" rx="3.8" ry="2.4" fill="#EC8F82" opacity="0.66"/>
+  <ellipse cx="49.2" cy="35.8" rx="1.4" ry="0.8" fill="#FFF7EE" opacity="0.42"/>
+  <g transform="translate(30.5,29.0) scale(0.94,0.94)">
+    <path d="M-4.8,0.8 Q0,-3.0 4.8,0.8" fill="none" stroke="#35241B" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(45.5,29.0) scale(0.84,0.9)">
+    <path d="M-4.8,0.8 Q0,-3.0 4.8,0.8" fill="none" stroke="#35241B" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+  <ellipse cx="39.0" cy="35.5" rx="4.4" ry="2.4" fill="#BA8258"/>
+  <circle cx="37.2" cy="35.6" r="1.35" fill="#5A3420"/>
+  <circle cx="40.8" cy="35.6" r="1.35" fill="#5A3420"/>
+  <path d="M31.5,41.8 Q39.0,46.6 46.5,41.2" fill="none" stroke="#5A3420" stroke-width="2.4" stroke-linecap="round"/>
 </svg>
