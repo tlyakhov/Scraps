@@ -1,7 +1,31 @@
 import { WORLD_W, WORLD_H, WATER_Y } from './constants.js';
 import { getBiomeDef, pickBiomePaletteForMap } from './biomes.js';
 
-export function createSeededRng(seed) {
+export const BIOME_TRANSITION_CELLS = 1;
+
+const TERRAIN_GEN_CONFIG = Object.freeze({
+  MIN_SKY_HEADROOM_PX: 135,
+  MIN_SKY_HEADROOM_FRAC: 0.13,
+  SWISS_MIN_POCKETS: 7,
+  SWISS_EXTRA_POCKETS: 5,
+  GENERAL_MIN_POCKETS: 4,
+  GENERAL_EXTRA_POCKETS: 4,
+  POCKET_MIN_RX: 68,
+  POCKET_RX_SPAN: 56,
+  POCKET_MIN_RY: 48,
+  POCKET_RY_SPAN: 34,
+  POCKET_MIN_ROOF_PX: 46,
+  POCKET_MIN_FLOOR_PX: 44,
+  SPAWN_SCAN_STEP_X: 18,
+  SPAWN_SCAN_STEP_Y: 4,
+  SPAWN_HEADROOM_PX: 58,
+  SPAWN_FLOOR_DEPTH_PX: 14,
+  SPAWN_MAX_LOCAL_SLOPE_PX: 18,
+  SPAWN_MIN_WATER_CLEARANCE_PX: 54,
+  UNDERGROUND_SPAWN_SHARE: 0.38,
+});
+
+function createSeededRng(seed) {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -64,6 +88,7 @@ export class TerrainPhysics {
 
     this.solidOutcrops = [];
     this.floatingLedges = [];
+    this.cavernPockets = [];
     this.woodBarriers = [];
     this.biomeZones = [];
     this.biomeSeamPhase = 0;
@@ -313,15 +338,35 @@ export class TerrainPhysics {
     const edgeMargin = Math.max(0.02, Math.min(0.24, 0.05 + (0.48 - fillRatio) * 0.42));
     const edgeRamp = Math.max(0.05, Math.min(0.11, 0.095));
 
-    const archetypes = ['classic_hills', 'twin_peaks', 'mesa_valley', 'archipelago'];
-    this.archetype = archetypes.includes(this.forcedArchetype)
+    const archetypes = [
+      'swiss_cheese',
+      'tiered_cliffs',
+      'swiss_cheese',
+      'classic_hills',
+      'twin_peaks',
+      'mesa_valley',
+      'archipelago',
+      'tiered_cliffs',
+    ];
+    const validForced = [
+      'classic_hills',
+      'twin_peaks',
+      'mesa_valley',
+      'archipelago',
+      'swiss_cheese',
+      'tiered_cliffs',
+    ];
+    this.archetype = validForced.includes(this.forcedArchetype)
       ? this.forcedArchetype
       : archetypes[Math.floor(rng() * archetypes.length)];
 
     const n1 = make1DNoise(rng, 14);
     const n2 = make1DNoise(rng, 30);
     const n3 = make1DNoise(rng, 64);
-    const minSkyHeadroom = Math.max(135, Math.round(H * 0.14));
+    const minSkyHeadroom = Math.max(
+      TERRAIN_GEN_CONFIG.MIN_SKY_HEADROOM_PX,
+      Math.round(H * TERRAIN_GEN_CONFIG.MIN_SKY_HEADROOM_FRAC)
+    );
 
     const evalSurfaceY = (wx) => {
       const u = Math.max(0, Math.min(1, wx / W));
@@ -333,34 +378,52 @@ export class TerrainPhysics {
 
       let baseElevation = 0;
       switch (this.archetype) {
+        case 'swiss_cheese': {
+          // Tall, thick sculpted massif ideal for multi-story swiss-cheese pockets & caverns!
+          const dome = Math.sin(Math.max(0, Math.min(1, (u - 0.08) / 0.84)) * Math.PI) * 195;
+          const spires = Math.sin(u * Math.PI * 5.0 + 0.3) * 95;
+          baseElevation =
+            430 + dome + spires + n1(u * 12) * 120 + n2(u * 26) * 44 + n3(u * 54) * 14;
+          break;
+        }
+        case 'tiered_cliffs': {
+          // Dramatic multi-level vertical cliff steps, spires, and deep canyon drops
+          const stepA = Math.tanh((u - 0.28) * 18) * 135;
+          const stepB = -Math.tanh((u - 0.56) * 18) * 160;
+          const stepC = Math.tanh((u - 0.74) * 16) * 145;
+          const spire = Math.exp(-Math.pow((u - 0.42) / 0.09, 2)) * 240;
+          baseElevation =
+            385 + stepA + stepB + stepC + spire + n1(u * 12) * 95 + n2(u * 26) * 38 + n3(u * 56) * 14;
+          break;
+        }
         case 'classic_hills':
           baseElevation =
-            335 +
-            Math.sin(u * Math.PI * 3.2 + 0.4) * 110 +
-            n1(u * 12) * 130 +
+            360 +
+            Math.sin(u * Math.PI * 3.4 + 0.4) * 145 +
+            n1(u * 12) * 140 +
             n2(u * 24) * 52 +
             n3(u * 54) * 16;
           break;
         case 'twin_peaks': {
-          const peak1 = Math.exp(-Math.pow((u - 0.25) / 0.13, 2)) * 390;
-          const peak2 = Math.exp(-Math.pow((u - 0.75) / 0.13, 2)) * 390;
-          const midBump = Math.exp(-Math.pow((u - 0.5) / 0.09, 2)) * 185;
+          const peak1 = Math.exp(-Math.pow((u - 0.25) / 0.14, 2)) * 450;
+          const peak2 = Math.exp(-Math.pow((u - 0.75) / 0.14, 2)) * 450;
+          const midBump = Math.exp(-Math.pow((u - 0.5) / 0.1, 2)) * 240;
           baseElevation =
-            155 + peak1 + peak2 + midBump + n1(u * 12) * 78 + n2(u * 26) * 38 + n3(u * 56) * 14;
+            185 + peak1 + peak2 + midBump + n1(u * 12) * 85 + n2(u * 26) * 38 + n3(u * 56) * 14;
           break;
         }
         case 'mesa_valley': {
           const wave = Math.sin(u * Math.PI * 4 - 0.5);
-          const plateau = Math.tanh(wave * 2.3) * 135;
+          const plateau = Math.tanh(wave * 2.6) * 175;
           baseElevation =
-            345 + plateau + n1(u * 10) * 95 + n2(u * 24) * 34 + n3(u * 54) * 12;
+            390 + plateau + n1(u * 10) * 105 + n2(u * 24) * 36 + n3(u * 54) * 12;
           break;
         }
         default: {
           const cove1 = Math.exp(-Math.pow((u - 0.36) / 0.055, 2)) * 310;
           const cove2 = Math.exp(-Math.pow((u - 0.66) / 0.055, 2)) * 310;
           baseElevation =
-            375 - cove1 - cove2 + n1(u * 12) * 115 + n2(u * 26) * 48 + n3(u * 54) * 15;
+            415 - cove1 - cove2 + n1(u * 12) * 125 + n2(u * 26) * 48 + n3(u * 54) * 15;
           break;
         }
       }
@@ -384,33 +447,105 @@ export class TerrainPhysics {
       }
     }
 
-    // 2. Smooth interior cutout cavern arches (fewer/smaller on dense terrain, larger on sparse)
-    const archCount =
-      fillRatio > 0.72 ? 1 : Math.round((2 + Math.floor(rng() * 3)) * (W / WORLD_W));
-    const archScale = Math.max(0.7, Math.min(1.25, 1.15 - (fillRatio - 0.45) * 0.65));
-    for (let a = 0; a < archCount; a++) {
-      const ax = Math.floor(W * (0.16 + rng() * 0.68));
-      const sy = evalSurfaceY(ax);
-      if (sy < wySurf - 210) {
-        const ay = Math.floor(sy + 115 + rng() * Math.max(40, wySurf - sy - 200));
-        const rx = (64 + rng() * 58) * archScale;
-        const ry = (38 + rng() * 34) * archScale;
-        if (ay + ry < wySurf - 22) {
-          this._carveEllipseSdf(ax, ay, rx, ry, rng);
+    // 2. Swiss-Cheese Caverns, Layered Grotto Pockets & Connecting Tunnels
+    this.cavernPockets = [];
+    const isSwiss = this.archetype === 'swiss_cheese';
+    const isVertical = isSwiss || this.archetype === 'tiered_cliffs' || this.archetype === 'twin_peaks';
+    const widthFactor = Math.max(0.75, W / WORLD_W);
+    const pocketTarget =
+      fillRatio < 0.24
+        ? 2
+        : isSwiss
+          ? Math.round(
+              (TERRAIN_GEN_CONFIG.SWISS_MIN_POCKETS +
+                Math.floor(rng() * TERRAIN_GEN_CONFIG.SWISS_EXTRA_POCKETS)) *
+                widthFactor
+            )
+          : Math.round(
+              (TERRAIN_GEN_CONFIG.GENERAL_MIN_POCKETS +
+                Math.floor(rng() * TERRAIN_GEN_CONFIG.GENERAL_EXTRA_POCKETS)) *
+                widthFactor
+            );
+    const pocketScale = Math.max(0.78, Math.min(1.22, 1.12 - (fillRatio - 0.45) * 0.45));
+
+    for (let p = 0; p < pocketTarget; p++) {
+      // Spread pocket X slots evenly across the island with organic jitter so holes distribute nicely
+      const slotU = 0.14 + ((p + 0.5) / pocketTarget) * 0.72;
+      for (let tries = 0; tries < 10; tries++) {
+        const u = Math.max(0.11, Math.min(0.89, slotU + (rng() - 0.5) * 0.14));
+        const ax = Math.floor(W * u);
+        const sy = evalSurfaceY(ax);
+        const availThick = wySurf - sy;
+        if (availThick < 215) continue;
+
+        const rx =
+          (TERRAIN_GEN_CONFIG.POCKET_MIN_RX + rng() * TERRAIN_GEN_CONFIG.POCKET_RX_SPAN) *
+          pocketScale;
+        const ry =
+          (TERRAIN_GEN_CONFIG.POCKET_MIN_RY + rng() * TERRAIN_GEN_CONFIG.POCKET_RY_SPAN) *
+          pocketScale;
+
+        const minCy = sy + ry + TERRAIN_GEN_CONFIG.POCKET_MIN_ROOF_PX;
+        const maxCy = wySurf - ry - TERRAIN_GEN_CONFIG.POCKET_MIN_FLOOR_PX;
+        if (maxCy <= minCy + 10) continue;
+
+        // Alternate upper and lower depth bands on tall terrain for true multi-level swiss cheese!
+        const bandBias =
+          isVertical && p % 2 === 0
+            ? rng() * 0.48
+            : isVertical
+              ? 0.42 + rng() * 0.55
+              : rng();
+        const ay = Math.floor(minCy + Math.min(1, bandBias) * (maxCy - minCy));
+
+        // Avoid stamping directly on top of an identical pocket center (slight overlap is okay for tunnels!)
+        const tooClose = this.cavernPockets.some(
+          (o) => Math.hypot(o.cx - ax, o.cy - ay) < (o.rx + rx) * 0.58
+        );
+        if (tooClose) continue;
+
+        this._carveEllipseSdf(ax, ay, rx, ry, rng);
+        this.cavernPockets.push({ cx: ax, cy: ay, rx, ry });
+
+        // Occasionally carve an organic angled side entrance / skylight window on swiss-cheese pockets!
+        if (rng() < (isSwiss ? 0.52 : 0.35)) {
+          const openDir = rng() < 0.5 ? -1 : 1;
+          const mouthX = ax + openDir * (rx * 0.82);
+          const mouthY = ay - ry * (0.28 + rng() * 0.38);
+          this._carveEllipseSdf(mouthX, mouthY, rx * 0.48, ry * 0.44, rng);
+        }
+        break;
+      }
+    }
+
+    // Carve 1-2 connecting passages between neighboring pockets for navigable swiss-cheese caverns!
+    for (let i = 0; i < this.cavernPockets.length - 1; i++) {
+      const a = this.cavernPockets[i];
+      const b = this.cavernPockets[i + 1];
+      const dist = Math.hypot(b.cx - a.cx, b.cy - a.cy);
+      if (dist < 320 && dist > 110 && rng() < (isSwiss ? 0.65 : 0.4)) {
+        const mx = (a.cx + b.cx) * 0.5;
+        const my = (a.cy + b.cy) * 0.5;
+        if (my < wySurf - 78) {
+          this._carveEllipseSdf(mx, my, 46, 36, rng);
         }
       }
     }
 
-    // 3. Smooth elevated floating island ledges
-    const baseLedges = Math.max(1, Math.round((2 + Math.floor(rng() * 2)) * (W / WORLD_W)));
-    const ledgeCount = fillRatio < 0.25 ? 1 : Math.min(6, baseLedges);
+    // 3. Multi-tier elevated floating island ledges & sky bridges
+    const baseLedges = Math.max(
+      2,
+      Math.round(((isVertical ? 3 : 2) + Math.floor(rng() * 2)) * widthFactor)
+    );
+    const ledgeCount = fillRatio < 0.25 ? 1 : Math.min(7, baseLedges);
     for (let l = 0; l < ledgeCount; l++) {
-      const lx = Math.floor(W * (0.16 + ((l + 0.5) / ledgeCount) * 0.68 + (rng() - 0.5) * 0.08));
+      const lx = Math.floor(W * (0.14 + ((l + 0.5) / ledgeCount) * 0.72 + (rng() - 0.5) * 0.08));
       const baseTop = evalSurfaceY(lx);
-      const ly = Math.max(minSkyHeadroom + 45, Math.min(baseTop - 165, minSkyHeadroom + 140 + rng() * 110));
-      const lw = (112 + rng() * 72) * Math.max(0.75, Math.min(1.3, densityFactor));
-      const lh = 30 + rng() * 16;
-      if (ly < baseTop - 115 && ly < wySurf - 160) {
+      const tierLift = l % 2 === 0 ? 150 + rng() * 85 : 225 + rng() * 95;
+      const ly = Math.max(minSkyHeadroom + 36, Math.min(baseTop - 135, baseTop - tierLift));
+      const lw = (108 + rng() * 76) * Math.max(0.75, Math.min(1.28, densityFactor));
+      const lh = 28 + rng() * 16;
+      if (ly < baseTop - 108 && ly < wySurf - 165) {
         this._unionFloatingLedgeSdf(lx, ly, lw, lh);
         this.floatingLedges.push({ lx, ly, lw, lh, biome: null });
       }
@@ -1053,24 +1188,73 @@ export class TerrainPhysics {
     return rawLoops.map(smoothLoop);
   }
 
+  findAllGroundSurfaces(x) {
+    if (x < 0 || x >= this.width) return [];
+    const surfaces = [];
+    const minY = Math.max(96, Math.round(this.height * 0.1));
+    const maxY = this.waterY - TERRAIN_GEN_CONFIG.SPAWN_MIN_WATER_CLEARANCE_PX;
+    let prevSolid = this.sampleField(x, minY - 4) >= 0;
+    let sawSolidAbove = prevSolid;
+
+    for (let y = minY; y <= maxY; y += TERRAIN_GEN_CONFIG.SPAWN_SCAN_STEP_Y) {
+      const nowSolid = this.sampleField(x, y) >= 0;
+      if (!prevSolid && nowSolid) {
+        let ry = y;
+        while (ry > minY && this.sampleField(x, ry - 1) >= 0) ry -= 1;
+        surfaces.push({ y: ry, isUnderground: sawSolidAbove });
+      }
+      if (nowSolid) sawSolidAbove = true;
+      prevSolid = nowSolid;
+    }
+    return surfaces;
+  }
+
   _collectSpawnCandidates() {
     const candidates = [];
     const margin = Math.max(120, Math.round(this.width * 0.06));
     const minY = Math.max(120, Math.round(this.height * 0.12));
-    for (let x = margin; x < this.width - margin; x += 18) {
-      const y = this.findTopGroundY(x);
-      if (y === null || y > this.waterY - 54 || y < minY) continue;
-      const yL = this.findTopGroundY(x - 16);
-      const yR = this.findTopGroundY(x + 16);
-      if (yL === null || yR === null || Math.abs(yL - yR) > 16) continue;
-      let clearSpace = true;
-      for (let h = 8; h <= 54; h += 8) {
-        if (this.isSolid(x - 16, y - h) || this.isSolid(x, y - h) || this.isSolid(x + 16, y - h)) {
-          clearSpace = false;
-          break;
+    const maxY = this.waterY - TERRAIN_GEN_CONFIG.SPAWN_MIN_WATER_CLEARANCE_PX;
+
+    for (let x = margin; x < this.width - margin; x += TERRAIN_GEN_CONFIG.SPAWN_SCAN_STEP_X) {
+      const surfaces = this.findAllGroundSurfaces(x);
+      for (const surf of surfaces) {
+        const y = surf.y;
+        if (y > maxY || y < minY) continue;
+        // Require solid floor thickness underneath so Scraps stand on real terrain
+        if (
+          !this.isSolid(x, y + 6) ||
+          !this.isSolid(x, y + TERRAIN_GEN_CONFIG.SPAWN_FLOOR_DEPTH_PX)
+        ) {
+          continue;
+        }
+        const yL = this.findGroundNear(x - 16, y, 16, 16);
+        const yR = this.findGroundNear(x + 16, y, 16, 16);
+        if (
+          yL === null ||
+          yR === null ||
+          Math.abs(yL - yR) > TERRAIN_GEN_CONFIG.SPAWN_MAX_LOCAL_SLOPE_PX
+        ) {
+          continue;
+        }
+        let clearSpace = true;
+        for (let h = 8; h <= TERRAIN_GEN_CONFIG.SPAWN_HEADROOM_PX; h += 8) {
+          if (
+            this.isSolid(x - 15, y - h) ||
+            this.isSolid(x, y - h) ||
+            this.isSolid(x + 15, y - h)
+          ) {
+            clearSpace = false;
+            break;
+          }
+        }
+        if (clearSpace) {
+          candidates.push({
+            x,
+            y: Math.min(y, yL, yR),
+            isUnderground: surf.isUnderground,
+          });
         }
       }
-      if (clearSpace) candidates.push({ x, y: Math.min(y, yL, yR) });
     }
     return candidates;
   }
@@ -1140,31 +1324,59 @@ export class TerrainPhysics {
       return result;
     }
 
-    const minX = candidates[0].x;
-    const maxX = candidates[candidates.length - 1].x;
+    const minX = candidates.reduce((m, c) => Math.min(m, c.x), Infinity);
+    const maxX = candidates.reduce((m, c) => Math.max(m, c.x), -Infinity);
     const totalSpan = Math.max(120, maxX - minX);
-    const chosenXs = [];
+    const undergroundCandidates = candidates.filter((c) => c.isUnderground);
+    const surfaceCandidates = candidates.filter((c) => !c.isUnderground);
+    const chosenPts = [];
+    let undergroundPicked = 0;
+    const targetUnderground =
+      undergroundCandidates.length > 0
+        ? Math.max(1, Math.round(totalCount * TERRAIN_GEN_CONFIG.UNDERGROUND_SPAWN_SHARE))
+        : 0;
+    let spawnIndex = 0;
 
-    const pickClosestUnused = (targetX, minSep = 38) => {
-      let best = null;
-      let bestScore = Infinity;
-      for (const c of candidates) {
-        const tooClose = chosenXs.some((px) => Math.abs(px - c.x) < minSep);
-        if (tooClose) continue;
-        const d = Math.abs(c.x - targetX);
-        if (d < bestScore) {
-          bestScore = d;
-          best = c;
+    const pickClosestUnused = (targetX, minSep = 38, preferUnderground = false) => {
+      const searchPool = (pool, maxHorizDist = Infinity) => {
+        let best = null;
+        let bestScore = Infinity;
+        for (const c of pool) {
+          const tooClose = chosenPts.some(
+            (pt) => Math.hypot(pt.x - c.x, pt.y - c.y) < minSep
+          );
+          if (tooClose) continue;
+          const d = Math.abs(c.x - targetX);
+          if (d > maxHorizDist) continue;
+          if (d < bestScore) {
+            bestScore = d;
+            best = c;
+          }
         }
+        return best;
+      };
+
+      let best = null;
+      if (preferUnderground && undergroundCandidates.length > 0) {
+        // Prefer an underground swiss-cheese pocket near this Scrap's target zone (or wider if sparse)
+        best = searchPool(undergroundCandidates, totalSpan * 0.34);
+        if (!best && undergroundPicked === 0) {
+          best = searchPool(undergroundCandidates, totalSpan * 0.65);
+        }
+      } else if (!preferUnderground && surfaceCandidates.length > 0) {
+        best = searchPool(surfaceCandidates, totalSpan * 0.28);
       }
-      if (!best && minSep > 18) return pickClosestUnused(targetX, 18);
+
+      if (!best) best = searchPool(candidates, Infinity);
+      if (!best && minSep > 20) return pickClosestUnused(targetX, 20, preferUnderground);
       if (!best) {
         best = candidates.reduce((a, b) =>
           Math.abs(a.x - targetX) < Math.abs(b.x - targetX) ? a : b
         );
       }
-      chosenXs.push(best.x);
-      return { x: best.x, y: best.y };
+      chosenPts.push({ x: best.x, y: best.y });
+      if (best.isUnderground) undergroundPicked++;
+      return { x: best.x, y: best.y, isUnderground: !!best.isUnderground };
     };
 
     const pickTeamWindow = (count, centerU, maxWindowFrac, spread) => {
@@ -1176,7 +1388,13 @@ export class TerrainPhysics {
       for (let i = 0; i < count; i++) {
         const t = count === 1 ? 0.5 : i / (count - 1);
         const targetX = start + t * winSpan;
-        pts.push(pickClosestUnused(targetX, spread < 0.25 ? 26 : 38));
+        const remainingSpawns = Math.max(1, totalCount - spawnIndex);
+        const remainingNeed = Math.max(0, targetUnderground - undergroundPicked);
+        const preferUnderground =
+          remainingNeed > 0 &&
+          (remainingNeed >= remainingSpawns || spawnIndex % 2 === 1);
+        spawnIndex++;
+        pts.push(pickClosestUnused(targetX, spread < 0.25 ? 26 : 38, preferUnderground));
       }
       return pts;
     };

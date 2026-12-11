@@ -1427,6 +1427,69 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
 });
 
 // -----------------------------------------------------------------------------
+// 17. Vertical Swiss-Cheese Terrain Generation & Underground Pocket Spawning
+// -----------------------------------------------------------------------------
+test('Random terrains frequently generate swiss-cheese caverns and safely spawn Scraps inside them', () => {
+  let mapsWithPockets = 0;
+  let mapsWithUndergroundSpawns = 0;
+  let totalUndergroundSpawns = 0;
+
+  for (let i = 0; i < 16; i++) {
+    const seed = 5000 + i * 137;
+    const terrain = new TerrainPhysics(seed, { layout: 'random', themeId: 'meadow' });
+    if (terrain.cavernPockets.length >= 2) mapsWithPockets++;
+
+    const spawns = terrain.findMultiTeamSpawnPoints(
+      [
+        { slotId: 'teamA', count: 4, spread: 0.85 },
+        { slotId: 'teamB', count: 4, spread: 0.85 },
+      ],
+      { spawnLayout: 'mixed' }
+    );
+    const allPts = [...spawns.teamA, ...spawns.teamB];
+    assert(allPts.length === 8, `Seed ${seed}: expected 8 spawn points`);
+
+    let ugCount = 0;
+    for (const pt of allPts) {
+      assert(pt.y < terrain.waterY - 40, `Seed ${seed}: spawn above water (y=${pt.y})`);
+      // Verify clear headroom above every spawned Scrap (never clipped into cavern ceiling!)
+      for (let h = 10; h <= 50; h += 10) {
+        assert(
+          !terrain.isSolid(pt.x, pt.y - h),
+          `Seed ${seed}: spawn (${pt.x}, ${pt.y}) clipped ceiling at h=${h}`
+        );
+      }
+      if (pt.isUnderground) ugCount++;
+    }
+    if (ugCount > 0) mapsWithUndergroundSpawns++;
+    totalUndergroundSpawns += ugCount;
+  }
+
+  assert(
+    mapsWithPockets >= 14,
+    `Expected >= 14/16 random maps to have >= 2 swiss-cheese caverns (got ${mapsWithPockets}/16)`
+  );
+  assert(
+    mapsWithUndergroundSpawns >= 13,
+    `Expected >= 13/16 random maps to spawn Scraps inside swiss-cheese pockets (got ${mapsWithUndergroundSpawns}/16, total=${totalUndergroundSpawns})`
+  );
+
+  // Also verify explicit 'swiss_cheese' archetype produces rich vertical caverns + spawns
+  const swiss = new TerrainPhysics(9991, {
+    layout: 'random',
+    archetype: 'swiss_cheese',
+    themeId: 'meadow',
+  });
+  assert(swiss.cavernPockets.length >= 5, `swiss_cheese archetype should carve >= 5 caverns (got ${swiss.cavernPockets.length})`);
+  const swissSpawns = swiss.findMultiTeamSpawnPoints([
+    { slotId: 'teamA', count: 4, spread: 0.85 },
+    { slotId: 'teamB', count: 4, spread: 0.85 },
+  ]);
+  const swissUg = [...swissSpawns.teamA, ...swissSpawns.teamB].filter((p) => p.isUnderground).length;
+  assert(swissUg >= 2, `swiss_cheese archetype should spawn >= 2 Scraps inside holes (got ${swissUg})`);
+});
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 log(`\nResults: ${passed} passed, ${failed} failed.`);

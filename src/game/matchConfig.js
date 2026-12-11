@@ -22,6 +22,8 @@ export const MAP_SIZE_PRESETS = {
 
 export const TERRAIN_ARCHETYPE_OPTIONS = [
   { id: 'random', label: 'Random Island' },
+  { id: 'swiss_cheese', label: 'Swiss-Cheese Caverns' },
+  { id: 'tiered_cliffs', label: 'Tiered Cliffs & Caves' },
   { id: 'classic_hills', label: 'Classic Rolling Hills' },
   { id: 'twin_peaks', label: 'Twin Mountain Peaks' },
   { id: 'mesa_valley', label: 'Mesa & Valley Plateaus' },
