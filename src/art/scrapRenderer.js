@@ -42,6 +42,8 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   let bBack = 0, bFront = 0, fBack = 0, fFront = 0;
 
   const isHurt = mode === 'hurt';
+  const idleBreath = mode === 'idle' && animOpts ? Math.sin(t * 4.0) : 0;
+  const idleTailWave = mode === 'idle' && animOpts ? Math.sin(t * 5.6) : 0;
 
   if (locomotion === 'bipedal') {
     const isOrangutan = gait === 'knuckle_swing';
@@ -97,13 +99,13 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
       hatBounce = -3.0;
       bodyTilt = Math.sin(t * 22) * 0.08;
     } else {
-      const breath = Math.sin(t * 4.2);
+      // Planted-feet idle: zero whole-body bounce; arms sway & torso/head breathe!
       const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
-      armF = armIdleBias + breath * (isOrangutan ? 0.14 : 0.08);
-      armB = armIdleBias - breath * 0.08;
-      headRot = breath * 0.03;
-      tailRot = breath * 0.08;
-      bodyBobY = breath * 1.4;
+      armF = armIdleBias + idleBreath * (isOrangutan ? 0.16 : 0.1);
+      armB = armIdleBias - idleBreath * 0.09;
+      headRot = idleBreath * 0.048;
+      tailRot = idleTailWave * 0.14;
+      bodyBobY = 0;
     }
   } else {
     const isWaddle = gait === 'waddle';
@@ -157,10 +159,10 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
       hatBounce = -3.0;
       bodyTilt = Math.sin(t * 22) * 0.07;
     } else {
-      const breath = Math.sin(t * 4.2);
-      headRot = breath * 0.025;
-      tailRot = breath * 0.09;
-      bodyBobY = breath * 1.4;
+      // Planted-feet idle: zero whole-body bounce; head nods, torso breathes, tail wags!
+      headRot = idleBreath * 0.045;
+      tailRot = idleTailWave * 0.18;
+      bodyBobY = 0;
     }
   }
 
@@ -244,33 +246,35 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
     drawKey(`mod_scrap_${species}_tail`, rig.tailPos[0], rig.tailPos[1], 0.85, 0.82, 1, 1, tailRot);
   }
 
-  // 3. Limbs + Body (Bipedal vs Quadruped)
+  // 3. Limbs + Body (Bipedal vs Quadruped — legs stay planted during idle breathing!)
+  const bodyScaleX = 1 + idleBreath * 0.018;
+  const bodyScaleY = 1 - idleBreath * 0.024;
   if (locomotion === 'bipedal') {
     if (spec.parts.armBack && rig.arms?.back) {
-      drawKey(`mod_scrap_${species}_armBack`, rig.arms.back[0], rig.arms.back[1], 0.5, 0.12, 1, 1, armB);
+      drawKey(`mod_scrap_${species}_armBack`, rig.arms.back[0], rig.arms.back[1] + idleBreath * 1.1, 0.5, 0.12, 1, 1, armB);
     }
     drawKey(`mod_scrap_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14, 1, 1, legB);
-    drawKey(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
+    drawKey(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1] + idleBreath * 1.1, 0.5, 0.5, bodyScaleX, bodyScaleY);
     drawKey(`mod_scrap_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14, 1, 1, legF);
   } else {
     drawKey(`mod_scrap_${species}_legBack`, rig.legs.bBack[0], rig.legs.bBack[1], 0.5, 0.14, 1, 1, bBack);
     drawKey(`mod_scrap_${species}_legBack`, rig.legs.bFront[0], rig.legs.bFront[1], 0.5, 0.14, 1, 1, bFront);
-    drawKey(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
+    drawKey(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1] + idleBreath * 1.1, 0.5, 0.5, bodyScaleX, bodyScaleY);
     drawKey(`mod_scrap_${species}_legFront`, rig.legs.fBack[0], rig.legs.fBack[1], 0.5, 0.14, 1, 1, fBack);
     drawKey(`mod_scrap_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14, 1, 1, fFront);
   }
 
   // 3b. Torso Fashion Outfit
   if (acc.outfit && acc.outfit !== 'none') {
-    const sx = locomotion === 'bipedal' ? 1.08 : species === 'capybara' ? 1.24 : 0.96;
-    const sy = locomotion === 'bipedal' ? 1.16 : 0.88;
-    drawAcc('outfit', acc.outfit, outfitA[0], outfitA[1], 0.5, 0.5, sx, sy);
+    const sx = (locomotion === 'bipedal' ? 1.08 : species === 'capybara' ? 1.24 : 0.96) * bodyScaleX;
+    const sy = (locomotion === 'bipedal' ? 1.16 : 0.88) * bodyScaleY;
+    drawAcc('outfit', acc.outfit, outfitA[0], outfitA[1] + idleBreath * 1.1, 0.5, 0.5, sx, sy);
   }
 
   // 4. Neckwear (including front collar & gold clasp for Hero Cape!)
   if (acc.neckwear && acc.neckwear !== 'none') {
     const neckItem = acc.neckwear === 'cape' ? 'cape_collar' : acc.neckwear;
-    drawAcc('neckwear', neckItem, neckA[0], neckA[1], 0.56, 0.36, 1, 1, 0, neckItem === 'knit_scarf' ? 3.5 : 0);
+    drawAcc('neckwear', neckItem, neckA[0], neckA[1] + idleBreath * 1.3, 0.56, 0.36, 1, 1, 0, neckItem === 'knit_scarf' ? 3.5 : 0);
   }
 
   // 5. Enlarged Head + Bold Species Face + Head Extra + Hat
@@ -278,7 +282,7 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   const faceScale = rig.faceScale || 1.18;
   const headLift = rig.headLift || -5;
   targetCtx.save();
-  targetCtx.translate(hp[0], hp[1] + headLift);
+  targetCtx.translate(hp[0], hp[1] + headLift + idleBreath * 1.6);
   targetCtx.rotate(headRot);
   targetCtx.scale(headScale, headScale);
 
@@ -303,7 +307,7 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
 
   // 6. Bipedal front arm over torso
   if (locomotion === 'bipedal' && spec.parts.armFront && rig.arms?.front) {
-    drawKey(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1], 0.5, 0.12, 1, 1, armF);
+    drawKey(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1] + idleBreath * 1.1, 0.5, 0.12, 1, 1, armF);
   }
 
   targetCtx.restore();

@@ -58,6 +58,7 @@ export class Scrap {
     this.isWalkingNow = false;
     this.shootPoseTimer = 0;
     this.hurtTimer = 0; // Drives 3-frame animated hurt face SVGs when damaged!
+    this.scrapCollisionCooldown = 0;
     this.knockTrailTimer = 0;
     this.currentRotation = 0;
 
@@ -404,6 +405,37 @@ export class Scrap {
     this.hpText.setText(`${Math.ceil(this.hp)}`);
   }
 
+  /**
+   * Checks whether this Scrap at candidate (cx, cy) overlaps another alive Scrap's art hull.
+   */
+  _overlapsOtherScrap(cx, cy, other) {
+    if (!other || other === this || !other.alive) return false;
+    const minSepX = (this.hull.halfW + other.hull.halfW) * 0.78;
+    const dx = Math.abs(cx - other.x);
+    if (dx >= minSepX) return false;
+    const myTop = cy - this.hull.height * 0.92;
+    const myBot = cy;
+    const oTop = other.y - other.hull.height * 0.92;
+    const oBot = other.y;
+    return myBot > oTop + 2 && myTop < oBot - 2;
+  }
+
+  /**
+   * Returns the first alive Scrap blocking movement to (cx, cy) when moving closer to it.
+   */
+  _findBlockingScrap(cx, cy) {
+    const list = this.scene.scraps || [];
+    for (let i = 0; i < list.length; i++) {
+      const other = list[i];
+      if (!this._overlapsOtherScrap(cx, cy, other)) continue;
+      // Allow moving away if already touching; block moving into/through other Scrap!
+      const curDist = Math.abs(this.x - other.x);
+      const nextDist = Math.abs(cx - other.x);
+      if (nextDist <= curDist + 0.01) return other;
+    }
+    return null;
+  }
+
   // ===========================================================================
   // MOVEMENT, JUMPING, DAMAGE & PHYSICS LOOP
   // ===========================================================================
@@ -417,6 +449,8 @@ export class Scrap {
 
     const groundY = this._findSupportGroundY(nextX, this.y, terrain, SCRAP_MAX_STEP, 14);
     if (groundY !== null) {
+      // Active-turn walk: stop cleanly against other Scraps (NEVER push them!)
+      if (this._findBlockingScrap(nextX, groundY)) return false;
       // Verify the entire art-asset silhouette clears walls & overhangs at (nextX, groundY)!
       if (!this._bodyOverlapsTerrain(nextX, groundY, terrain, this.facing, 6)) {
         this.x = nextX;
@@ -427,6 +461,7 @@ export class Scrap {
         return true;
       }
     } else {
+      if (this._findBlockingScrap(nextX, this.y)) return false;
       // Stepping off a ledge: verify leading body edge isn't blocked by a cliff face
       if (!this._bodyOverlapsTerrain(nextX, this.y, terrain, this.facing, 6)) {
         this.x = nextX;
@@ -573,6 +608,9 @@ export class Scrap {
     if (this.launchGraceTimer > 0) this.launchGraceTimer = Math.max(0, this.launchGraceTimer - dt);
     if (this.shootPoseTimer > 0) this.shootPoseTimer = Math.max(0, this.shootPoseTimer - dt);
     if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
+    if (this.scrapCollisionCooldown > 0) {
+      this.scrapCollisionCooldown = Math.max(0, this.scrapCollisionCooldown - dt);
+    }
 
     if (!this.grounded) {
       this.vy += GRAVITY * dt;
@@ -599,8 +637,22 @@ export class Scrap {
           const moveDir = this.vx >= 0 ? 1 : -1;
           if (!skipHorizWall && Math.abs(this.vx) > 0.1 && this._leadingEdgeHitsTerrain(nx, this.y, moveDir, terrain, 6)) {
             this.vx *= -0.45;
+          } else if (!this.isKnocked && this._findBlockingScrap(nx, this.y)) {
+            // Active-turn jump/backflip hits another Scrap: stop cleanly without pushing them!
+            this.vx = 0;
           } else {
             this.x = nx;
+          }
+        }
+
+        // Active-turn jump landing directly onto another Scrap's head: hop/slide off without pushing them!
+        if (!this.isKnocked && this.vy >= 0) {
+          const hitBelow = this._findBlockingScrap(this.x, ny);
+          if (hitBelow) {
+            const slideDir = this.x < hitBelow.x ? -1 : this.x > hitBelow.x ? 1 : -this.facing;
+            this.vx = slideDir * 95;
+            this.vy = -95;
+            break;
           }
         }
 
@@ -733,9 +785,9 @@ export class Scrap {
       rot = this.groundAngle + Math.sin(this.walkAnimTimer * Math.PI) * 0.055;
       this.currentRotation = rot;
     } else {
-      const breath = Math.sin(time * 0.0042 + this.x * 0.02);
-      yVisualOffset = breath * 0.9;
-      rot = this.groundAngle + breath * 0.012;
+      // Planted feet during idle: ZERO container vertical bob or tilt so feet stay glued to the landscape!
+      yVisualOffset = 0;
+      rot = this.groundAngle;
       this.currentRotation = rot;
     }
 

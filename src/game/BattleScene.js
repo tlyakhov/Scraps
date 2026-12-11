@@ -803,6 +803,7 @@ export class BattleScene extends Phaser.Scene {
       for (const s of this.scraps) {
         s.update(dt, time, this.terrainPhysics);
       }
+      this._resolveScrapCollisions(this.terrainPhysics);
       if (this.weapons) {
         this.weapons.update(dt, this.terrainPhysics, this.wind);
       }
@@ -813,6 +814,146 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this._updateCamera(dt);
+  }
+
+  /**
+   * Inter-Scrap collision detection & elastic knockback domino physics.
+   * - Scraps NEVER push each other during active-turn walking/jumping (handled by non-pushing blocks in Scrap).
+   * - When at least one Scrap is knocked by a weapon (`isKnocked === true`), colliding with another
+   *   Scrap transfers realistic 2D elastic momentum, pops the struck Scrap airborne, propagates
+   *   attacker credit for domino drownings, and deals high-speed collision bonk damage!
+   */
+  _resolveScrapCollisions(terrain) {
+    const scraps = this.scraps;
+    const count = scraps.length;
+    for (let i = 0; i < count; i++) {
+      const a = scraps[i];
+      if (!a.alive) continue;
+      for (let j = i + 1; j < count; j++) {
+        const b = scraps[j];
+        if (!b.alive) continue;
+
+        const minSepX = (a.hull.halfW + b.hull.halfW) * 0.78;
+        const dx = b.centerX - a.centerX;
+        const absDx = Math.abs(dx);
+        if (absDx >= minSepX) continue;
+
+        const minSepY = (a.hull.height + b.hull.height) * 0.44;
+        const dy = b.centerY - a.centerY;
+        const absDy = Math.abs(dy);
+        if (absDy >= minSepY) continue;
+
+        const overlapX = minSepX - absDx;
+        const overlapY = minSepY - absDy;
+        const dirX = dx >= 0 ? 1 : -1;
+
+        const aKnocked = a.isKnocked;
+        const bKnocked = b.isKnocked;
+
+        if (!aKnocked && !bKnocked) {
+          // Neither Scrap is weapon-knocked: never push a grounded Scrap!
+          // If one is airborne (e.g., jumping), nudge only the airborne one clear.
+          if (!a.grounded && b.grounded) {
+            const nx = a.x - dirX * (overlapX + 1);
+            if (!terrain.isSolid(nx, a.y - 12)) a.x = nx;
+          } else if (a.grounded && !b.grounded) {
+            const nx = b.x + dirX * (overlapX + 1);
+            if (!terrain.isSolid(nx, b.y - 12)) b.x = nx;
+          }
+          continue;
+        }
+
+        // At least one Scrap is affected by a weapon -> full elastic knockback physics!
+        const dist = Math.hypot(dx, dy) || 1;
+        let nx = dx / dist;
+        let ny = dy / dist;
+        if (Math.abs(nx) < 0.25) {
+          nx = dirX * 0.75;
+          ny = ny < 0 ? -0.66 : 0.66;
+        }
+
+        // 1. Positional separation (respecting solid terrain)
+        const pushX = dirX * (overlapX * 0.52 + 1);
+        const aTargetX = Math.max(20, Math.min(WORLD_W - 20, a.x - pushX));
+        const bTargetX = Math.max(20, Math.min(WORLD_W - 20, b.x + pushX));
+        if (!terrain.isSolid(aTargetX, a.y - 14)) a.x = aTargetX;
+        if (!terrain.isSolid(bTargetX, b.y - 14)) b.x = bTargetX;
+        if (overlapY < overlapX && a.grounded !== b.grounded) {
+          if (!a.grounded && a.y > b.y - b.hull.height) a.y -= Math.min(8, overlapY * 0.5);
+          if (!b.grounded && b.y > a.y - a.hull.height) b.y -= Math.min(8, overlapY * 0.5);
+        }
+
+        // 2. Elastic velocity exchange & domino launch (guarded by short cooldown to prevent double-bonk)
+        if (a.scrapCollisionCooldown > 0 && b.scrapCollisionCooldown > 0) continue;
+
+        const rvx = b.vx - a.vx;
+        const rvy = b.vy - a.vy;
+        const relVn = rvx * nx + rvy * ny;
+
+        if (relVn < -15) {
+          const impactSpeed = -relVn;
+          const restitution = 0.68;
+          const jImp = (1 + restitution) * impactSpeed * 0.55;
+
+          const impX = nx * jImp;
+          const impY = ny * jImp;
+
+          const striker = aKnocked && !bKnocked ? a : bKnocked && !aKnocked ? b : null;
+          const victim = striker === a ? b : striker === b ? a : null;
+
+          // Apply momentum transfer
+          a.vx -= impX;
+          a.vy -= impY;
+          b.vx += impX;
+          b.vy += impY;
+
+          // Launch any newly struck grounded Scrap into an airborne domino knockback!
+          const launchUp = Math.min(185, 95 + impactSpeed * 0.28);
+          if (victim) {
+            if (victim.grounded) victim.y -= 5;
+            victim.grounded = false;
+            victim.isKnocked = true;
+            victim.isBackflipping = false;
+            victim.launchGraceTimer = 0.1;
+            victim.vy = Math.min(victim.vy, -launchUp);
+            victim.vx =
+              Math.abs(victim.vx) < 95
+                ? (victim === b ? dirX : -dirX) * Math.max(105, Math.abs(impX) + 55)
+                : victim.vx;
+            victim.fallStartY = victim.y;
+
+            // Propagate attacker credit so domino knock-offs count as weapon/drown kills!
+            if (striker?.lastHitInfo) {
+              victim.lastHitInfo = { ...striker.lastHitInfo, timestamp: performance.now() };
+            }
+          } else {
+            // Both were airborne & knocked: give both a crisp pop!
+            a.vy = Math.min(a.vy, -80);
+            b.vy = Math.min(b.vy, -80);
+          }
+
+          a.scrapCollisionCooldown = 0.16;
+          b.scrapCollisionCooldown = 0.16;
+
+          const midX = (a.centerX + b.centerX) * 0.5;
+          const midY = (a.centerY + b.centerY) * 0.5;
+          sfx.playBounce(Math.min(1.0, 0.55 + impactSpeed / 450));
+          this.spawnSmokePuff(midX, midY, 0.42, 0xfaf3e3);
+
+          // High-speed body-slam bonk deals small collision damage + white hit flash + hurt face!
+          if (impactSpeed > 185) {
+            const bonkDmg = Math.min(14, Math.max(4, Math.round((impactSpeed - 150) * 0.04)));
+            if (victim) {
+              victim.applyDamage(bonkDmg, 0, 0, striker?.lastHitInfo || null);
+            } else {
+              a.applyDamage(Math.ceil(bonkDmg * 0.5), 0, 0, b.lastHitInfo || null);
+              b.applyDamage(Math.ceil(bonkDmg * 0.5), 0, 0, a.lastHitInfo || null);
+            }
+            this.emitHudState();
+          }
+        }
+      }
+    }
   }
 
   _updateAtmosphere(time, dt) {

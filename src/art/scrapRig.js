@@ -140,6 +140,7 @@ export class ScrapRig {
         0.5
       );
       if (this.bodySprite) this.container.add(this.bodySprite);
+      this.bodyBaseY = this.bodySprite ? this.bodySprite.y : 0;
 
       // Front leg
       this.legFront = makePart(
@@ -166,6 +167,7 @@ export class ScrapRig {
         0.5
       );
       if (this.bodySprite) this.container.add(this.bodySprite);
+      this.bodyBaseY = this.bodySprite ? this.bodySprite.y : 0;
 
       const legFrontKey = `mod_scrap_${species}_legFront`;
       this.fBackLeg = makePart(legFrontKey, this.rig.legs.fBack[0], this.rig.legs.fBack[1], 0.5, 0.14);
@@ -176,6 +178,9 @@ export class ScrapRig {
 
     // 3b. Torso Fashion Outfit (vest, overalls, striped tee, hoodie, tutu, belt — never hides the face!)
     this.outfitSprite = null;
+    this.outfitBaseY = 0;
+    this.outfitBaseScaleX = 0.5;
+    this.outfitBaseScaleY = 0.5;
     if (this.acc.outfit && this.acc.outfit !== 'none') {
       const outfitAnchor = this.rig.anchors.outfit || this.rig.bodyPos;
       const outfit = addAnimatedAcc('outfit', this.acc.outfit, outfitAnchor[0], outfitAnchor[1], 0.5, 0.5, 0);
@@ -184,18 +189,23 @@ export class ScrapRig {
         const sy = this.locomotion === 'bipedal' ? 0.58 : 0.44;
         outfit.img.setScale(sx, sy);
         this.outfitSprite = outfit.img;
+        this.outfitBaseY = outfit.img.y;
+        this.outfitBaseScaleX = sx;
+        this.outfitBaseScaleY = sy;
         this.container.add(this.outfitSprite);
       }
     }
 
     // 4. Neckwear (bandana, knit scarf, bowtie, medal, OR the front collar+gold clasp for Hero Cape!)
     this.neckSprite = null;
+    this.neckBaseY = 0;
     if (this.acc.neckwear && this.acc.neckwear !== 'none') {
       const neckItem = this.acc.neckwear === 'cape' ? 'cape_collar' : this.acc.neckwear;
       const fps = neckItem === 'knit_scarf' ? 3.5 : 0;
       const neck = addAnimatedAcc('neckwear', neckItem, neckAnchor[0], neckAnchor[1], 0.56, 0.36, fps);
       if (neck) {
         this.neckSprite = neck.img;
+        this.neckBaseY = neck.img.y;
         this.container.add(this.neckSprite);
       }
     }
@@ -293,6 +303,8 @@ export class ScrapRig {
     }
 
     // 6. Bipedal front arm rendered cleanly over torso & neckwear!
+    this.armBackBaseY = this.armBack ? this.armBack.y : 0;
+    this.armFrontBaseY = 0;
     if (this.locomotion === 'bipedal' && this.spec.parts.armFront && this.rig.arms?.front) {
       this.armFront = makePart(
         `mod_scrap_${species}_armFront`,
@@ -301,7 +313,10 @@ export class ScrapRig {
         0.5,
         0.12
       );
-      if (this.armFront) this.container.add(this.armFront);
+      if (this.armFront) {
+        this.armFrontBaseY = this.armFront.y;
+        this.container.add(this.armFront);
+      }
     }
 
     this.squashX = 1;
@@ -416,10 +431,13 @@ export class ScrapRig {
     }
 
     // 3. Separate BIPEDAL vs QUADRUPED limb articulation!
+    //    During IDLE, feet & legs stay 100% PLANTED on the terrain while torso, head, tail & arms breathe!
     let headRot = 0;
     let tailRot = 0;
     let hatBounce = 0;
     let extraBodyTilt = 0;
+    const idleBreath = mode === 'idle' ? Math.sin(time * 0.004 + x * 0.02) : 0;
+    const idleTailWave = mode === 'idle' ? Math.sin(time * 0.0056 + x * 0.03) : 0;
 
     if (this.locomotion === 'bipedal') {
       let legF = 0, legB = 0, armF = 0, armB = 0;
@@ -432,7 +450,6 @@ export class ScrapRig {
         const c = Math.cos(tumblePhase * Math.PI);
         legF = -0.95 + s * 0.45;
         legB = 0.95 - s * 0.45;
-        // Wild windmill flailing arms!
         armF = -2.35 + c * 0.65;
         armB = -1.85 - c * 0.65;
         headRot = s * 0.22;
@@ -440,7 +457,6 @@ export class ScrapRig {
       } else if (mode === 'jump') {
         legF = -0.58;
         legB = 0.66;
-        // Joyful arms-up leap!
         armF = isSloth ? -1.45 : -2.15;
         armB = isSloth ? -1.15 : -1.75;
         headRot = -0.09;
@@ -448,7 +464,6 @@ export class ScrapRig {
       } else if (mode === 'walk') {
         const freq = isSloth ? 0.68 : isBear ? 0.85 : 1.0;
         const stride = Math.sin(walkPhase * Math.PI * freq);
-        // Opposing bipedal leg-and-arm swing!
         const legAmp = isSloth ? 0.44 : isBear ? 0.56 : 0.62;
         const armAmp = isOrangutan ? 0.92 : isSloth ? 0.62 : 0.58;
         const armBias = isSloth ? -0.45 : isOrangutan ? -0.22 : -0.08;
@@ -467,12 +482,12 @@ export class ScrapRig {
         headRot = -0.1;
         hatBounce = -2.0;
       } else {
-        const breath = Math.sin(time * 0.0042 + x * 0.02);
+        // Planted-feet idle: legs stay at 0 while arms sway & chest/head breathe gently!
         const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
-        armF = armIdleBias + breath * (isOrangutan ? 0.14 : 0.08);
-        armB = armIdleBias - breath * 0.08;
-        headRot = breath * 0.03;
-        tailRot = breath * 0.08;
+        armF = armIdleBias + idleBreath * (isOrangutan ? 0.16 : 0.1);
+        armB = armIdleBias - idleBreath * 0.09;
+        headRot = idleBreath * 0.048;
+        tailRot = idleTailWave * 0.14;
       }
 
       if (hurtActive && grounded) {
@@ -484,15 +499,21 @@ export class ScrapRig {
 
       if (this.legFront) this.legFront.rotation = legF;
       if (this.legBack) this.legBack.rotation = legB;
-      if (this.armFront) this.armFront.rotation = armF;
-      if (this.armBack) this.armBack.rotation = armB;
+      if (this.armFront) {
+        this.armFront.rotation = armF;
+        this.armFront.y = this.armFrontBaseY + idleBreath * 1.1;
+      }
+      if (this.armBack) {
+        this.armBack.rotation = armB;
+        this.armBack.y = this.armBackBaseY + idleBreath * 1.1;
+      }
       if (this.tailSprite) this.tailSprite.rotation = tailRot;
     } else {
       // QUADRUPED gait tuning per species!
       let bBack = 0, bFront = 0, fBack = 0, fFront = 0;
-      const isWaddle = this.gait === 'waddle'; // Capybara
-      const isScurry = this.gait === 'scurry'; // Armadillo
-      const isStride = this.gait === 'stride'; // Giraffe
+      const isWaddle = this.gait === 'waddle';
+      const isScurry = this.gait === 'scurry';
+      const isStride = this.gait === 'stride';
 
       if (mode === 'tumble') {
         const s = Math.sin(tumblePhase * Math.PI);
@@ -531,9 +552,9 @@ export class ScrapRig {
         headRot = -0.11;
         hatBounce = -2.0;
       } else {
-        const breath = Math.sin(time * 0.0042 + x * 0.02);
-        headRot = breath * 0.025;
-        tailRot = breath * 0.09;
+        // Planted-feet idle: legs stay at 0 while head nods, torso breathes, and tail wags!
+        headRot = idleBreath * 0.045;
+        tailRot = idleTailWave * 0.18;
       }
 
       if (hurtActive && grounded) {
@@ -548,6 +569,23 @@ export class ScrapRig {
       if (this.tailSprite) this.tailSprite.rotation = tailRot;
     }
 
+    // Apply upper-body idle breathing while keeping legs & feet firmly planted!
+    if (this.bodySprite) {
+      this.bodySprite.y = this.bodyBaseY + idleBreath * 1.1;
+      this.bodySprite.setScale(0.5 * (1 + idleBreath * 0.018), 0.5 * (1 - idleBreath * 0.024));
+    }
+    if (this.outfitSprite) {
+      this.outfitSprite.y = this.outfitBaseY + idleBreath * 1.1;
+      this.outfitSprite.setScale(
+        this.outfitBaseScaleX * (1 + idleBreath * 0.018),
+        this.outfitBaseScaleY * (1 - idleBreath * 0.024)
+      );
+    }
+    if (this.neckSprite) {
+      this.neckSprite.y = this.neckBaseY + idleBreath * 1.3;
+    }
+
+    this.headGroup.y = this.headBaseY + idleBreath * 1.6;
     this.headGroup.rotation = headRot;
     if (this.capeSprite) {
       // Dynamic billowing cape lift when walking, jumping, or tumbling!
