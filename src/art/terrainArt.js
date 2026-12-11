@@ -46,12 +46,13 @@ void main ()
     vec2 worldPos = uv * uResolution;
 
     // 1. Edge detection from glass alpha silhouette for automatic Fresnel rim & crater shatter glow!
+    // Threshold ignores gentle biome/bedrock alpha crossfades while highlighting crisp edges & craters.
     float aL = texture2D(uGlassTex, uv + vec2(-px.x * 3.5, 0.0)).a;
     float aR = texture2D(uGlassTex, uv + vec2( px.x * 3.5, 0.0)).a;
     float aU = texture2D(uGlassTex, uv + vec2(0.0, -px.y * 3.5)).a;
     float aD = texture2D(uGlassTex, uv + vec2(0.0,  px.y * 3.5)).a;
     vec2 grad = vec2(aR - aL, aD - aU);
-    float edgeMask = clamp(length(grad) * 1.45, 0.0, 1.0);
+    float edgeMask = smoothstep(0.16, 0.88, length(grad) * 1.45);
 
     // 2. Subtle animated prismatic RGB chromatic dispersion near curved glass edges & craters
     vec2 disp = normalize(grad + vec2(0.0001)) * px * 4.0;
@@ -122,6 +123,21 @@ export class TerrainArtRenderer {
     this.glassIsShader = false;
     this.interiorCanvas = null;
     this.glassBaseCanvas = null;
+    this.glassMaskCanvas = null;
+    this.bedrockMask = null;
+    this.ribbonAccumCanvas = null;
+    this.ribbonAccumCtx = null;
+    this.surfaceScratchCanvas = null;
+    this.surfaceScratchCtx = null;
+    this.opaqueBlendZones = [];
+    this.glassMaskCanvas = null;
+    this.bedrockMask = null;
+    this.surfaceScratchCanvas = null;
+    this.surfaceScratchCtx = null;
+    this.opaqueBlendZones = [];
+    this.biomeBlendHalfW = Math.max(68, Math.min(96, Math.round(this.physics.width * 0.032)));
+    this.bedrockPhase = createSeededRng(this.physics.seed + 313)() * Math.PI * 2;
+    this.bedrockFadeH = Math.max(96, Math.min(145, Math.round(126 * (this.physics.height / 1280))));
     this.decorations = [];
     this.lights = [];
     this.animators = [];
@@ -129,6 +145,278 @@ export class TerrainArtRenderer {
     this.lightingRgb = [1, 1, 1];
 
     this._initCanvases();
+  }
+
+  _addSmoothstepStops(grad, fromAlpha, toAlpha) {
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const s = t * t * (3 - 2 * t);
+      const a = fromAlpha + (toAlpha - fromAlpha) * s;
+      grad.addColorStop(t, `rgba(255, 255, 255, ${a.toFixed(4)})`);
+    }
+  }
+
+  /**
+   * Organic geological bedrock top horizon undulating just above the waterline.
+   */
+  getBedrockTopY(x) {
+    const wy = this.physics.waterY || WATER_Y;
+    const bandH = Math.max(42, Math.min(64, Math.round(52 * (this.physics.height / 1280))));
+    const p = this.bedrockPhase;
+    return (
+      wy -
+      bandH +
+      Math.sin(x * 0.0046 + p) * 18 +
+      Math.cos(x * 0.0112 - p * 0.7) * 9 +
+      Math.sin(x * 0.023 + p * 1.4) * 4
+    );
+  }
+
+  /**
+   * Pre-bakes the smooth vertical S-curve alpha mask for the bedrock layer right above the water.
+   */
+  _bakeBedrockMask() {
+    const W = this.physics.width;
+    const H = this.physics.height;
+    const wy = this.physics.waterY || WATER_Y;
+    const bandH = Math.max(42, Math.min(64, Math.round(52 * (H / 1280))));
+    const fadeH = this.bedrockFadeH;
+    const offsetY = Math.max(0, Math.floor(wy - bandH - 40 - fadeH));
+    const h = Math.max(1, H - offsetY);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    const colStep = 6;
+    for (let x = 0; x < W; x += colStep) {
+      const w = Math.min(colStep, W - x);
+      const topLocalY = this.getBedrockTopY(x + w * 0.5) - offsetY;
+      const fadeStart = Math.max(0, topLocalY - fadeH);
+      const fadeEnd = Math.min(h, topLocalY);
+
+      if (fadeEnd > fadeStart) {
+        const g = ctx.createLinearGradient(0, fadeStart, 0, fadeEnd);
+        this._addSmoothstepStops(g, 0, 1);
+        ctx.fillStyle = g;
+        ctx.fillRect(x, fadeStart, w, fadeEnd - fadeStart);
+      }
+      if (fadeEnd < h) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(x, Math.max(0, fadeEnd - 0.5), w, h - Math.max(0, fadeEnd - 0.5));
+      }
+    }
+
+    return { canvas, offsetY, height: h };
+  }
+
+  /**
+   * Builds a smooth left-edge feathered alpha mask along the organic biome seam `seamLeftX`
+   * covering `[offsetX, offsetX + width]` so adjacent biomes cross-fade cleanly with zero hard lines.
+   */
+  _bakeLeftSeamMask(seamLeftX, rightEndX, featherL) {
+    const W = this.physics.width;
+    const H = this.physics.height;
+    const seamPad = 56;
+    const offsetX = Math.max(0, Math.floor(seamLeftX - seamPad - featherL));
+    const endX = Math.min(W, Math.ceil(rightEndX));
+    const width = Math.max(1, endX - offsetX);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    const rowStep = 6;
+    for (let y = 0; y < H; y += rowStep) {
+      const rh = Math.min(rowStep, H - y);
+      const sx = seamLeftX - this.physics.getBiomeSeamOffset(y + rh * 0.5) - offsetX;
+      const x0 = sx - featherL;
+      const x1 = sx + featherL;
+
+      if (x1 > 0 && x0 < width) {
+        const g = ctx.createLinearGradient(x0, 0, x1, 0);
+        this._addSmoothstepStops(g, 0, 1);
+        ctx.fillStyle = g;
+        const drawX0 = Math.max(0, x0);
+        const drawX1 = Math.min(width, x1);
+        if (drawX1 > drawX0) ctx.fillRect(drawX0, y, drawX1 - drawX0, rh);
+      }
+      if (x1 < width) {
+        const solidX = Math.max(0, x1 - 0.5);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(solidX, y, width - solidX, rh);
+      }
+    }
+
+    return { canvas, offsetX, width };
+  }
+
+  /**
+   * Computes ordered opaque biome zones with shared smooth seams (extending seamlessly beneath
+   * any adjacent glass transitions) and pre-bakes their feathered masks once per map.
+   */
+  _prepareBiomeBlendData() {
+    const W = this.physics.width;
+    const F = this.biomeBlendHalfW;
+    const rawOpaque = this.physics.biomeZones.filter((z) => z.biome !== 'glass');
+
+    if (rawOpaque.length === 0) {
+      this.opaqueBlendZones = [
+        { biome: 'grass', x0: 0, x1: W, seamLeftX: 0, featherL: 0, leftMask: null },
+      ];
+      return;
+    }
+
+    // Merge consecutive identical opaque biomes and expand across any sandwiched glass regions
+    const merged = [];
+    for (const z of rawOpaque) {
+      const prev = merged[merged.length - 1];
+      if (prev && prev.biome === z.biome) {
+        prev.x1 = z.x1;
+      } else {
+        merged.push({ biome: z.biome, x0: z.x0, x1: z.x1 });
+      }
+    }
+
+    merged[0].x0 = 0;
+    merged[merged.length - 1].x1 = W;
+    for (let i = 1; i < merged.length; i++) {
+      const prev = merged[i - 1];
+      const curr = merged[i];
+      if (prev.x1 < curr.x0) {
+        // Glass zone sat between prev and curr: put the hidden opaque handoff right at glass center!
+        const mid = (prev.x1 + curr.x0) * 0.5;
+        prev.x1 = mid;
+        curr.x0 = mid;
+      }
+    }
+
+    this.opaqueBlendZones = merged.map((z, idx) => {
+      if (idx === 0) {
+        return {
+          biome: z.biome,
+          x0: z.x0,
+          x1: z.x1,
+          seamLeftX: 0,
+          featherL: 0,
+          leftMask: null,
+        };
+      }
+      const prev = merged[idx - 1];
+      const featherL = Math.max(
+        28,
+        Math.min(F, (prev.x1 - prev.x0) * 0.42, (z.x1 - z.x0) * 0.42)
+      );
+      const nextRightPad = idx < merged.length - 1 ? F + 56 : 0;
+      const rightEndX = Math.min(W, z.x1 + nextRightPad);
+      const leftMask = this._bakeLeftSeamMask(z.x0, rightEndX, featherL);
+      return {
+        biome: z.biome,
+        x0: z.x0,
+        x1: z.x1,
+        seamLeftX: z.x0,
+        featherL,
+        leftMask,
+      };
+    });
+  }
+
+  /**
+   * Pre-bakes a smooth feathered alpha mask for translucent Prismatic Glass regions:
+   *  - Smooth S-curve horizontal crossfade where glass meets neighboring biomes
+   *  - Smooth vertical fade into solid rocky Bedrock just above the water
+   *  - Crisp inclusion of glass floating ledges & protection of opaque floating ledges
+   */
+  _bakeGlassMaskCanvas() {
+    if (!this.hasGlass) return null;
+    const W = this.physics.width;
+    const H = this.physics.height;
+    const F = this.biomeBlendHalfW;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    const zones = this.physics.biomeZones;
+    const rowStep = 6;
+
+    for (let zi = 0; zi < zones.length; zi++) {
+      const z = zones[zi];
+      if (z.biome !== 'glass') continue;
+
+      const leftIsOther = zi > 0 && zones[zi - 1].biome !== 'glass';
+      const rightIsOther = zi < zones.length - 1 && zones[zi + 1].biome !== 'glass';
+      const featherL = leftIsOther
+        ? Math.max(28, Math.min(F, (z.x1 - z.x0) * 0.4, (zones[zi - 1].x1 - zones[zi - 1].x0) * 0.4))
+        : 0;
+      const featherR = rightIsOther
+        ? Math.max(28, Math.min(F, (z.x1 - z.x0) * 0.4, (zones[zi + 1].x1 - zones[zi + 1].x0) * 0.4))
+        : 0;
+
+      for (let y = 0; y < H; y += rowStep) {
+        const rh = Math.min(rowStep, H - y);
+        const off = this.physics.getBiomeSeamOffset(y + rh * 0.5);
+        const lx = leftIsOther ? z.x0 - off : 0;
+        const rx = rightIsOther ? z.x1 - off : W;
+
+        const solidL = leftIsOther ? lx + featherL : 0;
+        const solidR = rightIsOther ? rx - featherR : W;
+
+        if (leftIsOther && featherL > 0) {
+          const gL = ctx.createLinearGradient(lx - featherL, 0, lx + featherL, 0);
+          this._addSmoothstepStops(gL, 0, 1);
+          ctx.fillStyle = gL;
+          const dx0 = Math.max(0, lx - featherL);
+          const dx1 = Math.min(W, Math.min(solidR, lx + featherL));
+          if (dx1 > dx0) ctx.fillRect(dx0, y, dx1 - dx0, rh);
+        }
+
+        if (solidR > solidL) {
+          ctx.fillStyle = '#FFFFFF';
+          const sx0 = Math.max(0, solidL - (leftIsOther ? 0.5 : 0));
+          const sx1 = Math.min(W, solidR + (rightIsOther ? 0.5 : 0));
+          if (sx1 > sx0) ctx.fillRect(sx0, y, sx1 - sx0, rh);
+        }
+
+        if (rightIsOther && featherR > 0) {
+          const gR = ctx.createLinearGradient(rx - featherR, 0, rx + featherR, 0);
+          this._addSmoothstepStops(gR, 1, 0);
+          ctx.fillStyle = gR;
+          const dx0 = Math.max(0, Math.max(solidL, rx - featherR));
+          const dx1 = Math.min(W, rx + featherR);
+          if (dx1 > dx0) ctx.fillRect(dx0, y, dx1 - dx0, rh);
+        }
+      }
+    }
+
+    // Smoothly dissolve glass into solid rocky bedrock just above the waterline!
+    if (this.bedrockMask) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.drawImage(this.bedrockMask.canvas, 0, this.bedrockMask.offsetY);
+      ctx.restore();
+    }
+
+    // Floating ledges retain crisp per-ledge glass vs opaque identity
+    for (const l of this.physics.floatingLedges) {
+      const box = this._buildLedgeBoxPath(l);
+      ctx.save();
+      if (l.biome === 'glass') {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill(box);
+      } else if (l.biome) {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fill(box);
+      }
+      ctx.restore();
+    }
+
+    return canvas;
   }
 
   /**
@@ -341,20 +629,68 @@ export class TerrainArtRenderer {
   }
 
   /**
-   * Paints specialized biome interior cardstock textures (concrete, brick, snow/ice, dirt, shallow_water)
-   * clipped cleanly inside the zone's curved organic boundary!
+   * Classic warm paper-cardboard soil texture (used by `grass`, `high_grass`, and fallback)
+   * painted in world coordinates so cross-faded strips align seamlessly.
+   */
+  _paintSoilInterior(ctx, minX, maxX, H) {
+    const spanW = maxX - minX;
+    if (spanW <= 0) return;
+
+    const soilGrad = ctx.createLinearGradient(0, 320, 0, H);
+    soilGrad.addColorStop(0, this.theme.soilBase);
+    soilGrad.addColorStop(0.52, this.theme.soilStripe);
+    soilGrad.addColorStop(1, this.theme.soilDeep);
+    ctx.fillStyle = soilGrad;
+    ctx.fillRect(minX, 0, spanW, H);
+
+    ctx.save();
+    for (let band = 0; band < 5; band++) {
+      const yBase = 560 + band * 135;
+      ctx.beginPath();
+      ctx.moveTo(minX, H);
+      for (let x = Math.floor(minX / 28) * 28; x <= maxX + 28; x += 28) {
+        const y = yBase + Math.sin(x * 0.004 + band * 1.7) * 34 + Math.cos(x * 0.011 - band) * 14;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(maxX, H);
+      ctx.closePath();
+      ctx.fillStyle = band % 2 === 0 ? 'rgba(54, 33, 18, 0.12)' : 'rgba(255, 245, 225, 0.06)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 248, 232, 0.16)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = 'rgba(48, 28, 16, 0.065)';
+    ctx.lineWidth = 3;
+    const startI = Math.floor((minX - H * 0.35) / 14) * 14;
+    const endI = Math.ceil((maxX + H * 0.45) / 14) * 14;
+    for (let i = startI; i <= endI; i += 14) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i - H * 0.35, H);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Paints specialized biome interior cardstock textures (grass/soil, dirt, shallow_water,
+   * snow/ice, concrete, brick) in world coordinates across `[x0, x1]`.
    */
   _paintBiomeInteriorStyle(ctx, biome, clipPath, x0, x1, rng) {
     const H = this.physics.height;
-    const minX = Math.max(0, Math.floor(x0) - 60);
-    const maxX = Math.min(this.physics.width, Math.ceil(x1) + 60);
+    const minX = Math.max(0, Math.floor(x0));
+    const maxX = Math.min(this.physics.width, Math.ceil(x1));
     const spanW = maxX - minX;
     if (spanW <= 0) return;
 
     ctx.save();
-    ctx.clip(clipPath);
+    if (clipPath) ctx.clip(clipPath);
 
-    if (biome === 'dirt') {
+    if (biome === 'grass' || biome === 'high_grass') {
+      this._paintSoilInterior(ctx, minX, maxX, H);
+    } else if (biome === 'dirt') {
       const g = ctx.createLinearGradient(0, 260, 0, H);
       g.addColorStop(0, '#B57B4E');
       g.addColorStop(0.55, '#9A633C');
@@ -506,7 +842,176 @@ export class TerrainArtRenderer {
   }
 
   /**
-   * Pre-renders the opaque multi-biome interior texture once per map into an offscreen canvas.
+   * Pre-renders the sculpted origami basalt/slate Bedrock layer sitting just above the water
+   * and smoothly fading upward into whatever biome pattern lies above it!
+   */
+  _bakeBedrockCanvas(rng) {
+    const W = this.physics.width;
+    const H = this.physics.height;
+    const wy = this.physics.waterY || WATER_Y;
+    const { canvas: maskCanvas, offsetY, height: h } = this.bedrockMask;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    // Theme-harmonized deep volcanic basalt / coastal slate tones
+    const isAlpine = this.theme.id === 'alpine' || this.theme.id === 'coastal';
+    const isAutumn = this.theme.id === 'autumn';
+    const colTop = isAlpine ? '#516072' : isAutumn ? '#5D524E' : '#555863';
+    const colMid = isAlpine ? '#3B4858' : isAutumn ? '#453C39' : '#3E414B';
+    const colDeep = isAlpine ? '#252F3B' : isAutumn ? '#2E2726' : '#292C34';
+
+    const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+    baseGrad.addColorStop(0, colTop);
+    baseGrad.addColorStop(0.55, colMid);
+    baseGrad.addColorStop(1, colDeep);
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, W, h);
+
+    // 1. Undulating layered shale/slate strata shelves following the bedrock horizon wave!
+    ctx.save();
+    for (let s = 0; s < 5; s++) {
+      const strataDepth = -this.bedrockFadeH * 0.45 + s * 44;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= W; x += 24) {
+        const ridge =
+          this.getBedrockTopY(x) -
+          offsetY +
+          strataDepth +
+          Math.sin(x * 0.0075 + s * 1.8 + this.bedrockPhase) * 10 +
+          Math.cos(x * 0.019 - s * 1.1) * 4;
+        ctx.lineTo(x, ridge);
+      }
+      ctx.lineTo(W, h);
+      ctx.closePath();
+      ctx.fillStyle = s % 2 === 0 ? 'rgba(14, 16, 22, 0.22)' : 'rgba(220, 230, 245, 0.06)';
+      ctx.fill();
+      ctx.strokeStyle = s % 2 === 0 ? 'rgba(232, 240, 252, 0.12)' : 'rgba(16, 18, 26, 0.24)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Interlocking folded-paper angular basalt rock slabs undulating organically with bedrockTopY(x)!
+    ctx.save();
+    const rowOffsets = [-56, -8, 42, 92, 142];
+    for (let r = 0; r < rowOffsets.length; r++) {
+      let cx = -30 + (r % 2) * 46;
+      const depthAlpha = Math.max(0.28, Math.min(1.0, 0.42 + r * 0.22));
+      while (cx < W + 70) {
+        const bw = 62 + rng() * 62;
+        const bh = 42 + rng() * 20;
+        const midX = cx + bw * 0.5;
+        const localHorizon = this.getBedrockTopY(midX) - offsetY;
+        const midY = localHorizon + rowOffsets[r] + (rng() - 0.5) * 16;
+        if (midY - bh > h + 20) {
+          cx += bw - 6;
+          continue;
+        }
+        const tilt = (rng() - 0.5) * 8;
+        const pts = [
+          [cx + rng() * 10, midY - bh * 0.40 + tilt],
+          [midX - bw * 0.12 + rng() * 16, midY - bh * 0.54],
+          [cx + bw - rng() * 10, midY - bh * 0.36 - tilt],
+          [cx + bw - rng() * 6, midY + bh * 0.36 - tilt * 0.5],
+          [midX + bw * 0.08 - rng() * 16, midY + bh * 0.52],
+          [cx + rng() * 8, midY + bh * 0.38 + tilt * 0.5],
+        ];
+
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        const shadeVar = rng();
+        ctx.fillStyle =
+          shadeVar < 0.33
+            ? `rgba(22, 24, 32, ${(0.22 * depthAlpha).toFixed(3)})`
+            : shadeVar < 0.66
+              ? `rgba(195, 206, 224, ${(0.08 * depthAlpha).toFixed(3)})`
+              : `rgba(60, 66, 78, ${(0.18 * depthAlpha).toFixed(3)})`;
+        ctx.fill();
+
+        // Sunlit top-left origami planar facet
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        ctx.lineTo(pts[1][0], pts[1][1]);
+        ctx.lineTo(pts[2][0], pts[2][1]);
+        ctx.lineTo(midX, midY + 2);
+        ctx.closePath();
+        ctx.fillStyle = `rgba(232, 240, 252, ${(0.11 * depthAlpha).toFixed(3)})`;
+        ctx.fill();
+
+        // Crisp dark geological fissure crack (softer in upper transition zone!)
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        ctx.strokeStyle = `rgba(12, 14, 20, ${(0.32 * depthAlpha).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+
+        // Fold ridge crease across rock face
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0] + 5, midY);
+        ctx.lineTo(midX, midY + 2);
+        ctx.lineTo(pts[2][0] - 5, midY - 2);
+        ctx.strokeStyle = `rgba(240, 246, 255, ${(0.12 * depthAlpha).toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        cx += bw - 6;
+      }
+    }
+
+    // 3. Mineral quartz / obsidian rock speckles
+    const speckCount = Math.round(W * 0.42);
+    for (let i = 0; i < speckCount; i++) {
+      const px = rng() * W;
+      const py = rng() * h;
+      const isQuartz = rng() < 0.48;
+      ctx.fillStyle = isQuartz ? 'rgba(226, 236, 248, 0.24)' : 'rgba(12, 14, 18, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(px, py, 1.3 + rng() * 2.4, 1.0 + rng() * 1.6, rng() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Damp coastal tide-line darkening right near waterY + subtle mossy/mineral edge
+    const waterLocalY = wy - offsetY;
+    if (waterLocalY > 0 && waterLocalY < h) {
+      const dampG = ctx.createLinearGradient(0, Math.max(0, waterLocalY - 34), 0, Math.min(h, waterLocalY + 26));
+      dampG.addColorStop(0, 'rgba(14, 22, 30, 0)');
+      dampG.addColorStop(0.55, 'rgba(12, 22, 30, 0.34)');
+      dampG.addColorStop(1, 'rgba(10, 18, 26, 0.52)');
+      ctx.fillStyle = dampG;
+      ctx.fillRect(0, Math.max(0, waterLocalY - 34), W, 62);
+
+      // Subtle mineral sea-foam / coastal moss specks just above the waterline
+      for (let i = 0; i < Math.round(W * 0.08); i++) {
+        const px = rng() * W;
+        const py = waterLocalY - 4 - rng() * 24;
+        ctx.fillStyle = isAlpine ? 'rgba(216, 240, 252, 0.26)' : 'rgba(120, 152, 114, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, 3 + rng() * 6, 1.5 + rng() * 2.4, (rng() - 0.5) * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Apply smooth vertical S-curve fade mask so bedrock dissolves seamlessly upward into every biome!
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(maskCanvas, 0, 0);
+    ctx.restore();
+
+    return canvas;
+  }
+
+  /**
+   * Pre-renders the opaque multi-biome interior texture once per map into an offscreen canvas
+   * with silky feathered biome crossfades (no hard lines!) and a smooth Bedrock layer above water.
    */
   _bakeInteriorCanvas() {
     const W = this.physics.width;
@@ -518,85 +1023,37 @@ export class TerrainArtRenderer {
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // 1. Classic warm paper-cardboard soil base (used by grass, high_grass, and fallback)
-    const soilGrad = ctx.createLinearGradient(0, 320, 0, H);
-    soilGrad.addColorStop(0, this.theme.soilBase);
-    soilGrad.addColorStop(0.52, this.theme.soilStripe);
-    soilGrad.addColorStop(1, this.theme.soilDeep);
-    ctx.fillStyle = soilGrad;
-    ctx.fillRect(0, 0, W, H);
+    // 1. Progressive left-to-right smooth S-curve crossfade across every opaque biome zone!
+    const zones = this.opaqueBlendZones;
+    const F = this.biomeBlendHalfW;
 
-    ctx.save();
-    for (let band = 0; band < 5; band++) {
-      const yBase = 560 + band * 135;
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 28) {
-        const y = yBase + Math.sin(x * 0.004 + band * 1.7) * 34 + Math.cos(x * 0.011 - band) * 14;
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fillStyle = band % 2 === 0 ? 'rgba(54, 33, 18, 0.12)' : 'rgba(255, 245, 225, 0.06)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 248, 232, 0.16)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (i === 0) {
+        const rightEnd = zones.length > 1 ? Math.min(W, Math.ceil(z.x1 + F + 58)) : W;
+        this._paintBiomeInteriorStyle(ctx, z.biome, null, 0, rightEnd, artRng);
+      } else {
+        const { canvas: maskCanvas, offsetX, width } = z.leftMask;
+        const strip = document.createElement('canvas');
+        strip.width = width;
+        strip.height = H;
+        const sCtx = strip.getContext('2d');
 
-    ctx.strokeStyle = 'rgba(48, 28, 16, 0.065)';
-    ctx.lineWidth = 3;
-    for (let i = -H; i < W + H; i += 14) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i - H * 0.35, H);
-      ctx.stroke();
-    }
-    ctx.restore();
+        sCtx.save();
+        sCtx.translate(-offsetX, 0);
+        this._paintBiomeInteriorStyle(sCtx, z.biome, null, offsetX, offsetX + width, artRng);
+        sCtx.restore();
 
-    // 2. Overlay distinct specialized biome interiors across curved biome zones & ledges!
-    const customInteriorBiomes = new Set(['dirt', 'shallow_water', 'snow_ice', 'concrete', 'brick']);
-    for (const z of this.physics.biomeZones) {
-      if (customInteriorBiomes.has(z.biome)) {
-        this._paintBiomeInteriorStyle(ctx, z.biome, this._buildBiomeZonePath(z), z.x0, z.x1, artRng);
-      }
-    }
-    for (const l of this.physics.floatingLedges) {
-      if (l.biome && customInteriorBiomes.has(l.biome)) {
-        this._paintBiomeInteriorStyle(
-          ctx,
-          l.biome,
-          this._buildLedgeBoxPath(l),
-          l.lx - l.lw - 14,
-          l.lx + l.lw + 14,
-          artRng
-        );
+        sCtx.save();
+        sCtx.globalCompositeOperation = 'destination-in';
+        sCtx.drawImage(maskCanvas, 0, 0);
+        sCtx.restore();
+
+        ctx.drawImage(strip, offsetX, 0);
       }
     }
 
-    // 3. Subtle craft paper shadow seam between adjacent mixed biomes!
-    if (this.physics.biomeZones.length > 1) {
-      ctx.save();
-      ctx.lineCap = 'round';
-      for (let i = 1; i < this.physics.biomeZones.length; i++) {
-        const seamX = this.physics.biomeZones[i].x0;
-        ctx.beginPath();
-        for (let y = 0; y <= H; y += 24) {
-          const sx = seamX - this.physics.getBiomeSeamOffset(y);
-          if (y === 0) ctx.moveTo(sx, y);
-          else ctx.lineTo(sx, y);
-        }
-        ctx.strokeStyle = 'rgba(42, 26, 16, 0.24)';
-        ctx.lineWidth = 5;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(250, 244, 232, 0.45)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 4. Corrugated peek windows, boulders & fossils inside organic earthen biomes
+    // 2. Corrugated peek windows, boulders & fossils inside organic earthen biomes (kept above bedrock!)
     const placedInterior = [];
     const isInsideSolidWithMargin = (cx, cy, radius) => {
       if (!this.physics.isSolid(cx, cy)) return false;
@@ -608,15 +1065,16 @@ export class TerrainArtRenderer {
       return true;
     };
 
-    const tryPlaceInterior = (minX, maxX, minDepthBelowTop, boundRadius, padding = 16, earthyOnly = false) => {
+    const tryPlaceInterior = (minX, maxX, minDepthBelowTop, boundRadius, padding = 16, earthyOnly = false, aboveBedrock = true) => {
       const wySurf = this.physics.waterY || WATER_Y;
       const clearR = boundRadius + padding;
       for (let attempt = 0; attempt < 30; attempt++) {
         const cx = minX + artRng() * (maxX - minX);
         const topY = this.physics.findTopGroundY(cx);
-        if (topY === null || topY > wySurf - minDepthBelowTop - boundRadius - 20) continue;
+        const bedLimit = aboveBedrock ? this.getBedrockTopY(cx) - 18 : wySurf - 12;
+        if (topY === null || topY > bedLimit - minDepthBelowTop - boundRadius - 10) continue;
         const minY = topY + minDepthBelowTop + boundRadius;
-        const maxY = wySurf - boundRadius - 12;
+        const maxY = Math.min(wySurf - boundRadius - 12, bedLimit - boundRadius);
         if (maxY <= minY) continue;
         const cy = minY + artRng() * (maxY - minY);
         const b = this.physics.getBiomeAt(cx, cy);
@@ -634,7 +1092,7 @@ export class TerrainArtRenderer {
     for (let i = 0; i < Math.round(14 * scaleCount); i++) {
       const rx = 30 + artRng() * 30;
       const ry = 18 + artRng() * 18;
-      const pt = tryPlaceInterior(180, W - 180, 48, Math.max(rx, ry) * 1.18, 20, true);
+      const pt = tryPlaceInterior(180, W - 180, 48, Math.max(rx, ry) * 1.18, 20, true, true);
       if (pt) this._drawCorrugatedPeekWindow(ctx, pt.x, pt.y, rx, ry, artRng);
     }
 
@@ -643,7 +1101,7 @@ export class TerrainArtRenderer {
       const isLarge = i < 14;
       const scale = isLarge ? 0.65 + artRng() * 0.45 : 0.28 + artRng() * 0.3;
       const boundR = 30 * scale;
-      const pt = tryPlaceInterior(140, W - 140, 34, boundR, 14, true);
+      const pt = tryPlaceInterior(140, W - 140, 34, boundR, 14, true, false);
       if (pt && boulderFrames.length) {
         const key = boulderFrames[Math.floor(artRng() * boulderFrames.length)];
         this._stampModularSvg(ctx, key, pt.x, pt.y, scale, (artRng() - 0.5) * 1.1);
@@ -653,9 +1111,27 @@ export class TerrainArtRenderer {
     const fossilFrames = modularAssets.getFrames('mod_terrain_fossil');
     for (let i = 0; i < Math.round(10 * scaleCount); i++) {
       const scale = 0.75 + artRng() * 0.45;
-      const pt = tryPlaceInterior(200, W - 200, 85, 19 * scale, 22, true);
+      const pt = tryPlaceInterior(200, W - 200, 85, 19 * scale, 22, true, true);
       if (pt && fossilFrames.length) {
         this._stampModularSvg(ctx, fossilFrames[0], pt.x, pt.y, scale, artRng() * Math.PI * 2);
+      }
+    }
+
+    // 3. Sculpted Bedrock layer just above the water smoothly fading upward into the biome patterns!
+    const bedrockCanvas = this._bakeBedrockCanvas(createSeededRng(this.physics.seed + 515));
+    ctx.drawImage(bedrockCanvas, 0, this.bedrockMask.offsetY);
+
+    // 4. Floating island ledges keep their own clean per-ledge biome interior (well above bedrock!)
+    for (const l of this.physics.floatingLedges) {
+      if (l.biome && l.biome !== 'glass') {
+        this._paintBiomeInteriorStyle(
+          ctx,
+          l.biome,
+          this._buildLedgeBoxPath(l),
+          l.lx - l.lw - 14,
+          l.lx + l.lw + 14,
+          artRng
+        );
       }
     }
 
@@ -744,15 +1220,37 @@ export class TerrainArtRenderer {
     this.shadowCtx = this.shadowTex.getContext();
     this.maskCtx = this.maskTex.getContext();
 
+    this.bedrockMask = this._bakeBedrockMask();
+    this._prepareBiomeBlendData();
+
     this.hasGlass = this.physics.hasGlassBiome();
     if (this.hasGlass) {
       this.glassTex = this.scene.textures.createCanvas(this.glassTexKey, W, H);
       this.glassCtx = this.glassTex.getContext();
       this.glassBaseCanvas = this._bakeGlassBaseCanvas();
+      this.glassMaskCanvas = this._bakeGlassMaskCanvas();
     } else {
       this.glassTex = null;
       this.glassCtx = null;
       this.glassBaseCanvas = null;
+      this.glassMaskCanvas = null;
+    }
+
+    if (this.opaqueBlendZones.length > 1) {
+      this.ribbonAccumCanvas = document.createElement('canvas');
+      this.ribbonAccumCanvas.width = W;
+      this.ribbonAccumCanvas.height = H;
+      this.ribbonAccumCtx = this.ribbonAccumCanvas.getContext('2d');
+
+      this.surfaceScratchCanvas = document.createElement('canvas');
+      this.surfaceScratchCanvas.width = W;
+      this.surfaceScratchCanvas.height = H;
+      this.surfaceScratchCtx = this.surfaceScratchCanvas.getContext('2d');
+    } else {
+      this.ribbonAccumCanvas = null;
+      this.ribbonAccumCtx = null;
+      this.surfaceScratchCanvas = null;
+      this.surfaceScratchCtx = null;
     }
 
     this.interiorCanvas = this._bakeInteriorCanvas();
@@ -811,12 +1309,26 @@ export class TerrainArtRenderer {
     this.glassIsShader = false;
   }
 
+  _findLedgeAt(x, y) {
+    for (let i = 0; i < this.physics.floatingLedges.length; i++) {
+      const l = this.physics.floatingLedges[i];
+      if (
+        x >= l.lx - l.lw - 14 &&
+        x <= l.lx + l.lw + 14 &&
+        y >= l.ly - 26 &&
+        y <= l.ly + l.lh + 22
+      ) {
+        return l;
+      }
+    }
+    return null;
+  }
+
   _redrawFromContours() {
     const W = this.physics.width;
     const H = this.physics.height;
     const contours = this.physics.extractContours();
     const clipPath = this._buildSmoothContourPath(contours);
-    const glassRegionPath = this.hasGlass ? this._buildGlassMaskPath() : null;
 
     // 1. Anti-aliased cast shadow silhouette + unified solid-terrain mask for lighting/shadow shader!
     const mCtx = this.maskCtx;
@@ -832,13 +1344,11 @@ export class TerrainArtRenderer {
     sCtx.save();
     sCtx.fillStyle = 'rgba(34, 21, 13, 0.28)';
     sCtx.fill(clipPath, 'nonzero');
-    if (glassRegionPath) {
+    if (this.glassMaskCanvas) {
+      // Smoothly soften opaque cast shadow into a subtle translucent shadow under glass!
       sCtx.globalCompositeOperation = 'destination-out';
-      sCtx.fill(glassRegionPath);
-      sCtx.globalCompositeOperation = 'source-over';
-      sCtx.clip(clipPath, 'nonzero');
-      sCtx.fillStyle = 'rgba(72, 168, 198, 0.16)';
-      sCtx.fill(glassRegionPath);
+      sCtx.globalAlpha = 0.64;
+      sCtx.drawImage(this.glassMaskCanvas, 0, 0);
     }
     sCtx.restore();
     this.shadowTex.refresh();
@@ -860,7 +1370,8 @@ export class TerrainArtRenderer {
       return false;
     };
 
-    const surfaceRuns = []; // { biome, pts }
+    const mainTopRuns = []; // unified contiguous untouched top-surface runs (NOT split at biome seams!)
+    const ledgeTopRuns = []; // { biome, pts }
     const craterRuns = [];
 
     for (const loop of contours) {
@@ -868,7 +1379,6 @@ export class TerrainArtRenderer {
       if (n < 4) continue;
 
       const flags = new Uint8Array(n); // 0 = cliff, 1 = untouched top surface, 2 = blasted crater
-      const biomes = new Array(n);
       const normals = new Array(n);
 
       for (let i = 0; i < n; i++) {
@@ -891,7 +1401,6 @@ export class TerrainArtRenderer {
           flags[i] = 2;
         } else if (ny < -0.34 && Math.abs(initVal) < 7.5 && !isOnOutcrop(p.x, p.y)) {
           flags[i] = 1;
-          biomes[i] = this.physics.getBiomeAt(p.x, p.y + 4);
         }
       }
 
@@ -919,35 +1428,42 @@ export class TerrainArtRenderer {
       };
       collectCraterRuns();
 
-      // Collect contiguous per-biome top surface runs!
+      // Collect contiguous top-surface runs without hard-chopping them at biome seams!
       let startTop = -1;
       for (let i = 0; i < n; i++) {
         if (flags[i] !== 1) { startTop = i; break; }
       }
       if (startTop === -1) startTop = 0;
       let curRun = [];
-      let curBiome = null;
-      for (let step = 1; step <= n; step++) {
-        const i = (startTop + step) % n;
-        if (flags[i] === 1 && biomes[i] !== 'glass') {
-          const b = biomes[i];
-          const pt = { x: loop[i].x, y: loop[i].y, nx: normals[i].x, ny: normals[i].y };
-          if (curBiome && curBiome !== b) {
-            if (curRun.length >= 2) surfaceRuns.push({ biome: curBiome, pts: curRun });
-            // Overlap 1 point so adjacent biome surface caps join seamlessly!
-            curRun = [curRun[curRun.length - 1] || pt, pt];
-            curBiome = b;
-          } else {
-            curBiome = b;
-            curRun.push(pt);
+      const pushTopRun = (run) => {
+        if (run.length < 2) return;
+        const mid = run[Math.floor(run.length * 0.5)];
+        const ledge = this._findLedgeAt(mid.x, mid.y + 4);
+        if (ledge) {
+          if (ledge.biome !== 'glass') {
+            ledgeTopRuns.push({ biome: ledge.biome || 'grass', pts: run });
           }
         } else {
-          if (curRun.length >= 2 && curBiome) surfaceRuns.push({ biome: curBiome, pts: curRun });
+          let minX = Infinity;
+          let maxX = -Infinity;
+          for (let k = 0; k < run.length; k++) {
+            if (run[k].x < minX) minX = run[k].x;
+            if (run[k].x > maxX) maxX = run[k].x;
+          }
+          mainTopRuns.push({ pts: run, minX, maxX });
+        }
+      };
+
+      for (let step = 1; step <= n; step++) {
+        const i = (startTop + step) % n;
+        if (flags[i] === 1) {
+          curRun.push({ x: loop[i].x, y: loop[i].y, nx: normals[i].x, ny: normals[i].y });
+        } else {
+          pushTopRun(curRun);
           curRun = [];
-          curBiome = null;
         }
       }
-      if (curRun.length >= 2 && curBiome) surfaceRuns.push({ biome: curBiome, pts: curRun });
+      pushTopRun(curRun);
     }
 
     // 3. Torn-paper crater edges on opaque biomes
@@ -969,8 +1485,73 @@ export class TerrainArtRenderer {
       ctx.restore();
     }
 
-    // 4. Biome-specific top surface crusts!
-    for (const item of surfaceRuns) {
+    // 4. Smoothly cross-faded biome top-surface crusts (matching interior S-curve seams pixel-for-pixel!)
+    if (mainTopRuns.length > 0) {
+      const zones = this.opaqueBlendZones;
+      if (zones.length <= 1 || !this.ribbonAccumCtx || !this.surfaceScratchCtx) {
+        const b = zones[0]?.biome || 'grass';
+        for (const run of mainTopRuns) {
+          this._drawBiomeSurfaceRibbon(ctx, run.pts, b);
+        }
+      } else {
+        const aCtx = this.ribbonAccumCtx;
+        const sCtx = this.surfaceScratchCtx;
+        const F = this.biomeBlendHalfW;
+        aCtx.clearRect(0, 0, W, H);
+
+        for (let zi = 0; zi < zones.length; zi++) {
+          const z = zones[zi];
+          if (zi === 0) {
+            const rightEnd = Math.min(W, Math.ceil(z.x1 + F + 64));
+            aCtx.save();
+            aCtx.beginPath();
+            aCtx.rect(0, 0, rightEnd, H);
+            aCtx.clip();
+            for (const run of mainTopRuns) {
+              if (run.minX <= rightEnd + 24) {
+                this._drawBiomeSurfaceRibbon(aCtx, run.pts, z.biome);
+              }
+            }
+            aCtx.restore();
+          } else {
+            const { canvas: maskCanvas, offsetX, width } = z.leftMask;
+            sCtx.clearRect(offsetX, 0, width, H);
+            sCtx.save();
+            sCtx.beginPath();
+            sCtx.rect(offsetX, 0, width, H);
+            sCtx.clip();
+            for (const run of mainTopRuns) {
+              if (run.maxX >= offsetX - 24 && run.minX <= offsetX + width + 24) {
+                this._drawBiomeSurfaceRibbon(sCtx, run.pts, z.biome);
+              }
+            }
+            sCtx.restore();
+
+            // Pre-multiply new biome's surface ribbon by smoothstep t (0 -> 1)
+            sCtx.save();
+            sCtx.globalCompositeOperation = 'destination-in';
+            sCtx.drawImage(maskCanvas, offsetX, 0);
+            sCtx.restore();
+
+            // Fade out previous biome's surface ribbon by (1 - t) so thicker ribbons never poke under thinner ones!
+            aCtx.save();
+            aCtx.globalCompositeOperation = 'destination-out';
+            aCtx.drawImage(maskCanvas, offsetX, 0);
+            aCtx.restore();
+
+            // Exact premultiplied crossfade: (1 - t) * PrevRibbon + t * NextRibbon
+            aCtx.save();
+            aCtx.globalCompositeOperation = 'lighter';
+            aCtx.drawImage(this.surfaceScratchCanvas, offsetX, 0, width, H, offsetX, 0, width, H);
+            aCtx.restore();
+          }
+        }
+        ctx.drawImage(this.ribbonAccumCanvas, 0, 0);
+      }
+    }
+
+    // Floating ledge surface crusts
+    for (const item of ledgeTopRuns) {
       this._drawBiomeSurfaceRibbon(ctx, item.pts, item.biome);
     }
 
@@ -983,24 +1564,23 @@ export class TerrainArtRenderer {
     ctx.stroke(clipPath);
     ctx.restore();
 
-    // 6. Cut out glass regions from opaque canvas so background mountains/sky shine right through!
-    if (glassRegionPath) {
+    // 6. Smoothly dissolve glass regions out of opaque canvas so background mountains/sky shine through!
+    if (this.glassMaskCanvas) {
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.fill(glassRegionPath);
+      ctx.drawImage(this.glassMaskCanvas, 0, 0);
       ctx.restore();
     }
 
     ctx.restore();
     this.mainTex.refresh();
 
-    // 7. Render translucent faceted Prismatic Glass mask canvas for our WebGL Glass Shader!
-    if (this.hasGlass && this.glassCtx && glassRegionPath) {
+    // 7. Render smoothly feathered translucent Prismatic Glass mask canvas for our WebGL Glass Shader!
+    if (this.hasGlass && this.glassCtx && this.glassMaskCanvas) {
       const gCtx = this.glassCtx;
       gCtx.clearRect(0, 0, W, H);
       gCtx.save();
       gCtx.clip(clipPath, 'nonzero');
-      gCtx.clip(glassRegionPath);
 
       gCtx.drawImage(this.glassBaseCanvas, 0, 0);
 
@@ -1031,6 +1611,10 @@ export class TerrainArtRenderer {
         }
         gCtx.restore();
       }
+
+      // Apply smooth feathered glass mask (horizontal biome crossfades + vertical fade into bedrock!)
+      gCtx.globalCompositeOperation = 'destination-in';
+      gCtx.drawImage(this.glassMaskCanvas, 0, 0);
 
       gCtx.restore();
       this.glassTex.refresh();
@@ -1659,6 +2243,13 @@ export class TerrainArtRenderer {
     if (this.glassDisplay) this.glassDisplay.destroy();
     this.interiorCanvas = null;
     this.glassBaseCanvas = null;
+    this.glassMaskCanvas = null;
+    this.bedrockMask = null;
+    this.ribbonAccumCanvas = null;
+    this.ribbonAccumCtx = null;
+    this.surfaceScratchCanvas = null;
+    this.surfaceScratchCtx = null;
+    this.opaqueBlendZones = [];
     for (const d of this.decorations) {
       if (!d.destroyed && d.sprite) d.sprite.destroy();
     }
