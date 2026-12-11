@@ -2,7 +2,7 @@ import { getWeaponIconSvg } from '../art/weaponArt.js';
 import { ACCESSORY_CATALOG, getDefaultAccessories } from '../art/accessories.js';
 import { modularAssets } from '../art/modularAssetLoader.js';
 import { renderScrapPreviewCanvas, renderScrapAnimatedCanvas } from '../art/scrapRenderer.js';
-import { ALL_SPECIES_IDS, SPECIES_CONFIG } from '../game/constants.js';
+import { ALL_SPECIES_IDS, SPECIES_CONFIG, TEAMS, TEAM_SLOT_IDS } from '../game/constants.js';
 import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
 import { LANDSCAPE_PRESETS, testCaseStore } from '../game/testCaseStore.js';
 import {
@@ -76,12 +76,32 @@ export class PaperHUD {
       bannerName: document.getElementById('banner-name'),
       airstrikeHint: document.getElementById('airstrike-hint'),
 
-      teamAPips: document.getElementById('teama-pips'),
-      teamBPips: document.getElementById('teamb-pips'),
-      hudTeamAName: document.getElementById('hud-teama-name'),
-      hudTeamBName: document.getElementById('hud-teamb-name'),
-      teamAHpFill: document.getElementById('teama-hp-fill'),
-      teamBHpFill: document.getElementById('teamb-hp-fill'),
+      hudPanels: {
+        teamA: {
+          card: document.getElementById('hud-panel-teamA'),
+          name: document.getElementById('hud-teama-name'),
+          pips: document.getElementById('teama-pips'),
+          hpFill: document.getElementById('teama-hp-fill'),
+        },
+        teamB: {
+          card: document.getElementById('hud-panel-teamB'),
+          name: document.getElementById('hud-teamb-name'),
+          pips: document.getElementById('teamb-pips'),
+          hpFill: document.getElementById('teamb-hp-fill'),
+        },
+        teamC: {
+          card: document.getElementById('hud-panel-teamC'),
+          name: document.getElementById('hud-teamc-name'),
+          pips: document.getElementById('teamc-pips'),
+          hpFill: document.getElementById('teamc-hp-fill'),
+        },
+        teamD: {
+          card: document.getElementById('hud-panel-teamD'),
+          name: document.getElementById('hud-teamd-name'),
+          pips: document.getElementById('teamd-pips'),
+          hpFill: document.getElementById('teamd-hp-fill'),
+        },
+      },
 
       timerCard: document.getElementById('timer-card'),
       timerLabel: document.getElementById('timer-label'),
@@ -101,14 +121,38 @@ export class PaperHUD {
       surfaceBiomeName: document.getElementById('surface-biome-name'),
       surfaceBiomeEffect: document.getElementById('surface-biome-effect'),
 
-      selectTeamA: document.getElementById('select-team-a'),
-      selectTeamB: document.getElementById('select-team-b'),
-      selectTeamACount: document.getElementById('select-teama-count'),
-      selectTeamBCount: document.getElementById('select-teamb-count'),
-      teamARecord: document.getElementById('teama-record'),
-      teamBRecord: document.getElementById('teamb-record'),
-      teamASummary: document.getElementById('teama-summary'),
-      teamBSummary: document.getElementById('teamb-summary'),
+      teamCountPicker: document.getElementById('team-count-picker'),
+      matchupGrid: document.getElementById('matchup-grid'),
+      matchupSlots: {
+        teamA: {
+          box: document.getElementById('setup-box-teamA'),
+          select: document.getElementById('select-team-a'),
+          count: document.getElementById('select-teama-count'),
+          record: document.getElementById('teama-record'),
+          summary: document.getElementById('teama-summary'),
+        },
+        teamB: {
+          box: document.getElementById('setup-box-teamB'),
+          select: document.getElementById('select-team-b'),
+          count: document.getElementById('select-teamb-count'),
+          record: document.getElementById('teamb-record'),
+          summary: document.getElementById('teamb-summary'),
+        },
+        teamC: {
+          box: document.getElementById('setup-box-teamC'),
+          select: document.getElementById('select-team-c'),
+          count: document.getElementById('select-teamc-count'),
+          record: document.getElementById('teamc-record'),
+          summary: document.getElementById('teamc-summary'),
+        },
+        teamD: {
+          box: document.getElementById('setup-box-teamD'),
+          select: document.getElementById('select-team-d'),
+          count: document.getElementById('select-teamd-count'),
+          record: document.getElementById('teamd-record'),
+          summary: document.getElementById('teamd-summary'),
+        },
+      },
       themePicker: document.getElementById('theme-picker'),
       btnStart: document.getElementById('btn-start-match'),
       btnOpenCustom: document.getElementById('btn-open-custom'),
@@ -134,22 +178,53 @@ export class PaperHUD {
       cmBarTerrain: document.getElementById('cm-bar-terrain'),
       cmBarWater: document.getElementById('cm-bar-water'),
       cmBarEmpty: document.getElementById('cm-bar-empty'),
-      cmTeamACount: document.getElementById('cm-teama-count'),
-      cmTeamACountVal: document.getElementById('cm-teama-count-val'),
-      cmTeamAHp: document.getElementById('cm-teama-hp'),
-      cmTeamAHpVal: document.getElementById('cm-teama-hp-val'),
-      cmTeamADmg: document.getElementById('cm-teama-dmg'),
-      cmTeamADmgVal: document.getElementById('cm-teama-dmg-val'),
-      cmTeamASpread: document.getElementById('cm-teama-spread'),
-      cmTeamASpreadVal: document.getElementById('cm-teama-spread-val'),
-      cmTeamBCount: document.getElementById('cm-teamb-count'),
-      cmTeamBCountVal: document.getElementById('cm-teamb-count-val'),
-      cmTeamBHp: document.getElementById('cm-teamb-hp'),
-      cmTeamBHpVal: document.getElementById('cm-teamb-hp-val'),
-      cmTeamBDmg: document.getElementById('cm-teamb-dmg'),
-      cmTeamBDmgVal: document.getElementById('cm-teamb-dmg-val'),
-      cmTeamBSpread: document.getElementById('cm-teamb-spread'),
-      cmTeamBSpreadVal: document.getElementById('cm-teamb-spread-val'),
+      cmTeamCount: document.getElementById('cm-team-count'),
+      cmTeamSlots: {
+        teamA: {
+          box: document.getElementById('cm-sub-teamA'),
+          count: document.getElementById('cm-teama-count'),
+          countVal: document.getElementById('cm-teama-count-val'),
+          hp: document.getElementById('cm-teama-hp'),
+          hpVal: document.getElementById('cm-teama-hp-val'),
+          dmg: document.getElementById('cm-teama-dmg'),
+          dmgVal: document.getElementById('cm-teama-dmg-val'),
+          spread: document.getElementById('cm-teama-spread'),
+          spreadVal: document.getElementById('cm-teama-spread-val'),
+        },
+        teamB: {
+          box: document.getElementById('cm-sub-teamB'),
+          count: document.getElementById('cm-teamb-count'),
+          countVal: document.getElementById('cm-teamb-count-val'),
+          hp: document.getElementById('cm-teamb-hp'),
+          hpVal: document.getElementById('cm-teamb-hp-val'),
+          dmg: document.getElementById('cm-teamb-dmg'),
+          dmgVal: document.getElementById('cm-teamb-dmg-val'),
+          spread: document.getElementById('cm-teamb-spread'),
+          spreadVal: document.getElementById('cm-teamb-spread-val'),
+        },
+        teamC: {
+          box: document.getElementById('cm-sub-teamC'),
+          count: document.getElementById('cm-teamc-count'),
+          countVal: document.getElementById('cm-teamc-count-val'),
+          hp: document.getElementById('cm-teamc-hp'),
+          hpVal: document.getElementById('cm-teamc-hp-val'),
+          dmg: document.getElementById('cm-teamc-dmg'),
+          dmgVal: document.getElementById('cm-teamc-dmg-val'),
+          spread: document.getElementById('cm-teamc-spread'),
+          spreadVal: document.getElementById('cm-teamc-spread-val'),
+        },
+        teamD: {
+          box: document.getElementById('cm-sub-teamD'),
+          count: document.getElementById('cm-teamd-count'),
+          countVal: document.getElementById('cm-teamd-count-val'),
+          hp: document.getElementById('cm-teamd-hp'),
+          hpVal: document.getElementById('cm-teamd-hp-val'),
+          dmg: document.getElementById('cm-teamd-dmg'),
+          dmgVal: document.getElementById('cm-teamd-dmg-val'),
+          spread: document.getElementById('cm-teamd-spread'),
+          spreadVal: document.getElementById('cm-teamd-spread-val'),
+        },
+      },
       cmSpawnLayout: document.getElementById('cm-spawn-layout'),
       cmTurnTime: document.getElementById('cm-turn-time'),
       cmTurnTimeVal: document.getElementById('cm-turn-time-val'),
@@ -260,11 +335,7 @@ export class PaperHUD {
       gameoverKicker: document.getElementById('gameover-kicker'),
       gameoverTitle: document.getElementById('gameover-title'),
       gameoverSub: document.getElementById('gameover-sub'),
-      statTurns: document.getElementById('stat-turns'),
-      statTeamADmg: document.getElementById('stat-teama-dmg'),
-      statTeamALbl: document.getElementById('stat-teama-lbl'),
-      statTeamBDmg: document.getElementById('stat-teamb-dmg'),
-      statTeamBLbl: document.getElementById('stat-teamb-lbl'),
+      victoryStats: document.getElementById('victory-stats'),
       gameoverKillsSummary: document.getElementById('gameover-kills-summary'),
     };
 
@@ -287,8 +358,10 @@ export class PaperHUD {
       const n = i + 1;
       return `<option value="${n}">${n} ${n === 1 ? 'Scrap' : 'Scraps'}</option>`;
     }).join('');
-    if (this.els.selectTeamACount) this.els.selectTeamACount.innerHTML = countOpts;
-    if (this.els.selectTeamBCount) this.els.selectTeamBCount.innerHTML = countOpts;
+    for (const slotId of TEAM_SLOT_IDS) {
+      const sel = this.els.matchupSlots[slotId]?.count;
+      if (sel) sel.innerHTML = countOpts;
+    }
 
     if (this.els.cmMapSize) {
       this.els.cmMapSize.innerHTML = Object.values(MAP_SIZE_PRESETS)
@@ -352,9 +425,21 @@ export class PaperHUD {
 
   _renderMatchupSelectors() {
     const teams = teamStore.getAllTeams();
-    const { teamA, teamB } = teamStore.getMatchup();
+    const matchup = teamStore.getMatchup();
+    const rules = matchConfigStore.getRules();
+    const teamCount = matchup.teamCount || 2;
+
+    if (this.els.teamCountPicker) {
+      for (const btn of this.els.teamCountPicker.querySelectorAll('[data-team-count]')) {
+        btn.classList.toggle('active', Number(btn.dataset.teamCount) === teamCount);
+      }
+    }
+    if (this.els.matchupGrid) {
+      this.els.matchupGrid.classList.toggle('multi-team', teamCount > 2);
+    }
 
     const fillSelect = (sel, selectedId) => {
+      if (!sel) return;
       sel.innerHTML = '';
       for (const t of teams) {
         const opt = document.createElement('option');
@@ -365,15 +450,6 @@ export class PaperHUD {
       }
     };
 
-    fillSelect(this.els.selectTeamA, teamA.id);
-    fillSelect(this.els.selectTeamB, teamB.id);
-
-    const rules = matchConfigStore.getRules();
-    if (this.els.selectTeamACount) this.els.selectTeamACount.value = String(rules.teamAScrapCount);
-    if (this.els.selectTeamBCount) this.els.selectTeamBCount.value = String(rules.teamBScrapCount);
-
-    this.els.teamARecord.textContent = `${teamA.stats.wins}W – ${teamA.stats.losses}L`;
-    this.els.teamBRecord.textContent = `${teamB.stats.wins}W – ${teamB.stats.losses}L`;
     const fmtSquad = (t, count) => {
       const baseNames = t.scraps
         .slice(0, Math.min(4, count))
@@ -381,8 +457,20 @@ export class PaperHUD {
       const extra = count > 4 ? ` +${count - 4} recruits` : '';
       return `${formatTeamRole(t)} • ${baseNames.join(', ')}${extra}`;
     };
-    this.els.teamASummary.textContent = fmtSquad(teamA, rules.teamAScrapCount);
-    this.els.teamBSummary.textContent = fmtSquad(teamB, rules.teamBScrapCount);
+
+    TEAM_SLOT_IDS.forEach((slotId, idx) => {
+      const ui = this.els.matchupSlots[slotId];
+      if (!ui) return;
+      const isActive = idx < teamCount;
+      ui.box?.classList.toggle('hidden', !isActive);
+      const team = matchup.slotTeams[slotId];
+      if (!team) return;
+      const countVal = rules[`${slotId}ScrapCount`] ?? 4;
+      fillSelect(ui.select, team.id);
+      if (ui.count) ui.count.value = String(countVal);
+      if (ui.record) ui.record.textContent = `${team.stats.wins}W – ${team.stats.losses}L`;
+      if (ui.summary) ui.summary.textContent = fmtSquad(team, countVal);
+    });
   }
 
   _openTeamManager(returnTarget = 'title') {
@@ -548,27 +636,32 @@ export class PaperHUD {
   }
 
   _bindEvents() {
-    this.els.selectTeamA.addEventListener('change', () => {
-      const aId = this.els.selectTeamA.value;
-      let bId = this.els.selectTeamB.value;
-      if (aId === bId) {
-        const other = teamStore.getAllTeams().find((t) => t.id !== aId);
-        if (other) bId = other.id;
-      }
-      teamStore.setMatchup(aId, bId);
-      this._renderMatchupSelectors();
-    });
+    if (this.els.teamCountPicker) {
+      this.els.teamCountPicker.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-team-count]');
+        if (!btn) return;
+        const count = Number(btn.dataset.teamCount) || 2;
+        teamStore.setTeamCount(count);
+        matchConfigStore.updateRules({ teamCount: count });
+        this._renderMatchupSelectors();
+      });
+    }
 
-    this.els.selectTeamB.addEventListener('change', () => {
-      let aId = this.els.selectTeamA.value;
-      const bId = this.els.selectTeamB.value;
-      if (aId === bId) {
-        const other = teamStore.getAllTeams().find((t) => t.id !== bId);
-        if (other) aId = other.id;
+    for (const slotId of TEAM_SLOT_IDS) {
+      const ui = this.els.matchupSlots[slotId];
+      if (ui?.select) {
+        ui.select.addEventListener('change', () => {
+          teamStore.setSlotTeam(slotId, ui.select.value);
+          this._renderMatchupSelectors();
+        });
       }
-      teamStore.setMatchup(aId, bId);
-      this._renderMatchupSelectors();
-    });
+      if (ui?.count) {
+        ui.count.addEventListener('change', () => {
+          matchConfigStore.updateRules({ [`${slotId}ScrapCount`]: Number(ui.count.value) || 4 });
+          this._renderMatchupSelectors();
+        });
+      }
+    }
 
     this.els.themePicker.addEventListener('click', (e) => {
       const btn = e.target.closest('.theme-pill');
@@ -741,16 +834,6 @@ export class PaperHUD {
       this._renderMatchupSelectors();
     });
 
-    this.els.selectTeamACount.addEventListener('change', () => {
-      matchConfigStore.updateRules({ teamAScrapCount: Number(this.els.selectTeamACount.value) || 4 });
-      this._renderMatchupSelectors();
-    });
-
-    this.els.selectTeamBCount.addEventListener('change', () => {
-      matchConfigStore.updateRules({ teamBScrapCount: Number(this.els.selectTeamBCount.value) || 4 });
-      this._renderMatchupSelectors();
-    });
-
     this.els.btnOpenCustom.addEventListener('click', () => this._openCustomModal());
     this.els.btnCloseCustom.addEventListener('click', () => this._closeCustomModal());
     this._bindCustomModeEvents();
@@ -762,10 +845,14 @@ export class PaperHUD {
       this.els.gameoverModal.classList.add('hidden');
       this.els.hudLayer.classList.remove('hidden');
       const rules = matchConfigStore.getRules();
+      const matchup = teamStore.getMatchup();
       this.scene.startMatch({
         themeId: this.selectedTheme,
+        teamCount: matchup.teamCount,
         teamAScrapCount: rules.teamAScrapCount,
         teamBScrapCount: rules.teamBScrapCount,
+        teamCScrapCount: rules.teamCScrapCount,
+        teamDScrapCount: rules.teamDScrapCount,
         isCustomMode: false,
       });
     });
@@ -945,17 +1032,23 @@ export class PaperHUD {
       this.scene.startMatch({ rules: matchConfigStore.getRules(), isCustomMode: true });
     } else {
       const rules = matchConfigStore.getRules();
+      const matchup = teamStore.getMatchup();
       this.scene.startMatch({
         themeId: this.selectedTheme,
+        teamCount: matchup.teamCount,
         teamAScrapCount: rules.teamAScrapCount,
         teamBScrapCount: rules.teamBScrapCount,
+        teamCScrapCount: rules.teamCScrapCount,
+        teamDScrapCount: rules.teamDScrapCount,
         isCustomMode: false,
       });
     }
   }
 
   _openCustomModal() {
-    this.customDraft = matchConfigStore.getRules();
+    const rules = matchConfigStore.getRules();
+    const matchup = teamStore.getMatchup();
+    this.customDraft = normalizeMatchRules({ ...rules, teamCount: matchup.teamCount });
     this.els.titleModal.classList.add('hidden');
     this.els.customModal.classList.remove('hidden');
     this._syncCustomModalUI();
@@ -994,14 +1087,22 @@ export class PaperHUD {
     bindVal(this.els.cmArchetype, 'terrainArchetype');
     bindVal(this.els.cmTerrainPct, 'terrainPct', Number);
     bindVal(this.els.cmWaterPct, 'waterPct', Number);
-    bindVal(this.els.cmTeamACount, 'teamAScrapCount', Number);
-    bindVal(this.els.cmTeamAHp, 'teamAStartHp', Number);
-    bindVal(this.els.cmTeamADmg, 'teamADamageScale', (v) => Number(v) / 100);
-    bindVal(this.els.cmTeamASpread, 'teamASpread', (v) => Number(v) / 100);
-    bindVal(this.els.cmTeamBCount, 'teamBScrapCount', Number);
-    bindVal(this.els.cmTeamBHp, 'teamBStartHp', Number);
-    bindVal(this.els.cmTeamBDmg, 'teamBDamageScale', (v) => Number(v) / 100);
-    bindVal(this.els.cmTeamBSpread, 'teamBSpread', (v) => Number(v) / 100);
+    if (this.els.cmTeamCount) {
+      this.els.cmTeamCount.addEventListener('change', () => {
+        const count = Number(this.els.cmTeamCount.value) || 2;
+        teamStore.setTeamCount(count);
+        this.customDraft = normalizeMatchRules({ ...this.customDraft, teamCount: count });
+        this._syncCustomModalUI();
+      });
+    }
+    for (const slotId of TEAM_SLOT_IDS) {
+      const ui = this.els.cmTeamSlots[slotId];
+      if (!ui) continue;
+      bindVal(ui.count, `${slotId}ScrapCount`, Number);
+      bindVal(ui.hp, `${slotId}StartHp`, Number);
+      bindVal(ui.dmg, `${slotId}DamageScale`, (v) => Number(v) / 100);
+      bindVal(ui.spread, `${slotId}Spread`, (v) => Number(v) / 100);
+    }
     bindVal(this.els.cmSpawnLayout, 'spawnLayout');
     bindVal(this.els.cmTurnTime, 'turnDuration', Number);
     bindVal(this.els.cmRetreatTime, 'retreatDuration', Number);
@@ -1018,17 +1119,20 @@ export class PaperHUD {
 
     this.els.btnCmReset.addEventListener('click', () => {
       this.customDraft = matchConfigStore.resetDefaults();
+      teamStore.setTeamCount(this.customDraft.teamCount);
       this._syncCustomModalUI();
     });
 
     this.els.btnCmSave.addEventListener('click', () => {
       this.customDraft = matchConfigStore.updateRules(this.customDraft);
+      teamStore.setTeamCount(this.customDraft.teamCount);
       this._closeCustomModal();
     });
 
     this.els.btnCmLaunch.addEventListener('click', () => {
       this.els.btnCmLaunch.blur();
       const saved = matchConfigStore.updateRules(this.customDraft);
+      teamStore.setTeamCount(saved.teamCount);
       this.els.customModal.classList.add('hidden');
       this.els.titleModal.classList.add('hidden');
       this.els.teamsModal.classList.add('hidden');
@@ -1056,23 +1160,25 @@ export class PaperHUD {
     this.els.cmBarWater.style.width = `${r.waterPct}%`;
     this.els.cmBarEmpty.style.width = `${r.emptySpacePct}%`;
 
-    this.els.cmTeamACount.value = String(r.teamAScrapCount);
-    this.els.cmTeamACountVal.textContent = `${r.teamAScrapCount}`;
-    this.els.cmTeamAHp.value = String(r.teamAStartHp);
-    this.els.cmTeamAHpVal.textContent = `${r.teamAStartHp} HP`;
-    this.els.cmTeamADmg.value = String(Math.round(r.teamADamageScale * 100));
-    this.els.cmTeamADmgVal.textContent = `${Math.round(r.teamADamageScale * 100)}%`;
-    this.els.cmTeamASpread.value = String(Math.round(r.teamASpread * 100));
-    this.els.cmTeamASpreadVal.textContent = `${Math.round(r.teamASpread * 100)}%`;
-
-    this.els.cmTeamBCount.value = String(r.teamBScrapCount);
-    this.els.cmTeamBCountVal.textContent = `${r.teamBScrapCount}`;
-    this.els.cmTeamBHp.value = String(r.teamBStartHp);
-    this.els.cmTeamBHpVal.textContent = `${r.teamBStartHp} HP`;
-    this.els.cmTeamBDmg.value = String(Math.round(r.teamBDamageScale * 100));
-    this.els.cmTeamBDmgVal.textContent = `${Math.round(r.teamBDamageScale * 100)}%`;
-    this.els.cmTeamBSpread.value = String(Math.round(r.teamBSpread * 100));
-    this.els.cmTeamBSpreadVal.textContent = `${Math.round(r.teamBSpread * 100)}%`;
+    const teamCount = r.teamCount || 2;
+    if (this.els.cmTeamCount) this.els.cmTeamCount.value = String(teamCount);
+    TEAM_SLOT_IDS.forEach((slotId, idx) => {
+      const ui = this.els.cmTeamSlots[slotId];
+      if (!ui) return;
+      ui.box?.classList.toggle('hidden', idx >= teamCount);
+      const cnt = r[`${slotId}ScrapCount`] ?? 4;
+      const hp = r[`${slotId}StartHp`] ?? 100;
+      const dmgPct = Math.round((r[`${slotId}DamageScale`] ?? 1.0) * 100);
+      const spreadPct = Math.round((r[`${slotId}Spread`] ?? 0.85) * 100);
+      ui.count.value = String(cnt);
+      ui.countVal.textContent = `${cnt}`;
+      ui.hp.value = String(hp);
+      ui.hpVal.textContent = `${hp} HP`;
+      ui.dmg.value = String(dmgPct);
+      ui.dmgVal.textContent = `${dmgPct}%`;
+      ui.spread.value = String(spreadPct);
+      ui.spreadVal.textContent = `${spreadPct}%`;
+    });
     this.els.cmSpawnLayout.value = r.spawnLayout;
 
     this.els.cmTurnTime.value = String(r.turnDuration);
@@ -1327,8 +1433,10 @@ export class PaperHUD {
       row.className = 'tc-scrap-row';
       row.innerHTML = `
         <select class="paper-select-sm tc-sc-team" title="Team">
-          <option value="teamA">Team A</option>
-          <option value="teamB">Team B</option>
+          <option value="teamA">Team 1 (Coral)</option>
+          <option value="teamB">Team 2 (Teal)</option>
+          <option value="teamC">Team 3 (Emerald)</option>
+          <option value="teamD">Team 4 (Plum)</option>
         </select>
         <select class="paper-select-sm tc-sc-ctrl" title="Control">
           <option value="human">Human</option>
@@ -1362,7 +1470,7 @@ export class PaperHUD {
       const selWpn = row.querySelector('.tc-sc-wpn');
       const btnDel = row.querySelector('.tc-remove-btn');
 
-      selTeam.value = sc.teamId === 'teamB' ? 'teamB' : 'teamA';
+      selTeam.value = TEAM_SLOT_IDS.includes(sc.teamId) ? sc.teamId : 'teamA';
       selCtrl.value = sc.isAI ? 'cpu' : 'human';
       selSp.value = sc.species;
       inpName.value = sc.name;
@@ -1435,23 +1543,31 @@ export class PaperHUD {
     }, 1500);
   }
 
-  showGameOver({ winnerSlot, slotConfigs, matchLog, stats }) {
+  showGameOver({ winnerSlot, activeSlotIds = null, slotConfigs, matchLog, stats }) {
     this.els.airstrikeHint.classList.add('hidden');
     this._renderMatchupSelectors();
 
-    const cfgA = slotConfigs.teamA;
-    const cfgB = slotConfigs.teamB;
+    const slots =
+      Array.isArray(activeSlotIds) && activeSlotIds.length > 0
+        ? activeSlotIds
+        : TEAM_SLOT_IDS.filter((id) => slotConfigs?.[id]);
 
-    if (winnerSlot === 'teamA') {
+    const winnerCfg = winnerSlot && winnerSlot !== 'draw' ? slotConfigs?.[winnerSlot] : null;
+    if (winnerCfg) {
+      const pal = TEAMS[winnerSlot] || TEAMS.teamA;
+      const others = slots
+        .filter((id) => id !== winnerSlot && slotConfigs[id])
+        .map((id) => slotConfigs[id].name);
+      const othersText =
+        others.length === 1
+          ? others[0]
+          : others.length > 1
+            ? `${others.slice(0, -1).join(', ')} & ${others[others.length - 1]}`
+            : 'all rivals';
       this.els.gameoverKicker.textContent = 'Scraps Victory!';
-      this.els.gameoverTitle.textContent = `${cfgA.name} Wins!`;
-      this.els.gameoverTitle.style.color = '#9E3829';
-      this.els.gameoverSub.textContent = `Outplayed ${cfgB.name} on ${stats.themeName}. Career stats saved!`;
-    } else if (winnerSlot === 'teamB') {
-      this.els.gameoverKicker.textContent = 'Scraps Victory!';
-      this.els.gameoverTitle.textContent = `${cfgB.name} Wins!`;
-      this.els.gameoverTitle.style.color = '#1C4B62';
-      this.els.gameoverSub.textContent = `Outplayed ${cfgA.name} on ${stats.themeName}. Career stats saved!`;
+      this.els.gameoverTitle.textContent = `${winnerCfg.name} Wins!`;
+      this.els.gameoverTitle.style.color = pal.colorDark;
+      this.els.gameoverSub.textContent = `Outplayed ${othersText} on ${stats.themeName}. Career stats saved!`;
     } else {
       this.els.gameoverKicker.textContent = 'Mutual Confetti!';
       this.els.gameoverTitle.textContent = 'It’s a Draw!';
@@ -1459,47 +1575,81 @@ export class PaperHUD {
       this.els.gameoverSub.textContent = `Every Scrap splashed out on ${stats.themeName}!`;
     }
 
-    this.els.statTurns.textContent = `${stats.turns}`;
-    this.els.statTeamADmg.textContent = `${matchLog.teamA.damage}`;
-    this.els.statTeamALbl.textContent = `${cfgA.name} Dmg`;
-    this.els.statTeamBDmg.textContent = `${matchLog.teamB.damage}`;
-    this.els.statTeamBLbl.textContent = `${cfgB.name} Dmg`;
+    if (this.els.victoryStats) {
+      const boxes = [
+        `<div class="stat-box"><div class="stat-num">${stats.turns}</div><div class="stat-lbl">Turns</div></div>`,
+      ];
+      for (const slotId of slots) {
+        const cfg = slotConfigs[slotId];
+        const log = matchLog[slotId] || { damage: 0 };
+        const pal = TEAMS[slotId] || TEAMS.teamA;
+        boxes.push(
+          `<div class="stat-box" style="border-top: 3px solid ${pal.color};"><div class="stat-num" style="color: ${pal.colorDark};">${log.damage || 0}</div><div class="stat-lbl">${this._escapeHtml(cfg?.name || slotId)} Dmg</div></div>`
+        );
+      }
+      this.els.victoryStats.innerHTML = boxes.join('');
+    }
 
-    const fmtLog = (name, log) => {
+    const fmtLog = (slotId, name, log) => {
+      const pal = TEAMS[slotId] || TEAMS.teamA;
       const parts = [];
       if (log.drownKills > 0) parts.push(`${log.drownKills} drown`);
       for (const [wId, cnt] of Object.entries(log.weaponKills || {})) {
         parts.push(`${cnt}× ${WEAPON_DISPLAY_NAMES[wId] || wId}`);
       }
-      return `<strong>${this._escapeHtml(name)}</strong>: ${log.totalKills} KO${
+      return `<strong style="color: ${pal.colorDark};">${this._escapeHtml(name)}</strong>: ${log.totalKills} KO${
         parts.length ? ` (${parts.join(', ')})` : ''
       }`;
     };
 
-    this.els.gameoverKillsSummary.innerHTML = `${fmtLog(cfgA.name, matchLog.teamA)}<br />${fmtLog(
-      cfgB.name,
-      matchLog.teamB
-    )}`;
+    this.els.gameoverKillsSummary.innerHTML = slots
+      .map((slotId) =>
+        fmtLog(
+          slotId,
+          slotConfigs[slotId]?.name || slotId,
+          matchLog[slotId] || { totalKills: 0, drownKills: 0, weaponKills: {} }
+        )
+      )
+      .join('<br />');
     this.els.gameoverModal.classList.remove('hidden');
   }
 
   updateState(state) {
-    if (state.slotConfigs) {
-      const a = state.slotConfigs.teamA;
-      const b = state.slotConfigs.teamB;
-      this.els.hudTeamAName.textContent = `${a.name} (${formatTeamRole(a)})`;
-      this.els.hudTeamBName.textContent = `${b.name} (${formatTeamRole(b)})`;
+    const activeSlots = Array.isArray(state.activeSlotIds) && state.activeSlotIds.length
+      ? state.activeSlotIds
+      : ['teamA', 'teamB'];
+    const teamsBySlot = {};
+    if (Array.isArray(state.teams)) {
+      for (const t of state.teams) teamsBySlot[t.slotId] = t;
     }
 
-    const maxA = state.maxTeamAHp || state.maxTeamHp || 400;
-    const maxB = state.maxTeamBHp || state.maxTeamHp || 400;
-    const aPct = Math.max(0, Math.min(100, (state.teamAHp / maxA) * 100));
-    const bPct = Math.max(0, Math.min(100, (state.teamBHp / maxB) * 100));
-    this.els.teamAHpFill.style.width = `${aPct}%`;
-    this.els.teamBHpFill.style.width = `${bPct}%`;
+    const activeTurnSlot = state.activeScrap?.teamId || null;
+    for (const slotId of TEAM_SLOT_IDS) {
+      const panel = this.els.hudPanels[slotId];
+      if (!panel?.card) continue;
+      const isParticipating = activeSlots.includes(slotId);
+      panel.card.classList.toggle('hidden', !isParticipating);
+      if (!isParticipating) continue;
 
-    this._renderPips(this.els.teamAPips, state.teamAAlive, 'teamA', state.teamATotal || 4);
-    this._renderPips(this.els.teamBPips, state.teamBAlive, 'teamB', state.teamBTotal || 4);
+      const info = teamsBySlot[slotId];
+      const cfg = info?.config || state.slotConfigs?.[slotId];
+      if (cfg && panel.name) {
+        panel.name.textContent = `${cfg.name} (${formatTeamRole(cfg)})`;
+      }
+      const hp = info ? info.hp : slotId === 'teamA' ? state.teamAHp : state.teamBHp;
+      const maxHp = info
+        ? info.maxHp
+        : slotId === 'teamA'
+          ? state.maxTeamAHp || state.maxTeamHp || 400
+          : state.maxTeamBHp || state.maxTeamHp || 400;
+      const alive = info ? info.alive : slotId === 'teamA' ? state.teamAAlive : state.teamBAlive;
+      const total = info ? info.total : slotId === 'teamA' ? state.teamATotal || 4 : state.teamBTotal || 4;
+      const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
+      if (panel.hpFill) panel.hpFill.style.width = `${pct}%`;
+      if (panel.pips) this._renderPips(panel.pips, alive, slotId, total);
+      panel.card.classList.toggle('active-turn', activeTurnSlot === slotId && alive > 0);
+      panel.card.classList.toggle('eliminated', alive <= 0);
+    }
 
     this.els.timerCard.classList.remove('urgent', 'retreat');
     if (state.phase === 'RETREAT') {
@@ -1598,7 +1748,7 @@ export class PaperHUD {
         'weapon-btn',
         !w.shared ? 'unique' : '',
         isSelected ? 'selected' : '',
-        sc.teamId === 'teamB' ? 'teamB-active' : '',
+        sc.teamId !== 'teamA' ? `${sc.teamId}-active` : '',
       ]
         .filter(Boolean)
         .join(' ');

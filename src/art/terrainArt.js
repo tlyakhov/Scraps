@@ -130,14 +130,8 @@ export class TerrainArtRenderer {
     this.surfaceScratchCanvas = null;
     this.surfaceScratchCtx = null;
     this.opaqueBlendZones = [];
-    this.glassMaskCanvas = null;
-    this.bedrockMask = null;
-    this.surfaceScratchCanvas = null;
-    this.surfaceScratchCtx = null;
-    this.opaqueBlendZones = [];
-    this.biomeBlendHalfW = Math.max(68, Math.min(96, Math.round(this.physics.width * 0.032)));
+    this.biomeBlendHalfW = Math.max(22, Math.min(34, Math.round(this.physics.width * 0.011)));
     this.bedrockPhase = createSeededRng(this.physics.seed + 313)() * Math.PI * 2;
-    this.bedrockFadeH = Math.max(96, Math.min(145, Math.round(126 * (this.physics.height / 1280))));
     this.decorations = [];
     this.lights = [];
     this.animators = [];
@@ -174,15 +168,14 @@ export class TerrainArtRenderer {
   }
 
   /**
-   * Pre-bakes the smooth vertical S-curve alpha mask for the bedrock layer right above the water.
+   * Pre-bakes a crisp, hard-edged organic silhouette mask for the bedrock layer right above the water.
    */
   _bakeBedrockMask() {
     const W = this.physics.width;
     const H = this.physics.height;
     const wy = this.physics.waterY || WATER_Y;
     const bandH = Math.max(42, Math.min(64, Math.round(52 * (H / 1280))));
-    const fadeH = this.bedrockFadeH;
-    const offsetY = Math.max(0, Math.floor(wy - bandH - 40 - fadeH));
+    const offsetY = Math.max(0, Math.floor(wy - bandH - 42));
     const h = Math.max(1, H - offsetY);
 
     const canvas = document.createElement('canvas');
@@ -190,24 +183,18 @@ export class TerrainArtRenderer {
     canvas.height = h;
     const ctx = canvas.getContext('2d');
 
-    const colStep = 6;
-    for (let x = 0; x < W; x += colStep) {
-      const w = Math.min(colStep, W - x);
-      const topLocalY = this.getBedrockTopY(x + w * 0.5) - offsetY;
-      const fadeStart = Math.max(0, topLocalY - fadeH);
-      const fadeEnd = Math.min(h, topLocalY);
-
-      if (fadeEnd > fadeStart) {
-        const g = ctx.createLinearGradient(0, fadeStart, 0, fadeEnd);
-        this._addSmoothstepStops(g, 0, 1);
-        ctx.fillStyle = g;
-        ctx.fillRect(x, fadeStart, w, fadeEnd - fadeStart);
-      }
-      if (fadeEnd < h) {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(x, Math.max(0, fadeEnd - 0.5), w, h - Math.max(0, fadeEnd - 0.5));
-      }
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(0, this.getBedrockTopY(0) - offsetY);
+    const step = 10;
+    for (let x = step; x < W; x += step) {
+      ctx.lineTo(x, this.getBedrockTopY(x) - offsetY);
     }
+    ctx.lineTo(W, this.getBedrockTopY(W) - offsetY);
+    ctx.lineTo(W, h);
+    ctx.closePath();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
 
     return { canvas, offsetY, height: h };
   }
@@ -307,7 +294,7 @@ export class TerrainArtRenderer {
       }
       const prev = merged[idx - 1];
       const featherL = Math.max(
-        28,
+        14,
         Math.min(F, (prev.x1 - prev.x0) * 0.42, (z.x1 - z.x0) * 0.42)
       );
       const nextRightPad = idx < merged.length - 1 ? F + 56 : 0;
@@ -351,10 +338,10 @@ export class TerrainArtRenderer {
       const leftIsOther = zi > 0 && zones[zi - 1].biome !== 'glass';
       const rightIsOther = zi < zones.length - 1 && zones[zi + 1].biome !== 'glass';
       const featherL = leftIsOther
-        ? Math.max(28, Math.min(F, (z.x1 - z.x0) * 0.4, (zones[zi - 1].x1 - zones[zi - 1].x0) * 0.4))
+        ? Math.max(14, Math.min(F, (z.x1 - z.x0) * 0.4, (zones[zi - 1].x1 - zones[zi - 1].x0) * 0.4))
         : 0;
       const featherR = rightIsOther
-        ? Math.max(28, Math.min(F, (z.x1 - z.x0) * 0.4, (zones[zi + 1].x1 - zones[zi + 1].x0) * 0.4))
+        ? Math.max(14, Math.min(F, (z.x1 - z.x0) * 0.4, (zones[zi + 1].x1 - zones[zi + 1].x0) * 0.4))
         : 0;
 
       for (let y = 0; y < H; y += rowStep) {
@@ -870,10 +857,10 @@ export class TerrainArtRenderer {
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, W, h);
 
-    // 1. Undulating layered shale/slate strata shelves following the bedrock horizon wave!
+    // 1. Undulating layered shale/slate strata shelves following the hard bedrock horizon wave!
     ctx.save();
-    for (let s = 0; s < 5; s++) {
-      const strataDepth = -this.bedrockFadeH * 0.45 + s * 44;
+    for (let s = 0; s < 4; s++) {
+      const strataDepth = 12 + s * 38;
       ctx.beginPath();
       ctx.moveTo(0, h);
       for (let x = 0; x <= W; x += 24) {
@@ -897,10 +884,10 @@ export class TerrainArtRenderer {
 
     // 2. Interlocking folded-paper angular basalt rock slabs undulating organically with bedrockTopY(x)!
     ctx.save();
-    const rowOffsets = [-56, -8, 42, 92, 142];
+    const rowOffsets = [16, 58, 102, 146];
     for (let r = 0; r < rowOffsets.length; r++) {
       let cx = -30 + (r % 2) * 46;
-      const depthAlpha = Math.max(0.28, Math.min(1.0, 0.42 + r * 0.22));
+      const depthAlpha = 1.0;
       while (cx < W + 70) {
         const bw = 62 + rng() * 62;
         const bh = 42 + rng() * 20;
@@ -1000,10 +987,33 @@ export class TerrainArtRenderer {
     }
     ctx.restore();
 
-    // Apply smooth vertical S-curve fade mask so bedrock dissolves seamlessly upward into every biome!
+    // Apply hard-edged bedrock silhouette mask
     ctx.save();
     ctx.globalCompositeOperation = 'destination-in';
     ctx.drawImage(maskCanvas, 0, 0);
+    ctx.restore();
+
+    // Crisp cut-paper geological seam highlight & bevel along the hard top edge of the bedrock
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, this.getBedrockTopY(0) - offsetY + 2.2);
+    for (let x = 10; x <= W; x += 10) {
+      ctx.lineTo(x, this.getBedrockTopY(x) - offsetY + 2.2);
+    }
+    ctx.strokeStyle = 'rgba(226, 234, 246, 0.34)';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, this.getBedrockTopY(0) - offsetY);
+    for (let x = 10; x <= W; x += 10) {
+      ctx.lineTo(x, this.getBedrockTopY(x) - offsetY);
+    }
+    ctx.strokeStyle = 'rgba(16, 18, 26, 0.62)';
+    ctx.lineWidth = 2.8;
+    ctx.stroke();
     ctx.restore();
 
     return canvas;

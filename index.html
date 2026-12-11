@@ -24,14 +24,25 @@
   <!-- In-Game Paper-Cutout HUD -->
   <div id="hud-layer" class="hidden">
     <div class="hud-top">
-      <!-- Team A (Coral / Left) -->
-      <div class="paper-card team-panel left">
-        <div class="team-header">
-          <span id="hud-teama-name" class="team-tag teamA">Team Origami (Human)</span>
-          <div id="teama-pips" class="team-pips"></div>
+      <!-- Left Teams Stack (Team 1 Coral + Team 3 Emerald) -->
+      <div class="hud-team-stack left-stack">
+        <div id="hud-panel-teamA" class="paper-card team-panel left">
+          <div class="team-header">
+            <span id="hud-teama-name" class="team-tag teamA">Team Origami (Human)</span>
+            <div id="teama-pips" class="team-pips"></div>
+          </div>
+          <div class="hp-track">
+            <div id="teama-hp-fill" class="hp-fill teamA" style="width: 100%"></div>
+          </div>
         </div>
-        <div class="hp-track">
-          <div id="teama-hp-fill" class="hp-fill teamA" style="width: 100%"></div>
+        <div id="hud-panel-teamC" class="paper-card team-panel left hidden">
+          <div class="team-header">
+            <span id="hud-teamc-name" class="team-tag teamC">Canopy Crew (CPU • Hard)</span>
+            <div id="teamc-pips" class="team-pips"></div>
+          </div>
+          <div class="hp-track">
+            <div id="teamc-hp-fill" class="hp-fill teamC" style="width: 100%"></div>
+          </div>
         </div>
       </div>
 
@@ -67,15 +78,24 @@
         </div>
       </div>
 
-      <!-- Team B (Teal / Right) + Utility Buttons -->
-      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:7px;">
-        <div class="paper-card team-panel right">
+      <!-- Right Teams Stack (Team 2 Teal + Team 4 Plum) + Utility Buttons -->
+      <div class="hud-team-stack right-stack">
+        <div id="hud-panel-teamB" class="paper-card team-panel right">
           <div class="team-header">
             <span id="hud-teamb-name" class="team-tag teamB">Team Collage (CPU • Medium)</span>
             <div id="teamb-pips" class="team-pips"></div>
           </div>
           <div class="hp-track">
             <div id="teamb-hp-fill" class="hp-fill teamB" style="width: 100%"></div>
+          </div>
+        </div>
+        <div id="hud-panel-teamD" class="paper-card team-panel right hidden">
+          <div class="team-header">
+            <span id="hud-teamd-name" class="team-tag teamD">Confetti Cadets (CPU • Easy)</span>
+            <div id="teamd-pips" class="team-pips"></div>
+          </div>
+          <div class="hp-track">
+            <div id="teamd-hp-fill" class="hp-fill teamD" style="width: 100%"></div>
           </div>
         </div>
         <div class="hud-utils">
@@ -127,12 +147,20 @@
       <div class="title-kicker" id="phaser-version-badge">Phaser 4 • Paper-Cutout Artillery</div>
       <h1>Scraps</h1>
       <p class="title-sub">
-        4v4 turn-based paper-cutout artillery featuring 10 animal Scraps, custom hats, outfits &amp; capes, destructible cardboard worlds, and career team stats!
+        2 to 4 team turn-based paper-cutout artillery featuring 10 animal Scraps, custom hats, outfits &amp; capes, destructible cardboard worlds, and career team stats!
       </p>
 
-      <!-- Matchup Selector: Pick any 2 Saved Teams + Participating Scrap Count per Team -->
-      <div class="matchup-grid">
-        <div class="setup-box teama-box">
+      <!-- Number of Participating Teams (2, 3, or 4) -->
+      <div class="team-count-bar" id="team-count-picker">
+        <span class="theme-picker-label">Teams in Match:</span>
+        <button type="button" class="theme-pill active" data-team-count="2">2 Teams</button>
+        <button type="button" class="theme-pill" data-team-count="3">3 Teams</button>
+        <button type="button" class="theme-pill" data-team-count="4">4 Teams</button>
+      </div>
+
+      <!-- Matchup Selector: Pick 2 to 4 Saved Teams + Participating Scrap Count per Team -->
+      <div id="matchup-grid" class="matchup-grid">
+        <div id="setup-box-teamA" class="setup-box teama-box">
           <div class="setup-box-head">
             <label for="select-team-a" class="setup-label teamA">Team 1 (Coral)</label>
             <span id="teama-record" class="record-pill">0W – 0L</span>
@@ -147,7 +175,7 @@
 
         <div class="matchup-vs">VS</div>
 
-        <div class="setup-box teamb-box">
+        <div id="setup-box-teamB" class="setup-box teamb-box">
           <div class="setup-box-head">
             <label for="select-team-b" class="setup-label teamB">Team 2 (Teal)</label>
             <span id="teamb-record" class="record-pill">0W – 0L</span>
@@ -158,6 +186,32 @@
             <select id="select-teamb-count" class="paper-select-sm squad-count-select"></select>
           </div>
           <div id="teamb-summary" class="team-mini-summary">CPU (Medium) • Fox, Bear, Zebra, Armadillo</div>
+        </div>
+
+        <div id="setup-box-teamC" class="setup-box teamc-box hidden">
+          <div class="setup-box-head">
+            <label for="select-team-c" class="setup-label teamC">Team 3 (Emerald)</label>
+            <span id="teamc-record" class="record-pill">0W – 0L</span>
+          </div>
+          <select id="select-team-c" class="paper-select"></select>
+          <div class="squad-count-row">
+            <label for="select-teamc-count" class="squad-count-lbl">Participating Scraps:</label>
+            <select id="select-teamc-count" class="paper-select-sm squad-count-select"></select>
+          </div>
+          <div id="teamc-summary" class="team-mini-summary">CPU (Hard) • Orangutan, Sloth, Fox, Bear</div>
+        </div>
+
+        <div id="setup-box-teamD" class="setup-box teamd-box hidden">
+          <div class="setup-box-head">
+            <label for="select-team-d" class="setup-label teamD">Team 4 (Plum)</label>
+            <span id="teamd-record" class="record-pill">0W – 0L</span>
+          </div>
+          <select id="select-team-d" class="paper-select"></select>
+          <div class="squad-count-row">
+            <label for="select-teamd-count" class="squad-count-lbl">Participating Scraps:</label>
+            <select id="select-teamd-count" class="paper-select-sm squad-count-select"></select>
+          </div>
+          <div id="teamd-summary" class="team-mini-summary">CPU (Easy) • Capybara, Sloth, Armadillo, Dog</div>
         </div>
       </div>
 
@@ -372,8 +426,10 @@
         <div class="tm-field">
           <label for="dbg-team">Team Colors</label>
           <select id="dbg-team" class="paper-select-sm">
-            <option value="teamA">Team Origami (Coral)</option>
-            <option value="teamB">Team Collage (Teal)</option>
+            <option value="teamA">Team 1 (Coral)</option>
+            <option value="teamB">Team 2 (Teal)</option>
+            <option value="teamC">Team 3 (Emerald)</option>
+            <option value="teamD">Team 4 (Plum)</option>
           </select>
         </div>
 
@@ -491,8 +547,26 @@
         <!-- Section 2: Teams, Starting Health, Damage Scaling & Map Spread -->
         <div class="custom-section">
           <h3>Teams, Health, Damage Scaling &amp; Map Spread</h3>
+          <div class="custom-grid-2" style="margin-bottom: 10px;">
+            <div class="tm-field">
+              <label for="cm-team-count">Number of Teams</label>
+              <select id="cm-team-count" class="paper-select-sm">
+                <option value="2">2 Teams (1v1 Match)</option>
+                <option value="3">3 Teams (Triple Threat)</option>
+                <option value="4">4 Teams (4-Way Free-For-All)</option>
+              </select>
+            </div>
+            <div class="tm-field">
+              <label for="cm-spawn-layout">Team Placement Layout</label>
+              <select id="cm-spawn-layout" class="paper-select-sm">
+                <option value="mixed">Mixed Across Island (Classic)</option>
+                <option value="opposed">Opposed Territories (Spread by Team)</option>
+              </select>
+            </div>
+          </div>
+
           <div class="custom-grid-2">
-            <div class="custom-team-subbox teama-sub">
+            <div id="cm-sub-teamA" class="custom-team-subbox teama-sub">
               <div class="custom-sub-title teamA">Team 1 (Coral)</div>
               <div class="tm-field">
                 <label for="cm-teama-count">Participating Scraps: <span id="cm-teama-count-val">4</span></label>
@@ -512,7 +586,7 @@
               </div>
             </div>
 
-            <div class="custom-team-subbox teamb-sub">
+            <div id="cm-sub-teamB" class="custom-team-subbox teamb-sub">
               <div class="custom-sub-title teamB">Team 2 (Teal)</div>
               <div class="tm-field">
                 <label for="cm-teamb-count">Participating Scraps: <span id="cm-teamb-count-val">4</span></label>
@@ -531,14 +605,46 @@
                 <input id="cm-teamb-spread" type="range" min="10" max="100" step="5" value="85" />
               </div>
             </div>
-          </div>
 
-          <div class="tm-field" style="margin-top: 8px;">
-            <label for="cm-spawn-layout">Team Placement Layout</label>
-            <select id="cm-spawn-layout" class="paper-select-sm">
-              <option value="mixed">Mixed Across Island (Classic)</option>
-              <option value="opposed">Opposed Sides (Team 1 Left vs Team 2 Right)</option>
-            </select>
+            <div id="cm-sub-teamC" class="custom-team-subbox teamc-sub hidden">
+              <div class="custom-sub-title teamC">Team 3 (Emerald)</div>
+              <div class="tm-field">
+                <label for="cm-teamc-count">Participating Scraps: <span id="cm-teamc-count-val">4</span></label>
+                <input id="cm-teamc-count" type="range" min="1" max="8" step="1" value="4" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teamc-hp">Starting Health per Scrap: <span id="cm-teamc-hp-val">100 HP</span></label>
+                <input id="cm-teamc-hp" type="range" min="25" max="500" step="25" value="100" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teamc-dmg">Damage Multiplier: <span id="cm-teamc-dmg-val">100%</span></label>
+                <input id="cm-teamc-dmg" type="range" min="25" max="300" step="5" value="100" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teamc-spread">Map Spread: <span id="cm-teamc-spread-val">85%</span></label>
+                <input id="cm-teamc-spread" type="range" min="10" max="100" step="5" value="85" />
+              </div>
+            </div>
+
+            <div id="cm-sub-teamD" class="custom-team-subbox teamd-sub hidden">
+              <div class="custom-sub-title teamD">Team 4 (Plum)</div>
+              <div class="tm-field">
+                <label for="cm-teamd-count">Participating Scraps: <span id="cm-teamd-count-val">4</span></label>
+                <input id="cm-teamd-count" type="range" min="1" max="8" step="1" value="4" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teamd-hp">Starting Health per Scrap: <span id="cm-teamd-hp-val">100 HP</span></label>
+                <input id="cm-teamd-hp" type="range" min="25" max="500" step="25" value="100" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teamd-dmg">Damage Multiplier: <span id="cm-teamd-dmg-val">100%</span></label>
+                <input id="cm-teamd-dmg" type="range" min="25" max="300" step="5" value="100" />
+              </div>
+              <div class="tm-field">
+                <label for="cm-teamd-spread">Map Spread: <span id="cm-teamd-spread-val">85%</span></label>
+                <input id="cm-teamd-spread" type="range" min="10" max="100" step="5" value="85" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -732,7 +838,7 @@
       <h2 id="gameover-title">Team Origami Wins!</h2>
       <p id="gameover-sub" class="title-sub">A crisp victory on Meadow Diorama.</p>
 
-      <div class="victory-stats">
+      <div id="victory-stats" class="victory-stats">
         <div class="stat-box">
           <div id="stat-turns" class="stat-num">0</div>
           <div class="stat-lbl">Turns</div>

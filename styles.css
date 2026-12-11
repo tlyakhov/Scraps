@@ -9,6 +9,10 @@
   --human-dark: #9e3829;
   --cpu: #2e6f8e;
   --cpu-dark: #1c4b62;
+  --teamc: #4b8f52;
+  --teamc-dark: #2b6231;
+  --teamd: #84529e;
+  --teamd-dark: #552e6b;
   --sage: #6d9c60;
   --gold: #e7b14a;
   --paper-shadow: 0 3px 0 rgba(58, 42, 32, 0.14), 0 8px 18px rgba(42, 28, 18, 0.17);
@@ -101,13 +105,41 @@ body {
   gap: 12px;
 }
 
+.hud-team-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hud-team-stack.left-stack {
+  align-items: flex-start;
+}
+
+.hud-team-stack.right-stack {
+  align-items: flex-end;
+}
+
 .team-panel {
   pointer-events: auto;
   max-width: 310px;
-  padding: 9px 13px;
+  padding: 8px 13px;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.25s ease;
+}
+
+.team-panel.hidden {
+  display: none;
+}
+
+.team-panel.active-turn {
+  box-shadow: 0 0 0 2.5px rgba(231, 177, 74, 0.92), var(--paper-shadow);
+  transform: translateY(-1px);
+}
+
+.team-panel.eliminated {
+  opacity: 0.56;
 }
 
 .team-panel.right {
@@ -142,6 +174,14 @@ body {
   color: var(--cpu-dark);
 }
 
+.team-tag.teamC {
+  color: var(--teamc-dark);
+}
+
+.team-tag.teamD {
+  color: var(--teamd-dark);
+}
+
 .team-pips {
   display: flex;
   gap: 4px;
@@ -162,6 +202,16 @@ body {
 
 .pip.alive.teamB {
   background: var(--cpu);
+  box-shadow: 0 1px 2px rgba(40, 26, 16, 0.2);
+}
+
+.pip.alive.teamC {
+  background: var(--teamc);
+  box-shadow: 0 1px 2px rgba(40, 26, 16, 0.2);
+}
+
+.pip.alive.teamD {
+  background: var(--teamd);
   box-shadow: 0 1px 2px rgba(40, 26, 16, 0.2);
 }
 
@@ -186,6 +236,15 @@ body {
 
 .hp-fill.teamB {
   background: linear-gradient(90deg, #4b8fb0, var(--cpu));
+  margin-left: auto;
+}
+
+.hp-fill.teamC {
+  background: linear-gradient(90deg, var(--teamc), #6db475);
+}
+
+.hp-fill.teamD {
+  background: linear-gradient(90deg, #a672bf, var(--teamd));
   margin-left: auto;
 }
 
@@ -485,6 +544,14 @@ body {
   color: var(--cpu-dark);
 }
 
+.badge-name.teamC {
+  color: var(--teamc-dark);
+}
+
+.badge-name.teamD {
+  color: var(--teamd-dark);
+}
+
 .weapon-slots {
   display: flex;
   gap: 7px;
@@ -522,6 +589,14 @@ body {
 
 .weapon-btn.teamB-active.selected {
   box-shadow: 0 4px 0 var(--cpu), 0 8px 14px rgba(58, 42, 32, 0.2);
+}
+
+.weapon-btn.teamC-active.selected {
+  box-shadow: 0 4px 0 var(--teamc), 0 8px 14px rgba(58, 42, 32, 0.2);
+}
+
+.weapon-btn.teamD-active.selected {
+  box-shadow: 0 4px 0 var(--teamd), 0 8px 14px rgba(58, 42, 32, 0.2);
 }
 
 .weapon-btn.unique::before {
@@ -683,6 +758,15 @@ body {
 }
 
 /* Matchup Selector on Title Screen */
+.team-count-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
 .matchup-grid {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -690,6 +774,19 @@ body {
   gap: 10px;
   margin-bottom: 16px;
   text-align: left;
+}
+
+.matchup-grid.multi-team {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.matchup-grid.multi-team .matchup-vs {
+  display: none;
+}
+
+.setup-box.hidden {
+  display: none;
 }
 
 .matchup-vs {
@@ -725,6 +822,14 @@ body {
   border-top: 4px solid var(--cpu);
 }
 
+.setup-box.teamc-box {
+  border-top: 4px solid var(--teamc);
+}
+
+.setup-box.teamd-box {
+  border-top: 4px solid var(--teamd);
+}
+
 .setup-box-head {
   display: flex;
   align-items: center;
@@ -744,6 +849,14 @@ body {
 
 .setup-label.teamB {
   color: var(--cpu-dark);
+}
+
+.setup-label.teamC {
+  color: var(--teamc-dark);
+}
+
+.setup-label.teamD {
+  color: var(--teamd-dark);
 }
 
 .record-pill {
@@ -1626,6 +1739,18 @@ body {
   border-top-color: var(--cpu);
 }
 
+.custom-team-subbox.teamc-sub {
+  border-top-color: var(--teamc);
+}
+
+.custom-team-subbox.teamd-sub {
+  border-top-color: var(--teamd);
+}
+
+.custom-team-subbox.hidden {
+  display: none;
+}
+
 .custom-sub-title {
   font-family: Georgia, serif;
   font-size: 13px;
@@ -1638,6 +1763,14 @@ body {
 
 .custom-sub-title.teamB {
   color: var(--cpu-dark);
+}
+
+.custom-sub-title.teamC {
+  color: var(--teamc-dark);
+}
+
+.custom-sub-title.teamD {
+  color: var(--teamd-dark);
 }
 
 .proportion-box {
@@ -1854,7 +1987,7 @@ body {
 
 .victory-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
   gap: 8px;
   margin: 18px 0 22px;
 }

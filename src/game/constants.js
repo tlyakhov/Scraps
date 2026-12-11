@@ -17,9 +17,13 @@ export const SCRAP_BACKFLIP_VX = -62;
 export const SCRAP_BACKFLIP_VY = -330;
 export const SCRAP_MAX_HP = 100;
 
+export const TEAM_SLOT_IDS = ['teamA', 'teamB', 'teamC', 'teamD'];
+
 export const TEAMS = {
   teamA: {
     id: 'teamA',
+    slotLabel: 'Team 1',
+    colorLabel: 'Coral',
     name: 'Team Origami',
     color: '#D65A47',
     colorDark: '#9E3829',
@@ -29,12 +33,36 @@ export const TEAMS = {
   },
   teamB: {
     id: 'teamB',
+    slotLabel: 'Team 2',
+    colorLabel: 'Teal',
     name: 'Team Collage',
     color: '#2E6F8E',
     colorDark: '#1C4B62',
     colorLight: '#A8D0E2',
     paperBg: '#E6F2F7',
     accentHex: 0x2e6f8e,
+  },
+  teamC: {
+    id: 'teamC',
+    slotLabel: 'Team 3',
+    colorLabel: 'Emerald',
+    name: 'Canopy Crew',
+    color: '#4B8F52',
+    colorDark: '#2B6231',
+    colorLight: '#A8D8AE',
+    paperBg: '#E6F4E8',
+    accentHex: 0x4b8f52,
+  },
+  teamD: {
+    id: 'teamD',
+    slotLabel: 'Team 4',
+    colorLabel: 'Plum',
+    name: 'Confetti Cadets',
+    color: '#84529E',
+    colorDark: '#552E6B',
+    colorLight: '#CFB0E0',
+    paperBg: '#F1E8F7',
+    accentHex: 0x84529e,
   },
 };
 

@@ -41,15 +41,24 @@ export const START_TIME_OPTIONS = [
 
 export const DEFAULT_MATCH_RULES = {
   // Teams & Squads
+  teamCount: 2, // 2..4 participating teams
   teamAScrapCount: 4,
   teamBScrapCount: 4,
+  teamCScrapCount: 4,
+  teamDScrapCount: 4,
   teamAStartHp: SCRAP_MAX_HP,
   teamBStartHp: SCRAP_MAX_HP,
+  teamCStartHp: SCRAP_MAX_HP,
+  teamDStartHp: SCRAP_MAX_HP,
   teamADamageScale: 1.0,
   teamBDamageScale: 1.0,
+  teamCDamageScale: 1.0,
+  teamDDamageScale: 1.0,
   spawnLayout: 'mixed', // 'mixed' | 'opposed'
   teamASpread: 0.85, // 0.10 (clustered) .. 1.0 (full width)
   teamBSpread: 0.85,
+  teamCSpread: 0.85,
+  teamDSpread: 0.85,
 
   // Diorama & Battlefield
   themeId: 'random', // 'random' | 'meadow' | 'autumn' | 'coastal'
@@ -146,6 +155,27 @@ export const CUSTOM_MODE_PRESETS = [
     },
   },
   {
+    id: 'four_way_chaos',
+    label: '4-Way Paper Free-For-All',
+    rules: {
+      ...DEFAULT_MATCH_RULES,
+      teamCount: 4,
+      teamAScrapCount: 3,
+      teamBScrapCount: 3,
+      teamCScrapCount: 3,
+      teamDScrapCount: 3,
+      mapSize: 'large',
+      biomeMix: 'wild_mix',
+      spawnLayout: 'opposed',
+      teamASpread: 0.78,
+      teamBSpread: 0.78,
+      teamCSpread: 0.78,
+      teamDSpread: 0.78,
+      turnDuration: 35,
+      ammoMode: 'double',
+    },
+  },
+  {
     id: 'mega_siege',
     label: 'Mega 8v8 Siege',
     rules: {
@@ -207,15 +237,24 @@ export function normalizeMatchRules(raw = {}) {
   const suddenDeathTurn = rawSd > 0 && rawSd < 4 ? 4 : rawSd;
 
   return {
+    teamCount: Math.round(clamp(src.teamCount, 2, 4, DEFAULT_MATCH_RULES.teamCount)),
     teamAScrapCount: Math.round(clamp(src.teamAScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamAScrapCount)),
     teamBScrapCount: Math.round(clamp(src.teamBScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamBScrapCount)),
+    teamCScrapCount: Math.round(clamp(src.teamCScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamCScrapCount)),
+    teamDScrapCount: Math.round(clamp(src.teamDScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamDScrapCount)),
     teamAStartHp: Math.round(clamp(src.teamAStartHp, 25, 500, DEFAULT_MATCH_RULES.teamAStartHp)),
     teamBStartHp: Math.round(clamp(src.teamBStartHp, 25, 500, DEFAULT_MATCH_RULES.teamBStartHp)),
+    teamCStartHp: Math.round(clamp(src.teamCStartHp, 25, 500, DEFAULT_MATCH_RULES.teamCStartHp)),
+    teamDStartHp: Math.round(clamp(src.teamDStartHp, 25, 500, DEFAULT_MATCH_RULES.teamDStartHp)),
     teamADamageScale: Number(clamp(src.teamADamageScale, 0.25, 3.0, 1.0).toFixed(2)),
     teamBDamageScale: Number(clamp(src.teamBDamageScale, 0.25, 3.0, 1.0).toFixed(2)),
+    teamCDamageScale: Number(clamp(src.teamCDamageScale, 0.25, 3.0, 1.0).toFixed(2)),
+    teamDDamageScale: Number(clamp(src.teamDDamageScale, 0.25, 3.0, 1.0).toFixed(2)),
     spawnLayout,
     teamASpread: Number(clamp(src.teamASpread, 0.1, 1.0, 0.85).toFixed(2)),
     teamBSpread: Number(clamp(src.teamBSpread, 0.1, 1.0, 0.85).toFixed(2)),
+    teamCSpread: Number(clamp(src.teamCSpread, 0.1, 1.0, 0.85).toFixed(2)),
+    teamDSpread: Number(clamp(src.teamDSpread, 0.1, 1.0, 0.85).toFixed(2)),
 
     themeId,
     mapSize,
@@ -237,6 +276,17 @@ export function normalizeMatchRules(raw = {}) {
     dayCycleTurns,
     startDayPhase: Number(clamp(src.startDayPhase, 0.0, 0.99, 0.06).toFixed(2)),
     suddenDeathTurn,
+  };
+}
+
+export function getTeamRule(rules, slotId) {
+  const r = rules || DEFAULT_MATCH_RULES;
+  const key = ['teamA', 'teamB', 'teamC', 'teamD'].includes(slotId) ? slotId : 'teamA';
+  return {
+    count: r[`${key}ScrapCount`] ?? DEFAULT_MATCH_RULES.teamAScrapCount,
+    startHp: r[`${key}StartHp`] ?? SCRAP_MAX_HP,
+    damageScale: r[`${key}DamageScale`] ?? 1.0,
+    spread: r[`${key}Spread`] ?? 0.85,
   };
 }
 

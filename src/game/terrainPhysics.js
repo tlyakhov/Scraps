@@ -986,21 +986,36 @@ export class TerrainPhysics {
   }
 
   /**
-   * Computes non-overlapping spawn positions for Team A & Team B respecting
+   * Computes non-overlapping spawn positions for 2 to 4 teams respecting
    * independent map-spread ratios (0.10 clustered .. 1.00 full span) and layout ('mixed' | 'opposed').
+   * @param {Array<{ slotId: string, count: number, spread?: number }>} teamSpecs
    */
-  findTeamSpawnPoints(countA, countB, opts = {}) {
-    const spawnLayout = opts.spawnLayout === 'opposed' ? 'opposed' : 'mixed';
-    const spreadA = Math.max(0.1, Math.min(1.0, Number(opts.teamASpread) || 0.85));
-    const spreadB = Math.max(0.1, Math.min(1.0, Number(opts.teamBSpread) || 0.85));
+  findMultiTeamSpawnPoints(teamSpecs = [], opts = {}) {
+    const specs = (teamSpecs || [])
+      .filter((s) => s && s.slotId && (s.count || 0) > 0)
+      .map((s) => ({
+        slotId: s.slotId,
+        count: Math.max(0, Math.round(s.count)),
+        spread: Math.max(0.1, Math.min(1.0, Number(s.spread) || 0.85)),
+      }));
 
+    const result = {};
+    for (const s of teamSpecs || []) {
+      if (s?.slotId) result[s.slotId] = [];
+    }
+    if (specs.length === 0) return result;
+
+    const spawnLayout = opts.spawnLayout === 'opposed' ? 'opposed' : 'mixed';
+    const totalCount = specs.reduce((acc, s) => acc + s.count, 0);
     const candidates = this._collectSpawnCandidates();
     if (candidates.length < 2) {
-      const fallback = this.findSpawnPoints(countA + countB);
-      return {
-        teamA: fallback.slice(0, countA),
-        teamB: fallback.slice(countA, countA + countB),
-      };
+      const fallback = this.findSpawnPoints(totalCount);
+      let cursor = 0;
+      for (const s of specs) {
+        result[s.slotId] = fallback.slice(cursor, cursor + s.count);
+        cursor += s.count;
+      }
+      return result;
     }
 
     const minX = candidates[0].x;
@@ -1039,31 +1054,63 @@ export class TerrainPhysics {
       for (let i = 0; i < count; i++) {
         const t = count === 1 ? 0.5 : i / (count - 1);
         const targetX = start + t * winSpan;
-        pts.push(pickClosestUnused(targetX, spread < 0.25 ? 28 : 42));
+        pts.push(pickClosestUnused(targetX, spread < 0.25 ? 26 : 38));
       }
       return pts;
     };
 
+    const n = specs.length;
+    // Shuffle territory indices so no team is pinned to the same side every match
+    const order = specs.map((_, idx) => idx);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+
     if (spawnLayout === 'opposed') {
-      const flip = Math.random() < 0.5;
-      const teamA = pickTeamWindow(countA, flip ? 0.76 : 0.24, 0.44, spreadA);
-      const teamB = pickTeamWindow(countB, flip ? 0.24 : 0.76, 0.44, spreadB);
-      return { teamA, teamB };
+      const zoneFrac = Math.min(0.44, 0.88 / n);
+      for (let i = 0; i < n; i++) {
+        const spec = specs[order[i]];
+        const centerU = (i + 0.5) / n;
+        result[spec.slotId] = pickTeamWindow(spec.count, centerU, zoneFrac, spec.spread);
+      }
+      return result;
     }
 
-    // 'mixed' layout: if both teams have high spread (>= 0.78), interleave cleanly across the island;
-    // otherwise place each team in its own spread window around distinct anchors!
-    if (spreadA >= 0.78 && spreadB >= 0.78) {
-      const teamA = pickTeamWindow(countA, 0.47, 0.94, spreadA);
-      const teamB = pickTeamWindow(countB, 0.53, 0.94, spreadB);
-      return { teamA, teamB };
+    // 'mixed' layout: if all teams have high spread (>= 0.78), interleave cleanly across the full island!
+    const allHighSpread = specs.every((s) => s.spread >= 0.78);
+    if (allHighSpread) {
+      for (let i = 0; i < n; i++) {
+        const spec = specs[order[i]];
+        const centerOffset = n === 1 ? 0.5 : 0.44 + (i / (n - 1)) * 0.12;
+        result[spec.slotId] = pickTeamWindow(spec.count, centerOffset, 0.94, spec.spread);
+      }
+      return result;
     }
 
-    const anchorA = 0.22 + Math.random() * 0.24;
-    const anchorB = 0.54 + Math.random() * 0.24;
-    const flip = Math.random() < 0.5;
-    const teamA = pickTeamWindow(countA, flip ? anchorB : anchorA, 0.92, spreadA);
-    const teamB = pickTeamWindow(countB, flip ? anchorA : anchorB, 0.92, spreadB);
-    return { teamA, teamB };
+    // Mixed with tighter custom spreads: distinct randomized anchors across the island
+    for (let i = 0; i < n; i++) {
+      const spec = specs[order[i]];
+      const baseU = 0.16 + ((i + 0.5) / n) * 0.68;
+      const jitter = (Math.random() - 0.5) * (0.14 / Math.max(1, n - 1));
+      const anchor = Math.max(0.14, Math.min(0.86, baseU + jitter));
+      result[spec.slotId] = pickTeamWindow(spec.count, anchor, 0.92, spec.spread);
+    }
+    return result;
+  }
+
+  /**
+   * Computes non-overlapping spawn positions for Team A & Team B respecting
+   * independent map-spread ratios (0.10 clustered .. 1.00 full span) and layout ('mixed' | 'opposed').
+   */
+  findTeamSpawnPoints(countA, countB, opts = {}) {
+    const res = this.findMultiTeamSpawnPoints(
+      [
+        { slotId: 'teamA', count: countA, spread: opts.teamASpread },
+        { slotId: 'teamB', count: countB, spread: opts.teamBSpread },
+      ],
+      opts
+    );
+    return { teamA: res.teamA || [], teamB: res.teamB || [] };
   }
 }

@@ -7,6 +7,7 @@ import {
   TURN_DURATION,
   RETREAT_DURATION,
   TEAMS,
+  TEAM_SLOT_IDS,
   MAP_THEMES,
   ALL_SPECIES_IDS,
   SPECIES_CONFIG,
@@ -15,6 +16,7 @@ import {
   DEFAULT_MATCH_RULES,
   normalizeMatchRules,
   resolveWorldMetrics,
+  getTeamRule,
 } from './matchConfig.js';
 import { getDefaultAccessories } from '../art/accessories.js';
 import {
@@ -46,11 +48,13 @@ export class BattleScene extends Phaser.Scene {
     super({ key: 'BattleScene' });
     this.hudCallbacks = null;
     this.selectedThemeId = 'random';
-    const { teamA, teamB } = teamStore.getMatchup();
-    this.slotConfigs = {
-      teamA: { ...teamA, slotId: 'teamA', isAI: teamA.type === 'cpu' },
-      teamB: { ...teamB, slotId: 'teamB', isAI: teamB.type === 'cpu' },
-    };
+    const matchup = teamStore.getMatchup();
+    this.activeSlotIds = [...matchup.activeSlotIds];
+    this.slotConfigs = {};
+    for (const slotId of TEAM_SLOT_IDS) {
+      const t = matchup.slotTeams[slotId] || matchup.teamA;
+      this.slotConfigs[slotId] = { ...t, slotId, isAI: t.type === 'cpu' };
+    }
   }
 
   setHudCallbacks(callbacks) {
@@ -271,25 +275,37 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
+    const matchup = teamStore.getMatchup();
     const baseRules = options.rules
       ? normalizeMatchRules(options.rules)
       : normalizeMatchRules({
           ...DEFAULT_MATCH_RULES,
+          teamCount: options.teamCount ?? matchup.teamCount ?? 2,
           themeId: typeof options === 'string' ? options : options.themeId || this.selectedThemeId,
           teamAScrapCount: options.teamAScrapCount ?? DEFAULT_MATCH_RULES.teamAScrapCount,
           teamBScrapCount: options.teamBScrapCount ?? DEFAULT_MATCH_RULES.teamBScrapCount,
+          teamCScrapCount: options.teamCScrapCount ?? DEFAULT_MATCH_RULES.teamCScrapCount,
+          teamDScrapCount: options.teamDScrapCount ?? DEFAULT_MATCH_RULES.teamDScrapCount,
         });
 
     this.selectedThemeId = baseRules.themeId;
     this.isCustomMode = !!options.isCustomMode;
 
-    const { teamA, teamB } = teamStore.getMatchup();
-    const tA = options.teamA || teamA;
-    const tB = options.teamB || teamB;
-    this.slotConfigs = {
-      teamA: { ...tA, slotId: 'teamA', isAI: tA.type === 'cpu' },
-      teamB: { ...tB, slotId: 'teamB', isAI: tB.type === 'cpu' },
-    };
+    // Ensure teamStore has enough distinct teams when launching a 3- or 4-team match
+    if (baseRules.teamCount > matchup.teamCount) {
+      teamStore.setTeamCount(baseRules.teamCount);
+    }
+    const freshMatchup = teamStore.getMatchup();
+    this.activeSlotIds = TEAM_SLOT_IDS.slice(0, baseRules.teamCount);
+    this.slotConfigs = {};
+    for (const slotId of TEAM_SLOT_IDS) {
+      const t =
+        options.slotTeams?.[slotId] ||
+        options[slotId] ||
+        freshMatchup.slotTeams[slotId] ||
+        freshMatchup.teamA;
+      this.slotConfigs[slotId] = { ...t, slotId, isAI: t.type === 'cpu' };
+    }
     this._setupMatch(this.selectedThemeId, true, baseRules);
   }
 
@@ -399,32 +415,30 @@ export class BattleScene extends Phaser.Scene {
       ? testCase.scraps
       : [{ teamId: 'teamA', isAI: false, species: 'capybara', name: 'Biscuit', x: 1200, y: 800, snapToGround: true, facing: 1, hp: 100 }];
 
-    const teamASpecs = scrapSpecs.filter((s) => s.teamId !== 'teamB');
-    const teamBSpecs = scrapSpecs.filter((s) => s.teamId === 'teamB');
-    const teamAAllAI = teamASpecs.length > 0 && teamASpecs.every((s) => s.isAI);
-    const teamBAllAI = teamBSpecs.length > 0 && teamBSpecs.every((s) => s.isAI);
+    const presentSlots = TEAM_SLOT_IDS.filter((slotId) =>
+      scrapSpecs.some((s) => (TEAM_SLOT_IDS.includes(s.teamId) ? s.teamId : 'teamA') === slotId)
+    );
+    this.activeSlotIds = presentSlots.length >= 2 ? presentSlots : ['teamA', 'teamB'];
 
-    this.slotConfigs = {
-      teamA: {
-        id: 'tc_teamA',
-        name: 'Team A (Test)',
-        type: teamAAllAI ? 'cpu' : 'human',
+    this.slotConfigs = {};
+    for (const slotId of TEAM_SLOT_IDS) {
+      const specsForSlot = scrapSpecs.filter(
+        (s) => (TEAM_SLOT_IDS.includes(s.teamId) ? s.teamId : 'teamA') === slotId
+      );
+      const allAI = specsForSlot.length > 0 && specsForSlot.every((s) => s.isAI);
+      const pal = TEAMS[slotId] || TEAMS.teamA;
+      this.slotConfigs[slotId] = {
+        id: `tc_${slotId}`,
+        name: `${pal.slotLabel || slotId} (Test)`,
+        type: allAI ? 'cpu' : 'human',
         aiSkill: 'medium',
-        slotId: 'teamA',
-        isAI: teamAAllAI,
-      },
-      teamB: {
-        id: 'tc_teamB',
-        name: 'Team B (Test)',
-        type: teamBAllAI ? 'cpu' : 'human',
-        aiSkill: 'medium',
-        slotId: 'teamB',
-        isAI: teamBAllAI,
-      },
-    };
+        slotId,
+        isAI: allAI,
+      };
+    }
 
     this.scraps = scrapSpecs.map((spec, idx) => {
-      const teamId = spec.teamId === 'teamB' ? 'teamB' : 'teamA';
+      const teamId = TEAM_SLOT_IDS.includes(spec.teamId) ? spec.teamId : 'teamA';
       const x = Phaser.Math.Clamp(Number(spec.x) || 1200 + idx * 120, 100, WORLD_W - 100);
       let y = Number(spec.y) || 780;
       if (spec.snapToGround !== false) {
@@ -446,23 +460,30 @@ export class BattleScene extends Phaser.Scene {
       });
     });
 
-    this._initialTeamCounts = {
-      teamA: this.scraps.filter((s) => s.teamId === 'teamA').length,
-      teamB: this.scraps.filter((s) => s.teamId === 'teamB').length,
-    };
-    this._initialTeamMaxHp = {
-      teamA: Math.max(100, this.scraps.filter((s) => s.teamId === 'teamA').reduce((sum, s) => sum + (s.maxHp || 100), 0)),
-      teamB: Math.max(100, this.scraps.filter((s) => s.teamId === 'teamB').reduce((sum, s) => sum + (s.maxHp || 100), 0)),
-    };
+    this._initialTeamCounts = {};
+    this._initialTeamMaxHp = {};
+    this.teamTurnIndex = {};
+    this.matchLog = {};
+    for (const slotId of this.activeSlotIds) {
+      const list = this.scraps.filter((s) => s.teamId === slotId);
+      this._initialTeamCounts[slotId] = list.length;
+      this._initialTeamMaxHp[slotId] = Math.max(
+        100,
+        list.reduce((sum, s) => sum + (s.maxHp || 100), 0)
+      );
+      this.teamTurnIndex[slotId] = -1;
+      this.matchLog[slotId] = { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} };
+    }
 
     this.weapons = new WeaponSystem(this);
     this.ai = new AIController(this, 'medium');
     this.airstrikePreview = this.add.graphics().setDepth(47);
 
-    const firstTeam = this.scraps[0]?.teamId || 'teamA';
+    const firstTeam = this.scraps[0]?.teamId || this.activeSlotIds[0] || 'teamA';
+    const firstIdx = Math.max(0, this.activeSlotIds.indexOf(firstTeam));
     this.turnNumber = 0;
-    this.currentTeamId = firstTeam === 'teamA' ? 'teamB' : 'teamA';
-    this.teamTurnIndex = { teamA: -1, teamB: -1 };
+    this.currentTeamId =
+      this.activeSlotIds[(firstIdx - 1 + this.activeSlotIds.length) % this.activeSlotIds.length];
     this.activeScrap = null;
     this.turnTimer = TURN_DURATION;
     this.lastTickSecond = 6;
@@ -473,10 +494,6 @@ export class BattleScene extends Phaser.Scene {
     this._testCaseFixedWind = Number.isFinite(Number(testCase.wind)) ? Math.round(Number(testCase.wind)) : 0;
     this.wind = this._testCaseFixedWind;
 
-    this.matchLog = {
-      teamA: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
-      teamB: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
-    };
     this.matchStats = {
       turns: 0,
       themeName: `${this.theme.name} • ${testCase.name}`,
@@ -668,75 +685,64 @@ export class BattleScene extends Phaser.Scene {
       this.windLeaves.push(leaf);
     }
 
-    // Spawn configurable number of Scraps per team (1..8) with configurable map spread & starting HP!
-    const countA = rules.teamAScrapCount;
-    const countB = rules.teamBScrapCount;
-    this._initialTeamCounts = { teamA: countA, teamB: countB };
-    this._initialTeamMaxHp = {
-      teamA: countA * rules.teamAStartHp,
-      teamB: countB * rules.teamBStartHp,
-    };
+    // Spawn configurable number of Scraps per team (1..8 across 2..4 teams) with configurable spread & HP!
+    const activeSlots = TEAM_SLOT_IDS.slice(0, rules.teamCount || 2);
+    this.activeSlotIds = activeSlots;
+    this._initialTeamCounts = {};
+    this._initialTeamMaxHp = {};
+    this.teamTurnIndex = {};
+    this.matchLog = {};
 
-    const teamSpawns = this.terrainPhysics.findTeamSpawnPoints(countA, countB, {
+    const teamSpecs = [];
+    for (const slotId of activeSlots) {
+      const tr = getTeamRule(rules, slotId);
+      this._initialTeamCounts[slotId] = tr.count;
+      this._initialTeamMaxHp[slotId] = tr.count * tr.startHp;
+      this.teamTurnIndex[slotId] = -1;
+      this.matchLog[slotId] = { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} };
+      teamSpecs.push({ slotId, count: tr.count, spread: tr.spread });
+    }
+
+    const teamSpawns = this.terrainPhysics.findMultiTeamSpawnPoints(teamSpecs, {
       spawnLayout: rules.spawnLayout,
-      teamASpread: rules.teamASpread,
-      teamBSpread: rules.teamBSpread,
     });
 
-    const cfgA = this.slotConfigs.teamA;
-    const cfgB = this.slotConfigs.teamB;
-    const rosterA = this._buildTeamRoster(cfgA, countA);
-    const rosterB = this._buildTeamRoster(cfgB, countB);
-
     this.scraps = [];
-    for (let idx = 0; idx < countA; idx++) {
-      const mA = rosterA[idx];
-      const aPt = teamSpawns.teamA[idx];
-      this.scraps.push(
-        new Scrap(this, {
-          id: `teamA_${idx}`,
-          teamId: 'teamA',
-          isAI: cfgA.isAI,
-          species: mA.species,
-          name: mA.name,
-          accessories: mA.accessories,
-          x: aPt.x,
-          y: aPt.y,
-          facing: aPt.x < this.worldW / 2 ? 1 : -1,
-          maxHp: rules.teamAStartHp,
-          hp: rules.teamAStartHp,
-          ammoMode: rules.ammoMode,
-        })
-      );
-    }
-    for (let idx = 0; idx < countB; idx++) {
-      const mB = rosterB[idx];
-      const bPt = teamSpawns.teamB[idx];
-      this.scraps.push(
-        new Scrap(this, {
-          id: `teamB_${idx}`,
-          teamId: 'teamB',
-          isAI: cfgB.isAI,
-          species: mB.species,
-          name: mB.name,
-          accessories: mB.accessories,
-          x: bPt.x,
-          y: bPt.y,
-          facing: bPt.x < this.worldW / 2 ? 1 : -1,
-          maxHp: rules.teamBStartHp,
-          hp: rules.teamBStartHp,
-          ammoMode: rules.ammoMode,
-        })
-      );
+    for (const slotId of activeSlots) {
+      const tr = getTeamRule(rules, slotId);
+      const cfg = this.slotConfigs[slotId] || this.slotConfigs.teamA;
+      const roster = this._buildTeamRoster(cfg, tr.count);
+      const pts = teamSpawns[slotId] || [];
+      for (let idx = 0; idx < tr.count; idx++) {
+        const m = roster[idx];
+        const pt = pts[idx] || { x: this.worldW * 0.5, y: this.waterY - 220 };
+        this.scraps.push(
+          new Scrap(this, {
+            id: `${slotId}_${idx}`,
+            teamId: slotId,
+            isAI: cfg.isAI,
+            species: m.species,
+            name: m.name,
+            accessories: m.accessories,
+            x: pt.x,
+            y: pt.y,
+            facing: pt.x < this.worldW / 2 ? 1 : -1,
+            maxHp: tr.startHp,
+            hp: tr.startHp,
+            ammoMode: rules.ammoMode,
+          })
+        );
+      }
     }
 
     this.weapons = new WeaponSystem(this);
-    this.ai = new AIController(this, cfgB.aiSkill || 'medium');
+    const defaultAiCfg =
+      activeSlots.map((id) => this.slotConfigs[id]).find((c) => c?.isAI) || this.slotConfigs.teamB;
+    this.ai = new AIController(this, defaultAiCfg?.aiSkill || 'medium');
     this.airstrikePreview = this.add.graphics().setDepth(47);
 
     this.turnNumber = 0;
-    this.currentTeamId = 'teamB';
-    this.teamTurnIndex = { teamA: -1, teamB: -1 };
+    this.currentTeamId = null;
     this.activeScrap = null;
     this.turnTimer = this.turnDuration;
     this.lastTickSecond = 6;
@@ -745,10 +751,6 @@ export class BattleScene extends Phaser.Scene {
     this.introTimer = 0;
     this.shotsRemainingThisTurn = 1;
     this.wind = 0;
-    this.matchLog = {
-      teamA: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
-      teamB: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
-    };
     this.matchStats = {
       turns: 0,
       themeName: this.theme.name,
@@ -771,25 +773,30 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _beginNextTurn() {
-    const aAlive = this.scraps.filter((s) => s.alive && s.teamId === 'teamA');
-    const bAlive = this.scraps.filter((s) => s.alive && s.teamId === 'teamB');
+    const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
+    const aliveSlots = slots.filter((id) => this.scraps.some((s) => s.alive && s.teamId === id));
+    const startedMultiTeams =
+      slots.filter((id) => (this._initialTeamCounts?.[id] || 0) > 0).length >= 2;
 
-    const startedBothTeams =
-      this._initialTeamCounts.teamA > 0 && this._initialTeamCounts.teamB > 0;
-    const allDead = aAlive.length === 0 && bAlive.length === 0;
-    if (allDead || (startedBothTeams && (aAlive.length === 0 || bAlive.length === 0))) {
-      const winnerSlot = aAlive.length > 0 ? 'teamA' : bAlive.length > 0 ? 'teamB' : 'draw';
+    if (aliveSlots.length === 0 || (startedMultiTeams && aliveSlots.length === 1)) {
+      const winnerSlot = aliveSlots.length === 1 ? aliveSlots[0] : 'draw';
       this._triggerGameOver(winnerSlot);
       return;
     }
 
-    let nextTeamId = this.currentTeamId === 'teamA' ? 'teamB' : 'teamA';
-    if (nextTeamId === 'teamA' && aAlive.length === 0) nextTeamId = 'teamB';
-    if (nextTeamId === 'teamB' && bAlive.length === 0) nextTeamId = 'teamA';
+    const prevIdx = this.currentTeamId ? slots.indexOf(this.currentTeamId) : -1;
+    let nextTeamId = aliveSlots[0];
+    for (let step = 1; step <= slots.length; step++) {
+      const cand = slots[(prevIdx + step + slots.length) % slots.length];
+      if (aliveSlots.includes(cand)) {
+        nextTeamId = cand;
+        break;
+      }
+    }
     this.currentTeamId = nextTeamId;
     const teamScraps = this.scraps.filter((s) => s.teamId === this.currentTeamId);
 
-    let idx = this.teamTurnIndex[this.currentTeamId];
+    let idx = this.teamTurnIndex[this.currentTeamId] ?? -1;
     let nextScrap = null;
     for (let step = 1; step <= teamScraps.length; step++) {
       const cand = teamScraps[(idx + step) % teamScraps.length];
@@ -942,19 +949,28 @@ export class BattleScene extends Phaser.Scene {
 
   recordScrapElimination(victim, fromWater) {
     if (!this.matchRunning || !this.matchLog) return;
-    const opposingSlot = victim.teamId === 'teamA' ? 'teamB' : 'teamA';
     const hit = victim.lastHitInfo;
-    const wasHitByOpponent = hit && hit.attackerTeamId === opposingSlot;
-    const log = this.matchLog[opposingSlot];
+    const hasEnemyAttacker =
+      hit &&
+      hit.attackerTeamId &&
+      hit.attackerTeamId !== victim.teamId &&
+      this.matchLog[hit.attackerTeamId];
+
+    // In 2-team matches, self-drowns still credit the sole rival; in 3-4 team matches, credit the last enemy attacker!
+    let creditSlot = hasEnemyAttacker ? hit.attackerTeamId : null;
+    if (!creditSlot && fromWater && (this.activeSlotIds?.length || 2) === 2) {
+      creditSlot = (this.activeSlotIds || ['teamA', 'teamB']).find((id) => id !== victim.teamId) || null;
+    }
+    const log = creditSlot ? this.matchLog[creditSlot] : null;
     if (!log) return;
 
     if (fromWater) {
       log.totalKills += 1;
       log.drownKills += 1;
-      if (wasHitByOpponent && hit.weaponId) {
+      if (hasEnemyAttacker && hit.weaponId) {
         log.weaponKills[hit.weaponId] = (log.weaponKills[hit.weaponId] || 0) + 1;
       }
-    } else if (wasHitByOpponent) {
+    } else if (hasEnemyAttacker) {
       log.totalKills += 1;
       if (hit.weaponId) {
         log.weaponKills[hit.weaponId] = (log.weaponKills[hit.weaponId] || 0) + 1;
@@ -968,23 +984,31 @@ export class BattleScene extends Phaser.Scene {
     if (this.activeScrap) this.activeScrap.setActive(false);
     this.ai.cancel();
 
+    const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
+    const slotTeamIds = {};
+    const slotConfigsSnapshot = {};
+    const matchLogSnapshot = {};
+    for (const slotId of slots) {
+      if (this.slotConfigs[slotId]) {
+        slotTeamIds[slotId] = this.slotConfigs[slotId].id;
+        slotConfigsSnapshot[slotId] = { ...this.slotConfigs[slotId] };
+      }
+      const log = this.matchLog?.[slotId] || { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} };
+      matchLogSnapshot[slotId] = { ...log, weaponKills: { ...(log.weaponKills || {}) } };
+    }
+
     if (!this.activeTestCase) {
       teamStore.recordMatchResult({
-        teamAId: this.slotConfigs.teamA.id,
-        teamBId: this.slotConfigs.teamB.id,
+        slotTeamIds,
         winnerSlot,
         matchLog: this.matchLog,
       });
     }
 
-    const winnerIsHuman =
-      winnerSlot === 'teamA'
-        ? !this.slotConfigs.teamA.isAI
-        : winnerSlot === 'teamB'
-          ? !this.slotConfigs.teamB.isAI
-          : true;
+    const winnerCfg = winnerSlot && winnerSlot !== 'draw' ? this.slotConfigs[winnerSlot] : null;
+    const winnerIsHuman = winnerCfg ? !winnerCfg.isAI : true;
     sfx.playVictory(winnerIsHuman);
-    if (winnerSlot === 'teamA' || winnerSlot === 'teamB') {
+    if (winnerCfg) {
       const winners = this.scraps.filter((s) => s.alive && s.teamId === winnerSlot);
       winners.forEach((s, idx) => {
         scrapVoices.play(s.species, 'victory', {
@@ -998,14 +1022,9 @@ export class BattleScene extends Phaser.Scene {
     if (this.hudCallbacks?.onGameOver) {
       this.hudCallbacks.onGameOver({
         winnerSlot,
-        slotConfigs: {
-          teamA: { ...this.slotConfigs.teamA },
-          teamB: { ...this.slotConfigs.teamB },
-        },
-        matchLog: {
-          teamA: { ...this.matchLog.teamA, weaponKills: { ...this.matchLog.teamA.weaponKills } },
-          teamB: { ...this.matchLog.teamB, weaponKills: { ...this.matchLog.teamB.weaponKills } },
-        },
+        activeSlotIds: [...slots],
+        slotConfigs: slotConfigsSnapshot,
+        matchLog: matchLogSnapshot,
         stats: { ...this.matchStats },
       });
     }
@@ -1083,12 +1102,7 @@ export class BattleScene extends Phaser.Scene {
 
     // 4. Blast damage & airborne knockback launch (with per-team damage scaling & knockback scaling)
     const attackerSlot = hitSource?.attackerTeamId;
-    const teamDmgScale =
-      attackerSlot === 'teamA'
-        ? this.rules?.teamADamageScale ?? 1.0
-        : attackerSlot === 'teamB'
-          ? this.rules?.teamBDamageScale ?? 1.0
-          : 1.0;
+    const teamDmgScale = attackerSlot ? getTeamRule(this.rules, attackerSlot).damageScale : 1.0;
     const effectiveRadius = blastRadius + 28;
     // Blast any previously fallen Scrap pieces, ragdolls, & mines via PhysicsWorld before shattering newly defeated Scraps
     if (this.physicsWorld) {
@@ -1632,12 +1646,26 @@ export class BattleScene extends Phaser.Scene {
 
   emitHudState() {
     if (!this.hudCallbacks?.onStateUpdate) return;
-    const teamAHp = this.scraps
-      .filter((s) => s.teamId === 'teamA')
-      .reduce((sum, s) => sum + (s.alive ? s.hp : 0), 0);
-    const teamBHp = this.scraps
-      .filter((s) => s.teamId === 'teamB')
-      .reduce((sum, s) => sum + (s.alive ? s.hp : 0), 0);
+    const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
+    const teams = slots.map((slotId) => {
+      const list = this.scraps.filter((s) => s.teamId === slotId);
+      const hp = list.reduce((sum, s) => sum + (s.alive ? s.hp : 0), 0);
+      const alive = list.filter((s) => s.alive).length;
+      return {
+        slotId,
+        config: { ...(this.slotConfigs[slotId] || {}) },
+        palette: TEAMS[slotId] || TEAMS.teamA,
+        hp,
+        maxHp: Math.max(1, this._initialTeamMaxHp?.[slotId] || 400),
+        alive,
+        total: Math.max(1, this._initialTeamCounts?.[slotId] || 4),
+      };
+    });
+    const bySlot = Object.fromEntries(teams.map((t) => [t.slotId, t]));
+    const slotConfigsSnap = {};
+    for (const slotId of TEAM_SLOT_IDS) {
+      if (this.slotConfigs[slotId]) slotConfigsSnap[slotId] = { ...this.slotConfigs[slotId] };
+    }
 
     this.hudCallbacks.onStateUpdate({
       phase: this.phase,
@@ -1646,20 +1674,19 @@ export class BattleScene extends Phaser.Scene {
       retreatTimer: this.retreatTimer,
       wind: this.wind,
       maxWind: Math.max(1, this.maxWind || MAX_WIND),
-      teamAHp,
-      teamBHp,
+      activeSlotIds: [...slots],
+      teams,
+      teamAHp: bySlot.teamA?.hp ?? 0,
+      teamBHp: bySlot.teamB?.hp ?? 0,
       maxTeamHp: 400,
-      maxTeamAHp: Math.max(1, this._initialTeamMaxHp?.teamA || 400),
-      maxTeamBHp: Math.max(1, this._initialTeamMaxHp?.teamB || 400),
-      teamATotal: Math.max(1, this._initialTeamCounts?.teamA || 4),
-      teamBTotal: Math.max(1, this._initialTeamCounts?.teamB || 4),
-      teamAAlive: this.scraps.filter((s) => s.teamId === 'teamA' && s.alive).length,
-      teamBAlive: this.scraps.filter((s) => s.teamId === 'teamB' && s.alive).length,
+      maxTeamAHp: bySlot.teamA?.maxHp ?? 400,
+      maxTeamBHp: bySlot.teamB?.maxHp ?? 400,
+      teamATotal: bySlot.teamA?.total ?? 4,
+      teamBTotal: bySlot.teamB?.total ?? 4,
+      teamAAlive: bySlot.teamA?.alive ?? 0,
+      teamBAlive: bySlot.teamB?.alive ?? 0,
       activeTestCaseName: this.activeTestCase?.name || null,
-      slotConfigs: {
-        teamA: { ...this.slotConfigs.teamA },
-        teamB: { ...this.slotConfigs.teamB },
-      },
+      slotConfigs: slotConfigsSnap,
       activeScrap: this.activeScrap
         ? {
             id: this.activeScrap.id,

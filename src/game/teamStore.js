@@ -1,4 +1,10 @@
-import { SPECIES_CONFIG, ALL_SPECIES_IDS, DEFAULT_SQUAD_SPECIES, getAllWeaponDisplayNames } from './constants.js';
+import {
+  SPECIES_CONFIG,
+  ALL_SPECIES_IDS,
+  DEFAULT_SQUAD_SPECIES,
+  TEAM_SLOT_IDS,
+  getAllWeaponDisplayNames,
+} from './constants.js';
 import { getDefaultAccessories } from '../art/accessories.js';
 
 const TEAMS_STORAGE_KEY = 'scraps_teams_v2';
@@ -162,25 +168,50 @@ class TeamStore {
     }
   }
 
-  _loadMatchup() {
-    const fallback = {
-      teamAId: this.teams[0]?.id,
-      teamBId: this.teams[1]?.id,
+  _buildNormalizedMatchup(raw = {}) {
+    const maxPossible = Math.min(TEAM_SLOT_IDS.length, Math.max(2, this.teams.length));
+    const reqCount = Number(raw?.teamCount);
+    const teamCount = Number.isFinite(reqCount)
+      ? Math.max(2, Math.min(maxPossible, Math.round(reqCount)))
+      : 2;
+
+    const rawIds = Array.isArray(raw?.teamIds)
+      ? [...raw.teamIds]
+      : [raw?.teamAId, raw?.teamBId, raw?.teamCId, raw?.teamDId];
+
+    const used = new Set();
+    const resolved = [];
+    for (let i = 0; i < TEAM_SLOT_IDS.length; i++) {
+      const candidate = rawIds[i];
+      if (candidate && this.getTeamById(candidate) && !used.has(candidate)) {
+        resolved.push(candidate);
+        used.add(candidate);
+      } else {
+        const fallbackTeam = this.teams.find((t) => !used.has(t.id)) || this.teams[i % this.teams.length];
+        if (fallbackTeam) {
+          resolved.push(fallbackTeam.id);
+          used.add(fallbackTeam.id);
+        }
+      }
+    }
+    return {
+      teamCount,
+      teamIds: resolved,
+      teamAId: resolved[0],
+      teamBId: resolved[1],
     };
+  }
+
+  _loadMatchup() {
     try {
       const raw = localStorage.getItem(MATCHUP_STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        const aExists = this.teams.some((t) => t.id === parsed.teamAId);
-        const bExists = this.teams.some((t) => t.id === parsed.teamBId);
-        if (aExists && bExists && parsed.teamAId !== parsed.teamBId) {
-          return { teamAId: parsed.teamAId, teamBId: parsed.teamBId };
-        }
+        return this._buildNormalizedMatchup(JSON.parse(raw));
       }
     } catch {
       // ignore
     }
-    return fallback;
+    return this._buildNormalizedMatchup({ teamCount: 2 });
   }
 
   _saveMatchup() {
@@ -200,19 +231,89 @@ class TeamStore {
   }
 
   getMatchup() {
-    let a = this.getTeamById(this.matchup.teamAId) || this.teams[0];
-    let b = this.getTeamById(this.matchup.teamBId) || this.teams.find((t) => t.id !== a.id) || this.teams[1];
-    if (a.id === b.id && this.teams.length > 1) {
-      b = this.teams.find((t) => t.id !== a.id);
+    this.matchup = this._buildNormalizedMatchup(this.matchup);
+    const activeSlotIds = TEAM_SLOT_IDS.slice(0, this.matchup.teamCount);
+    const slotTeams = {};
+    for (let i = 0; i < TEAM_SLOT_IDS.length; i++) {
+      const slotId = TEAM_SLOT_IDS[i];
+      const team = this.getTeamById(this.matchup.teamIds[i]) || this.teams[i % this.teams.length];
+      if (team) slotTeams[slotId] = team;
     }
-    this.matchup = { teamAId: a.id, teamBId: b.id };
-    return { teamA: a, teamB: b };
+    return {
+      teamCount: this.matchup.teamCount,
+      activeSlotIds,
+      slotTeams,
+      teamA: slotTeams.teamA,
+      teamB: slotTeams.teamB,
+      teamC: slotTeams.teamC,
+      teamD: slotTeams.teamD,
+    };
   }
 
-  setMatchup(teamAId, teamBId) {
+  setTeamCount(count) {
+    const desired = Math.max(2, Math.min(TEAM_SLOT_IDS.length, Math.round(Number(count) || 2)));
+    // Auto-add extra saved squads from default templates if the user deleted teams below desired count
+    if (this.teams.length < desired) {
+      const defaults = getDefaultTeams();
+      for (const tpl of defaults) {
+        if (this.teams.length >= desired) break;
+        if (!this.teams.some((t) => t.name === tpl.name)) {
+          this.createTeam({
+            name: tpl.name,
+            type: tpl.type,
+            aiSkill: tpl.aiSkill,
+            scraps: tpl.scraps,
+          });
+        }
+      }
+      while (this.teams.length < desired) {
+        this.createTeam({ name: `Paper Squad ${this.teams.length + 1}`, type: 'cpu', aiSkill: 'medium' });
+      }
+    }
+    this.matchup = this._buildNormalizedMatchup({
+      ...this.matchup,
+      teamCount: desired,
+    });
+    this._saveMatchup();
+    return this.getMatchup();
+  }
+
+  setSlotTeam(slotIdOrIdx, teamId) {
+    const idx =
+      typeof slotIdOrIdx === 'number' ? slotIdOrIdx : TEAM_SLOT_IDS.indexOf(slotIdOrIdx);
+    if (idx < 0 || idx >= TEAM_SLOT_IDS.length) return;
+    if (!this.getTeamById(teamId)) return;
+
+    this.matchup = this._buildNormalizedMatchup(this.matchup);
+    const nextIds = [...this.matchup.teamIds];
+    const prevId = nextIds[idx];
+    if (prevId === teamId) return;
+
+    const existingIdx = nextIds.indexOf(teamId);
+    nextIds[idx] = teamId;
+    if (existingIdx !== -1 && existingIdx !== idx) {
+      nextIds[existingIdx] = prevId;
+    }
+
+    this.matchup = this._buildNormalizedMatchup({
+      ...this.matchup,
+      teamIds: nextIds,
+    });
+    this._saveMatchup();
+  }
+
+  setMatchup(teamAId, teamBId, extraTeamIds = null) {
     if (!this.getTeamById(teamAId) || !this.getTeamById(teamBId)) return;
     if (teamAId === teamBId) return;
-    this.matchup = { teamAId, teamBId };
+    const nextIds = [
+      teamAId,
+      teamBId,
+      ...(Array.isArray(extraTeamIds) ? extraTeamIds : this.matchup.teamIds.slice(2)),
+    ];
+    this.matchup = this._buildNormalizedMatchup({
+      ...this.matchup,
+      teamIds: nextIds,
+    });
     this._saveMatchup();
   }
 
@@ -269,9 +370,14 @@ class TeamStore {
     return t;
   }
 
-  recordMatchResult({ teamAId, teamBId, winnerSlot, matchLog }) {
-    const teamA = this.getTeamById(teamAId);
-    const teamB = this.getTeamById(teamBId);
+  recordMatchResult({ slotTeamIds = null, teamAId = null, teamBId = null, winnerSlot, matchLog = {} }) {
+    const resolvedSlots =
+      slotTeamIds && typeof slotTeamIds === 'object'
+        ? slotTeamIds
+        : {
+            ...(teamAId ? { teamA: teamAId } : {}),
+            ...(teamBId ? { teamB: teamBId } : {}),
+          };
 
     const applyTeamStats = (team, slotKey, outcome) => {
       if (!team) return;
@@ -291,11 +397,12 @@ class TeamStore {
       }
     };
 
-    const outcomeA = winnerSlot === 'teamA' ? 'win' : winnerSlot === 'teamB' ? 'loss' : 'draw';
-    const outcomeB = winnerSlot === 'teamB' ? 'win' : winnerSlot === 'teamA' ? 'loss' : 'draw';
-
-    applyTeamStats(teamA, 'teamA', outcomeA);
-    applyTeamStats(teamB, 'teamB', outcomeB);
+    const hasWinner = Boolean(winnerSlot && winnerSlot !== 'draw' && resolvedSlots[winnerSlot]);
+    for (const [slotKey, teamId] of Object.entries(resolvedSlots)) {
+      const team = this.getTeamById(teamId);
+      const outcome = !hasWinner ? 'draw' : winnerSlot === slotKey ? 'win' : 'loss';
+      applyTeamStats(team, slotKey, outcome);
+    }
     this._saveTeams();
   }
 }

@@ -298,7 +298,7 @@ function normalizeScrap(raw, idx) {
     ? raw.species
     : ALL_SPECIES_IDS[idx % ALL_SPECIES_IDS.length];
   const cfg = SPECIES_CONFIG[species] || SPECIES_CONFIG.capybara;
-  const teamId = raw?.teamId === 'teamB' ? 'teamB' : 'teamA';
+  const teamId = ['teamA', 'teamB', 'teamC', 'teamD'].includes(raw?.teamId) ? raw.teamId : 'teamA';
   const x = Math.max(120, Math.min(WORLD_W - 120, Math.round(Number(raw?.x) || 1200 + idx * 140)));
   const y = Math.max(180, Math.min(1180, Math.round(Number(raw?.y) || 780)));
   return {

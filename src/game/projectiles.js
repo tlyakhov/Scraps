@@ -1,4 +1,5 @@
 import { WORLD_W, WATER_Y, SCRAP_RADIUS } from './constants.js';
+import { getTeamRule } from './matchConfig.js';
 import {
   RigidBody,
   CircleShape,
@@ -224,10 +225,7 @@ export class WeaponSystem {
       onComplete: () => g.destroy(),
     });
 
-    const dmgScale =
-      scrap.teamId === 'teamA'
-        ? this.scene.rules?.teamADamageScale ?? 1.0
-        : this.scene.rules?.teamBDamageScale ?? 1.0;
+    const dmgScale = getTeamRule(this.scene.rules, scrap.teamId).damageScale;
     const kbScale = this.scene.rules?.knockbackScale ?? 1.0;
 
     let hitAny = false;
