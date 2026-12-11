@@ -1,15 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 44" width="56" height="44">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 62 48" width="62" height="48">
   <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="12,18 8,5 20,15" fill="#2B1D13"/>
+    <polygon points="16,17 19,3 28,15" fill="#2B1D13"/>
   </g>
-  <polygon points="12,18 8,5 20,15" fill="#F5EFE3"/>
-  <polygon points="12,16 11,9 17,15" fill="#423E3E"/>
+  <polygon points="16,17 19,3 28,15" fill="#3C3838"/>
   <g transform="translate(2,2.8)" opacity="0.2">
-    <path d="M10,17 Q22,10 38,17 L51,25 Q53,35 42,37 L14,33 Z" fill="#2B1D13"/>
+    <polygon points="10,20 6,5 20,16" fill="#2B1D13"/>
   </g>
-  <path d="M10,17 Q22,10 38,17 L51,25 Q53,35 42,37 L14,33 Z" fill="#F5EFE3"/>
+  <polygon points="10,20 6,5 20,16" fill="#F5EFE3"/>
+  <polygon points="10,17 9,9 16,16" fill="#3C3838"/>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <path d="M10,19 Q23,10 40,17 L56,26 Q59,37 47,40 L15,36 Z" fill="#2B1D13"/>
+  </g>
+  <path d="M10,19 Q23,10 40,17 L56,26 Q59,37 47,40 L15,36 Z" fill="#F6F0E4"/>
   <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <path d="M10,17 Q22,10 38,17 L51,25 Q53,35 42,37 L14,33 Z" fill="none"/>
+    <path d="M10,19 Q23,10 40,17 L56,26 Q59,37 47,40 L15,36 Z" fill="none"/>
   </g>
-  <ellipse cx="44" cy="30" rx="8" ry="6.5" fill="#474343"/>
+  <polygon points="14,19 20,16 24,25 18,27" fill="#3C3838"/>
+  <polygon points="25,14 31,15 32,26 27,26" fill="#3C3838"/>
+  <polygon points="35,16 40,18 39,27 35,27" fill="#3C3838"/>
+  <ellipse cx="49" cy="32" rx="9.5" ry="7.4" fill="#444040"/>
 </svg>

@@ -2,10 +2,13 @@ import { modularAssets } from './modularAssetLoader.js';
 import { getDefaultAccessories } from './accessories.js';
 
 /**
- * Renders a live paper-cutout preview of a customized modular Scrap (bipedal or quadruped)
- * directly into an HTML5 <canvas> using the exact same loaded SVG/PNG assets!
+ * Renders a customized modular Scrap into an HTML5 <canvas> using the exact same
+ * loaded SVG/PNG assets, bipedal/quadruped articulation, multi-frame facial expressions,
+ * fashion outfits, animated accessories, white hurt hit flash, and optional collision hull overlay!
+ *
+ * Used both by the Team Manager Wardrobe Preview (static idle) and the 60fps Scrap Debug Showcase!
  */
-export function renderScrapPreviewCanvas(canvas, species, teamId, accessories) {
+export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, animOpts = null) {
   if (!canvas || !modularAssets.loaded) return;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -17,103 +20,337 @@ export function renderScrapPreviewCanvas(canvas, species, teamId, accessories) {
   const acc = { ...getDefaultAccessories(species), ...(accessories || {}) };
   const teamKey = teamId === 'teamB' ? 'teamB' : 'teamA';
 
-  ctx.save();
-  // Auto-fit preview neatly inside canvas while keeping distinct species proportions visible!
-  const pad = 16;
-  const artW = hull ? Math.max(78, hull.width + 26) : 112;
-  const artH = hull ? Math.max(88, hull.height + 34) : 118;
+  const mode = animOpts?.mode || 'idle'; // idle | walk | jump | tumble | shoot | hurt
+  const t = animOpts?.timeSec || 0;
+  const flashWhite = !!animOpts?.flashWhite;
+  const showHull = !!animOpts?.showHull;
+
+  const walkPhase = t * 7.5;
+  const tumblePhase = t * 6.0;
+  const locomotion = spec.locomotion || 'quadruped';
+  const gait = spec.gait || 'trot';
+
+  // Compute exact same pose articulation as in-game ScrapRig!
+  let headRot = 0;
+  let tailRot = 0;
+  let hatBounce = 0;
+  let bodyTilt = 0;
+  let bodyBobY = 0;
+  let capeSway = Math.sin(t * 3.8) * 0.05;
+
+  let legF = 0, legB = 0, armF = 0, armB = 0;
+  let bBack = 0, bFront = 0, fBack = 0, fFront = 0;
+
+  const isHurt = mode === 'hurt';
+
+  if (locomotion === 'bipedal') {
+    const isOrangutan = gait === 'knuckle_swing';
+    const isSloth = gait === 'slow_waddle';
+    const isBear = gait === 'stomp';
+
+    if (mode === 'tumble') {
+      const s = Math.sin(tumblePhase * Math.PI);
+      const c = Math.cos(tumblePhase * Math.PI);
+      legF = -0.95 + s * 0.45;
+      legB = 0.95 - s * 0.45;
+      armF = -2.35 + c * 0.65;
+      armB = -1.85 - c * 0.65;
+      headRot = s * 0.22;
+      hatBounce = -5.5;
+      bodyTilt = t * 5.2;
+      capeSway = 0.42 + s * 0.2;
+    } else if (mode === 'jump') {
+      legF = -0.58;
+      legB = 0.66;
+      armF = isSloth ? -1.45 : -2.15;
+      armB = isSloth ? -1.15 : -1.75;
+      headRot = -0.09;
+      hatBounce = -3.8;
+      bodyBobY = -Math.abs(Math.sin(t * 3.6)) * 18;
+      capeSway = 0.28;
+    } else if (mode === 'walk') {
+      const freq = isSloth ? 0.68 : isBear ? 0.85 : 1.0;
+      const stride = Math.sin(walkPhase * Math.PI * freq);
+      const legAmp = isSloth ? 0.44 : isBear ? 0.56 : 0.62;
+      const armAmp = isOrangutan ? 0.92 : isSloth ? 0.62 : 0.58;
+      const armBias = isSloth ? -0.45 : isOrangutan ? -0.22 : -0.08;
+      legF = stride * legAmp;
+      legB = -stride * legAmp;
+      armF = armBias - stride * armAmp;
+      armB = armBias + stride * armAmp;
+      headRot = stride * (isOrangutan ? 0.08 : 0.05);
+      bodyTilt = stride * (isOrangutan ? 0.09 : isBear ? 0.07 : 0.06);
+      bodyBobY = -Math.abs(stride) * 5;
+      hatBounce = -Math.abs(stride) * (isBear ? 2.8 : 2.0);
+      capeSway = 0.14 + stride * 0.08;
+    } else if (mode === 'shoot') {
+      legF = -0.28;
+      legB = 0.34;
+      armF = -0.95;
+      armB = -0.65;
+      headRot = -0.1;
+      hatBounce = -2.0;
+    } else if (isHurt) {
+      headRot = Math.sin(t * 28) * 0.15;
+      armF = -1.1 + Math.sin(t * 32) * 0.25;
+      armB = -0.9 - Math.sin(t * 32) * 0.25;
+      hatBounce = -3.0;
+      bodyTilt = Math.sin(t * 22) * 0.08;
+    } else {
+      const breath = Math.sin(t * 4.2);
+      const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
+      armF = armIdleBias + breath * (isOrangutan ? 0.14 : 0.08);
+      armB = armIdleBias - breath * 0.08;
+      headRot = breath * 0.03;
+      tailRot = breath * 0.08;
+      bodyBobY = breath * 1.4;
+    }
+  } else {
+    const isWaddle = gait === 'waddle';
+    const isScurry = gait === 'scurry';
+    const isStride = gait === 'stride';
+
+    if (mode === 'tumble') {
+      const s = Math.sin(tumblePhase * Math.PI);
+      bBack = 1.15 + s * 0.25;
+      bFront = -1.25 - s * 0.2;
+      fBack = 1.2 - s * 0.25;
+      fFront = -1.05 + s * 0.28;
+      headRot = s * 0.2;
+      tailRot = -0.55 + s * 0.35;
+      hatBounce = -5.5;
+      bodyTilt = t * 5.2;
+      capeSway = 0.42 + s * 0.2;
+    } else if (mode === 'jump') {
+      bBack = 0.72;
+      bFront = -0.68;
+      fBack = 0.62;
+      fFront = -0.78;
+      headRot = -0.09;
+      tailRot = -0.32;
+      hatBounce = -3.5;
+      bodyBobY = -Math.abs(Math.sin(t * 3.6)) * 18;
+      capeSway = 0.28;
+    } else if (mode === 'walk') {
+      const freq = isScurry ? 1.45 : isWaddle ? 0.92 : isStride ? 0.85 : 1.05;
+      const amp = isWaddle ? 0.36 : isScurry ? 0.52 : isStride ? 0.42 : 0.5;
+      const stride = Math.sin(walkPhase * Math.PI * freq);
+      bBack = -stride * amp;
+      bFront = stride * amp;
+      fBack = stride * (amp * 1.05);
+      fFront = -stride * (amp * 1.05);
+      headRot = stride * (isWaddle ? 0.035 : isStride ? 0.07 : 0.05);
+      bodyTilt = isWaddle ? stride * 0.055 : stride * 0.035;
+      bodyBobY = -Math.abs(stride) * 5;
+      tailRot = -stride * 0.28;
+      hatBounce = -Math.abs(stride) * (isWaddle ? 1.4 : 2.0);
+      capeSway = 0.14 + stride * 0.08;
+    } else if (mode === 'shoot') {
+      bBack = 0.24;
+      bFront = -0.34;
+      fBack = 0.18;
+      fFront = -0.4;
+      headRot = -0.11;
+      hatBounce = -2.0;
+    } else if (isHurt) {
+      headRot = Math.sin(t * 28) * 0.14;
+      hatBounce = -3.0;
+      bodyTilt = Math.sin(t * 22) * 0.07;
+    } else {
+      const breath = Math.sin(t * 4.2);
+      headRot = breath * 0.025;
+      tailRot = breath * 0.09;
+      bodyBobY = breath * 1.4;
+    }
+  }
+
+  // Pick multi-frame face bank & frame index
+  let faceState = 'idle';
+  let faceFrameIdx = 0;
+  if (isHurt) {
+    faceState = 'hurt';
+    faceFrameIdx = Math.floor(t * 7.5) % 3;
+  } else if (mode === 'shoot') {
+    faceState = 'shoot';
+    faceFrameIdx = Math.floor(t * 4.5) % 2;
+  } else if (mode === 'jump' || mode === 'tumble') {
+    faceState = 'shock';
+    faceFrameIdx = Math.floor(t * 6.5) % 2;
+  } else {
+    faceState = 'idle';
+    // Natural periodic blink every ~2.8s!
+    const blinkCycle = t % 2.8;
+    faceFrameIdx = animOpts && blinkCycle > 2.62 ? 1 : 0;
+  }
+
+  // Fit preview cleanly inside canvas
+  const pad = 20;
+  const artW = hull ? Math.max(82, hull.width + 28) : 114;
+  const artH = hull ? Math.max(92, hull.height + 36) : 120;
   const fitScale = Math.min((canvas.width - pad) / artW, (canvas.height - pad) / artH);
   const cx = hull ? hull.pivotX : 64;
-  const cy = hull ? hull.pivotY - 5 : 64;
+  const cy = hull ? hull.pivotY - 4 : 64;
 
-  ctx.translate(canvas.width * 0.5, canvas.height * 0.54);
-  ctx.scale(fitScale, fitScale);
-  ctx.translate(-cx, -cy);
+  // Render into an offscreen scratch canvas when white hit flash is active so source-atop tints cleanly!
+  let targetCtx = ctx;
+  let scratch = null;
+  if (flashWhite) {
+    scratch = document.createElement('canvas');
+    scratch.width = canvas.width;
+    scratch.height = canvas.height;
+    targetCtx = scratch.getContext('2d');
+  }
 
-  const drawKey = (texKey, lx, ly, ox = 0.5, oy = 0.5, extraScale = 1) => {
+  targetCtx.save();
+  targetCtx.translate(canvas.width * 0.5, canvas.height * 0.56 + bodyBobY * fitScale);
+  targetCtx.scale(fitScale, fitScale);
+  targetCtx.rotate(bodyTilt);
+  targetCtx.translate(-cx, -cy);
+
+  const drawKey = (texKey, lx, ly, ox = 0.5, oy = 0.5, sx = 1, sy = sx, rot = 0) => {
     const src = modularAssets.getCanvas(texKey);
     if (!src) return;
-    const dw = (src.width / 2) * extraScale;
-    const dh = (src.height / 2) * extraScale;
-    ctx.drawImage(src, lx - dw * ox, ly - dh * oy, dw, dh);
+    const dw = (src.width / 2) * sx;
+    const dh = (src.height / 2) * sy;
+    targetCtx.save();
+    targetCtx.translate(lx, ly);
+    if (rot) targetCtx.rotate(rot);
+    targetCtx.drawImage(src, -dw * ox, -dh * oy, dw, dh);
+    targetCtx.restore();
   };
 
-  const drawAcc = (slot, itemId, lx, ly, ox = 0.5, oy = 0.5, extraScale = 1) => {
+  const drawAcc = (slot, itemId, lx, ly, ox = 0.5, oy = 0.5, sx = 1, sy = sx, rot = 0, fps = 0) => {
     if (!itemId || itemId === 'none') return;
     const frames = modularAssets.getFrames(`mod_acc_${slot}_${itemId}_${teamKey}`);
-    if (frames.length) drawKey(frames[0], lx, ly, ox, oy, extraScale);
+    if (!frames.length) return;
+    const idx = frames.length > 1 && fps > 0 ? Math.floor(t * fps) % frames.length : 0;
+    drawKey(frames[idx], lx, ly, ox, oy, sx, sy, rot);
   };
 
   const backA = rig.anchors.back;
   const neckA = rig.anchors.neck;
+  const outfitA = rig.anchors.outfit || rig.bodyPos;
   const hp = rig.headPos;
 
-  // 1. Back accessories (Hero Cape anchored cleanly at neck collar!)
-  if (acc.neckwear === 'cape') drawAcc('neckwear', 'cape', neckA[0] - 4, neckA[1] - 1, 0.84, 0.21);
+  // 1. Back accessories (Hero Cape anchored at neck, Backpack, Flapping Origami Wings)
+  if (acc.neckwear === 'cape') {
+    drawAcc('neckwear', 'cape', neckA[0] - 4, neckA[1] - 1, 0.84, 0.21, 1, 1, capeSway, 4.5);
+  }
   if (acc.extra === 'backpack') drawAcc('extra', 'backpack', backA[0] - 4, backA[1], 0.5, 0.5);
-  if (acc.extra === 'wings') drawAcc('extra', 'wings', backA[0] - 6, backA[1] - 6, 0.78, 0.65);
+  if (acc.extra === 'wings') drawAcc('extra', 'wings', backA[0] - 6, backA[1] - 6, 0.78, 0.65, 1, 1, 0, 5.5);
 
   // 2. Tail
   if (spec.parts.tail && rig.tailPos) {
-    drawKey(`mod_scrap_${species}_tail`, rig.tailPos[0], rig.tailPos[1], 0.85, 0.82);
+    drawKey(`mod_scrap_${species}_tail`, rig.tailPos[0], rig.tailPos[1], 0.85, 0.82, 1, 1, tailRot);
   }
 
   // 3. Limbs + Body (Bipedal vs Quadruped)
-  if (spec.locomotion === 'bipedal') {
+  if (locomotion === 'bipedal') {
     if (spec.parts.armBack && rig.arms?.back) {
-      drawKey(`mod_scrap_${species}_armBack`, rig.arms.back[0], rig.arms.back[1], 0.5, 0.12);
+      drawKey(`mod_scrap_${species}_armBack`, rig.arms.back[0], rig.arms.back[1], 0.5, 0.12, 1, 1, armB);
     }
-    drawKey(`mod_scrap_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14);
+    drawKey(`mod_scrap_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14, 1, 1, legB);
     drawKey(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
-    drawKey(`mod_scrap_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14);
+    drawKey(`mod_scrap_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14, 1, 1, legF);
   } else {
-    drawKey(`mod_scrap_${species}_legBack`, rig.legs.bBack[0], rig.legs.bBack[1], 0.5, 0.14);
-    drawKey(`mod_scrap_${species}_legBack`, rig.legs.bFront[0], rig.legs.bFront[1], 0.5, 0.14);
+    drawKey(`mod_scrap_${species}_legBack`, rig.legs.bBack[0], rig.legs.bBack[1], 0.5, 0.14, 1, 1, bBack);
+    drawKey(`mod_scrap_${species}_legBack`, rig.legs.bFront[0], rig.legs.bFront[1], 0.5, 0.14, 1, 1, bFront);
     drawKey(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
-    drawKey(`mod_scrap_${species}_legFront`, rig.legs.fBack[0], rig.legs.fBack[1], 0.5, 0.14);
-    drawKey(`mod_scrap_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14);
+    drawKey(`mod_scrap_${species}_legFront`, rig.legs.fBack[0], rig.legs.fBack[1], 0.5, 0.14, 1, 1, fBack);
+    drawKey(`mod_scrap_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14, 1, 1, fFront);
+  }
+
+  // 3b. Torso Fashion Outfit
+  if (acc.outfit && acc.outfit !== 'none') {
+    const sx = locomotion === 'bipedal' ? 1.08 : species === 'capybara' ? 1.24 : 0.96;
+    const sy = locomotion === 'bipedal' ? 1.16 : 0.88;
+    drawAcc('outfit', acc.outfit, outfitA[0], outfitA[1], 0.5, 0.5, sx, sy);
   }
 
   // 4. Neckwear (including front collar & gold clasp for Hero Cape!)
   if (acc.neckwear && acc.neckwear !== 'none') {
     const neckItem = acc.neckwear === 'cape' ? 'cape_collar' : acc.neckwear;
-    drawAcc('neckwear', neckItem, neckA[0], neckA[1], 0.56, 0.36);
+    drawAcc('neckwear', neckItem, neckA[0], neckA[1], 0.56, 0.36, 1, 1, 0, neckItem === 'knit_scarf' ? 3.5 : 0);
   }
 
-  // 5. Enlarged Head + Bold Face + Eyewear + Head Extra + Hat (matches ScrapRig 1:1!)
+  // 5. Enlarged Head + Bold Species Face + Head Extra + Hat
   const headScale = rig.headScale || 1.28;
   const faceScale = rig.faceScale || 1.18;
   const headLift = rig.headLift || -5;
-  ctx.save();
-  ctx.translate(hp[0], hp[1] + headLift);
-  ctx.scale(headScale, headScale);
+  targetCtx.save();
+  targetCtx.translate(hp[0], hp[1] + headLift);
+  targetCtx.rotate(headRot);
+  targetCtx.scale(headScale, headScale);
 
   drawKey(`mod_scrap_${species}_head`, 0, 0, 0.5, 0.5);
   const fo = rig.faceOffset || [4, 2];
-  const faceFrames = modularAssets.getFrames(`mod_scrap_${species}_face_idle`);
-  if (faceFrames.length) drawKey(faceFrames[0], fo[0], fo[1], 0.5, 0.5, faceScale);
-
-  if (acc.eyewear && acc.eyewear !== 'none') {
-    const ea = rig.anchors.eye;
-    drawAcc('eyewear', acc.eyewear, ea[0], ea[1], 0.5, 0.48, 1.06);
+  const faceFrames = modularAssets.getFrames(`mod_scrap_${species}_face_${faceState}`);
+  if (faceFrames.length) {
+    drawKey(faceFrames[faceFrameIdx % faceFrames.length], fo[0], fo[1], 0.5, 0.5, faceScale, faceScale);
   }
 
   const ha = rig.anchors.hat;
-  if (acc.extra === 'bandaid') drawAcc('extra', 'bandaid', ha[0] - 6, ha[1] + 9, 0.5, 0.5);
-  else if (acc.extra === 'flower') drawAcc('extra', 'flower', ha[0] - 10, ha[1] + 2, 0.5, 0.5);
+  if (acc.extra === 'bandaid') drawAcc('extra', 'bandaid', ha[0] - 6, ha[1] + 9 + hatBounce, 0.5, 0.5);
+  else if (acc.extra === 'flower') drawAcc('extra', 'flower', ha[0] - 10, ha[1] + 2 + hatBounce, 0.5, 0.5);
   else if (acc.extra === 'yuzu' && (!acc.hat || acc.hat === 'none')) {
-    drawAcc('extra', 'yuzu', ha[0], ha[1] - 5, 0.5, 0.5);
+    drawAcc('extra', 'yuzu', ha[0], ha[1] - 5 + hatBounce, 0.5, 0.5);
   }
 
   if (acc.hat && acc.hat !== 'none') {
-    drawAcc('hat', acc.hat, ha[0], ha[1] + 2, 0.5, 0.86);
+    drawAcc('hat', acc.hat, ha[0], ha[1] + 2 + hatBounce, 0.5, 0.86, 1, 1, 0, 12);
   }
-  ctx.restore();
+  targetCtx.restore();
 
   // 6. Bipedal front arm over torso
-  if (spec.locomotion === 'bipedal' && spec.parts.armFront && rig.arms?.front) {
-    drawKey(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1], 0.5, 0.12);
+  if (locomotion === 'bipedal' && spec.parts.armFront && rig.arms?.front) {
+    drawKey(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1], 0.5, 0.12, 1, 1, armF);
   }
 
-  ctx.restore();
+  targetCtx.restore();
+
+  // White damage flash composite if active!
+  if (flashWhite && scratch) {
+    targetCtx.save();
+    targetCtx.globalCompositeOperation = 'source-atop';
+    targetCtx.fillStyle = '#FFFFFF';
+    targetCtx.fillRect(0, 0, scratch.width, scratch.height);
+    targetCtx.restore();
+    ctx.drawImage(scratch, 0, 0);
+  }
+
+  // Optional Collision Hull Debug Overlay (visualizes pixel-measured art collision slices!)
+  if (showHull && hull) {
+    ctx.save();
+    ctx.translate(canvas.width * 0.5, canvas.height * 0.56);
+    ctx.scale(fitScale, fitScale);
+    ctx.translate(-cx, -cy);
+
+    ctx.strokeStyle = 'rgba(214, 90, 71, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(hull.minX, hull.minY, hull.width, hull.height);
+
+    // Foot stance line
+    ctx.strokeStyle = '#2E6F8E';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(hull.pivotX - hull.stanceHalfW, hull.footY);
+    ctx.lineTo(hull.pivotX + hull.stanceHalfW, hull.footY);
+    ctx.stroke();
+
+    // Horizontal collision slices
+    ctx.fillStyle = 'rgba(46, 111, 142, 0.9)';
+    for (const sl of hull.slices) {
+      const py = hull.footY - sl.yFromFeet;
+      ctx.fillRect(hull.pivotX + sl.left - 2, py - 2, 4, 4);
+      ctx.fillRect(hull.pivotX + sl.right - 2, py - 2, 4, 4);
+    }
+    ctx.restore();
+  }
+}
+
+/**
+ * Static idle preview helper used by the Team Manager Scrap Wardrobe.
+ */
+export function renderScrapPreviewCanvas(canvas, species, teamId, accessories) {
+  renderScrapAnimatedCanvas(canvas, species, teamId, accessories, null);
 }

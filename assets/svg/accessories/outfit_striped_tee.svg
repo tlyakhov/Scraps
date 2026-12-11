@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 52" width="64" height="52">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <path d="M14,12 Q32,8 50,12 L53,40 Q32,44 11,40 Z" fill="#2B1D13"/>
+  </g>
+  <path d="M14,12 Q32,8 50,12 L53,40 Q32,44 11,40 Z" fill="#FAF5EA"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <path d="M14,12 Q32,8 50,12 L53,40 Q32,44 11,40 Z" fill="none"/>
+  </g>
+  <rect x="13" y="16" width="38" height="4.5" rx="1.5" fill="{{TEAM_COLOR}}"/>
+  <rect x="12" y="25" width="40" height="4.5" rx="1.5" fill="{{TEAM_COLOR}}"/>
+  <rect x="12" y="34" width="40" height="4.5" rx="1.5" fill="{{TEAM_COLOR}}"/>
+</svg>

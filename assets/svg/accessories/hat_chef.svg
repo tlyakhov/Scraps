@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 40" width="56" height="40">
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <path d="M16,26 Q10,20 15,13 Q20,8 28,11 Q36,7 41,13 Q46,20 40,26 Z" fill="#2B1D13"/>
+  </g>
+  <path d="M16,26 Q10,20 15,13 Q20,8 28,11 Q36,7 41,13 Q46,20 40,26 Z" fill="#FAF6EC"/>
+  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+    <path d="M16,26 Q10,20 15,13 Q20,8 28,11 Q36,7 41,13 Q46,20 40,26 Z" fill="none"/>
+  </g>
+  <g transform="translate(2,2.8)" opacity="0.2">
+    <rect x="16" y="25" width="24" height="10" rx="2.5" fill="#2B1D13"/>
+  </g>
+  <rect x="16" y="25" width="24" height="10" rx="2.5" fill="#F2ECE0"/>
+  <line x1="22" y1="26" x2="22" y2="34" stroke="#D8CEBE" stroke-width="1.5"/>
+  <line x1="28" y1="26" x2="28" y2="34" stroke="#D8CEBE" stroke-width="1.5"/>
+  <line x1="34" y1="26" x2="34" y2="34" stroke="#D8CEBE" stroke-width="1.5"/>
+</svg>

@@ -1,22 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 48" width="56" height="48">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 52" width="64" height="52">
   <g transform="translate(2,2.8)" opacity="0.2">
-    <ellipse cx="18" cy="14" rx="5" ry="11" transform="rotate(-14 18 14)" fill="#2B1D13"/>
+    <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="#2B1D13"/>
   </g>
-  <ellipse cx="18" cy="14" rx="5" ry="11" transform="rotate(-14 18 14)" fill="#C7AE98"/>
+  <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="#C4AB94"/>
   <g transform="translate(2,2.8)" opacity="0.2">
-    <ellipse cx="11" cy="16" rx="5.5" ry="11.5" transform="rotate(-22 11 16)" fill="#2B1D13"/>
+    <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="#2B1D13"/>
   </g>
-  <ellipse cx="11" cy="16" rx="5.5" ry="11.5" transform="rotate(-22 11 16)" fill="#D4BC9F"/>
-  <ellipse cx="11" cy="17" rx="2.5" ry="6" transform="rotate(-22 11 17)" fill="#E8B8A8"/>
+  <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="#D6BE9F"/>
+  <ellipse cx="12" cy="17" rx="3.0" ry="7.5" transform="rotate(-22 12 17)" fill="#EAB8A8"/>
   <g transform="translate(2,2.8)" opacity="0.2">
-    <path d="M8,28 Q19,18 36,26 L51,35 Q49,44 30,44 L10,43 Z" fill="#2B1D13"/>
+    <path d="M9,29 Q20,18 39,25 L59,36 Q57,46 37,46 L11,45 Z" fill="#2B1D13"/>
   </g>
-  <path d="M8,28 Q19,18 36,26 L51,35 Q49,44 30,44 L10,43 Z" fill="#DFC8B0"/>
+  <path d="M9,29 Q20,18 39,25 L59,36 Q57,46 37,46 L11,45 Z" fill="#E1CBB3"/>
   <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <path d="M8,28 Q19,18 36,26 L51,35 Q49,44 30,44 L10,43 Z" fill="none"/>
+    <path d="M9,29 Q20,18 39,25 L59,36 Q57,46 37,46 L11,45 Z" fill="none"/>
   </g>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="11,23 30,22 26,29 10,30" fill="#2B1D13"/>
+  <g transform="translate(1,1.2)" opacity="0.2">
+    <path d="M10,25 Q23,19 42,27 L39,33 Q24,28 10,32 Z" fill="#2B1D13"/>
   </g>
-  <polygon points="11,23 30,22 26,29 10,30" fill="#A6907C"/>
+  <path d="M10,25 Q23,19 42,27 L39,33 Q24,28 10,32 Z" fill="#A58E79"/>
+  <path d="M18,24 L17,30 M26,24 L25,30 M34,26 L32,31" stroke="#85705D" stroke-width="1.6" opacity="0.65"/>
 </svg>

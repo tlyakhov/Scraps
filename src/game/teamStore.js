@@ -21,10 +21,17 @@ function createEmptyStats() {
 
 function makeScrapMember(species, name, accessories = null) {
   const sp = SPECIES_CONFIG[species] ? species : 'capybara';
+  const rawAcc = accessories || {};
   return {
     species: sp,
     name: (name || SPECIES_CONFIG[sp].defaultName).trim().slice(0, 14),
-    accessories: { ...getDefaultAccessories(sp), ...(accessories || {}) },
+    accessories: {
+      ...getDefaultAccessories(sp),
+      hat: rawAcc.hat ?? getDefaultAccessories(sp).hat,
+      outfit: rawAcc.outfit ?? getDefaultAccessories(sp).outfit,
+      neckwear: rawAcc.neckwear ?? getDefaultAccessories(sp).neckwear,
+      extra: rawAcc.extra ?? getDefaultAccessories(sp).extra,
+    },
   };
 }
 
@@ -36,10 +43,10 @@ function getDefaultTeams() {
       type: 'human',
       aiSkill: 'medium',
       scraps: [
-        makeScrapMember('capybara', 'Biscuit', { hat: 'none', eyewear: 'none', neckwear: 'bandana', extra: 'yuzu' }),
-        makeScrapMember('giraffe', 'Noodle', { hat: 'beret', eyewear: 'none', neckwear: 'knit_scarf', extra: 'none' }),
-        makeScrapMember('dog', 'Waffles', { hat: 'beanie', eyewear: 'none', neckwear: 'bandana', extra: 'none' }),
-        makeScrapMember('cat', 'Mochi', { hat: 'none', eyewear: 'round_glasses', neckwear: 'bowtie', extra: 'flower' }),
+        makeScrapMember('capybara', 'Biscuit', { hat: 'none', outfit: 'belt', neckwear: 'bandana', extra: 'yuzu' }),
+        makeScrapMember('giraffe', 'Noodle', { hat: 'beret', outfit: 'striped_tee', neckwear: 'knit_scarf', extra: 'none' }),
+        makeScrapMember('dog', 'Waffles', { hat: 'beanie', outfit: 'overalls', neckwear: 'bandana', extra: 'none' }),
+        makeScrapMember('cat', 'Mochi', { hat: 'none', outfit: 'tutu', neckwear: 'bowtie', extra: 'flower' }),
       ],
       stats: createEmptyStats(),
     },
@@ -49,10 +56,10 @@ function getDefaultTeams() {
       type: 'cpu',
       aiSkill: 'medium',
       scraps: [
-        makeScrapMember('fox', 'Rusty', { hat: 'sunhat', eyewear: 'sunglasses', neckwear: 'bandana', extra: 'none' }),
-        makeScrapMember('bear', 'Barnaby', { hat: 'beanie', eyewear: 'none', neckwear: 'knit_scarf', extra: 'backpack' }),
-        makeScrapMember('zebra', 'Zigzag', { hat: 'none', eyewear: 'aviators', neckwear: 'cape', extra: 'none' }),
-        makeScrapMember('armadillo', 'Rolly', { hat: 'propeller', eyewear: 'none', neckwear: 'medal', extra: 'none' }),
+        makeScrapMember('fox', 'Rusty', { hat: 'sunhat', outfit: 'vest', neckwear: 'bandana', extra: 'none' }),
+        makeScrapMember('bear', 'Barnaby', { hat: 'beanie', outfit: 'overalls', neckwear: 'knit_scarf', extra: 'backpack' }),
+        makeScrapMember('zebra', 'Zigzag', { hat: 'sailor_cap', outfit: 'striped_tee', neckwear: 'cape', extra: 'none' }),
+        makeScrapMember('armadillo', 'Rolly', { hat: 'propeller', outfit: 'belt', neckwear: 'medal', extra: 'none' }),
       ],
       stats: createEmptyStats(),
     },
@@ -62,10 +69,10 @@ function getDefaultTeams() {
       type: 'cpu',
       aiSkill: 'hard',
       scraps: [
-        makeScrapMember('orangutan', 'Mango', { hat: 'crown', eyewear: 'sunglasses', neckwear: 'cape', extra: 'none' }),
-        makeScrapMember('sloth', 'Dozy', { hat: 'tophat', eyewear: 'monocle', neckwear: 'bowtie', extra: 'none' }),
-        makeScrapMember('fox', 'Ember', { hat: 'beret', eyewear: 'star_shades', neckwear: 'knit_scarf', extra: 'wings' }),
-        makeScrapMember('bear', 'Timber', { hat: 'none', eyewear: 'aviators', neckwear: 'medal', extra: 'bandaid' }),
+        makeScrapMember('orangutan', 'Mango', { hat: 'crown', outfit: 'vest', neckwear: 'cape', extra: 'none' }),
+        makeScrapMember('sloth', 'Dozy', { hat: 'tophat', outfit: 'hoodie', neckwear: 'bowtie', extra: 'none' }),
+        makeScrapMember('fox', 'Ember', { hat: 'beret', outfit: 'belt', neckwear: 'knit_scarf', extra: 'wings' }),
+        makeScrapMember('bear', 'Timber', { hat: 'chef_hat', outfit: 'overalls', neckwear: 'medal', extra: 'bandaid' }),
       ],
       stats: createEmptyStats(),
     },
@@ -75,10 +82,10 @@ function getDefaultTeams() {
       type: 'cpu',
       aiSkill: 'easy',
       scraps: [
-        makeScrapMember('capybara', 'Tofu', { hat: 'partyhat', eyewear: 'none', neckwear: 'bandana', extra: 'none' }),
-        makeScrapMember('sloth', 'Nappy', { hat: 'sunhat', eyewear: 'round_glasses', neckwear: 'knit_scarf', extra: 'flower' }),
-        makeScrapMember('armadillo', 'Pebble', { hat: 'beanie', eyewear: 'none', neckwear: 'bandana', extra: 'backpack' }),
-        makeScrapMember('dog', 'Peanut', { hat: 'propeller', eyewear: 'none', neckwear: 'bowtie', extra: 'none' }),
+        makeScrapMember('capybara', 'Tofu', { hat: 'partyhat', outfit: 'striped_tee', neckwear: 'bandana', extra: 'none' }),
+        makeScrapMember('sloth', 'Nappy', { hat: 'sunhat', outfit: 'hoodie', neckwear: 'knit_scarf', extra: 'flower' }),
+        makeScrapMember('armadillo', 'Pebble', { hat: 'beanie', outfit: 'belt', neckwear: 'bandana', extra: 'backpack' }),
+        makeScrapMember('dog', 'Peanut', { hat: 'propeller', outfit: 'vest', neckwear: 'bowtie', extra: 'none' }),
       ],
       stats: createEmptyStats(),
     },

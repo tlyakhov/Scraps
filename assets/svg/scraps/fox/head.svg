@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" width="64" height="56">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 58" width="68" height="58">
   <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="24,25 34,5 41,24" fill="#2B1D13"/>
+    <polygon points="26,25 36,4 44,24" fill="#2B1D13"/>
   </g>
-  <polygon points="24,25 34,5 41,24" fill="#BA5528"/>
-  <polygon points="31,12 34,5 37,12" fill="#423632"/>
+  <polygon points="26,25 36,4 44,24" fill="#BA5528"/>
+  <polygon points="32,12 36,4 40,12" fill="#3B302C"/>
   <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="5,37 15,19 37,21 59,38 39,51 11,49" fill="#2B1D13"/>
+    <polygon points="6,37 16,18 39,20 64,38 41,53 11,50" fill="#2B1D13"/>
   </g>
-  <polygon points="5,37 15,19 37,21 59,38 39,51 11,49" fill="#E0763E"/>
+  <polygon points="6,37 16,18 39,20 64,38 41,53 11,50" fill="#E1773E"/>
   <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <polygon points="5,37 15,19 37,21 59,38 39,51 11,49" fill="none"/>
+    <polygon points="6,37 16,18 39,20 64,38 41,53 11,50" fill="none"/>
   </g>
-  <polygon points="9,40 31,36 57,39 38,51 13,49" fill="#FAF2E4"/>
+  <polygon points="7,41 15,36 22,40 31,35 62,39 41,53 12,50" fill="#FBF4E7"/>
   <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="9,26 14,4 27,22" fill="#2B1D13"/>
+    <polygon points="9,26 14,3 28,22" fill="#2B1D13"/>
   </g>
-  <polygon points="9,26 14,4 27,22" fill="#DC713A"/>
-  <polygon points="13,11 14,4 19,11" fill="#423632"/>
-  <polygon points="13,23 15,14 22,22" fill="#F7E7D0"/>
+  <polygon points="9,26 14,3 28,22" fill="#DC713A"/>
+  <polygon points="12,11 14,3 20,11" fill="#3B302C"/>
+  <polygon points="13,23 15,13 23,22" fill="#F7E7D0"/>
 </svg>

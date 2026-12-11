@@ -115,7 +115,7 @@
       <div class="title-kicker" id="phaser-version-badge">Phaser 4 • Paper-Cutout Artillery</div>
       <h1>Scraps</h1>
       <p class="title-sub">
-        4v4 turn-based paper-cutout artillery featuring 10 animal Scraps, custom hats, scarves &amp; shades, destructible cardboard worlds, and career team stats!
+        4v4 turn-based paper-cutout artillery featuring 10 animal Scraps, custom hats, outfits &amp; capes, destructible cardboard worlds, and career team stats!
       </p>
 
       <!-- Matchup Selector: Pick any 2 Saved Teams -->
@@ -166,10 +166,11 @@
       <div class="title-cta-row">
         <button id="btn-start-match" class="primary-btn">Start Scraps Match</button>
         <button id="btn-manage-teams" class="secondary-btn">Customize Teams &amp; Stats</button>
+        <button id="btn-open-debug" class="secondary-btn debug-open-btn">Scrap Debug View</button>
       </div>
 
       <div class="title-controls-note">
-        45-second turns • Shared Rocket &amp; Grenade + 3 unique weapons per Scrap • Customize hats, shades &amp; scarves!
+        45-second turns • Shared Rocket &amp; Grenade + 3 unique weapons per Scrap • Customize hats, outfits, scarves &amp; capes!
       </div>
     </div>
   </div>
@@ -260,8 +261,8 @@
                     <select id="tm-acc-hat" class="paper-select-sm"></select>
                   </div>
                   <div class="tm-field">
-                    <label for="tm-acc-eyewear">Sunglasses / Eyewear</label>
-                    <select id="tm-acc-eyewear" class="paper-select-sm"></select>
+                    <label for="tm-acc-outfit">Outfit / Fashion</label>
+                    <select id="tm-acc-outfit" class="paper-select-sm"></select>
                   </div>
                   <div class="tm-field">
                     <label for="tm-acc-neckwear">Scarf / Neckwear</label>
@@ -317,6 +318,73 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Scrap Debug Showcase Modal (All 10 Species & Live Animations) -->
+  <div id="debug-modal" class="modal-backdrop hidden">
+    <div class="paper-card debug-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="tm-header">
+        <div>
+          <div class="title-kicker">Modular Asset &amp; Animation Inspector</div>
+          <h2>Scrap Debug View (All 10 Species)</h2>
+        </div>
+        <button id="btn-close-debug" class="secondary-btn">Back to Title</button>
+      </div>
+
+      <div class="debug-toolbar">
+        <div class="tm-field">
+          <label for="dbg-anim">Animation</label>
+          <select id="dbg-anim" class="paper-select-sm">
+            <option value="idle">Idle (Natural Blink)</option>
+            <option value="walk">Walking Gait</option>
+            <option value="jump">Jumping</option>
+            <option value="tumble">Airborne Tumble</option>
+            <option value="shoot">Shooting</option>
+            <option value="hurt">Hurt (3-Frame + Hit Flash)</option>
+          </select>
+        </div>
+
+        <div class="tm-field">
+          <label for="dbg-team">Team Colors</label>
+          <select id="dbg-team" class="paper-select-sm">
+            <option value="teamA">Team Origami (Coral)</option>
+            <option value="teamB">Team Collage (Teal)</option>
+          </select>
+        </div>
+
+        <div class="tm-field">
+          <label for="dbg-hat">Hat</label>
+          <select id="dbg-hat" class="paper-select-sm"></select>
+        </div>
+
+        <div class="tm-field">
+          <label for="dbg-outfit">Outfit / Fashion</label>
+          <select id="dbg-outfit" class="paper-select-sm"></select>
+        </div>
+
+        <div class="tm-field">
+          <label for="dbg-neckwear">Neckwear</label>
+          <select id="dbg-neckwear" class="paper-select-sm"></select>
+        </div>
+
+        <div class="tm-field">
+          <label for="dbg-extra">Extra</label>
+          <select id="dbg-extra" class="paper-select-sm"></select>
+        </div>
+
+        <div class="debug-toggles">
+          <button type="button" id="btn-dbg-flash" class="mini-craft-btn">Pulse White Flash</button>
+          <label class="debug-check">
+            <input type="checkbox" id="dbg-show-hull" />
+            <span>Collision Hull</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="debug-species-grid" class="debug-species-grid"></div>
     </div>
   </div>
 

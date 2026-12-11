@@ -1,8 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36" width="48" height="36">
-  <ellipse cx="15.5" cy="22.5" rx="5.2" ry="3.2" fill="#E89C8A" opacity="0.78"/>
-  <circle cx="18" cy="14" r="6.8" fill="#FAF5EA"/>
-  <circle cx="17.2" cy="14.6" r="3.1" fill="#3B291F"/>
-  <circle cx="19.4" cy="12.2" r="1.5" fill="#FFF9EE"/>
-  <ellipse cx="26.5" cy="26" rx="4.6" ry="5.4" fill="#4A3327"/>
-  <ellipse cx="36" cy="20" rx="2.4" ry="1.8" fill="#2A2626"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40" width="52" height="40">
+  <ellipse cx="16.5" cy="23.5" rx="5.0" ry="3.0" fill="#E89C8A" opacity="0.72"/>
+  <circle cx="19" cy="15" r="7.0" fill="#FAF5EA"/>
+  <circle cx="18.2" cy="15.6" r="3.1" fill="#35241B"/>
+  <circle cx="20.4" cy="13.2" r="1.5" fill="#FFF9EE"/>
+  <ellipse cx="28" cy="27.5" rx="4.8" ry="5.6" fill="#4A3327"/>
+  <ellipse cx="39" cy="21" rx="2.6" ry="2.0" transform="rotate(-15 39 21)" fill="#242020"/>
+  <ellipse cx="44" cy="21.5" rx="2.2" ry="1.7" transform="rotate(15 44 21.5)" fill="#242020"/>
 </svg>

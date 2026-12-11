@@ -8,14 +8,17 @@ export const ACCESSORY_CATALOG = {
     { id: 'sunhat', label: 'Sun Hat' },
     { id: 'partyhat', label: 'Party Cone' },
     { id: 'propeller', label: 'Propeller Cap' },
+    { id: 'sailor_cap', label: 'Sailor Cap' },
+    { id: 'chef_hat', label: 'Chef Toque' },
   ],
-  eyewear: [
+  outfit: [
     { id: 'none', label: 'None' },
-    { id: 'sunglasses', label: 'Cool Shades' },
-    { id: 'aviators', label: 'Aviators' },
-    { id: 'round_glasses', label: 'Round Specs' },
-    { id: 'star_shades', label: 'Star Shades' },
-    { id: 'monocle', label: 'Gold Monocle' },
+    { id: 'vest', label: 'Craft Vest' },
+    { id: 'overalls', label: 'Denim Overalls' },
+    { id: 'striped_tee', label: 'Sailor Stripes' },
+    { id: 'hoodie', label: 'Cozy Hoodie' },
+    { id: 'tutu', label: 'Origami Tutu' },
+    { id: 'belt', label: 'Explorer Belt' },
   ],
   neckwear: [
     { id: 'bandana', label: 'Team Bandana' },
@@ -38,7 +41,7 @@ export const ACCESSORY_CATALOG = {
 export function getDefaultAccessories(species) {
   return {
     hat: 'none',
-    eyewear: 'none',
+    outfit: 'none',
     neckwear: species === 'giraffe' ? 'knit_scarf' : species === 'cat' ? 'bowtie' : 'bandana',
     extra: species === 'capybara' ? 'yuzu' : 'none',
   };

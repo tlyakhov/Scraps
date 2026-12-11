@@ -72,7 +72,7 @@ class ModularAssetRegistry {
             const key = `mod_acc_${slot}_${itemId}_${teamKey}_${idx}`;
             bankKeys.push(key);
             loadAssetToKey(key, url, {
-              grain: slot !== 'eyewear',
+              grain: true,
               scale: 2,
               tokens: {
                 '{{TEAM_COLOR}}': team.color,

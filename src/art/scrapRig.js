@@ -174,6 +174,20 @@ export class ScrapRig {
       if (this.fFrontLeg) this.container.add(this.fFrontLeg);
     }
 
+    // 3b. Torso Fashion Outfit (vest, overalls, striped tee, hoodie, tutu, belt — never hides the face!)
+    this.outfitSprite = null;
+    if (this.acc.outfit && this.acc.outfit !== 'none') {
+      const outfitAnchor = this.rig.anchors.outfit || this.rig.bodyPos;
+      const outfit = addAnimatedAcc('outfit', this.acc.outfit, outfitAnchor[0], outfitAnchor[1], 0.5, 0.5, 0);
+      if (outfit) {
+        const sx = this.locomotion === 'bipedal' ? 0.54 : species === 'capybara' ? 0.62 : 0.48;
+        const sy = this.locomotion === 'bipedal' ? 0.58 : 0.44;
+        outfit.img.setScale(sx, sy);
+        this.outfitSprite = outfit.img;
+        this.container.add(this.outfitSprite);
+      }
+    }
+
     // 4. Neckwear (bandana, knit scarf, bowtie, medal, OR the front collar+gold clasp for Hero Cape!)
     this.neckSprite = null;
     if (this.acc.neckwear && this.acc.neckwear !== 'none') {
@@ -186,7 +200,7 @@ export class ScrapRig {
       }
     }
 
-    // 5. Articulated Head Sub-Container (enlarged head + bold multi-frame face + eyewear + extra + hat!)
+    // 5. Articulated Head Sub-Container (enlarged head + bold species face + extra + hat!)
     const hp = this.rig.headPos;
     const headScale = this.rig.headScale || 1.28;
     const faceScale = this.rig.faceScale || 1.18;
@@ -218,25 +232,7 @@ export class ScrapRig {
     this.currentFaceState = 'idle';
     this.blinkTimer = 2.0 + Math.random() * 2.5;
 
-    // Eyewear
-    this.eyewearSprite = null;
-    this.eyeBaseY = 0;
-    if (this.acc.eyewear && this.acc.eyewear !== 'none') {
-      const eyeBank = `mod_acc_eyewear_${this.acc.eyewear}_${teamId}`;
-      const frames = modularAssets.getFrames(eyeBank);
-      if (frames.length) {
-        const ea = this.rig.anchors.eye;
-        this.eyeBaseY = ea[1];
-        this.eyewearSprite = scene.add
-          .image(ea[0], this.eyeBaseY, frames[0])
-          .setOrigin(0.5, 0.48)
-          .setScale(0.5 * 1.06);
-        this.allSprites.push(this.eyewearSprite);
-        this.headGroup.add(this.eyewearSprite);
-      }
-    }
-
-    // Head-top Extras (yuzu, flower, bandaid)
+    // Head-top Extras (yuzu, flower, bandaid) — faces stay completely unobstructed!
     this.headExtraSprite = null;
     this.headExtraBaseY = 0;
     const ha = this.rig.anchors.hat;
@@ -567,11 +563,6 @@ export class ScrapRig {
     }
     if (this.hatSprite) this.hatSprite.y = this.hatBaseY + hatBounce;
     if (this.headExtraSprite) this.headExtraSprite.y = this.headExtraBaseY + hatBounce;
-    if (this.eyewearSprite) {
-      // Knock eyewear slightly up & askew when hurt so animated hurt eyes always show clearly!
-      this.eyewearSprite.y = hurtActive ? this.eyeBaseY - 7 : this.eyeBaseY;
-      this.eyewearSprite.rotation = hurtActive ? -0.28 : 0;
-    }
 
     // 4. Position & orient the rig around its exact art-derived center of mass!
     const effScaleY = this.baseScale * this.squashY;

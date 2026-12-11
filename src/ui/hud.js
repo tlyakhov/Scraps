@@ -1,7 +1,7 @@
 import { getWeaponIconSvg } from '../art/weaponArt.js';
 import { ACCESSORY_CATALOG, getDefaultAccessories } from '../art/accessories.js';
 import { modularAssets } from '../art/modularAssetLoader.js';
-import { renderScrapPreviewCanvas } from '../art/scrapRenderer.js';
+import { renderScrapPreviewCanvas, renderScrapAnimatedCanvas } from '../art/scrapRenderer.js';
 import { ALL_SPECIES_IDS, SPECIES_CONFIG } from '../game/constants.js';
 import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
 import { sfx } from '../audio/sfx.js';
@@ -92,6 +92,20 @@ export class PaperHUD {
       themePicker: document.getElementById('theme-picker'),
       btnStart: document.getElementById('btn-start-match'),
       btnManageTeams: document.getElementById('btn-manage-teams'),
+      btnOpenDebug: document.getElementById('btn-open-debug'),
+
+      // Scrap Debug Showcase Modal
+      debugModal: document.getElementById('debug-modal'),
+      btnCloseDebug: document.getElementById('btn-close-debug'),
+      dbgAnim: document.getElementById('dbg-anim'),
+      dbgTeam: document.getElementById('dbg-team'),
+      dbgHat: document.getElementById('dbg-hat'),
+      dbgOutfit: document.getElementById('dbg-outfit'),
+      dbgNeckwear: document.getElementById('dbg-neckwear'),
+      dbgExtra: document.getElementById('dbg-extra'),
+      btnDbgFlash: document.getElementById('btn-dbg-flash'),
+      dbgShowHull: document.getElementById('dbg-show-hull'),
+      debugSpeciesGrid: document.getElementById('debug-species-grid'),
 
       // Team Manager & Scrap Wardrobe
       btnCloseTeams: document.getElementById('btn-close-teams'),
@@ -107,7 +121,7 @@ export class PaperHUD {
       tmScrapName: document.getElementById('tm-scrap-name'),
       tmScrapSpecies: document.getElementById('tm-scrap-species'),
       tmAccHat: document.getElementById('tm-acc-hat'),
-      tmAccEyewear: document.getElementById('tm-acc-eyewear'),
+      tmAccOutfit: document.getElementById('tm-acc-outfit'),
       tmAccNeckwear: document.getElementById('tm-acc-neckwear'),
       tmAccExtra: document.getElementById('tm-acc-extra'),
       btnTmRandomize: document.getElementById('btn-tm-randomize'),
@@ -143,6 +157,11 @@ export class PaperHUD {
       gameoverKillsSummary: document.getElementById('gameover-kills-summary'),
     };
 
+    this.debugRafId = null;
+    this.debugStartTime = 0;
+    this.debugManualFlashUntil = 0;
+    this.debugCanvases = [];
+
     this._populateStaticDropdowns();
     this._renderMatchupSelectors();
     this._bindEvents();
@@ -154,13 +173,22 @@ export class PaperHUD {
       (id) => `<option value="${id}">${SPECIES_CONFIG[id].label}</option>`
     ).join('');
 
-    const fillAcc = (sel, items) => {
-      sel.innerHTML = items.map((it) => `<option value="${it.id}">${it.label}</option>`).join('');
+    const fillAcc = (sel, items, includeDefault = false) => {
+      if (!sel) return;
+      const prefix = includeDefault ? '<option value="__default__">Species Default</option>' : '';
+      sel.innerHTML =
+        prefix + items.map((it) => `<option value="${it.id}">${it.label}</option>`).join('');
     };
     fillAcc(this.els.tmAccHat, ACCESSORY_CATALOG.hat);
-    fillAcc(this.els.tmAccEyewear, ACCESSORY_CATALOG.eyewear);
+    fillAcc(this.els.tmAccOutfit, ACCESSORY_CATALOG.outfit);
     fillAcc(this.els.tmAccNeckwear, ACCESSORY_CATALOG.neckwear);
     fillAcc(this.els.tmAccExtra, ACCESSORY_CATALOG.extra);
+
+    // Populate Debug Showcase fashion dropdowns
+    fillAcc(this.els.dbgHat, ACCESSORY_CATALOG.hat, true);
+    fillAcc(this.els.dbgOutfit, ACCESSORY_CATALOG.outfit, true);
+    fillAcc(this.els.dbgNeckwear, ACCESSORY_CATALOG.neckwear, true);
+    fillAcc(this.els.dbgExtra, ACCESSORY_CATALOG.extra, true);
   }
 
   _renderMatchupSelectors() {
@@ -299,7 +327,7 @@ export class PaperHUD {
     this.els.tmScrapName.value = scrap.name;
     this.els.tmScrapSpecies.value = scrap.species;
     this.els.tmAccHat.value = scrap.accessories.hat || 'none';
-    this.els.tmAccEyewear.value = scrap.accessories.eyewear || 'none';
+    this.els.tmAccOutfit.value = scrap.accessories.outfit || 'none';
     this.els.tmAccNeckwear.value = scrap.accessories.neckwear || 'bandana';
     this.els.tmAccExtra.value = scrap.accessories.extra || 'none';
 
@@ -386,6 +414,11 @@ export class PaperHUD {
     this.els.btnManageTeams.addEventListener('click', () => this._openTeamManager('title'));
     this.els.btnGameoverTeams.addEventListener('click', () => this._openTeamManager('gameover'));
     this.els.btnCloseTeams.addEventListener('click', () => this._closeTeamManager());
+    this.els.btnOpenDebug.addEventListener('click', () => this._openDebugShowcase());
+    this.els.btnCloseDebug.addEventListener('click', () => this._closeDebugShowcase());
+    this.els.btnDbgFlash.addEventListener('click', () => {
+      this.debugManualFlashUntil = performance.now() + 110;
+    });
 
     this.els.btnCreateTeam.addEventListener('click', () => {
       const created = teamStore.createTeam({
@@ -451,7 +484,7 @@ export class PaperHUD {
       });
     };
     bindAccessory(this.els.tmAccHat, 'hat');
-    bindAccessory(this.els.tmAccEyewear, 'eyewear');
+    bindAccessory(this.els.tmAccOutfit, 'outfit');
     bindAccessory(this.els.tmAccNeckwear, 'neckwear');
     bindAccessory(this.els.tmAccExtra, 'extra');
 
@@ -462,7 +495,7 @@ export class PaperHUD {
       scrap.name = pickRand(RANDOM_SCRAP_NAMES);
       scrap.accessories = {
         hat: pickRand(ACCESSORY_CATALOG.hat).id,
-        eyewear: pickRand(ACCESSORY_CATALOG.eyewear).id,
+        outfit: pickRand(ACCESSORY_CATALOG.outfit).id,
         neckwear: pickRand(ACCESSORY_CATALOG.neckwear).id,
         extra: pickRand(ACCESSORY_CATALOG.extra).id,
       };
@@ -478,7 +511,7 @@ export class PaperHUD {
         accessories: {
           ...getDefaultAccessories(sp),
           hat: pickRand(ACCESSORY_CATALOG.hat).id,
-          eyewear: Math.random() < 0.55 ? pickRand(ACCESSORY_CATALOG.eyewear).id : 'none',
+          outfit: Math.random() < 0.65 ? pickRand(ACCESSORY_CATALOG.outfit).id : 'none',
         },
       }));
       this._renderScrapSlotEditor();
@@ -578,6 +611,108 @@ export class PaperHUD {
       this.els.titleModal.classList.remove('hidden');
       this.scene.returnToTitle();
     });
+  }
+
+  _openDebugShowcase() {
+    this.els.titleModal.classList.add('hidden');
+    this.els.debugModal.classList.remove('hidden');
+
+    const startShowcase = () => {
+      this._buildDebugSpeciesGrid();
+      this.debugStartTime = performance.now();
+      this._startDebugLoop();
+    };
+
+    if (!modularAssets.loaded) {
+      modularAssets.ensureLoaded().then(startShowcase);
+    } else {
+      startShowcase();
+    }
+  }
+
+  _closeDebugShowcase() {
+    this.els.debugModal.classList.add('hidden');
+    if (this.debugRafId) {
+      cancelAnimationFrame(this.debugRafId);
+      this.debugRafId = null;
+    }
+    this.els.titleModal.classList.remove('hidden');
+  }
+
+  _buildDebugSpeciesGrid() {
+    this.els.debugSpeciesGrid.innerHTML = '';
+    this.debugCanvases = [];
+
+    for (const species of ALL_SPECIES_IDS) {
+      const cfg = SPECIES_CONFIG[species];
+      const spec = modularAssets.getScrapSpec(species);
+      const loco = spec?.locomotion === 'bipedal' ? 'Bipedal' : 'Quadruped';
+      const gait = (spec?.gait || 'trot').replace(/_/g, ' ');
+
+      const tile = document.createElement('div');
+      tile.className = 'debug-scrap-tile';
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 180;
+      canvas.height = 180;
+
+      const title = document.createElement('div');
+      title.className = 'debug-tile-name';
+      title.textContent = cfg.label;
+
+      const meta = document.createElement('div');
+      meta.className = 'debug-tile-meta';
+      meta.textContent = `${loco} • ${gait}`;
+
+      tile.appendChild(canvas);
+      tile.appendChild(title);
+      tile.appendChild(meta);
+      this.els.debugSpeciesGrid.appendChild(tile);
+      this.debugCanvases.push({ species, canvas });
+    }
+  }
+
+  _startDebugLoop() {
+    if (this.debugRafId) cancelAnimationFrame(this.debugRafId);
+
+    const tick = (now) => {
+      if (this.els.debugModal.classList.contains('hidden')) {
+        this.debugRafId = null;
+        return;
+      }
+      const timeSec = (now - this.debugStartTime) * 0.001;
+      const mode = this.els.dbgAnim.value || 'idle';
+      const teamId = this.els.dbgTeam.value || 'teamA';
+      const hatVal = this.els.dbgHat.value;
+      const outfitVal = this.els.dbgOutfit.value;
+      const neckVal = this.els.dbgNeckwear.value;
+      const extraVal = this.els.dbgExtra.value;
+      const showHull = !!this.els.dbgShowHull.checked;
+
+      // Periodic 90ms white hit flash pulse every 1.4s when previewing Hurt, OR manual flash button!
+      const autoHurtFlash = mode === 'hurt' && (timeSec % 1.4) < 0.095;
+      const flashWhite = autoHurtFlash || now < this.debugManualFlashUntil;
+
+      for (let i = 0; i < this.debugCanvases.length; i++) {
+        const { species, canvas } = this.debugCanvases[i];
+        const def = getDefaultAccessories(species);
+        const acc = {
+          hat: hatVal === '__default__' ? def.hat : hatVal,
+          outfit: outfitVal === '__default__' ? def.outfit : outfitVal,
+          neckwear: neckVal === '__default__' ? def.neckwear : neckVal,
+          extra: extraVal === '__default__' ? def.extra : extraVal,
+        };
+        renderScrapAnimatedCanvas(canvas, species, teamId, acc, {
+          mode,
+          timeSec: timeSec + i * 0.08,
+          flashWhite,
+          showHull,
+        });
+      }
+
+      this.debugRafId = requestAnimationFrame(tick);
+    };
+    this.debugRafId = requestAnimationFrame(tick);
   }
 
   setPaused(isPaused) {
