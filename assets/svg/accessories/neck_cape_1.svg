@@ -1,10 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48" width="64" height="48">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="48,12 8,16 13,36 44,32" fill="#2B1D13"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 86 66" width="86" height="66">
+  <g transform="translate(2,3)" opacity="0.18">
+    <path d="M72,14 C55,14 30,14 8,24 C14,34 19,44 12,53 C30,49 50,51 64,42 C70,33 73,23 72,14 Z" fill="#2B1D13"/>
   </g>
-  <polygon points="48,12 8,16 13,36 44,32" fill="{{TEAM_COLOR}}"/>
+  <path d="M72,14 C55,14 30,14 8,24 C14,34 19,44 12,53 C30,49 50,51 64,42 C70,33 73,23 72,14 Z" fill="{{TEAM_DARK}}"/>
+  <g transform="translate(2,2.8)" opacity="0.22">
+    <path d="M73,13 C56,10 34,12 10,19 C6,28 9,37 4,45 C16,42 26,50 38,44 C49,39 58,44 66,36 C72,29 75,20 73,13 Z" fill="#2B1D13"/>
+  </g>
+  <path d="M73,13 C56,10 34,12 10,19 C6,28 9,37 4,45 C16,42 26,50 38,44 C49,39 58,44 66,36 C72,29 75,20 73,13 Z" fill="{{TEAM_COLOR}}"/>
   <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <polygon points="48,12 8,16 13,36 44,32" fill="none"/>
+    <path d="M73,13 C56,10 34,12 10,19 C6,28 9,37 4,45 C16,42 26,50 38,44 C49,39 58,44 66,36 C72,29 75,20 73,13 Z" fill="none"/>
   </g>
-  <polygon points="46,16 17,27 13,36 44,32" fill="{{TEAM_DARK}}"/>
+  <path d="M68,15 C51,17 32,21 14,30" fill="none" stroke="#FFFBF0" stroke-opacity="0.34" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M67,19 C51,24 35,31 20,42" fill="none" stroke="{{TEAM_DARK}}" stroke-opacity="0.42" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M69,23 C58,30 48,37 39,43" fill="none" stroke="{{TEAM_DARK}}" stroke-opacity="0.32" stroke-width="2.0" stroke-linecap="round"/>
+  <path d="M6,43 C17,40 26,48 38,42 C49,37 58,42 65,35" fill="none" stroke="#F4CA64" stroke-width="2.2" stroke-linecap="round" opacity="0.88"/>
 </svg>

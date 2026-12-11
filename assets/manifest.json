@@ -939,6 +939,9 @@
         "assets/svg/accessories/neck_cape_0.svg",
         "assets/svg/accessories/neck_cape_1.svg"
       ],
+      "cape_collar": [
+        "assets/svg/accessories/neck_cape_collar.svg"
+      ],
       "medal": [
         "assets/svg/accessories/neck_medal.svg"
       ]

@@ -4,17 +4,16 @@ import { getPaperGrainCanvas } from './paperPrimitives.js';
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 
 /**
- * Paper-cutout terrain visual renderer using our Modular SVG Asset System:
+ * Smooth Anti-Aliased Paper-Cutout Terrain Renderer powered by 2D Marching Squares!
  *
- * Clear visual separation between SOLID DESTRUCTIBLE TERRAIN vs BACKGROUND SCENERY:
- *  - SOLID DESTRUCTIBLE TERRAIN (depth = 20): high-contrast warm cardboard, crisp torn-white
- *    cut-paper perimeter rim around the entire solid silhouette (islands, overhangs, AND
- *    solid destructible rock outcrops!), rich faceted stone & corrugated textures, deep cast shadow.
- *  - NON-BLOCKING BACKGROUND SCENERY (depth = 17, behind terrain rim & Scraps):
- *    varied modular SVG trees (pine, round, birch), bushes, ferns, toadstool clusters,
- *    detailed multi-petal swaying wildflowers (daisy, tulip, cosmos), wooden signposts,
- *    picket fences, sprouted tree stumps, and swaying tall grass — subtly tinted and softened
- *    so they unmistakably read as non-blocking background diorama paper cutouts!
+ * Instead of pixelated binary masks, every island, overhang, floating ledge, cavern arch,
+ * solid rock outcrop, and dynamically blasted crater is traced from TerrainPhysics.extractContours()
+ * using smooth C1 quadratic Bezier midpoint curves:
+ *  - Anti-aliased vector clipping over pre-baked cardboard interior art
+ *  - Smooth curved scalloped paper grass ribbons along untouched upward-facing terrain runs
+ *  - Smooth curved torn-paper bevels along fresh blast craters
+ *  - Crisp anti-aliased off-white cut-paper perimeter rim around every solid edge
+ *  - Soft recessed non-blocking background scenery props behind the terrain rim (depth 17)
  */
 export class TerrainArtRenderer {
   constructor(scene, physics, theme) {
@@ -25,10 +24,11 @@ export class TerrainArtRenderer {
     this.mainTexKey = 'terrain_main';
     this.shadowSprite = null;
     this.mainSprite = null;
+    this.interiorCanvas = null;
     this.decorations = [];
     this.animators = [];
 
-    this._renderInitialCanvases();
+    this._initCanvases();
   }
 
   _drawCorrugatedPeekWindow(ctx, cx, cy, rx, ry, rng) {
@@ -41,7 +41,15 @@ export class TerrainArtRenderer {
     }
     const trace = () => {
       ctx.beginPath();
-      pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      const n = pts.length;
+      const last = pts[n - 1];
+      const first = pts[0];
+      ctx.moveTo((last[0] + first[0]) * 0.5, (last[1] + first[1]) * 0.5);
+      for (let i = 0; i < n; i++) {
+        const p = pts[i];
+        const next = pts[(i + 1) % n];
+        ctx.quadraticCurveTo(p[0], p[1], (p[0] + next[0]) * 0.5, (p[1] + next[1]) * 0.5);
+      }
       ctx.closePath();
     };
 
@@ -85,10 +93,6 @@ export class TerrainArtRenderer {
     ctx.restore();
   }
 
-  /**
-   * Paints solid destructible rock outcrops right onto the foreground terrain canvas
-   * with bold faceted stone cardstock so they unmistakably read as solid, destructible cover!
-   */
   _paintSolidOutcrops(ctx) {
     const palettes = [
       { base: '#85807A', hi: '#A7A198', shade: '#625E58' },
@@ -101,7 +105,15 @@ export class TerrainArtRenderer {
       const pts = rock.poly;
       const trace = () => {
         ctx.beginPath();
-        pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+        const n = pts.length;
+        const last = pts[n - 1];
+        const first = pts[0];
+        ctx.moveTo((last[0] + first[0]) * 0.5, (last[1] + first[1]) * 0.5);
+        for (let i = 0; i < n; i++) {
+          const p = pts[i];
+          const next = pts[(i + 1) % n];
+          ctx.quadraticCurveTo(p[0], p[1], (p[0] + next[0]) * 0.5, (p[1] + next[1]) * 0.5);
+        }
         ctx.closePath();
       };
 
@@ -110,11 +122,9 @@ export class TerrainArtRenderer {
       ctx.fillStyle = pal.base;
       ctx.fill();
 
-      // Clip stone facets inside the solid outcrop polygon
       trace();
       ctx.clip();
 
-      // Sunlit upper-left stone facet
       ctx.beginPath();
       ctx.moveTo(rock.cx - rock.rx * 1.2, rock.cy + rock.ry * 0.2);
       ctx.lineTo(rock.cx - rock.rx * 0.2, rock.cy - rock.ry * 1.2);
@@ -124,7 +134,6 @@ export class TerrainArtRenderer {
       ctx.fillStyle = pal.hi;
       ctx.fill();
 
-      // Shaded lower-right stone facet
       ctx.beginPath();
       ctx.moveTo(rock.cx + rock.rx * 0.15, rock.cy - rock.ry * 0.5);
       ctx.lineTo(rock.cx + rock.rx * 1.3, rock.cy - rock.ry * 0.1);
@@ -134,7 +143,6 @@ export class TerrainArtRenderer {
       ctx.fillStyle = pal.shade;
       ctx.fill();
 
-      // Crisp bevel crease line across the stone
       ctx.strokeStyle = 'rgba(255, 250, 238, 0.35)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -145,7 +153,6 @@ export class TerrainArtRenderer {
 
       ctx.restore();
 
-      // Crisp dark contact crease where rock meets cardboard ground
       ctx.save();
       trace();
       ctx.strokeStyle = 'rgba(38, 24, 14, 0.28)';
@@ -155,51 +162,58 @@ export class TerrainArtRenderer {
     }
   }
 
-  _renderInitialCanvases() {
+  /**
+   * Builds a single Path2D from all closed Marching-Squares contour loops using
+   * smooth C1 quadratic Bezier midpoint curves!
+   */
+  _buildSmoothContourPath(contours) {
+    const path = new Path2D();
+    for (const loop of contours) {
+      const n = loop.length;
+      if (n < 3) continue;
+      const last = loop[n - 1];
+      const first = loop[0];
+      path.moveTo((last.x + first.x) * 0.5, (last.y + first.y) * 0.5);
+      for (let i = 0; i < n; i++) {
+        const p = loop[i];
+        const next = loop[(i + 1) % n];
+        path.quadraticCurveTo(p.x, p.y, (p.x + next.x) * 0.5, (p.y + next.y) * 0.5);
+      }
+      path.closePath();
+    }
+    return path;
+  }
+
+  /**
+   * Traces an open polyline as a smooth quadratic Bezier curve into ctx.
+   */
+  _traceOpenCurve(ctx, pts, moveToStart = true) {
+    const n = pts.length;
+    if (n < 2) return;
+    if (moveToStart) ctx.moveTo(pts[0].x, pts[0].y);
+    else ctx.lineTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < n - 1; i++) {
+      const p = pts[i];
+      const next = pts[i + 1];
+      ctx.quadraticCurveTo(p.x, p.y, (p.x + next.x) * 0.5, (p.y + next.y) * 0.5);
+    }
+    ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
+  }
+
+  /**
+   * Pre-renders the rich cardboard interior texture (strata, corrugation, peek windows,
+   * interior boulders, fossils, outcrops, cardstock grain) ONCE into an offscreen canvas.
+   */
+  _bakeInteriorCanvas() {
     const W = this.physics.width;
     const H = this.physics.height;
-    const solid = this.physics.solid;
     const artRng = createSeededRng(this.physics.seed + 77);
 
-    if (this.scene.textures.exists(this.mainTexKey)) this.scene.textures.remove(this.mainTexKey);
-    if (this.scene.textures.exists(this.shadowTexKey)) this.scene.textures.remove(this.shadowTexKey);
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
 
-    this.mainTex = this.scene.textures.createCanvas(this.mainTexKey, W, H);
-    this.shadowTex = this.scene.textures.createCanvas(this.shadowTexKey, W, H);
-    this.mainCtx = this.mainTex.getContext();
-    this.shadowCtx = this.shadowTex.getContext();
-
-    const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = W;
-    maskCanvas.height = H;
-    const mCtx = maskCanvas.getContext('2d');
-    const img = mCtx.createImageData(W, H);
-    const data = img.data;
-    for (let i = 0; i < solid.length; i++) {
-      if (solid[i]) {
-        const p = i * 4;
-        data[p] = 255;
-        data[p + 1] = 255;
-        data[p + 2] = 255;
-        data[p + 3] = 255;
-      }
-    }
-    mCtx.putImageData(img, 0, 0);
-
-    // Stronger grounded drop shadow for solid playable cardboard terrain (depth 18)
-    this.shadowCtx.clearRect(0, 0, W, H);
-    this.shadowCtx.save();
-    this.shadowCtx.fillStyle = 'rgba(34, 21, 13, 0.30)';
-    this.shadowCtx.drawImage(maskCanvas, 0, 0);
-    this.shadowCtx.globalCompositeOperation = 'source-in';
-    this.shadowCtx.fillRect(0, 0, W, H);
-    this.shadowCtx.restore();
-    this.shadowTex.refresh();
-
-    const ctx = this.mainCtx;
-    ctx.clearRect(0, 0, W, H);
-
-    // Rich tactile cardboard base gradient
     const soilGrad = ctx.createLinearGradient(0, 320, 0, H);
     soilGrad.addColorStop(0, this.theme.soilBase);
     soilGrad.addColorStop(0.52, this.theme.soilStripe);
@@ -225,7 +239,6 @@ export class TerrainArtRenderer {
       ctx.stroke();
     }
 
-    // Diagonal craft-cardboard ribbing texture (distinctive to solid destructible terrain!)
     ctx.strokeStyle = 'rgba(48, 28, 16, 0.065)';
     ctx.lineWidth = 3;
     for (let i = -H; i < W + H; i += 14) {
@@ -235,7 +248,6 @@ export class TerrainArtRenderer {
       ctx.stroke();
     }
 
-    // Non-overlapping placement for interior corrugated windows, boulders, and fossils
     const placedInterior = [];
     const isInsideSolidWithMargin = (cx, cy, radius) => {
       if (!this.physics.isSolid(cx, cy)) return false;
@@ -301,113 +313,33 @@ export class TerrainArtRenderer {
     }
     ctx.restore();
 
-    // Scalloped paper grass strip & dangling roots (skipping pixels covered by solid stone outcrops!)
-    const isInsideOutcrop = (x, y) => {
-      for (const r of this.physics.solidOutcrops) {
-        const dx = (x - r.cx) / (r.rx * 1.15);
-        const dy = (y - r.cy) / (r.ry * 1.15);
-        if (dx * dx + dy * dy < 1.0) return true;
-      }
-      return false;
-    };
-
-    const grassCanvas = document.createElement('canvas');
-    grassCanvas.width = W;
-    grassCanvas.height = H;
-    const gCtx = grassCanvas.getContext('2d');
-
-    const topEdges = [];
-    for (let x = 2; x < W - 2; x++) {
-      for (let y = 2; y < H - 1; y++) {
-        if (solid[y * W + x] && !solid[(y - 1) * W + x]) {
-          const leftAir = !solid[Math.max(0, y - 6) * W + (x - 2)];
-          const rightAir = !solid[Math.max(0, y - 6) * W + (x + 2)];
-          const leftHasGround = solid[Math.min(H - 1, y + 6) * W + (x - 2)];
-          const rightHasGround = solid[Math.min(H - 1, y + 6) * W + (x + 2)];
-          if (leftAir && rightAir && leftHasGround && rightHasGround && !isInsideOutcrop(x, y)) {
-            topEdges.push([x, y]);
-          }
-        }
-      }
-    }
-
-    gCtx.save();
-    gCtx.strokeStyle = 'rgba(92, 60, 38, 0.36)';
-    gCtx.lineWidth = 2;
-    gCtx.lineCap = 'round';
-    for (let i = 0; i < topEdges.length; i += 60) {
-      const [rx, ry] = topEdges[i];
-      if (artRng() > 0.55) continue;
-      const len = 18 + artRng() * 26;
-      gCtx.beginPath();
-      gCtx.moveTo(rx, ry + 14);
-      gCtx.quadraticCurveTo(
-        rx + (artRng() - 0.5) * 16,
-        ry + 14 + len * 0.5,
-        rx + (artRng() - 0.5) * 18,
-        ry + 14 + len
-      );
-      gCtx.stroke();
-    }
-    gCtx.restore();
-
-    gCtx.fillStyle = 'rgba(40, 24, 14, 0.24)';
-    for (const [x, y] of topEdges) {
-      const scallop = Math.sin(x * 0.14) * 3.5 + Math.cos(x * 0.05) * 2.5;
-      gCtx.fillRect(x, y + 12 + scallop, 2, 12);
-    }
-    gCtx.fillStyle = this.theme.tornEdge;
-    for (const [x, y] of topEdges) {
-      const scallop = Math.sin(x * 0.14) * 3.5 + Math.cos(x * 0.05) * 2.5;
-      gCtx.fillRect(x, y + 10 + scallop, 2, 6);
-    }
-    gCtx.fillStyle = this.theme.grassShade;
-    for (const [x, y] of topEdges) {
-      const scallop = Math.sin(x * 0.14) * 3.5 + Math.cos(x * 0.05) * 2.5;
-      gCtx.fillRect(x, y + 4, 2, Math.max(6, 9 + scallop));
-    }
-    gCtx.fillStyle = this.theme.grassTop;
-    for (const [x, y] of topEdges) {
-      const scallop = Math.sin(x * 0.18 + 1) * 2.5;
-      gCtx.fillRect(x, y, 2, Math.max(5, 8 + scallop));
-    }
-
-    ctx.drawImage(grassCanvas, 0, 0);
-
-    // Paint solid destructible rock outcrops right onto the foreground terrain!
+    // Paint solid destructible rock outcrops onto interior canvas
     this._paintSolidOutcrops(ctx);
 
-    // Crisp bright torn-white cut-paper perimeter rim around EVERY solid edge
-    // (clearly signals "this is solid, blocking, destructible foreground terrain"!)
-    ctx.save();
-    ctx.fillStyle = 'rgba(253, 248, 236, 0.88)';
-    for (let y = 2; y < H - 2; y += 1) {
-      const row = y * W;
-      for (let x = 2; x < W - 2; x += 2) {
-        if (!solid[row + x]) continue;
-        const isEdge =
-          !solid[(y - 2) * W + x] ||
-          !solid[(y + 2) * W + x] ||
-          !solid[row + x - 2] ||
-          !solid[row + x + 2];
-        if (isEdge) {
-          ctx.fillRect(x, y, 2, 2);
-        }
-      }
-    }
-    ctx.restore();
-
-    // Cardstock paper grain across the solid terrain
+    // Subtle cardstock paper grain across the entire interior
     const grainPat = ctx.createPattern(getPaperGrainCanvas(), 'repeat');
     if (grainPat) {
       ctx.fillStyle = grainPat;
       ctx.fillRect(0, 0, W, H);
     }
 
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(maskCanvas, 0, 0);
-    ctx.globalCompositeOperation = 'source-over';
-    this.mainTex.refresh();
+    return canvas;
+  }
+
+  _initCanvases() {
+    const W = this.physics.width;
+    const H = this.physics.height;
+
+    if (this.scene.textures.exists(this.mainTexKey)) this.scene.textures.remove(this.mainTexKey);
+    if (this.scene.textures.exists(this.shadowTexKey)) this.scene.textures.remove(this.shadowTexKey);
+
+    this.mainTex = this.scene.textures.createCanvas(this.mainTexKey, W, H);
+    this.shadowTex = this.scene.textures.createCanvas(this.shadowTexKey, W, H);
+    this.mainCtx = this.mainTex.getContext();
+    this.shadowCtx = this.shadowTex.getContext();
+
+    this.interiorCanvas = this._bakeInteriorCanvas();
+    this._redrawFromContours();
 
     this.shadowSprite = this.scene.add.image(8, 10, this.shadowTexKey).setOrigin(0, 0).setDepth(18);
     this.mainSprite = this.scene.add.image(0, 0, this.mainTexKey).setOrigin(0, 0).setDepth(20);
@@ -416,9 +348,216 @@ export class TerrainArtRenderer {
   }
 
   /**
+   * Re-extracts smooth 2D Marching-Squares contours and renders the entire terrain
+   * with silky anti-aliased curved edges, scalloped grass ribbons, crater tear bevels,
+   * and crisp torn-white cut-paper perimeter rims!
+   */
+  _redrawFromContours() {
+    const W = this.physics.width;
+    const H = this.physics.height;
+    const contours = this.physics.extractContours();
+    const clipPath = this._buildSmoothContourPath(contours);
+
+    // 1. Anti-aliased cast shadow silhouette
+    const sCtx = this.shadowCtx;
+    sCtx.clearRect(0, 0, W, H);
+    sCtx.save();
+    sCtx.fillStyle = 'rgba(34, 21, 13, 0.28)';
+    sCtx.fill(clipPath, 'nonzero');
+    sCtx.restore();
+    this.shadowTex.refresh();
+
+    // 2. Anti-aliased main cardboard terrain clipped to smooth curved Marching-Squares Path2D!
+    const ctx = this.mainCtx;
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.clip(clipPath, 'nonzero');
+
+    // Blit pre-baked cardboard interior
+    ctx.drawImage(this.interiorCanvas, 0, 0);
+
+    // Helper: check if contour point is on a solid stone outcrop (so grass stops cleanly at rocks!)
+    const isOnOutcrop = (x, y) => {
+      for (const r of this.physics.solidOutcrops) {
+        const dx = (x - r.cx) / (r.rx * 1.08);
+        const dy = (y - r.cy) / (r.ry * 1.08);
+        if (dx * dx + dy * dy < 1.0) return true;
+      }
+      return false;
+    };
+
+    // Split each contour into smooth contiguous runs:
+    //  - GRASS runs: upward-facing & untouched original surface & not on stone outcrop
+    //  - CRATER runs: newly exposed interior edges carved by blasts (initialField > 5.5)
+    const grassRuns = [];
+    const craterRuns = [];
+
+    for (const loop of contours) {
+      const n = loop.length;
+      if (n < 4) continue;
+
+      const flags = new Uint8Array(n); // 0 = plain/cliff, 1 = grass, 2 = blasted crater
+      const normals = new Array(n);
+
+      for (let i = 0; i < n; i++) {
+        const prev = loop[(i - 1 + n) % n];
+        const next = loop[(i + 1) % n];
+        const p = loop[i];
+        // Since solid is on RIGHT of tangent (tx, ty), outward normal (to air) is (ty, -tx)!
+        const tx = next.x - prev.x;
+        const ty = next.y - prev.y;
+        const tLen = Math.hypot(tx, ty) || 1;
+        const nx = ty / tLen;
+        const ny = -tx / tLen;
+        normals[i] = { x: nx, y: ny };
+
+        if (p.y > WATER_Y + 14) {
+          flags[i] = 0;
+          continue;
+        }
+        const initVal = this.physics.sampleInitialField(p.x, p.y);
+        if (initVal > 5.5) {
+          flags[i] = 2; // Freshly carved blast crater edge!
+        } else if (ny < -0.34 && Math.abs(initVal) < 7.5 && !isOnOutcrop(p.x, p.y)) {
+          flags[i] = 1; // Original untouched grassy top!
+        }
+      }
+
+      const collectRuns = (targetFlag, outList) => {
+        // Find an index that is NOT targetFlag so we don't split a wraparound run arbitrarily
+        let startIdx = -1;
+        for (let i = 0; i < n; i++) {
+          if (flags[i] !== targetFlag) {
+            startIdx = i;
+            break;
+          }
+        }
+        if (startIdx === -1) {
+          // Entire loop has targetFlag
+          outList.push(loop.map((p, i) => ({ x: p.x, y: p.y, nx: normals[i].x, ny: normals[i].y })));
+          return;
+        }
+        let cur = [];
+        for (let step = 1; step <= n; step++) {
+          const i = (startIdx + step) % n;
+          if (flags[i] === targetFlag) {
+            cur.push({ x: loop[i].x, y: loop[i].y, nx: normals[i].x, ny: normals[i].y });
+          } else {
+            if (cur.length >= 2) outList.push(cur);
+            cur = [];
+          }
+        }
+        if (cur.length >= 2) outList.push(cur);
+      };
+
+      collectRuns(1, grassRuns);
+      collectRuns(2, craterRuns);
+    }
+
+    // 3. Draw smooth curved torn-paper bevel & subtle scorch shade along blasted crater runs!
+    if (craterRuns.length > 0) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const run of craterRuns) {
+        ctx.beginPath();
+        this._traceOpenCurve(ctx, run, true);
+        ctx.strokeStyle = 'rgba(56, 34, 18, 0.28)';
+        ctx.lineWidth = 17;
+        ctx.stroke();
+
+        ctx.strokeStyle = this.theme.tornEdge;
+        ctx.lineWidth = 9.5;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 4. Draw smooth curved scalloped paper grass ribbons along untouched top terrain!
+    for (const run of grassRuns) {
+      this._drawSmoothGrassRibbon(ctx, run);
+    }
+
+    // 5. Crisp anti-aliased torn-white cut-paper perimeter rim around EVERY solid silhouette!
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(253, 248, 236, 0.92)';
+    ctx.lineWidth = 4.6; // Clipped inside clipPath -> crisp ~2.3px anti-aliased paper rim!
+    ctx.stroke(clipPath);
+    ctx.restore();
+
+    ctx.restore();
+    this.mainTex.refresh();
+  }
+
+  /**
+   * Renders a smooth, anti-aliased scalloped layered paper grass crust along a curved contour run.
+   */
+  _drawSmoothGrassRibbon(ctx, run) {
+    if (run.length < 2) return;
+
+    const buildRibbonPath = (baseDepth, waveAmp, waveFreq, phase) => {
+      const inner = [];
+      for (let i = run.length - 1; i >= 0; i--) {
+        const p = run[i];
+        const scallop =
+          Math.sin(p.x * waveFreq + phase) * waveAmp +
+          Math.cos(p.x * (waveFreq * 0.38)) * (waveAmp * 0.55);
+        const d = Math.max(4, baseDepth + scallop);
+        // Offset inward along -normal (into solid terrain)
+        inner.push({ x: p.x - p.nx * d, y: p.y - p.ny * d });
+      }
+      ctx.beginPath();
+      this._traceOpenCurve(ctx, run, true);
+      ctx.lineTo(inner[0].x, inner[0].y);
+      this._traceOpenCurve(ctx, inner, false);
+      ctx.closePath();
+    };
+
+    // Subtle dangling paper roots beneath the grass lip
+    ctx.save();
+    ctx.strokeStyle = 'rgba(92, 60, 38, 0.32)';
+    ctx.lineWidth = 1.9;
+    ctx.lineCap = 'round';
+    for (let i = 4; i < run.length - 4; i += 10) {
+      const p = run[i];
+      const h = (Math.sin(p.x * 0.17) * 0.5 + 0.5);
+      if (h < 0.48) continue;
+      const len = 14 + h * 18;
+      const sx = p.x - p.nx * 12;
+      const sy = p.y - p.ny * 12;
+      const sway = Math.sin(p.x * 0.09) * 10;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * 0.5, sx + sway, sy + len);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Layered scalloped paper strips: cast shadow -> warm torn lip -> grass shade -> sunlit top!
+    ctx.save();
+    buildRibbonPath(21, 3.6, 0.13, 0);
+    ctx.fillStyle = 'rgba(40, 24, 14, 0.22)';
+    ctx.fill();
+
+    buildRibbonPath(16.5, 3.4, 0.13, 0);
+    ctx.fillStyle = this.theme.tornEdge;
+    ctx.fill();
+
+    buildRibbonPath(13, 3.2, 0.13, 0.2);
+    ctx.fillStyle = this.theme.grassShade;
+    ctx.fill();
+
+    buildRibbonPath(8.5, 2.4, 0.16, 1.0);
+    ctx.fillStyle = this.theme.grassTop;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
    * Spawns rich, varied non-blocking background paper scenery strictly BEHIND
-   * the crisp white-rimmed solid terrain (depth 17) with subtle atmospheric paper shading
-   * so it clearly distinguishes itself from solid blocking terrain & outcrops!
+   * the crisp white-rimmed solid terrain (depth 17) with subtle atmospheric paper shading!
    */
   _spawnBackgroundSceneryProps(rng) {
     const W = this.physics.width;
@@ -443,7 +582,6 @@ export class TerrainArtRenderer {
       return null;
     };
 
-    // Subtle atmospheric background wash tint matched to the map theme sky
     const bgTint = this.theme.id === 'alpine' ? 0xeaf0f5 : this.theme.id === 'autumn' ? 0xf6ede2 : 0xf2f4ec;
 
     const addBgProp = (texKey, x, y, scale, rot = 0, frames = null, fps = 0, flipX = false) => {
@@ -455,7 +593,7 @@ export class TerrainArtRenderer {
         .setRotation(rot)
         .setTint(bgTint)
         .setAlpha(0.86)
-        .setDepth(17); // Strictly BEHIND solid terrain shadow (18) & solid terrain (20)!
+        .setDepth(17);
 
       let anim = null;
       if (frames && frames.length > 1 && fps > 0) {
@@ -465,7 +603,6 @@ export class TerrainArtRenderer {
       this.decorations.push({ x, y, sprite: sp, anim, destroyed: false });
     };
 
-    // 1. Background paper trees (Pine, Round Canopy, and Birch!)
     const pines = modularAssets.getFrames('mod_terrain_tree_pine');
     const rounds = modularAssets.getFrames('mod_terrain_tree_round');
     const birches = modularAssets.getFrames('mod_terrain_tree_birch');
@@ -473,13 +610,11 @@ export class TerrainArtRenderer {
       const pt = pickValidSpot(64);
       if (!pt) continue;
       const roll = rng();
-      const key =
-        roll < 0.4 ? pines[0] : roll < 0.72 ? rounds[0] : birches[0];
+      const key = roll < 0.4 ? pines[0] : roll < 0.72 ? rounds[0] : birches[0];
       if (!key) continue;
       addBgProp(key, pt.x, pt.y, 0.74 + rng() * 0.34, pt.slope * 0.18, null, 0, rng() < 0.5);
     }
 
-    // 2. Handcrafted props: wooden signposts, picket fences, sprouted stumps!
     const signposts = modularAssets.getFrames('mod_terrain_signpost');
     const fences = modularAssets.getFrames('mod_terrain_fence');
     const stumps = modularAssets.getFrames('mod_terrain_stump');
@@ -496,8 +631,6 @@ export class TerrainArtRenderer {
       }
     }
 
-    // 3. Botanical understory: bushes, feathery ferns, toadstool clusters, swaying tall grass,
-    //    and 3 detailed multi-petal swaying flower varieties (daisy, tulip, cosmos)!
     const bushes = modularAssets.getFrames('mod_terrain_bush');
     const ferns = modularAssets.getFrames('mod_terrain_fern');
     const mushrooms = modularAssets.getFrames('mod_terrain_mushroom');
@@ -534,46 +667,14 @@ export class TerrainArtRenderer {
     }
   }
 
-  paintCrater({ cx, cy, r, steps, radii }) {
-    const traceTearPoly = (ctx, scale) => {
-      ctx.beginPath();
-      for (let i = 0; i < steps; i++) {
-        const a = (i / steps) * Math.PI * 2;
-        const rr = radii[i] * scale;
-        const px = cx + Math.cos(a) * rr;
-        const py = cy + Math.sin(a) * rr;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-    };
+  /**
+   * Called after TerrainPhysics.carveCraterMask updates the scalar field:
+   * re-extracts smooth curved Marching-Squares contours so even blast craters
+   * have silky anti-aliased curved torn-paper edges!
+   */
+  paintCrater({ cx, cy, r }) {
+    this._redrawFromContours();
 
-    const ctx = this.mainCtx;
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-atop';
-    traceTearPoly(ctx, 1.18);
-    ctx.fillStyle = 'rgba(64, 40, 24, 0.26)';
-    ctx.fill();
-    traceTearPoly(ctx, 1.09);
-    ctx.fillStyle = this.theme.tornEdge;
-    ctx.fill();
-    ctx.globalCompositeOperation = 'destination-out';
-    traceTearPoly(ctx, 1.0);
-    ctx.fillStyle = '#000000';
-    ctx.fill();
-    ctx.restore();
-    this.mainTex.refresh();
-
-    const sCtx = this.shadowCtx;
-    sCtx.save();
-    sCtx.globalCompositeOperation = 'destination-out';
-    traceTearPoly(sCtx, 1.0);
-    sCtx.fillStyle = '#000000';
-    sCtx.fill();
-    sCtx.restore();
-    this.shadowTex.refresh();
-
-    // Cleanly remove any background props within blast radius OR whose ground disappeared!
     for (const d of this.decorations) {
       if (d.destroyed) continue;
       const inBlast = Math.hypot(d.x - cx, d.y - cy) < r + 18;
@@ -598,6 +699,7 @@ export class TerrainArtRenderer {
   destroy() {
     if (this.shadowSprite) this.shadowSprite.destroy();
     if (this.mainSprite) this.mainSprite.destroy();
+    this.interiorCanvas = null;
     for (const d of this.decorations) {
       if (!d.destroyed && d.sprite) d.sprite.destroy();
     }

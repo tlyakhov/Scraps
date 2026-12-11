@@ -64,11 +64,14 @@ export class ScrapRig {
     const backAnchor = this.rig.anchors.back;
     const neckAnchor = this.rig.anchors.neck;
 
-    // 1. Back accessories (Cape, Backpack, Flapping Origami Wings)
+    // 1. Back accessories (Flowing Hero Cape anchored at NECK, Backpack, Flapping Origami Wings)
     this.backParts = [];
+    this.capeSprite = null;
     if (this.acc.neckwear === 'cape') {
-      const cape = addAnimatedAcc('neckwear', 'cape', backAnchor[0] - 8, backAnchor[1] + 2, 0.72, 0.35, 4.5);
+      // Anchor the flowing cape directly at the Scrap's neck collar point (72/86 ≈ 0.84, 14/66 ≈ 0.21)!
+      const cape = addAnimatedAcc('neckwear', 'cape', neckAnchor[0] - 4, neckAnchor[1] - 1, 0.84, 0.21, 4.5);
       if (cape) {
+        this.capeSprite = cape.img;
         this.container.add(cape.img);
         this.backParts.push(cape.img);
       }
@@ -171,11 +174,12 @@ export class ScrapRig {
       if (this.fFrontLeg) this.container.add(this.fFrontLeg);
     }
 
-    // 4. Neckwear
+    // 4. Neckwear (bandana, knit scarf, bowtie, medal, OR the front collar+gold clasp for Hero Cape!)
     this.neckSprite = null;
-    if (this.acc.neckwear && this.acc.neckwear !== 'none' && this.acc.neckwear !== 'cape') {
-      const fps = this.acc.neckwear === 'knit_scarf' ? 3.5 : 0;
-      const neck = addAnimatedAcc('neckwear', this.acc.neckwear, neckAnchor[0], neckAnchor[1], 0.56, 0.36, fps);
+    if (this.acc.neckwear && this.acc.neckwear !== 'none') {
+      const neckItem = this.acc.neckwear === 'cape' ? 'cape_collar' : this.acc.neckwear;
+      const fps = neckItem === 'knit_scarf' ? 3.5 : 0;
+      const neck = addAnimatedAcc('neckwear', neckItem, neckAnchor[0], neckAnchor[1], 0.56, 0.36, fps);
       if (neck) {
         this.neckSprite = neck.img;
         this.container.add(this.neckSprite);
@@ -549,6 +553,18 @@ export class ScrapRig {
     }
 
     this.headGroup.rotation = headRot;
+    if (this.capeSprite) {
+      // Dynamic billowing cape lift when walking, jumping, or tumbling!
+      const capeSway =
+        mode === 'tumble'
+          ? 0.42 + Math.sin(tumblePhase * Math.PI) * 0.2
+          : mode === 'jump'
+            ? 0.28
+            : mode === 'walk'
+              ? 0.14 + Math.sin(walkPhase * Math.PI) * 0.08
+              : Math.sin(time * 0.0038 + x * 0.02) * 0.05;
+      this.capeSprite.rotation = capeSway;
+    }
     if (this.hatSprite) this.hatSprite.y = this.hatBaseY + hatBounce;
     if (this.headExtraSprite) this.headExtraSprite.y = this.headExtraBaseY + hatBounce;
     if (this.eyewearSprite) {

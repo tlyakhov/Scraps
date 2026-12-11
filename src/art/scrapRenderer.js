@@ -48,8 +48,8 @@ export function renderScrapPreviewCanvas(canvas, species, teamId, accessories) {
   const neckA = rig.anchors.neck;
   const hp = rig.headPos;
 
-  // 1. Back accessories
-  if (acc.neckwear === 'cape') drawAcc('neckwear', 'cape', backA[0] - 8, backA[1] + 2, 0.72, 0.35);
+  // 1. Back accessories (Hero Cape anchored cleanly at neck collar!)
+  if (acc.neckwear === 'cape') drawAcc('neckwear', 'cape', neckA[0] - 4, neckA[1] - 1, 0.84, 0.21);
   if (acc.extra === 'backpack') drawAcc('extra', 'backpack', backA[0] - 4, backA[1], 0.5, 0.5);
   if (acc.extra === 'wings') drawAcc('extra', 'wings', backA[0] - 6, backA[1] - 6, 0.78, 0.65);
 
@@ -74,9 +74,10 @@ export function renderScrapPreviewCanvas(canvas, species, teamId, accessories) {
     drawKey(`mod_scrap_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14);
   }
 
-  // 4. Neckwear
-  if (acc.neckwear && acc.neckwear !== 'none' && acc.neckwear !== 'cape') {
-    drawAcc('neckwear', acc.neckwear, neckA[0], neckA[1], 0.56, 0.36);
+  // 4. Neckwear (including front collar & gold clasp for Hero Cape!)
+  if (acc.neckwear && acc.neckwear !== 'none') {
+    const neckItem = acc.neckwear === 'cape' ? 'cape_collar' : acc.neckwear;
+    drawAcc('neckwear', neckItem, neckA[0], neckA[1], 0.56, 0.36);
   }
 
   // 5. Enlarged Head + Bold Face + Eyewear + Head Extra + Hat (matches ScrapRig 1:1!)

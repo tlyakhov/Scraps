@@ -1026,15 +1026,54 @@ def generate_accessories():
         paper_shape('<polygon points="49,11 37,16 49,23" fill="{{TEAM_COLOR}}"/>', bevel=False),
         paper_shape('<circle cx="36.5" cy="17" r="3.8" fill="{{TEAM_DARK}}"/>', bevel=False),
     ]))]
+    # Hero Cape: flowing curved 2-frame billowing mantle + wrap-around neck collar clasp!
+    # ViewBox 86 x 66, neck clasp pivot around (72, 14) so fabric flows gracefully behind shoulders!
     acc["neckwear"]["cape"] = [
-        write_svg("accessories/neck_cape_0.svg", 64, 48, "\n".join([
-            paper_shape('<polygon points="48,12 10,22 14,42 44,32" fill="{{TEAM_COLOR}}"/>'),
-            '  <polygon points="46,16 18,32 14,42 44,32" fill="{{TEAM_DARK}}"/>',
+        write_svg("accessories/neck_cape_0.svg", 86, 66, "\n".join([
+            # Deep inner lining fold billowing behind
+            paper_shape(
+                '<path d="M72,14 C56,16 32,18 10,32 C16,42 22,52 16,60 C34,54 52,54 64,44 C70,34 73,24 72,14 Z" fill="{{TEAM_DARK}}"/>',
+                bevel=False, sdx=2, sdy=3, sop=0.18
+            ),
+            # Main billowing curved cape outer drape with scalloped hem
+            paper_shape(
+                '<path d="M73,13 C58,12 36,16 14,26 C8,34 10,44 6,52 C18,48 26,56 38,50 C48,46 58,48 66,38 C72,30 75,21 73,13 Z" fill="{{TEAM_COLOR}}"/>',
+                sdx=2, sdy=2.8, sop=0.22
+            ),
+            # Curved paper drape creases & sunlit top fold
+            '  <path d="M68,16 C52,20 34,26 16,38" fill="none" stroke="#FFFBF0" stroke-opacity="0.34" stroke-width="2.2" stroke-linecap="round"/>',
+            '  <path d="M67,20 C52,27 36,35 22,48" fill="none" stroke="{{TEAM_DARK}}" stroke-opacity="0.42" stroke-width="2.4" stroke-linecap="round"/>',
+            '  <path d="M69,24 C58,32 48,40 39,48" fill="none" stroke="{{TEAM_DARK}}" stroke-opacity="0.32" stroke-width="2.0" stroke-linecap="round"/>',
+            # Soft golden trim ribbon along curved bottom hem
+            '  <path d="M8,50 C18,46 27,54 38,48 C48,44 58,46 65,37" fill="none" stroke="#F4CA64" stroke-width="2.2" stroke-linecap="round" opacity="0.88"/>',
         ])),
-        write_svg("accessories/neck_cape_1.svg", 64, 48, "\n".join([
-            paper_shape('<polygon points="48,12 8,16 13,36 44,32" fill="{{TEAM_COLOR}}"/>'),
-            '  <polygon points="46,16 17,27 13,36 44,32" fill="{{TEAM_DARK}}"/>',
+        write_svg("accessories/neck_cape_1.svg", 86, 66, "\n".join([
+            # Frame 1: windswept upward wave in the cape hem!
+            paper_shape(
+                '<path d="M72,14 C55,14 30,14 8,24 C14,34 19,44 12,53 C30,49 50,51 64,42 C70,33 73,23 72,14 Z" fill="{{TEAM_DARK}}"/>',
+                bevel=False, sdx=2, sdy=3, sop=0.18
+            ),
+            paper_shape(
+                '<path d="M73,13 C56,10 34,12 10,19 C6,28 9,37 4,45 C16,42 26,50 38,44 C49,39 58,44 66,36 C72,29 75,20 73,13 Z" fill="{{TEAM_COLOR}}"/>',
+                sdx=2, sdy=2.8, sop=0.22
+            ),
+            '  <path d="M68,15 C51,17 32,21 14,30" fill="none" stroke="#FFFBF0" stroke-opacity="0.34" stroke-width="2.2" stroke-linecap="round"/>',
+            '  <path d="M67,19 C51,24 35,31 20,42" fill="none" stroke="{{TEAM_DARK}}" stroke-opacity="0.42" stroke-width="2.4" stroke-linecap="round"/>',
+            '  <path d="M69,23 C58,30 48,37 39,43" fill="none" stroke="{{TEAM_DARK}}" stroke-opacity="0.32" stroke-width="2.0" stroke-linecap="round"/>',
+            '  <path d="M6,43 C17,40 26,48 38,42 C49,37 58,42 65,35" fill="none" stroke="#F4CA64" stroke-width="2.2" stroke-linecap="round" opacity="0.88"/>',
         ])),
+    ]
+    # Matching front neck collar & gold clasp for the Hero Cape!
+    acc["neckwear"]["cape_collar"] = [
+        write_svg("accessories/neck_cape_collar.svg", 64, 44, "\n".join([
+            paper_shape(
+                '<path d="M20,12 Q36,21 51,13 Q52,19 49,21 Q36,27 21,19 Z" fill="{{TEAM_COLOR}}"/>',
+                bevel=True, sdx=1.5, sdy=2, sop=0.2
+            ),
+            '  <path d="M22,16 Q36,23 49,17" fill="none" stroke="#F4CA64" stroke-width="1.6" stroke-linecap="round"/>',
+            paper_shape('<circle cx="42" cy="19.5" r="4.2" fill="#F2C14E"/>', bevel=False, sdx=1, sdy=1.2, sop=0.2),
+            '  <circle cx="42" cy="19.5" r="2.0" fill="#FFF3C4"/>',
+        ]))
     ]
     acc["neckwear"]["medal"] = [write_svg("accessories/neck_medal.svg", 64, 44, "\n".join([
         paper_shape('<rect x="24" y="12" width="24" height="6" rx="3" fill="{{TEAM_COLOR}}"/>', bevel=False),
