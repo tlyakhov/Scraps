@@ -182,11 +182,14 @@ export class ScrapRig {
       }
     }
 
-    // 5. Articulated Head Sub-Container (head + multi-frame face + eyewear + extra + hat!)
+    // 5. Articulated Head Sub-Container (enlarged head + bold multi-frame face + eyewear + extra + hat!)
     const hp = this.rig.headPos;
+    const headScale = this.rig.headScale || 1.28;
+    const faceScale = this.rig.faceScale || 1.18;
+    const headLift = this.rig.headLift || -5;
     this.headBaseX = hp[0] - this.pivotX;
-    this.headBaseY = hp[1] - this.pivotY;
-    this.headGroup = scene.add.container(this.headBaseX, this.headBaseY);
+    this.headBaseY = hp[1] + headLift - this.pivotY;
+    this.headGroup = scene.add.container(this.headBaseX, this.headBaseY).setScale(headScale);
     this.container.add(this.headGroup);
 
     const headKey = `mod_scrap_${species}_head`;
@@ -196,14 +199,14 @@ export class ScrapRig {
       this.headGroup.add(this.headSprite);
     }
 
-    // Multi-frame animated Face sprite
+    // Multi-frame animated Face sprite (extra crisp & expressive!)
     const idleFaceBank = `mod_scrap_${species}_face_idle`;
     const idleFrames = modularAssets.getFrames(idleFaceBank);
     const fo = this.rig.faceOffset || [4, 2];
     this.faceSprite = scene.add
       .image(fo[0], fo[1], idleFrames[0])
       .setOrigin(0.5, 0.5)
-      .setScale(0.5);
+      .setScale(0.5 * faceScale);
     this.allSprites.push(this.faceSprite);
     this.headGroup.add(this.faceSprite);
     this.faceAnimator = new ModularFrameAnimator(this.faceSprite, idleFrames, 0.7, true);
@@ -213,15 +216,17 @@ export class ScrapRig {
 
     // Eyewear
     this.eyewearSprite = null;
+    this.eyeBaseY = 0;
     if (this.acc.eyewear && this.acc.eyewear !== 'none') {
       const eyeBank = `mod_acc_eyewear_${this.acc.eyewear}_${teamId}`;
       const frames = modularAssets.getFrames(eyeBank);
       if (frames.length) {
         const ea = this.rig.anchors.eye;
+        this.eyeBaseY = ea[1];
         this.eyewearSprite = scene.add
-          .image(ea[0], ea[1], frames[0])
+          .image(ea[0], this.eyeBaseY, frames[0])
           .setOrigin(0.5, 0.48)
-          .setScale(0.5);
+          .setScale(0.5 * 1.06);
         this.allSprites.push(this.eyewearSprite);
         this.headGroup.add(this.eyewearSprite);
       }
@@ -546,6 +551,11 @@ export class ScrapRig {
     this.headGroup.rotation = headRot;
     if (this.hatSprite) this.hatSprite.y = this.hatBaseY + hatBounce;
     if (this.headExtraSprite) this.headExtraSprite.y = this.headExtraBaseY + hatBounce;
+    if (this.eyewearSprite) {
+      // Knock eyewear slightly up & askew when hurt so animated hurt eyes always show clearly!
+      this.eyewearSprite.y = hurtActive ? this.eyeBaseY - 7 : this.eyeBaseY;
+      this.eyewearSprite.rotation = hurtActive ? -0.28 : 0;
+    }
 
     // 4. Position & orient the rig around its exact art-derived center of mass!
     const effScaleY = this.baseScale * this.squashY;

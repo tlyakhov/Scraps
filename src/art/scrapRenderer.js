@@ -30,18 +30,18 @@ export function renderScrapPreviewCanvas(canvas, species, teamId, accessories) {
   ctx.scale(fitScale, fitScale);
   ctx.translate(-cx, -cy);
 
-  const drawKey = (texKey, lx, ly, ox = 0.5, oy = 0.5) => {
+  const drawKey = (texKey, lx, ly, ox = 0.5, oy = 0.5, extraScale = 1) => {
     const src = modularAssets.getCanvas(texKey);
     if (!src) return;
-    const dw = src.width / 2;
-    const dh = src.height / 2;
+    const dw = (src.width / 2) * extraScale;
+    const dh = (src.height / 2) * extraScale;
     ctx.drawImage(src, lx - dw * ox, ly - dh * oy, dw, dh);
   };
 
-  const drawAcc = (slot, itemId, lx, ly, ox = 0.5, oy = 0.5) => {
+  const drawAcc = (slot, itemId, lx, ly, ox = 0.5, oy = 0.5, extraScale = 1) => {
     if (!itemId || itemId === 'none') return;
     const frames = modularAssets.getFrames(`mod_acc_${slot}_${itemId}_${teamKey}`);
-    if (frames.length) drawKey(frames[0], lx, ly, ox, oy);
+    if (frames.length) drawKey(frames[0], lx, ly, ox, oy, extraScale);
   };
 
   const backA = rig.anchors.back;
@@ -79,27 +79,35 @@ export function renderScrapPreviewCanvas(canvas, species, teamId, accessories) {
     drawAcc('neckwear', acc.neckwear, neckA[0], neckA[1], 0.56, 0.36);
   }
 
-  // 5. Head + Face + Eyewear + Head Extra + Hat
-  drawKey(`mod_scrap_${species}_head`, hp[0], hp[1], 0.5, 0.5);
+  // 5. Enlarged Head + Bold Face + Eyewear + Head Extra + Hat (matches ScrapRig 1:1!)
+  const headScale = rig.headScale || 1.28;
+  const faceScale = rig.faceScale || 1.18;
+  const headLift = rig.headLift || -5;
+  ctx.save();
+  ctx.translate(hp[0], hp[1] + headLift);
+  ctx.scale(headScale, headScale);
+
+  drawKey(`mod_scrap_${species}_head`, 0, 0, 0.5, 0.5);
   const fo = rig.faceOffset || [4, 2];
   const faceFrames = modularAssets.getFrames(`mod_scrap_${species}_face_idle`);
-  if (faceFrames.length) drawKey(faceFrames[0], hp[0] + fo[0], hp[1] + fo[1], 0.5, 0.5);
+  if (faceFrames.length) drawKey(faceFrames[0], fo[0], fo[1], 0.5, 0.5, faceScale);
 
   if (acc.eyewear && acc.eyewear !== 'none') {
     const ea = rig.anchors.eye;
-    drawAcc('eyewear', acc.eyewear, hp[0] + ea[0], hp[1] + ea[1], 0.5, 0.48);
+    drawAcc('eyewear', acc.eyewear, ea[0], ea[1], 0.5, 0.48, 1.06);
   }
 
   const ha = rig.anchors.hat;
-  if (acc.extra === 'bandaid') drawAcc('extra', 'bandaid', hp[0] + ha[0] - 6, hp[1] + ha[1] + 9, 0.5, 0.5);
-  else if (acc.extra === 'flower') drawAcc('extra', 'flower', hp[0] + ha[0] - 10, hp[1] + ha[1] + 2, 0.5, 0.5);
+  if (acc.extra === 'bandaid') drawAcc('extra', 'bandaid', ha[0] - 6, ha[1] + 9, 0.5, 0.5);
+  else if (acc.extra === 'flower') drawAcc('extra', 'flower', ha[0] - 10, ha[1] + 2, 0.5, 0.5);
   else if (acc.extra === 'yuzu' && (!acc.hat || acc.hat === 'none')) {
-    drawAcc('extra', 'yuzu', hp[0] + ha[0], hp[1] + ha[1] - 5, 0.5, 0.5);
+    drawAcc('extra', 'yuzu', ha[0], ha[1] - 5, 0.5, 0.5);
   }
 
   if (acc.hat && acc.hat !== 'none') {
-    drawAcc('hat', acc.hat, hp[0] + ha[0], hp[1] + ha[1] + 2, 0.5, 0.86);
+    drawAcc('hat', acc.hat, ha[0], ha[1] + 2, 0.5, 0.86);
   }
+  ctx.restore();
 
   // 6. Bipedal front arm over torso
   if (spec.locomotion === 'bipedal' && spec.parts.armFront && rig.arms?.front) {

@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36" width="48" height="36">
-  <ellipse cx="17" cy="21" rx="4.5" ry="2.8" fill="#E89C8A" opacity="0.72"/>
-  <polygon points="14,10 24,13 24,16 14,14" fill="#3B291F"/>
+  <ellipse cx="16.5" cy="21.5" rx="5.2" ry="3.2" fill="#E89C8A" opacity="0.78"/>
+  <polygon points="13,9.2 25,12.8 25,16.8 13,14.4" fill="#3B291F"/>
+  <circle cx="20.2" cy="13.6" r="1.1" fill="#FFF9EE"/>
   <ellipse cx="37" cy="20" rx="5" ry="3.8" fill="#3A271E"/>
 </svg>

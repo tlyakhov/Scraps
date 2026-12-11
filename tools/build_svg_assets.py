@@ -78,77 +78,78 @@ def build_face_svgs(prefix, opts=None):
     eye_x = opts.get("eye_x", 22)
     eye_y = opts.get("eye_y", 14)
 
-    cheek = f'  <ellipse cx="{eye_x - 2}" cy="{eye_y + 8}" rx="4.5" ry="2.8" fill="{cheek_color}" opacity="0.72"/>'
-    tongue_idle = '  <rect x="29" y="23" width="6" height="6.5" rx="3" fill="#E57A7A"/>' if tongue else ""
-    tongue_big = '  <rect x="29" y="23" width="6.5" height="9" rx="3.2" fill="#E57A7A"/>' if tongue else ""
+    cheek = f'  <ellipse cx="{eye_x - 2.5}" cy="{eye_y + 8.5}" rx="5.2" ry="3.2" fill="{cheek_color}" opacity="0.78"/>'
+    tongue_idle = '  <rect x="28.5" y="23" width="7" height="7.5" rx="3.4" fill="#E57A7A"/>' if tongue else ""
+    tongue_big = '  <rect x="28.5" y="23" width="7.5" height="10" rx="3.6" fill="#E57A7A"/>' if tongue else ""
     smile_idle = (
-        f'  <path d="M{eye_x + 4},{eye_y + 10} Q{eye_x + 10},{eye_y + 13.5} {eye_x + 15},{eye_y + 9.5}" '
-        f'fill="none" stroke="#4A3327" stroke-width="2" stroke-linecap="round"/>'
+        f'  <path d="M{eye_x + 3.5},{eye_y + 10.5} Q{eye_x + 10},{eye_y + 14.5} {eye_x + 15.5},{eye_y + 9.5}" '
+        f'fill="none" stroke="#4A3327" stroke-width="2.5" stroke-linecap="round"/>'
         if smile else ""
     )
 
-    # IDLE 0 (normal)
+    # IDLE 0 (bold readable eyes!)
     if sleepy:
         eye_idle0 = (
-            f'  <rect x="{eye_x - 5.5}" y="{eye_y - 2}" width="11" height="4" rx="2" fill="#3B291F"/>\n'
-            f'  <circle cx="{eye_x + 1.5}" cy="{eye_y - 0.5}" r="1.1" fill="#FFF9EE"/>'
+            f'  <rect x="{eye_x - 6.5}" y="{eye_y - 2.4}" width="13" height="4.8" rx="2.4" fill="#3B291F"/>\n'
+            f'  <circle cx="{eye_x + 2.0}" cy="{eye_y - 0.6}" r="1.4" fill="#FFF9EE"/>'
         )
     else:
         eye_idle0 = (
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="3.5" ry="4" fill="#3B291F"/>\n'
-            f'  <circle cx="{eye_x + 1.2}" cy="{eye_y - 1.3}" r="1.2" fill="#FFF9EE"/>'
+            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="4.3" ry="4.9" fill="#3B291F"/>\n'
+            f'  <circle cx="{eye_x + 1.5}" cy="{eye_y - 1.6}" r="1.6" fill="#FFF9EE"/>'
         )
     # IDLE 1 (gentle blink)
     eye_idle1 = (
-        f'  <path d="M{eye_x - 4.5},{eye_y + 1} Q{eye_x},{eye_y - 2.5} {eye_x + 4.5},{eye_y + 1}" '
-        f'fill="none" stroke="#3B291F" stroke-width="2.4" stroke-linecap="round"/>'
+        f'  <path d="M{eye_x - 5.5},{eye_y + 1} Q{eye_x},{eye_y - 3.2} {eye_x + 5.5},{eye_y + 1}" '
+        f'fill="none" stroke="#3B291F" stroke-width="3.0" stroke-linecap="round"/>'
     )
 
-    # SHOOT 0 & 1
+    # SHOOT 0 & 1 (determined firing brow + open yell)
     eye_shoot0 = (
-        f'  <polygon points="{eye_x - 5},{eye_y - 3} {eye_x + 5},{eye_y} {eye_x + 5},{eye_y + 3} {eye_x - 5},{eye_y + 1}" fill="#3B291F"/>'
+        f'  <polygon points="{eye_x - 6},{eye_y - 3.8} {eye_x + 6},{eye_y - 0.2} {eye_x + 6},{eye_y + 3.8} {eye_x - 6},{eye_y + 1.4}" fill="#3B291F"/>\n'
+        f'  <circle cx="{eye_x + 1.2}" cy="{eye_y + 0.6}" r="1.1" fill="#FFF9EE"/>'
     )
     eye_shoot1 = (
-        f'  <polygon points="{eye_x - 5},{eye_y - 2} {eye_x + 5},{eye_y + 1} {eye_x + 5},{eye_y + 3.5} {eye_x - 5},{eye_y + 1.5}" fill="#3B291F"/>\n'
-        f'  <circle cx="{eye_x + 8}" cy="{eye_y + 11}" r="2.6" fill="#4A3327"/>'
+        f'  <polygon points="{eye_x - 6},{eye_y - 2.8} {eye_x + 6},{eye_y + 0.8} {eye_x + 6},{eye_y + 4.4} {eye_x - 6},{eye_y + 2.0}" fill="#3B291F"/>\n'
+        f'  <ellipse cx="{eye_x + 8.5}" cy="{eye_y + 11.5}" rx="3.4" ry="3.1" fill="#4A3327"/>'
     )
 
-    # SHOCK 0 & 1
+    # SHOCK 0 & 1 (super clear wide-eyed airborne panic!)
     eye_shock0 = (
-        f'  <circle cx="{eye_x}" cy="{eye_y}" r="5.2" fill="#FAF5EA"/>\n'
-        f'  <circle cx="{eye_x + 0.5}" cy="{eye_y}" r="3.0" fill="#3B291F"/>\n'
-        f'  <circle cx="{eye_x + 1.5}" cy="{eye_y - 1.4}" r="1.2" fill="#FFF9EE"/>\n'
-        f'  <ellipse cx="{eye_x + 8}" cy="{eye_y + 11}" rx="3.2" ry="4" fill="#4A3327"/>'
+        f'  <circle cx="{eye_x}" cy="{eye_y}" r="6.4" fill="#FAF5EA"/>\n'
+        f'  <circle cx="{eye_x + 0.6}" cy="{eye_y}" r="3.4" fill="#3B291F"/>\n'
+        f'  <circle cx="{eye_x + 1.8}" cy="{eye_y - 1.6}" r="1.5" fill="#FFF9EE"/>\n'
+        f'  <ellipse cx="{eye_x + 8.5}" cy="{eye_y + 11.5}" rx="4.0" ry="4.8" fill="#4A3327"/>'
     )
     eye_shock1 = (
-        f'  <circle cx="{eye_x}" cy="{eye_y}" r="5.6" fill="#FAF5EA"/>\n'
-        f'  <circle cx="{eye_x - 0.6}" cy="{eye_y + 0.5}" r="2.7" fill="#3B291F"/>\n'
-        f'  <circle cx="{eye_x + 1.2}" cy="{eye_y - 1.6}" r="1.2" fill="#FFF9EE"/>\n'
-        f'  <ellipse cx="{eye_x + 8}" cy="{eye_y + 11.5}" rx="3.8" ry="4.5" fill="#4A3327"/>'
+        f'  <circle cx="{eye_x}" cy="{eye_y}" r="6.8" fill="#FAF5EA"/>\n'
+        f'  <circle cx="{eye_x - 0.8}" cy="{eye_y + 0.6}" r="3.1" fill="#3B291F"/>\n'
+        f'  <circle cx="{eye_x + 1.4}" cy="{eye_y - 1.8}" r="1.5" fill="#FFF9EE"/>\n'
+        f'  <ellipse cx="{eye_x + 8.5}" cy="{eye_y + 12}" rx="4.6" ry="5.4" fill="#4A3327"/>'
     )
 
-    # HURT 0, 1, 2 (3-frame animated hurt expression!)
+    # HURT 0, 1, 2 (bold, super-readable 3-frame animated hurt expressions!)
     eye_hurt0 = (
-        f'  <path d="M{eye_x - 5},{eye_y - 4} L{eye_x + 3},{eye_y} L{eye_x - 5},{eye_y + 4}" '
-        f'fill="none" stroke="#3B291F" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>\n'
-        f'  <path d="M{eye_x + 3},{eye_y + 11} Q{eye_x + 7},{eye_y + 8} {eye_x + 11},{eye_y + 11.5}" '
-        f'fill="none" stroke="#4A3327" stroke-width="2.2" stroke-linecap="round"/>\n'
-        f'  <circle cx="{eye_x - 6}" cy="{eye_y + 5}" r="2.2" fill="#8CC5DB"/>'
+        f'  <path d="M{eye_x - 6},{eye_y - 5} L{eye_x + 4},{eye_y} L{eye_x - 6},{eye_y + 5}" '
+        f'fill="none" stroke="#3B291F" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>\n'
+        f'  <path d="M{eye_x + 3},{eye_y + 12} Q{eye_x + 8},{eye_y + 8} {eye_x + 13},{eye_y + 12.5}" '
+        f'fill="none" stroke="#4A3327" stroke-width="2.8" stroke-linecap="round"/>\n'
+        f'  <circle cx="{eye_x - 7.5}" cy="{eye_y + 5.5}" r="2.8" fill="#7CC2DD"/>'
     )
     eye_hurt1 = (
-        f'  <path d="M{eye_x - 4.5},{eye_y - 4} L{eye_x + 4.5},{eye_y + 4} M{eye_x + 4.5},{eye_y - 4} L{eye_x - 4.5},{eye_y + 4}" '
-        f'fill="none" stroke="#3B291F" stroke-width="2.8" stroke-linecap="round"/>\n'
-        f'  <ellipse cx="{eye_x + 7.5}" cy="{eye_y + 11.5}" rx="4.2" ry="3.2" fill="#4A3327"/>\n'
-        f'  <ellipse cx="{eye_x + 7.5}" cy="{eye_y + 12.8}" rx="2.4" ry="1.4" fill="#E57A7A"/>\n'
-        f'  <circle cx="{eye_x - 9}" cy="{eye_y + 2}" r="2.5" fill="#8CC5DB"/>'
+        f'  <path d="M{eye_x - 5.5},{eye_y - 5} L{eye_x + 5.5},{eye_y + 5} M{eye_x + 5.5},{eye_y - 5} L{eye_x - 5.5},{eye_y + 5}" '
+        f'fill="none" stroke="#3B291F" stroke-width="3.5" stroke-linecap="round"/>\n'
+        f'  <ellipse cx="{eye_x + 8}" cy="{eye_y + 12}" rx="5.0" ry="3.8" fill="#4A3327"/>\n'
+        f'  <ellipse cx="{eye_x + 8}" cy="{eye_y + 13.5}" rx="3.0" ry="1.8" fill="#E57A7A"/>\n'
+        f'  <circle cx="{eye_x - 10}" cy="{eye_y + 2}" r="3.1" fill="#7CC2DD"/>'
     )
     eye_hurt2 = (
-        f'  <circle cx="{eye_x}" cy="{eye_y}" r="5.2" fill="#FAF5EA"/>\n'
-        f'  <path d="M{eye_x},{eye_y} m-1,0 a1.5,1.5 0 1,1 3,0 a3.2,3.2 0 1,1 -6,0" '
-        f'fill="none" stroke="#3B291F" stroke-width="1.9" stroke-linecap="round"/>\n'
-        f'  <path d="M{eye_x + 2},{eye_y + 11.5} Q{eye_x + 5},{eye_y + 9} {eye_x + 8},{eye_y + 11.5} Q{eye_x + 11},{eye_y + 13.5} {eye_x + 13},{eye_y + 10.5}" '
-        f'fill="none" stroke="#4A3327" stroke-width="2.1" stroke-linecap="round"/>\n'
-        f'  <polygon points="{eye_x - 7},{eye_y - 9} {eye_x - 5},{eye_y - 13} {eye_x - 3},{eye_y - 9}" fill="#F2B44E"/>'
+        f'  <circle cx="{eye_x}" cy="{eye_y}" r="6.4" fill="#FAF5EA"/>\n'
+        f'  <path d="M{eye_x},{eye_y} m-1.2,0 a1.8,1.8 0 1,1 3.6,0 a4.0,4.0 0 1,1 -7.6,0" '
+        f'fill="none" stroke="#3B291F" stroke-width="2.4" stroke-linecap="round"/>\n'
+        f'  <path d="M{eye_x + 1.5},{eye_y + 12} Q{eye_x + 5},{eye_y + 9} {eye_x + 8.5},{eye_y + 12} Q{eye_x + 12},{eye_y + 14.5} {eye_x + 14.5},{eye_y + 10.5}" '
+        f'fill="none" stroke="#4A3327" stroke-width="2.6" stroke-linecap="round"/>\n'
+        f'  <polygon points="{eye_x - 8.5},{eye_y - 9.5} {eye_x - 6},{eye_y - 14.5} {eye_x - 3.5},{eye_y - 9.5}" fill="#F2B44E"/>'
     )
 
     def make(name, eye_part, extra=""):
@@ -903,6 +904,26 @@ def generate_all_scraps():
             },
         },
     }
+
+    # Apply expressive enlarged head & face scaling across every species so facial
+    # expressions read super clearly on the battlefield while preserving species silhouettes!
+    head_tuning = {
+        "capybara":  (1.24, 1.18, -4),
+        "giraffe":   (1.34, 1.22, -6),
+        "dog":       (1.28, 1.18, -5),
+        "cat":       (1.30, 1.18, -5),
+        "orangutan": (1.28, 1.20, -7),
+        "sloth":     (1.30, 1.20, -6),
+        "zebra":     (1.32, 1.20, -5),
+        "armadillo": (1.30, 1.20, -4),
+        "fox":       (1.28, 1.18, -5),
+        "bear":      (1.26, 1.18, -6),
+    }
+    for sp_key, (hs, fs, hl) in head_tuning.items():
+        if sp_key in scraps_manifest:
+            scraps_manifest[sp_key]["rig"]["headScale"] = hs
+            scraps_manifest[sp_key]["rig"]["faceScale"] = fs
+            scraps_manifest[sp_key]["rig"]["headLift"] = hl
 
     return scraps_manifest
 

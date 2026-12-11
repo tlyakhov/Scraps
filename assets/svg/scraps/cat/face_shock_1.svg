@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36" width="48" height="36">
-  <ellipse cx="17" cy="22" rx="4.5" ry="2.8" fill="#E89C8A" opacity="0.72"/>
-  <circle cx="19" cy="14" r="5.6" fill="#FAF5EA"/>
-  <circle cx="18.4" cy="14.5" r="2.7" fill="#3B291F"/>
-  <circle cx="20.2" cy="12.4" r="1.2" fill="#FFF9EE"/>
-  <ellipse cx="27" cy="25.5" rx="3.8" ry="4.5" fill="#4A3327"/>
+  <ellipse cx="16.5" cy="22.5" rx="5.2" ry="3.2" fill="#E89C8A" opacity="0.78"/>
+  <circle cx="19" cy="14" r="6.8" fill="#FAF5EA"/>
+  <circle cx="18.2" cy="14.6" r="3.1" fill="#3B291F"/>
+  <circle cx="20.4" cy="12.2" r="1.5" fill="#FFF9EE"/>
+  <ellipse cx="27.5" cy="26" rx="4.6" ry="5.4" fill="#4A3327"/>
   <polygon points="28,18 34,18 31,22" fill="#E38A84"/>
   <line x1="30" y1="21" x2="46" y2="18" stroke="#D3C5B4" stroke-width="2" stroke-linecap="round"/>
   <line x1="30" y1="24" x2="45" y2="25" stroke="#D3C5B4" stroke-width="2" stroke-linecap="round"/>

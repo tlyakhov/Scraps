@@ -157,11 +157,13 @@ class ModularAssetRegistry {
     const ctx = canvas.getContext('2d');
 
     const rig = spec.rig;
-    const drawPart = (texKey, lx, ly, ox = 0.5, oy = 0.5) => {
+    const headScale = rig.headScale || 1.28;
+    const headLift = rig.headLift || -5;
+    const drawPart = (texKey, lx, ly, ox = 0.5, oy = 0.5, extraScale = 1) => {
       const src = this.canvasCache.get(texKey);
       if (!src) return;
-      const dw = src.width / 2;
-      const dh = src.height / 2;
+      const dw = (src.width / 2) * extraScale;
+      const dh = (src.height / 2) * extraScale;
       ctx.drawImage(src, PAD + lx - dw * ox, PAD + ly - dh * oy, dw, dh);
     };
 
@@ -172,7 +174,7 @@ class ModularAssetRegistry {
       drawPart(`mod_scrap_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14);
       drawPart(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
       drawPart(`mod_scrap_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14);
-      drawPart(`mod_scrap_${species}_head`, rig.headPos[0], rig.headPos[1], 0.5, 0.5);
+      drawPart(`mod_scrap_${species}_head`, rig.headPos[0], rig.headPos[1] + headLift, 0.5, 0.5, headScale);
       if (spec.parts.armFront && rig.arms?.front) {
         drawPart(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1], 0.5, 0.12);
       }
@@ -182,7 +184,7 @@ class ModularAssetRegistry {
       drawPart(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
       drawPart(`mod_scrap_${species}_legFront`, rig.legs.fBack[0], rig.legs.fBack[1], 0.5, 0.14);
       drawPart(`mod_scrap_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14);
-      drawPart(`mod_scrap_${species}_head`, rig.headPos[0], rig.headPos[1], 0.5, 0.5);
+      drawPart(`mod_scrap_${species}_head`, rig.headPos[0], rig.headPos[1] + headLift, 0.5, 0.5, headScale);
     }
 
     const data = ctx.getImageData(0, 0, SIZE, SIZE).data;

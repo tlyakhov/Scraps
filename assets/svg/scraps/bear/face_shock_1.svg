@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36" width="48" height="36">
-  <ellipse cx="17" cy="21" rx="4.5" ry="2.8" fill="#E89C8A" opacity="0.72"/>
-  <circle cx="19" cy="13" r="5.6" fill="#FAF5EA"/>
-  <circle cx="18.4" cy="13.5" r="2.7" fill="#3B291F"/>
-  <circle cx="20.2" cy="11.4" r="1.2" fill="#FFF9EE"/>
-  <ellipse cx="27" cy="24.5" rx="3.8" ry="4.5" fill="#4A3327"/>
+  <ellipse cx="16.5" cy="21.5" rx="5.2" ry="3.2" fill="#E89C8A" opacity="0.78"/>
+  <circle cx="19" cy="13" r="6.8" fill="#FAF5EA"/>
+  <circle cx="18.2" cy="13.6" r="3.1" fill="#3B291F"/>
+  <circle cx="20.4" cy="11.2" r="1.5" fill="#FFF9EE"/>
+  <ellipse cx="27.5" cy="25" rx="4.6" ry="5.4" fill="#4A3327"/>
   <ellipse cx="37" cy="20" rx="5" ry="3.8" fill="#3A271E"/>
 </svg>
