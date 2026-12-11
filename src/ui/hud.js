@@ -1480,6 +1480,9 @@ export class PaperHUD {
           <option value="2">W3</option>
           <option value="3">W4</option>
           <option value="4">W5</option>
+          <option value="5">W6</option>
+          <option value="6">W7</option>
+          <option value="7">W8</option>
         </select>
         <button type="button" class="tc-remove-btn" title="Remove Scrap">×</button>
       `;
@@ -1735,12 +1738,28 @@ export class PaperHUD {
 
       const selectedWeapon = sc.weapons[sc.selectedWeaponIndex];
       if (selectedWeapon) {
-        const tag = selectedWeapon.shared ? 'Shared' : `${sc.speciesLabel} Unique`;
+        const tag = selectedWeapon.utility
+          ? 'Utility'
+          : selectedWeapon.shared
+            ? 'Shared'
+            : `${sc.speciesLabel} Unique`;
         this.els.weaponDesc.innerHTML = `<strong>${selectedWeapon.name}</strong> (${tag}): ${selectedWeapon.desc}`;
       }
 
       const showAirHint =
         !sc.isAI && state.phase === 'PLAYING' && selectedWeapon?.targetMap;
+      if (showAirHint) {
+        switch (selectedWeapon.kind) {
+          case 'barrier':
+            this.els.airstrikeHint.textContent =
+              'Aim ↑/↓ to rotate wooden barrier • Click (or press Space) inside the dashed ring to build!';
+            break;
+          default:
+            this.els.airstrikeHint.textContent =
+              'Click anywhere on the battlefield (or press Space) to call Paper Airplane Airstrike!';
+            break;
+        }
+      }
       this.els.airstrikeHint.classList.toggle('hidden', !showAirHint);
 
       const renderKey = `${sc.id}|${sc.selectedWeaponIndex}|${state.phase}|${sc.weapons
@@ -1770,7 +1789,7 @@ export class PaperHUD {
       const isSelected = idx === sc.selectedWeaponIndex;
       btn.className = [
         'weapon-btn',
-        !w.shared ? 'unique' : '',
+        w.utility ? 'utility' : !w.shared ? 'unique' : '',
         isSelected ? 'selected' : '',
         sc.teamId !== 'teamA' ? `${sc.teamId}-active` : '',
       ]

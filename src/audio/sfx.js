@@ -216,6 +216,71 @@ class SoundFX {
     osc.stop(t + 0.09);
   }
 
+  playDig() {
+    if (this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    // Tactile earthy crunch + spade scoop scrape
+    const src = this.ctx.createBufferSource();
+    src.buffer = this._noiseBuffer(0.22);
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(520, t);
+    flt.frequency.exponentialRampToValueAtTime(240, t + 0.2);
+    flt.Q.value = 1.2;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.22, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    src.connect(flt).connect(ng).connect(this.ctx.destination);
+    src.start(t);
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(68, t + 0.14);
+    gain.gain.setValueAtTime(0.14, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.16);
+  }
+
+  playGrappleClink() {
+    if (this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const freqs = [1180, 1720];
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, t + idx * 0.02);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.86, t + 0.15 + idx * 0.02);
+      gain.gain.setValueAtTime(0.12 / (idx + 1), t + idx * 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16 + idx * 0.02);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t + idx * 0.02);
+      osc.stop(t + 0.18 + idx * 0.02);
+    });
+  }
+
+  playWoodBuild() {
+    if (this.muted || !this.ctx) return;
+    // Double wooden hammer tap
+    [0, 0.09].forEach((offset, idx) => {
+      const t = this.ctx.currentTime + offset;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(idx === 0 ? 290 : 350, t);
+      osc.frequency.exponentialRampToValueAtTime(115, t + 0.08);
+      gain.gain.setValueAtTime(0.18, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    });
+  }
+
   playVictory(won = true) {
     if (this.muted || !this.ctx) return;
     const notes = won ? [523.25, 659.25, 783.99, 1046.5] : [392, 349.23, 311.13, 261.63];

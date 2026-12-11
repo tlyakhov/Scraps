@@ -1,8 +1,10 @@
 import {
   SCRAP_MAX_HP,
+  GRAVITY,
   RENDER_DEPTH,
   FX_CONFIG,
   COMBAT_CONFIG,
+  UTILITY_CONFIG,
 } from '../game/constants.js';
 import { ScrapRig } from './scrapRig.js';
 import { getHeldWeaponTextureKey } from './weaponArt.js';
@@ -336,7 +338,48 @@ export class ScrapView {
     this.aimGfx.fillStyle(s.team.accentHex, 1);
     this.aimGfx.fillCircle(tx, ty, 2.5);
 
+    // Subtle dig-tunnel direction preview when holding the Paper Shovel
+    if (weapon.kind === 'shovel') {
+      const steps = weapon.digSteps || UTILITY_CONFIG.SHOVEL_DIG_STEPS;
+      const stepDist = weapon.digStepDist || UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX;
+      const rad = (weapon.digRadius || UTILITY_CONFIG.SHOVEL_DIG_RADIUS_PX) * 0.72;
+      this.aimGfx.lineStyle(1.8, 0xfaf3e3, 0.52);
+      for (let i = 0; i < steps; i++) {
+        const d = UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX + i * stepDist;
+        this.aimGfx.strokeCircle(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, rad);
+      }
+    }
+
     if (s.isCharging && s.chargeRatio > 0.01) {
+      // Parabolic trajectory preview for the Grappling Hook!
+      if (weapon.kind === 'grapple') {
+        const speed = weapon.minSpeed + (weapon.maxSpeed - weapon.minSpeed) * s.chargeRatio;
+        const g = this.scene.gravity || GRAVITY;
+        const vx = Math.cos(ang) * speed;
+        const vy = Math.sin(ang) * speed;
+        const startX = cx + Math.cos(ang) * 20;
+        const startY = cy + Math.sin(ang) * 20;
+        const maxRope = weapon.maxRopeLength || UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX;
+        const dtStep = 0.055;
+        for (let k = 1; k <= 16; k++) {
+          const t = k * dtStep;
+          const px = startX + vx * t;
+          const py = startY + vy * t + 0.5 * g * t * t;
+          if (Math.hypot(px - cx, py - cy) > maxRope) break;
+          const dotR = Math.max(1.8, 3.6 - k * 0.1);
+          const alpha = Math.max(0.28, 0.92 - k * 0.04);
+          this.aimGfx.fillStyle(0x5c3e26, alpha * 0.55);
+          this.aimGfx.fillCircle(px + 1, py + 1.2, dotR + 0.6);
+          this.aimGfx.fillStyle(0xf5e2bc, alpha);
+          this.aimGfx.fillCircle(px, py, dotR);
+          if (this.scene.terrainPhysics?.isSolid(px, py)) {
+            this.aimGfx.lineStyle(2.2, 0xe7ba5e, 0.95);
+            this.aimGfx.strokeCircle(px, py, 7.5);
+            break;
+          }
+        }
+      }
+
       const lit = Math.ceil(s.chargeRatio * AIM_CHARGE_DOT_COUNT);
       for (let i = 0; i < lit; i++) {
         const t = (i + 1) / AIM_CHARGE_DOT_COUNT;

@@ -198,6 +198,36 @@ export const FX_CONFIG = Object.freeze({
   TAG_IDLE_ALPHA: 0.78,
 });
 
+/**
+ * Shared utility weapon tuning constants (shovel, parabolic grapple, wooden barrier).
+ */
+export const UTILITY_CONFIG = Object.freeze({
+  SHOVEL_DIG_RADIUS_PX: 24,
+  SHOVEL_DIG_STEPS: 3,
+  SHOVEL_DIG_START_DIST_PX: 16,
+  SHOVEL_DIG_STEP_DIST_PX: 18,
+  SHOVEL_STEP_FORWARD_PX: 14,
+  SHOVEL_MIN_CARVE_Y_PX: 32,
+  SHOVEL_NUDGE_RADIUS_PX: 34,
+  SHOVEL_NUDGE_IMPULSE_X: 110,
+  SHOVEL_NUDGE_IMPULSE_Y: -120,
+  GRAPPLE_MIN_SPEED: 300,
+  GRAPPLE_MAX_SPEED: 880,
+  GRAPPLE_MAX_ROPE_PX: 640,
+  GRAPPLE_REEL_SPEED: 430,
+  GRAPPLE_ARRIVE_DIST_PX: 30,
+  GRAPPLE_MAX_REEL_SEC: 2.2,
+  GRAPPLE_MAX_FLIGHT_SEC: 3.4,
+  GRAPPLE_MANTLE_VX: 84,
+  GRAPPLE_MANTLE_VY: -185,
+  GRAPPLE_STEP_CLEARANCE_Y: 16,
+  BARRIER_BUILD_RANGE_PX: 280,
+  BARRIER_LENGTH_PX: 112,
+  BARRIER_THICKNESS_PX: 20,
+  BARRIER_SCRAP_CLEARANCE_PX: 18,
+  BARRIER_EDGE_MARGIN_PX: 36,
+});
+
 export const TEAM_SLOT_IDS = ['teamA', 'teamB', 'teamC', 'teamD'];
 
 export const TEAMS = {
@@ -287,6 +317,56 @@ export const SHARED_WEAPONS = [
     restitution: 0.56,
     fuse: 3.0,
     desc: 'Ignores wind, bounces off paper hills, explodes after 3s fuse.',
+  },
+];
+
+export const UTILITY_WEAPONS = [
+  {
+    id: 'shovel',
+    name: 'Paper Shovel',
+    shortName: 'Shovel',
+    kind: 'shovel',
+    utility: true,
+    shared: true,
+    ammo: 3,
+    instantFire: true,
+    keepTurn: true,
+    digRadius: UTILITY_CONFIG.SHOVEL_DIG_RADIUS_PX,
+    digSteps: UTILITY_CONFIG.SHOVEL_DIG_STEPS,
+    digStepDist: UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX,
+    desc: 'Dig a tunnel through terrain in your aimed direction. Aim ↑/↓ and press Space (keeps turn)!',
+  },
+  {
+    id: 'grappling_hook',
+    name: 'Grappling Hook',
+    shortName: 'Grapple',
+    kind: 'grapple',
+    utility: true,
+    shared: true,
+    ammo: 3,
+    keepTurn: true,
+    windFactor: 0.0,
+    gravityFactor: 1.0,
+    minSpeed: UTILITY_CONFIG.GRAPPLE_MIN_SPEED,
+    maxSpeed: UTILITY_CONFIG.GRAPPLE_MAX_SPEED,
+    maxRopeLength: UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX,
+    reelSpeed: UTILITY_CONFIG.GRAPPLE_REEL_SPEED,
+    desc: 'Parabolic hook! Hold Space to launch onto high cliffs & ledges, then reel up (keeps turn)!',
+  },
+  {
+    id: 'wood_barrier',
+    name: 'Wooden Barrier',
+    shortName: 'Barrier',
+    kind: 'barrier',
+    utility: true,
+    shared: true,
+    ammo: 2,
+    targetMap: true,
+    keepTurn: true,
+    buildRange: UTILITY_CONFIG.BARRIER_BUILD_RANGE_PX,
+    barrierLength: UTILITY_CONFIG.BARRIER_LENGTH_PX,
+    barrierThickness: UTILITY_CONFIG.BARRIER_THICKNESS_PX,
+    desc: 'Build a destructible wooden plank barrier for cover! Aim ↑/↓ to rotate, click or Space to place (keeps turn).',
   },
 ];
 
@@ -951,12 +1031,14 @@ export function getWeaponsForSpecies(speciesId) {
   return [
     ...SHARED_WEAPONS.map((w) => ({ ...w })),
     ...sp.uniqueWeapons.map((w) => ({ ...w })),
+    ...UTILITY_WEAPONS.map((w) => ({ ...w })),
   ];
 }
 
 export function getAllWeaponDisplayNames() {
   const map = {};
   for (const w of SHARED_WEAPONS) map[w.id] = w.name;
+  for (const w of UTILITY_WEAPONS) map[w.id] = w.name;
   for (const sp of Object.values(SPECIES_CONFIG)) {
     for (const w of sp.uniqueWeapons) map[w.id] = w.name;
   }

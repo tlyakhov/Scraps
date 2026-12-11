@@ -195,7 +195,7 @@ export class AIController {
 
     const availableIdx = scrap.weapons
       .map((w, i) => ({ w, i }))
-      .filter(({ w }) => w.ammo > 0);
+      .filter(({ w }) => w.ammo > 0 && !w.utility);
 
     let chosenIdx = 0;
     const melee = availableIdx.find(({ w }) => w.kind === 'melee');

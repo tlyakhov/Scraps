@@ -311,7 +311,7 @@ function normalizeScrap(raw, idx) {
     snapToGround: raw?.snapToGround !== false,
     facing: Number(raw?.facing) < 0 ? -1 : 1,
     hp: Math.max(1, Math.min(100, Math.round(Number(raw?.hp) || 100))),
-    selectedWeaponIndex: Math.max(0, Math.min(4, Math.round(Number(raw?.selectedWeaponIndex) || 0))),
+    selectedWeaponIndex: Math.max(0, Math.min(7, Math.round(Number(raw?.selectedWeaponIndex) || 0))),
     accessories: sanitizeAccessories(raw?.accessories || getDefaultAccessories(species)),
   };
 }

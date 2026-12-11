@@ -1,4 +1,4 @@
-import { WORLD_W, WATER_Y, SCRAP_RADIUS } from './constants.js';
+import { WORLD_W, WATER_Y, SCRAP_RADIUS, UTILITY_CONFIG } from './constants.js';
 import { getTeamRule } from './matchConfig.js';
 import { WeaponEffectsPresenter } from '../art/weaponEffects.js';
 import {
@@ -75,10 +75,12 @@ export class WeaponSystem {
     this.projectiles = [];
     this.mines = [];
     this.airplanes = [];
+    this.activeGrapple = null;
   }
 
   hasActiveProjectiles() {
     return (
+      !!this.activeGrapple ||
       this.projectiles.length > 0 ||
       this.airplanes.length > 0 ||
       this.mines.some((m) => m.triggered)
@@ -86,9 +88,48 @@ export class WeaponSystem {
   }
 
   getFocusObject() {
+    if (this.activeGrapple) {
+      if (this.activeGrapple.phase === 'reeling' && this.activeGrapple.owner) {
+        return { x: this.activeGrapple.owner.x, y: this.activeGrapple.owner.centerY };
+      }
+      return { x: this.activeGrapple.hookX, y: this.activeGrapple.hookY };
+    }
     if (this.projectiles.length > 0) return this.projectiles[0];
     if (this.airplanes.length > 0) return this.airplanes[0];
     return null;
+  }
+
+  /**
+   * Validates whether a wooden plank barrier can be placed at (cx, cy, angle)
+   * without exceeding build range, clipping world boundaries, or trapping any Scrap.
+   */
+  canPlaceBarrier(scrap, weapon, cx, cy, angle) {
+    if (!scrap || !weapon) return false;
+    const maxRange = weapon.buildRange || UTILITY_CONFIG.BARRIER_BUILD_RANGE_PX;
+    if (Math.hypot(cx - scrap.centerX, cy - scrap.centerY) > maxRange) return false;
+
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
+    const margin = UTILITY_CONFIG.BARRIER_EDGE_MARGIN_PX;
+    if (cx < margin || cx > W - margin || cy < margin || cy > wy - 14) return false;
+
+    const halfW = (weapon.barrierLength || UTILITY_CONFIG.BARRIER_LENGTH_PX) * 0.5;
+    const halfH = (weapon.barrierThickness || UTILITY_CONFIG.BARRIER_THICKNESS_PX) * 0.5;
+    const pad = UTILITY_CONFIG.BARRIER_SCRAP_CLEARANCE_PX;
+    const cos = Math.cos(-angle);
+    const sin = Math.sin(-angle);
+
+    for (const s of this.scene.scraps || []) {
+      if (!s.alive) continue;
+      const dx = s.centerX - cx;
+      const dy = s.centerY - cy;
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+      if (Math.abs(lx) < halfW + pad && Math.abs(ly) < halfH + pad) {
+        return false;
+      }
+    }
+    return true;
   }
 
   fireWeapon(scrap, powerRatio = 0.7, targetPoint = null) {
@@ -102,6 +143,27 @@ export class WeaponSystem {
     scrap.playShootAnim();
 
     switch (weapon.kind) {
+      case 'shovel':
+        this._executeShovelDig(scrap, weapon, angle);
+        scrap.consumeSelectedAmmo();
+        return { fired: true, keepTurn: !!weapon.keepTurn, asyncAction: false };
+
+      case 'grapple':
+        this._launchGrapplingHook(scrap, weapon, angle, powerRatio);
+        scrap.consumeSelectedAmmo();
+        return { fired: true, keepTurn: !!weapon.keepTurn, asyncAction: true };
+
+      case 'barrier': {
+        if (!targetPoint) return { fired: false };
+        const built = this._buildWoodenBarrier(scrap, weapon, targetPoint, angle);
+        if (!built) {
+          sfx.playBeep(260);
+          return { fired: false };
+        }
+        scrap.consumeSelectedAmmo();
+        return { fired: true, keepTurn: !!weapon.keepTurn, asyncAction: false };
+      }
+
       case 'melee':
         this._executeMeleeSlam(scrap, weapon, angle);
         scrap.consumeSelectedAmmo();
@@ -229,6 +291,341 @@ export class WeaponSystem {
       }
     }
     return false;
+  }
+
+  releaseActiveGrapple() {
+    if (!this.activeGrapple || this.activeGrapple.phase !== 'reeling') return false;
+    this._finishGrappleReel(this.activeGrapple, true);
+    return true;
+  }
+
+  _executeShovelDig(scrap, weapon, angle) {
+    const terrain = this.scene.terrainPhysics;
+    const terrainArt = this.scene.terrainArt;
+    if (!terrain) return;
+
+    const steps = weapon.digSteps || UTILITY_CONFIG.SHOVEL_DIG_STEPS;
+    const stepDist = weapon.digStepDist || UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX;
+    const baseRadius = weapon.digRadius || UTILITY_CONFIG.SHOVEL_DIG_RADIUS_PX;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
+
+    let lastDigX = scrap.centerX + cos * UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX;
+    let lastDigY = scrap.centerY + sin * UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX;
+    let digBiome = null;
+
+    for (let i = 0; i < steps; i++) {
+      const d = UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX + i * stepDist;
+      const cx = Math.max(24, Math.min(W - 24, scrap.centerX + cos * d));
+      const cy = Math.max(
+        UTILITY_CONFIG.SHOVEL_MIN_CARVE_Y_PX,
+        Math.min(wy - 6, scrap.centerY + sin * d)
+      );
+      const biome = terrain.getBiomeDefAt(cx, cy);
+      if (!digBiome) digBiome = biome;
+      const biomeFactor = Math.max(0.75, Math.min(1.15, biome?.craterMult ?? 1.0));
+      const radius = Math.max(14, Math.round(baseRadius * biomeFactor));
+      const craterPoly = terrain.carveCraterMask(cx, cy, radius);
+      if (Array.isArray(this.scene.carvedCraters)) {
+        this.scene.carvedCraters.push({ cx: Math.round(cx), cy: Math.round(cy), r: radius });
+      }
+      if (terrainArt) terrainArt.paintCrater(craterPoly);
+      lastDigX = cx;
+      lastDigY = cy;
+    }
+
+    // Gently nudge the Scrap slightly into the freshly dug pocket if clear air
+    const nextX = scrap.x + cos * UTILITY_CONFIG.SHOVEL_STEP_FORWARD_PX;
+    const nextY = scrap.y + sin * UTILITY_CONFIG.SHOVEL_STEP_FORWARD_PX * 0.6;
+    if (
+      nextX > 24 &&
+      nextX < W - 24 &&
+      nextY < wy - 12 &&
+      !terrain.isSolid(nextX, nextY - (scrap.hull?.centerYOffset || 14))
+    ) {
+      scrap.x = nextX;
+      scrap.y = nextY;
+      scrap.grounded = false;
+      scrap.fallStartY = scrap.y;
+    }
+
+    // Lightly jostle any enemy Scrap right in front of the spade
+    for (const target of this.scene.scraps || []) {
+      if (!target.alive || target === scrap) continue;
+      if (Math.hypot(target.centerX - lastDigX, target.centerY - lastDigY) <= UTILITY_CONFIG.SHOVEL_NUDGE_RADIUS_PX) {
+        target.vx += cos * UTILITY_CONFIG.SHOVEL_NUDGE_IMPULSE_X;
+        target.vy += UTILITY_CONFIG.SHOVEL_NUDGE_IMPULSE_Y;
+        target.grounded = false;
+        target.fallStartY = target.y;
+      }
+    }
+
+    sfx.playDig();
+    this.fx.playShovelDigFx(scrap.centerX, scrap.centerY, angle, baseRadius);
+    const digColors = digBiome?.confettiColors || ['#B7855E', '#8E5E3E', '#F4ECDD'];
+    this.scene.spawnPaperConfetti(lastDigX, lastDigY, 16, digColors);
+    this.scene.spawnSmokePuff(lastDigX, lastDigY, 0.5, 0xe8dcc4);
+  }
+
+  _launchGrapplingHook(scrap, weapon, angle, powerRatio) {
+    if (this.activeGrapple) {
+      this._cleanupGrapple();
+    }
+
+    const clampedPower = Math.max(WEAPON_CONFIG.PROJECTILE_MIN_POWER, Math.min(1, powerRatio));
+    const speed = weapon.minSpeed + (weapon.maxSpeed - weapon.minSpeed) * clampedPower;
+    const spawnX = scrap.centerX + Math.cos(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
+    const spawnY = scrap.centerY + Math.sin(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
+    const { ropeGfx, hookSprite } = this.fx.createGrappleView(spawnX, spawnY);
+    hookSprite.setRotation(angle);
+
+    sfx.playLaunch(1.45);
+
+    const grapple = {
+      owner: scrap,
+      weapon,
+      phase: 'flying', // 'flying' | 'reeling'
+      hookX: spawnX,
+      hookY: spawnY,
+      anchorX: spawnX,
+      anchorY: spawnY,
+      ropeGfx,
+      hookSprite,
+      body: null,
+      age: 0,
+      reelAge: 0,
+      maxRopeLength: weapon.maxRopeLength || UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX,
+      reelSpeed: weapon.reelSpeed || UTILITY_CONFIG.GRAPPLE_REEL_SPEED,
+      alive: true,
+    };
+
+    const body = new RigidBody({
+      label: 'utility_grapple_hook',
+      shape: new CircleShape(4),
+      x: spawnX,
+      y: spawnY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      mass: 0.45,
+      bullet: true,
+      windScale: weapon.windFactor ?? 0,
+      gravityScale: weapon.gravityFactor ?? 1.0,
+      restitution: 0.0,
+      linearDamping: 0,
+      category: CAT_PROJECTILE,
+      mask: CAT_TERRAIN,
+      allowSleep: false,
+      userData: grapple,
+      onTerrainContact: (info) => {
+        if (!grapple.alive || grapple.phase !== 'flying') return true;
+        grapple.anchorX = info.x;
+        grapple.anchorY = info.y;
+        grapple.hookX = info.x;
+        grapple.hookY = info.y;
+        grapple.phase = 'reeling';
+        grapple.reelAge = 0;
+        body._destroyed = true;
+
+        scrap.isGrappling = true;
+        scrap.grounded = false;
+        scrap.isKnocked = false;
+        scrap.isTumbling = false;
+        scrap.isSliding = false;
+        scrap.isBackflipping = false;
+        scrap.vx = 0;
+        scrap.vy = 0;
+        scrap.fallStartY = scrap.y;
+
+        sfx.playGrappleClink();
+        this.scene.spawnPaperConfetti(info.x, info.y, 10, ['#CFD8DD', '#E7BA5E', '#FAF3E3']);
+        this.scene.spawnSmokePuff(info.x, info.y, 0.36, 0xf5ecdc);
+        return true;
+      },
+      onWaterEnter: (b, wy) => {
+        if (!grapple.alive) return;
+        const W = this.scene.worldW || WORLD_W;
+        if (b.x > 0 && b.x < W) {
+          sfx.playSplash();
+          this.scene.spawnWaterSplash(b.x, wy);
+        }
+        grapple.alive = false;
+        b._destroyed = true;
+      },
+    });
+
+    grapple.body = body;
+    if (this.scene.physicsWorld) this.scene.physicsWorld.addBody(body);
+    this.activeGrapple = grapple;
+  }
+
+  _updateActiveGrapple(dt, terrain) {
+    const g = this.activeGrapple;
+    if (!g) return;
+
+    const owner = g.owner;
+    if (!g.alive || !owner || !owner.alive) {
+      this._cleanupGrapple();
+      return;
+    }
+
+    const W = this.scene.worldW || WORLD_W;
+    const wy = this.scene.waterY || WATER_Y;
+
+    switch (g.phase) {
+      case 'flying': {
+        g.age += dt;
+        const b = g.body;
+        if (b) {
+          g.hookX = b.x;
+          g.hookY = b.y;
+          if (Math.hypot(b.vx, b.vy) > 12) {
+            g.hookSprite.setRotation(Math.atan2(b.vy, b.vx));
+          }
+        }
+        g.hookSprite.setPosition(g.hookX, g.hookY);
+
+        const ropeDist = Math.hypot(g.hookX - owner.centerX, g.hookY - owner.centerY);
+        this.fx.drawGrappleRope(
+          g.ropeGfx,
+          owner.centerX,
+          owner.centerY,
+          g.hookX,
+          g.hookY,
+          false,
+          Math.min(24, ropeDist * 0.06)
+        );
+
+        if (
+          g.age > UTILITY_CONFIG.GRAPPLE_MAX_FLIGHT_SEC ||
+          ropeDist > g.maxRopeLength ||
+          g.hookX < -80 ||
+          g.hookX > W + 80 ||
+          g.hookY > wy + 30
+        ) {
+          this._cleanupGrapple();
+        }
+        return;
+      }
+
+      case 'reeling': {
+        g.reelAge += dt;
+        if (g.body && this.scene.physicsWorld) {
+          this.scene.physicsWorld.removeBody(g.body);
+          g.body = null;
+        }
+
+        // Pull toward a target just above the anchor point so the Scrap smoothly tops ledges
+        const targetX = g.anchorX;
+        const targetY = g.anchorY - UTILITY_CONFIG.GRAPPLE_STEP_CLEARANCE_Y;
+        const dx = targetX - owner.x;
+        const dy = targetY - owner.centerY;
+        const dist = Math.hypot(dx, dy);
+
+        if (
+          dist <= UTILITY_CONFIG.GRAPPLE_ARRIVE_DIST_PX ||
+          g.reelAge >= UTILITY_CONFIG.GRAPPLE_MAX_REEL_SEC
+        ) {
+          this._finishGrappleReel(g, false);
+          return;
+        }
+
+        const step = Math.min(dist, g.reelSpeed * dt);
+        const nx = dx / (dist || 1);
+        const ny = dy / (dist || 1);
+        const candX = owner.x + nx * step;
+        const candY = owner.y + ny * step;
+        const headOffset = owner.hull?.centerYOffset || 14;
+
+        // Smooth obstacle clearing: if horizontal motion touches cliff wall, climb vertically first!
+        if (!terrain || !terrain.isSolid(candX, candY - headOffset)) {
+          owner.x = candX;
+          owner.y = candY;
+        } else if (!terrain.isSolid(owner.x, candY - headOffset)) {
+          owner.y = candY;
+        } else if (!terrain.isSolid(owner.x, owner.y - step - headOffset)) {
+          owner.y -= step;
+        } else {
+          this._finishGrappleReel(g, false);
+          return;
+        }
+
+        owner.facing = dx >= 0 ? 1 : -1;
+        owner.vx = nx * g.reelSpeed * 0.55;
+        owner.vy = ny * g.reelSpeed * 0.55;
+        owner.fallStartY = owner.y;
+
+        g.hookSprite.setPosition(g.anchorX, g.anchorY);
+        this.fx.drawGrappleRope(
+          g.ropeGfx,
+          owner.centerX,
+          owner.centerY,
+          g.anchorX,
+          g.anchorY,
+          true,
+          0
+        );
+        return;
+      }
+
+      default:
+        this._cleanupGrapple();
+        return;
+    }
+  }
+
+  _finishGrappleReel(g, earlyRelease = false) {
+    const owner = g?.owner;
+    if (owner && owner.alive) {
+      owner.isGrappling = false;
+      owner.grounded = false;
+      owner.isKnocked = false;
+      owner.isTumbling = false;
+      owner.fallStartY = owner.y;
+      const dir = Math.sign(g.anchorX - owner.x) || owner.facing;
+      owner.facing = dir;
+      if (!earlyRelease) {
+        // Gentle upward ledge-mantle hop so the Scrap lands cleanly on top of high ground!
+        owner.vx = dir * UTILITY_CONFIG.GRAPPLE_MANTLE_VX;
+        owner.vy = UTILITY_CONFIG.GRAPPLE_MANTLE_VY;
+      } else {
+        owner.vy = Math.min(owner.vy, -110);
+      }
+      sfx.playJump(false);
+    }
+    this._cleanupGrapple();
+  }
+
+  _cleanupGrapple() {
+    const g = this.activeGrapple;
+    if (!g) return;
+    if (g.owner) g.owner.isGrappling = false;
+    if (g.body && this.scene.physicsWorld) {
+      this.scene.physicsWorld.removeBody(g.body);
+      g.body = null;
+    }
+    if (g.ropeGfx) g.ropeGfx.destroy();
+    if (g.hookSprite) g.hookSprite.destroy();
+    this.activeGrapple = null;
+  }
+
+  _buildWoodenBarrier(scrap, weapon, targetPoint, angle) {
+    const cx = targetPoint.x;
+    const cy = targetPoint.y;
+    if (!this.canPlaceBarrier(scrap, weapon, cx, cy, angle)) return false;
+
+    const length = weapon.barrierLength || UTILITY_CONFIG.BARRIER_LENGTH_PX;
+    const thickness = weapon.barrierThickness || UTILITY_CONFIG.BARRIER_THICKNESS_PX;
+    const barrier = this.scene.terrainPhysics.addWoodenBarrier(cx, cy, angle, length, thickness);
+    if (this.scene.terrainArt) {
+      this.scene.terrainArt.paintWoodenBarrier(barrier);
+    }
+
+    sfx.playWoodBuild();
+    this.scene.spawnPaperConfetti(cx, cy, 18, ['#C78B54', '#9E6536', '#EBD082', '#F7F1E3']);
+    this.scene.spawnSmokePuff(cx, cy, 0.55, 0xf2e6d0);
+    return true;
   }
 
   _executeMeleeSlam(scrap, weapon, angle) {
@@ -566,6 +963,7 @@ export class WeaponSystem {
     }
 
     this._updateMines(dt, terrain);
+    this._updateActiveGrapple(dt, terrain);
   }
 
   _updateWalker(p, dt) {
@@ -888,6 +1286,7 @@ export class WeaponSystem {
   }
 
   destroy() {
+    this._cleanupGrapple();
     for (const p of this.projectiles) this._cleanupProjectile(p);
     for (const m of this.mines) this._cleanupMine(m);
     for (const a of this.airplanes) a.sprite.destroy();

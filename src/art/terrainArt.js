@@ -1422,7 +1422,12 @@ export class TerrainArtRenderer {
         const initVal = this.physics.sampleInitialField(p.x, p.y);
         if (initVal > 5.5) {
           flags[i] = 2;
-        } else if (ny < -0.34 && Math.abs(initVal) < 7.5 && !isOnOutcrop(p.x, p.y)) {
+        } else if (
+          ny < -0.34 &&
+          Math.abs(initVal) < 7.5 &&
+          !isOnOutcrop(p.x, p.y) &&
+          !this.physics.isPointOnWoodBarrier(p.x, p.y, 8)
+        ) {
           flags[i] = 1;
         }
       }
@@ -2265,6 +2270,87 @@ export class TerrainArtRenderer {
     for (const anim of this.animators) {
       anim.update(dt);
     }
+  }
+
+  /**
+   * Paints a tactile paper-cutout wooden plank barrier directly onto the terrain
+   * interior canvas (so craters blast chunks out of it naturally!) and refreshes contours.
+   */
+  paintWoodenBarrier(barrier) {
+    if (!barrier || !this.interiorCanvas) return;
+    const { cx, cy, angle, length, thickness } = barrier;
+    const ctx = this.interiorCanvas.getContext('2d');
+    const pad = 6;
+    const hw = length * 0.5 + pad;
+    const hh = thickness * 0.5 + pad;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    // Base warm cedar timber fill
+    ctx.fillStyle = '#B87C47';
+    ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+
+    // Upper & lower plank tone split for tactile folded wood-cutout depth
+    ctx.fillStyle = '#C78B54';
+    ctx.fillRect(-hw, -hh, hw * 2, hh);
+    ctx.fillStyle = '#9E6536';
+    ctx.fillRect(-hw, 0, hw * 2, hh);
+
+    // Subtle wood-grain striations
+    ctx.strokeStyle = 'rgba(72, 42, 18, 0.22)';
+    ctx.lineWidth = 1.2;
+    for (let gy = -hh + 3; gy < hh; gy += 4.2) {
+      ctx.beginPath();
+      ctx.moveTo(-hw, gy);
+      ctx.bezierCurveTo(-hw * 0.35, gy + 1.2, hw * 0.35, gy - 1.2, hw, gy);
+      ctx.stroke();
+    }
+
+    // Center plank seam line
+    ctx.strokeStyle = 'rgba(64, 38, 18, 0.55)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-hw, 0);
+    ctx.lineTo(hw, 0);
+    ctx.stroke();
+
+    // Vertical wooden end & mid cleats + brass paper-brads
+    const cleatXs = [-length * 0.34, 0, length * 0.34];
+    for (const bx of cleatXs) {
+      ctx.fillStyle = '#855129';
+      ctx.fillRect(bx - 5.5, -hh, 11, hh * 2);
+      ctx.strokeStyle = 'rgba(250, 240, 222, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx - 5, -hh + 1, 10, hh * 2 - 2);
+
+      for (const ny of [-thickness * 0.24, thickness * 0.24]) {
+        ctx.fillStyle = '#EBD082';
+        ctx.beginPath();
+        ctx.arc(bx, ny, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#6A421F';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+
+    // If built overlapping a translucent glass biome, carve the glass mask out so the wood stays opaque!
+    if (this.glassMaskCanvas) {
+      const gmCtx = this.glassMaskCanvas.getContext('2d');
+      gmCtx.save();
+      gmCtx.globalCompositeOperation = 'destination-out';
+      gmCtx.translate(cx, cy);
+      gmCtx.rotate(angle);
+      gmCtx.fillStyle = '#FFFFFF';
+      gmCtx.fillRect(-hw, -hh, hw * 2, hh * 2);
+      gmCtx.restore();
+    }
+
+    this._redrawFromContours();
   }
 
   paintCrater({ cx, cy, r }) {

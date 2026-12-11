@@ -64,6 +64,7 @@ export class TerrainPhysics {
 
     this.solidOutcrops = [];
     this.floatingLedges = [];
+    this.woodBarriers = [];
     this.biomeZones = [];
     this.biomeSeamPhase = 0;
     this.archetype = 'classic_hills';
@@ -648,6 +649,46 @@ export class TerrainPhysics {
         }
       }
     }
+  }
+
+  /**
+   * Constructs a solid, destructible wooden plank barrier by unioning its rotated
+   * polygon directly into the terrain scalar field so projectiles, Scraps, and blasts
+   * interact with it identically to natural terrain!
+   */
+  addWoodenBarrier(cx, cy, angle, length = 112, thickness = 20) {
+    const hw = length * 0.5;
+    const hh = thickness * 0.5;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const poly = [
+      [cx + (-hw * cos - -hh * sin), cy + (-hw * sin + -hh * cos)],
+      [cx + (hw * cos - -hh * sin), cy + (hw * sin + -hh * cos)],
+      [cx + (hw * cos - hh * sin), cy + (hw * sin + hh * cos)],
+      [cx + (-hw * cos - hh * sin), cy + (-hw * sin + hh * cos)],
+    ];
+
+    this._unionPolygonSdf(poly);
+    this._enforceBorderAir();
+
+    const barrier = { cx, cy, angle, length, thickness, poly };
+    this.woodBarriers.push(barrier);
+    return barrier;
+  }
+
+  isPointOnWoodBarrier(x, y, pad = 6) {
+    for (const b of this.woodBarriers) {
+      const dx = x - b.cx;
+      const dy = y - b.cy;
+      const cos = Math.cos(-b.angle);
+      const sin = Math.sin(-b.angle);
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+      if (Math.abs(lx) <= b.length * 0.5 + pad && Math.abs(ly) <= b.thickness * 0.5 + pad) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

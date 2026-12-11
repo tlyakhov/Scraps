@@ -16,7 +16,13 @@ import {
   resetBodyIdCounter,
 } from '../src/physics/index.js';
 import { TerrainPhysics } from '../src/game/terrainPhysics.js';
-import { SCRAP_BACKFLIP_VX, SCRAP_BACKFLIP_VY } from '../src/game/constants.js';
+import {
+  ALL_SPECIES_IDS,
+  SCRAP_BACKFLIP_VX,
+  SCRAP_BACKFLIP_VY,
+  UTILITY_CONFIG,
+  getWeaponsForSpecies,
+} from '../src/game/constants.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
 
 // =============================================================================
@@ -1025,6 +1031,157 @@ test('Fixed-timestep accumulator yields identical results at 30fps and 120fps', 
   assertNear(r30.y, r120.y, 0.01, 'y invariant across 30fps vs 120fps');
   assertNear(r30.vx, r120.vx, 0.01, 'vx invariant across 30fps vs 120fps');
   assertNear(r30.vy, r120.vy, 0.01, 'vy invariant across 30fps vs 120fps');
+});
+
+// -----------------------------------------------------------------------------
+// 14. Utility Weapons: Arsenal, Wooden Barrier, Shovel Tunnel & Parabolic Grapple
+// -----------------------------------------------------------------------------
+test('All species receive 8 weapons including Shovel, Grappling Hook, and Wooden Barrier', () => {
+  for (const sp of ALL_SPECIES_IDS) {
+    const weapons = getWeaponsForSpecies(sp);
+    assert(weapons.length === 8, `${sp} should have 8 weapons (got ${weapons.length})`);
+    assert(weapons[0].id === 'rocket' && weapons[1].id === 'grenade', `${sp} slots 1-2 are Rocket & Grenade`);
+    const utilIds = weapons.slice(5).map((w) => w.id);
+    assert(
+      utilIds[0] === 'shovel' && utilIds[1] === 'grappling_hook' && utilIds[2] === 'wood_barrier',
+      `${sp} slots 6-8 are utility tools (got ${utilIds.join(', ')})`
+    );
+    for (const u of weapons.slice(5)) {
+      assert(u.utility === true && u.shared === true && u.keepTurn === true, `${u.id} flagged as shared keepTurn utility`);
+    }
+  }
+});
+
+test('Wooden Barrier unions solid cover that blocks projectiles and is destructible by blasts', () => {
+  const terrain = new TerrainPhysics(4242, { layout: 'flat_cliff', themeId: 'meadow' });
+  const groundY = terrain.findTopGroundY(1200);
+  assert(groundY !== null, 'Found flat_cliff ground');
+
+  const bx = 1280;
+  const by = groundY - 56;
+  assert(!terrain.isSolid(bx, by), 'Air above ground starts clear before barrier build');
+
+  // Build a vertical wooden shield wall (angle = PI/2)
+  const barrier = terrain.addWoodenBarrier(
+    bx,
+    by,
+    Math.PI * 0.5,
+    UTILITY_CONFIG.BARRIER_LENGTH_PX,
+    UTILITY_CONFIG.BARRIER_THICKNESS_PX
+  );
+  assert(terrain.isSolid(bx, by), 'Barrier center becomes solid terrain');
+  assert(terrain.isPointOnWoodBarrier(bx, by, 2), 'Barrier metadata tracks constructed wood');
+  assert(barrier.poly.length === 4, 'Barrier polygon has 4 corners');
+
+  // Fire a fast rocket straight toward the wooden shield wall and verify CCD stops it!
+  const world = new PhysicsWorld({ gravity: 0, waterY: terrain.waterY, terrain });
+  let hitX = null;
+  const rocket = world.addBody(
+    new RigidBody({
+      x: bx - 120,
+      y: by,
+      vx: 620,
+      vy: 0,
+      bullet: true,
+      gravityScale: 0,
+      shape: new CircleShape(4.5),
+      category: CAT_PROJECTILE,
+      onTerrainContact: (info) => {
+        hitX = info.x;
+        rocket._destroyed = true;
+        return true;
+      },
+    })
+  );
+  for (let i = 0; i < 40; i++) world.stepFixed(1 / 60);
+  assert(
+    hitX !== null && hitX < bx + 6 && hitX > bx - 24,
+    `Rocket impacted the wooden shield barrier cleanly (hitX=${hitX})`
+  );
+
+  // Blasting a crater right at the barrier center destroys the wood cleanly!
+  terrain.carveCraterMask(bx, by, 34);
+  assert(!terrain.isSolid(bx, by), 'Explosion blasts a clean hole through the wooden barrier');
+});
+
+test('Shovel tunnel carving and parabolic Grappling Hook arc climb onto high ground', () => {
+  const terrain = new TerrainPhysics(7777, { layout: 'flat_cliff', themeId: 'meadow' });
+  const groundY = terrain.findTopGroundY(1180);
+  assert(groundY !== null, 'Found ground for shovel dig');
+
+  // 1. Shovel digs 3 overlapping scoops downward-right at 35° into solid earth
+  const digAngle = 0.6;
+  const startX = 1180;
+  const startY = groundY - 12;
+  for (let i = 0; i < UTILITY_CONFIG.SHOVEL_DIG_STEPS; i++) {
+    const d = UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX + i * UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX;
+    terrain.carveCraterMask(
+      startX + Math.cos(digAngle) * d,
+      startY + Math.sin(digAngle) * d,
+      UTILITY_CONFIG.SHOVEL_DIG_RADIUS_PX
+    );
+  }
+  const midDigX = startX + Math.cos(digAngle) * 34;
+  const midDigY = startY + Math.sin(digAngle) * 34;
+  assert(!terrain.isSolid(midDigX, midDigY), 'Shovel carved a clear tunnel interior into solid ground');
+
+  // 2. Parabolic Grappling Hook: launch hook from low floor onto a 160px tall cliff ledge!
+  const cliffTerrain = {
+    width: 1400,
+    height: 900,
+    waterY: 840,
+    sampleField(x, y) {
+      const surfY = x >= 600 ? 440 : 600;
+      return y - surfY;
+    },
+    isSolid(x, y) {
+      if (x < 0 || x >= this.width || y < 0 || y >= this.height) return false;
+      return this.sampleField(x, y) >= 0;
+    },
+    findGroundNear(x, y, maxStepUp = 12, maxDropDown = 16) {
+      const surfY = x >= 600 ? 440 : 600;
+      if (y - surfY <= maxStepUp && surfY - y <= maxDropDown) return surfY;
+      return null;
+    },
+    getSurfaceNormal() {
+      return { x: 0, y: -1 };
+    },
+    getBiomeDefAt() {
+      return BIOME_DEFINITIONS.grass;
+    },
+  };
+
+  const world = new PhysicsWorld({ gravity: 520, wind: 140, waterY: 840, terrain: cliffTerrain });
+  let anchor = null;
+  let peakY = Infinity;
+  const launchAngle = -1.12; // ~64° upward-right parabolic arc
+  const launchSpeed = 620;
+  const hook = world.addBody(
+    new RigidBody({
+      x: 470,
+      y: 575,
+      vx: Math.cos(launchAngle) * launchSpeed,
+      vy: Math.sin(launchAngle) * launchSpeed,
+      bullet: true,
+      gravityScale: 1.0,
+      windScale: 0.0,
+      shape: new CircleShape(4),
+      category: CAT_PROJECTILE,
+      onTerrainContact: (info) => {
+        anchor = { x: info.x, y: info.y };
+        hook._destroyed = true;
+        return true;
+      },
+    })
+  );
+
+  for (let i = 0; i < 120 && !anchor; i++) {
+    world.stepFixed(1 / 60);
+    if (hook.y < peakY) peakY = hook.y;
+  }
+  assert(anchor !== null, 'Parabolic grappling hook anchored cleanly onto the high cliff');
+  assert(peakY < anchor.y - 25, `Hook followed a true parabolic arc peaking above anchor (peakY=${peakY.toFixed(1)}, anchorY=${anchor.y.toFixed(1)})`);
+  assert(anchor.x >= 596 && anchor.y <= 450, `Hook landed on top of the high cliff ledge (x=${anchor.x.toFixed(1)}, y=${anchor.y.toFixed(1)})`);
 });
 
 // -----------------------------------------------------------------------------

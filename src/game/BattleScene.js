@@ -15,6 +15,7 @@ import {
   CAMERA_CONFIG,
   TURN_CONFIG,
   COMBAT_CONFIG,
+  UTILITY_CONFIG,
 } from './constants.js';
 import {
   DEFAULT_MATCH_RULES,
@@ -117,6 +118,9 @@ export class BattleScene extends Phaser.Scene {
         three: Phaser.Input.Keyboard.KeyCodes.THREE,
         four: Phaser.Input.Keyboard.KeyCodes.FOUR,
         five: Phaser.Input.Keyboard.KeyCodes.FIVE,
+        six: Phaser.Input.Keyboard.KeyCodes.SIX,
+        seven: Phaser.Input.Keyboard.KeyCodes.SEVEN,
+        eight: Phaser.Input.Keyboard.KeyCodes.EIGHT,
         esc: Phaser.Input.Keyboard.KeyCodes.ESC,
       },
       false
@@ -897,27 +901,38 @@ export class BattleScene extends Phaser.Scene {
     this.manualCamTimer = 0;
     this.fx?.clearAirstrikeReticle();
 
-    if (result.isMultiShot) {
+    if (result.keepTurn) {
+      this._multiShotActive = false;
+      this._allowRetreatAfterShot = false;
+      if (result.asyncAction) {
+        this._resumePlayingAfterShot = true;
+        this.phase = BATTLE_PHASE.FIRING;
+      } else {
+        this._resumePlayingAfterShot = false;
+        this.activeScrap.ensureValidWeapon();
+        this.activeScrap.selectWeapon(this.activeScrap.selectedWeaponIndex, false);
+      }
+    } else if (result.isMultiShot) {
       if (!this._multiShotActive) {
         this._multiShotActive = true;
         this.shotsRemainingThisTurn = (weapon.shotsPerTurn || 2) - 1;
         this.activeScrap.consumeSelectedAmmo();
-        this.phase = 'FIRING';
+        this.phase = BATTLE_PHASE.FIRING;
         this._resumePlayingAfterShot = true;
       } else {
         this._multiShotActive = false;
         this.shotsRemainingThisTurn = 0;
         this._resumePlayingAfterShot = false;
-        this.phase = 'FIRING';
+        this.phase = BATTLE_PHASE.FIRING;
         this._allowRetreatAfterShot = true;
       }
     } else {
       this._multiShotActive = false;
       this._resumePlayingAfterShot = false;
       this._allowRetreatAfterShot = !!result.allowRetreat;
-      this.phase = 'FIRING';
-      this.time.delayedCall(260, () => {
-        if (this.phase === 'FIRING' || this.phase === 'RETREAT') {
+      this.phase = BATTLE_PHASE.FIRING;
+      this.time.delayedCall(TURN_CONFIG.WEAPON_HIDE_DELAY_MS, () => {
+        if (this.phase === BATTLE_PHASE.FIRING || this.phase === BATTLE_PHASE.RETREAT) {
           this.activeScrap?.setWeaponVisible(false);
         }
       });
@@ -1332,13 +1347,17 @@ export class BattleScene extends Phaser.Scene {
           !this.activeScrap.isAI &&
           Phaser.Input.Keyboard.JustDown(this.keys.space)
         ) {
-          this.weapons.triggerActiveWalker();
+          if (!this.weapons.releaseActiveGrapple()) {
+            this.weapons.triggerActiveWalker();
+          }
         }
 
         if (!this.weapons.hasActiveProjectiles()) {
           if (this._resumePlayingAfterShot && this.activeScrap?.alive && this.turnTimer > 1) {
             this._resumePlayingAfterShot = false;
             this.phase = BATTLE_PHASE.PLAYING;
+            this.activeScrap.ensureValidWeapon();
+            this.activeScrap.selectWeapon(this.activeScrap.selectedWeaponIndex, false);
             if (this.activeScrap.isAI) this.ai.startTurn(this.activeScrap);
             this.emitHudState();
           } else if (
@@ -1398,6 +1417,9 @@ export class BattleScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.keys.three)) this.selectActiveWeapon(2);
       if (Phaser.Input.Keyboard.JustDown(this.keys.four)) this.selectActiveWeapon(3);
       if (Phaser.Input.Keyboard.JustDown(this.keys.five)) this.selectActiveWeapon(4);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.six)) this.selectActiveWeapon(5);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.seven)) this.selectActiveWeapon(6);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.eight)) this.selectActiveWeapon(7);
       if (Phaser.Input.Keyboard.JustDown(this.keys.tab)) {
         this.endTurnEarly();
         return;
@@ -1442,7 +1464,20 @@ export class BattleScene extends Phaser.Scene {
     if (weapon && weapon.targetMap) {
       const ptr = this.input.activePointer;
       const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
-      this.fx?.drawAirstrikeReticle(wp.x, wp.y);
+      switch (weapon.kind) {
+        case 'barrier': {
+          const angle = s.getWorldAimAngle();
+          const len = weapon.barrierLength || UTILITY_CONFIG.BARRIER_LENGTH_PX;
+          const thick = weapon.barrierThickness || UTILITY_CONFIG.BARRIER_THICKNESS_PX;
+          const range = weapon.buildRange || UTILITY_CONFIG.BARRIER_BUILD_RANGE_PX;
+          const isValid = this.weapons.canPlaceBarrier(s, weapon, wp.x, wp.y, angle);
+          this.fx?.drawBarrierPreview(wp.x, wp.y, angle, len, thick, s.centerX, s.centerY, range, isValid);
+          break;
+        }
+        default:
+          this.fx?.drawAirstrikeReticle(wp.x, wp.y);
+          break;
+      }
 
       if (Phaser.Input.Keyboard.JustDown(this.keys.space)) {
         this.fireActiveWeapon(1.0, { x: wp.x, y: wp.y });

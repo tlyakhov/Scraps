@@ -76,6 +76,7 @@ export class Scrap {
     this.isSliding = false;
     this.isTumbling = false;
     this.isBackflipping = false;
+    this.isGrappling = false;
     this.backflipAngle = 0;
     this.launchGraceTimer = 0;
     this.fallStartY = opts.y;
@@ -361,6 +362,7 @@ export class Scrap {
     if (!this.alive) return true;
     return (
       this.grounded &&
+      !this.isGrappling &&
       !this.isTumbling &&
       !this.isSliding &&
       Math.abs(this.vx) < COMBAT_CONFIG.SETTLED_VEL_EPS &&
@@ -384,7 +386,7 @@ export class Scrap {
     const fallDmgScale = this.scene.rules?.fallDamageScale ?? 1.0;
     const ctrl = this.scene.physicsWorld?.characterController;
 
-    if (ctrl) {
+    if (ctrl && !this.isGrappling) {
       const ev = ctrl.stepCharacter(this, dt, {
         maxStep: SCRAP_MAX_STEP,
         characters: this.scene.scraps,

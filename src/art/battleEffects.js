@@ -16,6 +16,12 @@ const RETICLE_COLOR = 0xd65a47;
 const RETICLE_RADIUS_PX = 20;
 const RETICLE_CROSSHAIR_SPAN_PX = 28;
 const RETICLE_SKY_TOP_Y = 40;
+const BARRIER_VALID_FILL = 0xc58a52;
+const BARRIER_VALID_STROKE = 0x5c391e;
+const BARRIER_INVALID_FILL = 0xd65a47;
+const BARRIER_INVALID_STROKE = 0x8f2c1f;
+const BARRIER_RANGE_RING_COLOR = 0xfaf3e3;
+const BARRIER_RANGE_DASH_COUNT = 36;
 const STARBURST_BASE_PX = 116;
 const STARBURST_SCALE_DIV = 1.5;
 const STARBURST_FPS = 14;
@@ -97,6 +103,53 @@ export class BattleEffectsPresenter {
 
   clearAirstrikeReticle() {
     if (this.airstrikePreview) this.airstrikePreview.clear();
+  }
+
+  drawBarrierPreview(worldX, worldY, angle, length, thickness, originX, originY, maxRange, isValid) {
+    const g = this.airstrikePreview;
+    if (!g) return;
+    g.clear();
+
+    // Subtle dashed craft-paper build range circle around the active Scrap
+    g.lineStyle(2, BARRIER_RANGE_RING_COLOR, 0.48);
+    const step = (Math.PI * 2) / BARRIER_RANGE_DASH_COUNT;
+    for (let i = 0; i < BARRIER_RANGE_DASH_COUNT; i += 2) {
+      g.beginPath();
+      g.arc(originX, originY, maxRange, i * step, (i + 1.1) * step);
+      g.strokePath();
+    }
+
+    // Rotated wooden plank ghost preview
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const hw = length * 0.5;
+    const hh = thickness * 0.5;
+    const corners = [
+      { x: worldX + (-hw * cos - -hh * sin), y: worldY + (-hw * sin + -hh * cos) },
+      { x: worldX + (hw * cos - -hh * sin), y: worldY + (hw * sin + -hh * cos) },
+      { x: worldX + (hw * cos - hh * sin), y: worldY + (hw * sin + hh * cos) },
+      { x: worldX + (-hw * cos - hh * sin), y: worldY + (-hw * sin + hh * cos) },
+    ];
+
+    const fillColor = isValid ? BARRIER_VALID_FILL : BARRIER_INVALID_FILL;
+    const strokeColor = isValid ? BARRIER_VALID_STROKE : BARRIER_INVALID_STROKE;
+
+    g.fillStyle(fillColor, isValid ? 0.52 : 0.42);
+    g.beginPath();
+    g.moveTo(corners[0].x, corners[0].y);
+    for (let i = 1; i < corners.length; i++) g.lineTo(corners[i].x, corners[i].y);
+    g.closePath();
+    g.fillPath();
+
+    g.lineStyle(2.5, strokeColor, 0.9);
+    g.strokePath();
+
+    // Center plank seam line & brass nail dots
+    g.lineStyle(1.4, 0xfaf3e3, 0.7);
+    g.beginPath();
+    g.moveTo(worldX - hw * 0.88 * cos, worldY - hw * 0.88 * sin);
+    g.lineTo(worldX + hw * 0.88 * cos, worldY + hw * 0.88 * sin);
+    g.strokePath();
   }
 
   playExplosionFx(x, y, blastRadius, confettiColors = DEFAULT_CONFETTI_COLORS) {

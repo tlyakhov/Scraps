@@ -228,6 +228,74 @@ export function generateWeaponAndProjectileTextures(scene) {
     );
   });
 
+  // ---- SHARED UTILITY TOOLS ----
+  makeCanvasTexture(scene, 'held_shovel', 76, 38, (ctx) => {
+    // D-grip handle + warm birch shaft
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 4, 12, 11, 14, 4), '#7E5434', { shadowBlur: 2 });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 7, 15, 5, 8, 2), '#FAF4E6', {
+      shadow: false,
+      bevel: false,
+    });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 13, 16, 36, 6, 2.5), '#B88454', {
+      shadowBlur: 2.5,
+      foldLine: { x1: 15, y1: 19, x2: 47, y2: 19 },
+    });
+    // Folded steel paper spade blade
+    fillPaperShape(
+      ctx,
+      (c) => polyPath(c, [[46, 8], [62, 10], [72, 19], [62, 28], [46, 30], [49, 19]]),
+      '#9BA6AE',
+      { shadowBlur: 3, foldLine: { x1: 48, y1: 19, x2: 71, y2: 19 } }
+    );
+    fillPaperShape(ctx, (c) => polyPath(c, [[49, 19], [62, 12], [70, 19]]), '#C6D0D6', {
+      shadow: false,
+      bevel: false,
+    });
+  });
+
+  makeCanvasTexture(scene, 'held_grappling_hook', 72, 46, (ctx) => {
+    // Twine spool grip + metallic launcher collar
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 6, 17, 16, 12, 4), '#C7A270', { shadowBlur: 2 });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 20, 19, 26, 8, 3), '#6D767D', {
+      shadowBlur: 2.5,
+      foldLine: { x1: 22, y1: 23, x2: 44, y2: 23 },
+    });
+    // 3-prong folded origami steel hook
+    fillPaperShape(ctx, (c) => polyPath(c, [[44, 21], [66, 23], [44, 25]]), '#AEB8BF', {
+      shadowBlur: 2,
+    });
+    fillPaperShape(ctx, (c) => polyPath(c, [[52, 21], [59, 6], [42, 12], [49, 14]]), '#8B979F', {
+      shadowBlur: 2.5,
+    });
+    fillPaperShape(ctx, (c) => polyPath(c, [[52, 25], [59, 40], [42, 34], [49, 32]]), '#8B979F', {
+      shadowBlur: 2.5,
+    });
+    fillPaperShape(ctx, (c) => ellipsePath(c, 53, 23, 4.5, 4.5), '#D8E0E5', {
+      shadowBlur: 1.5,
+      bevel: false,
+    });
+  });
+
+  makeCanvasTexture(scene, 'held_wood_barrier', 62, 50, (ctx) => {
+    // Two crossed craft-timber planks + brass nails
+    fillPaperShape(ctx, (c) => polyPath(c, [[8, 12], [54, 12], [54, 23], [8, 23]]), '#B97E49', {
+      shadowBlur: 2.5,
+      foldLine: { x1: 10, y1: 17, x2: 52, y2: 17 },
+    });
+    fillPaperShape(ctx, (c) => polyPath(c, [[8, 27], [54, 27], [54, 38], [8, 38]]), '#A66C3B', {
+      shadowBlur: 2.5,
+      foldLine: { x1: 10, y1: 32, x2: 52, y2: 32 },
+    });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 16, 8, 7, 34, 2), '#8D582E', { shadowBlur: 2 });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 39, 8, 7, 34, 2), '#8D582E', { shadowBlur: 2 });
+    for (const [nx, ny] of [[19.5, 17], [19.5, 32], [42.5, 17], [42.5, 32]]) {
+      fillPaperShape(ctx, (c) => ellipsePath(c, nx, ny, 2.2, 2.2), '#E9CA7C', {
+        shadow: false,
+        bevel: false,
+      });
+    }
+  });
+
   // ---- PROJECTILES ----
   makeCanvasTexture(scene, 'proj_rocket', 44, 24, (ctx) => {
     fillPaperShape(ctx, (c) => polyPath(c, [[4, 4], [14, 9], [14, 15], [4, 20], [9, 12]]), '#D65A47', {
@@ -428,6 +496,24 @@ export function generateWeaponAndProjectileTextures(scene) {
       bevel: false,
     });
   });
+
+  makeCanvasTexture(scene, 'proj_grapple_hook', 40, 36, (ctx) => {
+    // Twine eyelet + folded steel 3-prong claw facing right (+X)
+    fillPaperShape(ctx, (c) => ellipsePath(c, 7, 18, 4.5, 4.5), '#C7A270', { shadowBlur: 1.5 });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 9, 15, 22, 6, 2), '#8E9AA2', {
+      shadowBlur: 2,
+      foldLine: { x1: 10, y1: 18, x2: 30, y2: 18 },
+    });
+    fillPaperShape(ctx, (c) => polyPath(c, [[26, 15], [37, 18], [26, 21]]), '#CFD8DD', {
+      shadowBlur: 2,
+    });
+    fillPaperShape(ctx, (c) => polyPath(c, [[24, 16], [30, 3], [15, 8], [22, 11]]), '#7B8790', {
+      shadowBlur: 2,
+    });
+    fillPaperShape(ctx, (c) => polyPath(c, [[24, 20], [30, 33], [15, 28], [22, 25]]), '#7B8790', {
+      shadowBlur: 2,
+    });
+  });
 }
 
 /**
@@ -467,6 +553,9 @@ export function getHeldWeaponTextureKey(weaponId) {
     honeycomb_cluster: 'held_honeycomb',
     timber_geyser: 'held_hot_spring',
     pinecone_mortar: 'held_coconut_cluster',
+    shovel: 'held_shovel',
+    grappling_hook: 'held_grappling_hook',
+    wood_barrier: 'held_wood_barrier',
   };
   return map[weaponId] || 'held_rocket';
 }
@@ -570,6 +659,18 @@ export function getWeaponIconSvg(weaponId) {
     case 'catnip_napalm':
       return wrap(
         `<rect x="14" y="5" width="8" height="5" rx="1.5" fill="#B98A5C"/><rect x="10" y="10" width="16" height="20" rx="5" fill="#E78A47"/><rect x="13" y="15" width="10" height="9" rx="2" fill="#FCE49A"/>`
+      );
+    case 'shovel':
+      return wrap(
+        `<g transform="rotate(-38 18 18)"><rect x="4" y="14" width="6" height="8" rx="2" fill="#7E5434"/><rect x="9" y="16.5" width="13" height="3" rx="1.2" fill="#B88454"/><polygon points="21,11 29,12 34,18 29,24 21,25 23,18" fill="#9BA6AE"/><polygon points="23,18 29,13 33,18" fill="#CFD8DD"/></g>`
+      );
+    case 'grappling_hook':
+      return wrap(
+        `<g transform="rotate(-32 18 18)"><line x1="4" y1="18" x2="21" y2="18" stroke="#C7A270" stroke-width="2.6" stroke-dasharray="3 2"/><rect x="15" y="16" width="13" height="4" rx="1.5" fill="#8B979F"/><polygon points="22,16 28,6 16,10 21,12" fill="#7B8790"/><polygon points="22,20 28,30 16,26 21,24" fill="#7B8790"/><polygon points="26,15 34,18 26,21" fill="#CFD8DD"/></g>`
+      );
+    case 'wood_barrier':
+      return wrap(
+        `<rect x="5" y="10" width="26" height="7" rx="1.5" fill="#B97E49"/><rect x="5" y="20" width="26" height="7" rx="1.5" fill="#A66C3B"/><rect x="10" y="7" width="4.5" height="23" rx="1" fill="#8D582E"/><rect x="21.5" y="7" width="4.5" height="23" rx="1" fill="#8D582E"/><circle cx="12.2" cy="13.5" r="1.4" fill="#E9CA7C"/><circle cx="23.7" cy="13.5" r="1.4" fill="#E9CA7C"/><circle cx="12.2" cy="23.5" r="1.4" fill="#E9CA7C"/><circle cx="23.7" cy="23.5" r="1.4" fill="#E9CA7C"/>`
       );
     default:
       return wrap(`<circle cx="18" cy="18" r="10" fill="#D65A47"/>`);
