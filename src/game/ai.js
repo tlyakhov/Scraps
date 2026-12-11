@@ -248,16 +248,15 @@ export class AIController {
   }
 
   _hasLineOfSight(from, to) {
-    const terrain = this.scene.terrainPhysics;
-    const x0 = from.centerX;
-    const y0 = from.centerY;
-    const x1 = to.centerX;
-    const y1 = to.centerY;
-    const dist = Math.hypot(x1 - x0, y1 - y0);
-    const steps = Math.ceil(dist / 8);
-    for (let i = 2; i < steps - 1; i++) {
-      const t = i / steps;
-      if (terrain.isSolid(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false;
+    if (this.scene.physicsWorld) {
+      const ray = this.scene.physicsWorld.raycastTerrain(
+        from.centerX,
+        from.centerY,
+        to.centerX,
+        to.centerY,
+        8
+      );
+      return !ray.hit;
     }
     return true;
   }
@@ -360,59 +359,27 @@ export class AIController {
   }
 
   _simulateShot(scrap, weapon, facing, localAngle, power, wind, target) {
-    const terrain = this.scene.terrainPhysics;
     const worldAngle = facing === 1 ? localAngle : Math.PI - localAngle;
     const speed = weapon.minSpeed + (weapon.maxSpeed - weapon.minSpeed) * power;
-    let x = scrap.centerX + Math.cos(worldAngle) * 24;
-    let y = scrap.centerY + Math.sin(worldAngle) * 24;
-    let vx = Math.cos(worldAngle) * speed;
-    let vy = Math.sin(worldAngle) * speed;
-
-    const windF = weapon.windFactor ?? 0;
-    const gravF = weapon.gravityFactor ?? 1;
     const boomAccel =
       weapon.kind === 'boomerang' ? -Math.sign(Math.cos(worldAngle) || facing) * 390 : 0;
 
-    const maxTime = weapon.fuse ? weapon.fuse : 4.8;
-    const dt = 0.035;
-    let minDist = Infinity;
-
-    const W = this.scene.worldW || WORLD_W;
-    const wy = this.scene.waterY || WATER_Y;
-    const grav = this.scene.gravity ?? GRAVITY;
-    for (let t = 0; t < maxTime; t += dt) {
-      vx += (wind * windF + boomAccel) * dt;
-      vy += grav * gravF * dt;
-      x += vx * dt;
-      y += vy * dt;
-
-      const d = Math.hypot(x - target.centerX, y - target.centerY);
-      if (d < minDist) minDist = d;
-
-      if (t < 0.25 && terrain.isSolid(x, y) && !weapon.bounces) {
-        return { minDist: 9999 };
-      }
-
-      if (x < 0 || x > W || y > wy) break;
-      if (y > 0 && terrain.isSolid(x, y)) {
-        if (weapon.bounces) {
-          const n = terrain.getSurfaceNormal(x, y);
-          const dot = vx * n.x + vy * n.y;
-          if (dot < 0) {
-            const rest = weapon.restitution ?? 0.55;
-            vx = (vx - 2 * dot * n.x) * rest * 0.88;
-            vy = (vy - 2 * dot * n.y) * rest;
-          }
-          x += n.x * 3;
-          y += n.y * 3;
-        } else {
-          return { minDist: Math.min(minDist, d) };
-        }
-      }
-    }
-    if (weapon.fuse) {
-      return { minDist: Math.hypot(x - target.centerX, y - target.centerY) };
-    }
-    return { minDist };
+    return this.scene.physicsWorld.simulateTrajectory({
+      x: scrap.centerX + Math.cos(worldAngle) * 24,
+      y: scrap.centerY + Math.sin(worldAngle) * 24,
+      vx: Math.cos(worldAngle) * speed,
+      vy: Math.sin(worldAngle) * speed,
+      windFactor: weapon.windFactor ?? 0,
+      gravityFactor: weapon.gravityFactor ?? 1,
+      wind,
+      accelX: boomAccel,
+      bounces: !!weapon.bounces,
+      restitution: weapon.restitution ?? 0.55,
+      fuse: weapon.fuse,
+      maxTime: weapon.fuse ? weapon.fuse : 4.8,
+      dt: 0.035,
+      targetX: target.centerX,
+      targetY: target.centerY,
+    });
   }
 }

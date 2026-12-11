@@ -1,0 +1,794 @@
+import {
+  PhysicsWorld,
+  RigidBody,
+  CircleShape,
+  BoxShape,
+  CapsuleShape,
+  ConvexPolygonShape,
+  SpatialHashGrid,
+  collideBodies,
+  RevoluteJoint,
+  DistanceJoint,
+  createHumanoidRagdoll,
+  CAT_DEBRIS,
+  CAT_PROJECTILE,
+  CAT_ALL,
+  resetBodyIdCounter,
+} from '../src/physics/index.js';
+import { TerrainPhysics } from '../src/game/terrainPhysics.js';
+import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
+
+// =============================================================================
+// Lightweight Zero-Dependency Assertion Harness (works in JSC, Node, & Browser)
+// =============================================================================
+let passed = 0;
+let failed = 0;
+const failures = [];
+
+function log(msg) {
+  if (typeof print === 'function') print(msg);
+  else console.log(msg);
+}
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg || 'Assertion failed');
+}
+
+function assertNear(actual, expected, tol, msg) {
+  if (!Number.isFinite(actual) || Math.abs(actual - expected) > tol) {
+    throw new Error(`${msg || 'Expected near'}: got ${actual}, expected ${expected} (±${tol})`);
+  }
+}
+
+function test(name, fn) {
+  resetBodyIdCounter();
+  try {
+    fn();
+    passed++;
+    log(`  PASS  ${name}`);
+  } catch (err) {
+    failed++;
+    failures.push({ name, err });
+    log(`  FAIL  ${name}\n        ${err.message}`);
+  }
+}
+
+/**
+ * Helper: Creates an analytic flat or sloped continuous SDF terrain mock with configurable biome!
+ */
+function makeAnalyticTerrain({
+  floorY = 500,
+  slope = 0, // dy/dx
+  pivotX = 500,
+  biome = BIOME_DEFINITIONS.grass,
+  wallX = null,
+  wallThickness = 12,
+  crater = null,
+} = {}) {
+  const sampleField = (x, y) => {
+    let sdf = -999;
+    if (wallX !== null) {
+      // Vertical thin wall of thickness `wallThickness` centered at wallX
+      const distWall = wallThickness * 0.5 - Math.abs(x - wallX);
+      if (distWall > sdf) sdf = distWall;
+    } else {
+      const surfaceY = floorY + (x - pivotX) * slope;
+      const cosA = 1 / Math.hypot(1, slope);
+      sdf = (y - surfaceY) * cosA;
+    }
+    if (crater) {
+      const d = Math.hypot(x - crater.cx, y - crater.cy) - crater.r;
+      if (d < sdf) sdf = d;
+    }
+    return sdf;
+  };
+  return {
+    width: 2000,
+    height: 1000,
+    waterY: 920,
+    sampleField,
+    isSolid: (x, y) => sampleField(x, y) >= 0,
+    getSurfaceNormal: (x, y) => {
+      const h = 1.5;
+      const gx = sampleField(x + h, y) - sampleField(x - h, y);
+      const gy = sampleField(x, y + h) - sampleField(x, y - h);
+      const len = Math.hypot(gx, gy) || 1;
+      return { x: -gx / len, y: -gy / len };
+    },
+    getBiomeDefAt: () => biome,
+    findGroundNear: (x, refY, maxUp = 16, maxDown = 16) => {
+      const surfaceY = Math.round(floorY + (x - pivotX) * slope);
+      if (surfaceY >= refY - maxUp && surfaceY <= refY + maxDown) return surfaceY;
+      return null;
+    },
+  };
+}
+
+log('=== Scraps 2D Physics Engine Unit Tests ===\n');
+
+// -----------------------------------------------------------------------------
+// 1. Shapes & Inertia Tensors
+// -----------------------------------------------------------------------------
+test('Shapes compute accurate area, centroid, inertia, and rotated AABB', () => {
+  const circle = new CircleShape(10);
+  assertNear(circle.computeArea(), Math.PI * 100, 0.01, 'circle area');
+  assertNear(circle.computeInertia(2), 100, 0.01, 'circle inertia = 0.5*m*r^2');
+
+  const box = new BoxShape(20, 10);
+  assertNear(box.computeArea(), 200, 0.01, 'box area');
+  assertNear(box.computeInertia(3), (3 * (400 + 100)) / 12, 0.01, 'box inertia');
+
+  const aabb = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  box.computeAABB(100, 50, Math.cos(Math.PI / 2), Math.sin(Math.PI / 2), aabb);
+  assertNear(aabb.maxX - aabb.minX, 10, 0.01, '90-deg rotated box width');
+  assertNear(aabb.maxY - aabb.minY, 20, 0.01, '90-deg rotated box height');
+
+  const tri = new ConvexPolygonShape([
+    [10, 10],
+    [40, 10],
+    [25, 40],
+  ]);
+  assertNear(tri.computeArea(), 450, 0.01, 'triangle area');
+  assert(tri.computeInertia(2) > 50, 'triangle inertia positive');
+
+  const cap = new CapsuleShape(6, 12);
+  assert(cap.computeArea() > 350, 'capsule area positive');
+  assert(cap.computeInertia(1.5) > 20, 'capsule inertia positive');
+});
+
+// -----------------------------------------------------------------------------
+// 2. Spatial Hash Broadphase
+// -----------------------------------------------------------------------------
+test('SpatialHashGrid finds overlapping pairs without duplicates and respects masks', () => {
+  const grid = new SpatialHashGrid(64);
+  const a = new RigidBody({ x: 100, y: 100, shape: new CircleShape(20), category: CAT_DEBRIS, mask: CAT_ALL });
+  const b = new RigidBody({ x: 125, y: 105, shape: new CircleShape(20), category: CAT_DEBRIS, mask: CAT_ALL });
+  const c = new RigidBody({ x: 500, y: 500, shape: new CircleShape(20), category: CAT_DEBRIS, mask: CAT_ALL });
+  const d = new RigidBody({ x: 110, y: 105, shape: new CircleShape(20), category: CAT_PROJECTILE, mask: 0 });
+
+  grid.rebuild([a, b, c, d]);
+  const pairs = grid.getCandidatePairs();
+  assert(pairs.length === 1, `Expected exactly 1 pair (a,b), got ${pairs.length}`);
+  assert((pairs[0][0] === a && pairs[0][1] === b) || (pairs[0][0] === b && pairs[0][1] === a), 'pair should be a & b');
+
+  const near = grid.queryRadius(110, 100, 40, CAT_DEBRIS);
+  assert(near.length === 2, `Expected 2 debris bodies in radius query, got ${near.length}`);
+});
+
+// -----------------------------------------------------------------------------
+// 3. Free-Fall Kinematics, Wind & Off-Center Torque
+// -----------------------------------------------------------------------------
+test('Rigid body obeys free-fall kinematics, wind acceleration, and off-center impulse spin', () => {
+  const world = new PhysicsWorld({ gravity: 500, wind: 40, waterY: 5000 });
+  const b = world.addBody(
+    new RigidBody({
+      x: 100,
+      y: 100,
+      shape: new BoxShape(24, 24),
+      mass: 2,
+      linearDamping: 0,
+      angularDamping: 0,
+      windScale: 1,
+      collideTerrain: false,
+      respondToWater: false,
+    })
+  );
+
+  // Step exactly 1.0 second (60 fixed steps)
+  for (let i = 0; i < 60; i++) world.stepFixed(1 / 60);
+  // Analytic: y = 100 + 0.5 * 500 * 1^2 = 350 (semi-implicit Euler has tiny +0.5*g*dt offset ≈ +4.17px)
+  assertNear(b.vy, 500, 1.0, 'vertical velocity after 1s');
+  assertNear(b.vx, 40, 1.0, 'wind horizontal velocity after 1s');
+  assertNear(b.y, 350, 5.0, 'vertical position after 1s free-fall');
+
+  // Off-center impulse induces rotational angular velocity
+  const beforeOmega = b.omega;
+  b.applyImpulseAtPoint(120, 0, b.x, b.y - 10);
+  assert(b.omega > beforeOmega + 1.0, `Expected positive spin from top-edge rightward impulse, got ${b.omega}`);
+});
+
+// -----------------------------------------------------------------------------
+// 4. Narrowphase Collision Detection & Elastic Momentum Conservation
+// -----------------------------------------------------------------------------
+test('Narrowphase detects Circle, Box (2-point SAT), and Capsule contacts accurately', () => {
+  const b1 = new RigidBody({ x: 100, y: 100, shape: new BoxShape(30, 30) });
+  const b2 = new RigidBody({ x: 100, y: 128, shape: new BoxShape(30, 30) });
+  const mBox = collideBodies(b1, b2);
+  assert(mBox !== null, 'Overlapping boxes must generate manifold');
+  assert(mBox.contacts.length === 2, `Stacked boxes should generate 2 clipped contacts, got ${mBox.contacts.length}`);
+  assertNear(mBox.normalY, 1, 0.01, 'Normal A->B should point +Y');
+  assertNear(mBox.contacts[0].penetration, 2, 0.05, 'Penetration depth should be 2px');
+
+  const c1 = new RigidBody({ x: 100, y: 100, shape: new CircleShape(12) });
+  const b3 = new RigidBody({ x: 122, y: 100, shape: new BoxShape(24, 24) });
+  const mCB = collideBodies(c1, b3);
+  assert(mCB !== null, 'Circle vs Box overlap detected');
+  assertNear(mCB.normalX, 1, 0.01, 'Circle->Box normal points +X');
+
+  const cap = new RigidBody({ x: 100, y: 100, shape: new CapsuleShape(8, 12) });
+  const b4 = new RigidBody({ x: 100, y: 130, shape: new BoxShape(40, 24) });
+  const mCap = collideBodies(cap, b4);
+  assert(mCap !== null, 'Capsule vs Box overlap detected');
+});
+
+test('Head-on elastic Circle-Circle collision conserves linear momentum', () => {
+  const world = new PhysicsWorld({ gravity: 0, waterY: 5000 });
+  const a = world.addBody(
+    new RigidBody({
+      x: 100,
+      y: 200,
+      vx: 200,
+      vy: 0,
+      mass: 2,
+      restitution: 1.0,
+      staticFriction: 0,
+      dynamicFriction: 0,
+      linearDamping: 0,
+      shape: new CircleShape(15),
+      collideTerrain: false,
+      respondToWater: false,
+    })
+  );
+  const b = world.addBody(
+    new RigidBody({
+      x: 150,
+      y: 200,
+      vx: -100,
+      vy: 0,
+      mass: 1,
+      restitution: 1.0,
+      staticFriction: 0,
+      dynamicFriction: 0,
+      linearDamping: 0,
+      shape: new CircleShape(15),
+      collideTerrain: false,
+      respondToWater: false,
+    })
+  );
+
+  const pBefore = a.mass * a.vx + b.mass * b.vx;
+  for (let i = 0; i < 30; i++) world.stepFixed(1 / 60);
+  const pAfter = a.mass * a.vx + b.mass * b.vx;
+
+  assertNear(pAfter, pBefore, 2.0, 'Total momentum conserved');
+  assert(b.vx > 150 && a.vx < 100, `Bodies should rebound cleanly (a.vx=${a.vx.toFixed(1)}, b.vx=${b.vx.toFixed(1)})`);
+});
+
+// -----------------------------------------------------------------------------
+// 5. Bouncing (Restitution) & Biome Bounce Differences
+// -----------------------------------------------------------------------------
+test('Bouncing obeys restitution and biome bounce multipliers, then settles cleanly', () => {
+  const runDrop = (biome, restitution = 0.72) => {
+    const world = new PhysicsWorld({
+      gravity: 520,
+      waterY: 5000,
+      terrain: makeAnalyticTerrain({ floorY: 500, biome }),
+    });
+    const ball = world.addBody(
+      new RigidBody({
+        x: 300,
+        y: 300,
+        shape: new CircleShape(12),
+        restitution,
+        linearDamping: 0,
+        respondToWater: false,
+      })
+    );
+    let hitFloor = false;
+    let peakYAfterFirstBounce = 500;
+    for (let i = 0; i < 300; i++) {
+      world.stepFixed(1 / 60);
+      if (ball.y > 480) hitFloor = true;
+      if (hitFloor && ball.vy < 0 && ball.y < peakYAfterFirstBounce) {
+        peakYAfterFirstBounce = ball.y;
+      }
+    }
+    return { bounceHeight: 488 - peakYAfterFirstBounce, finalVy: Math.abs(ball.vy), sleeping: ball.sleeping };
+  };
+
+  const concreteRes = runDrop(BIOME_DEFINITIONS.concrete, 0.7);
+  const dirtRes = runDrop(BIOME_DEFINITIONS.dirt, 0.7);
+
+  assert(
+    concreteRes.bounceHeight > dirtRes.bounceHeight * 1.45,
+    `Concrete bounce (${concreteRes.bounceHeight.toFixed(1)}px) should significantly exceed Dirt bounce (${dirtRes.bounceHeight.toFixed(1)}px)`
+  );
+  assert(dirtRes.finalVy < 5, `Settled ball should not micro-bounce (finalVy=${dirtRes.finalVy})`);
+});
+
+// -----------------------------------------------------------------------------
+// 6. Friction & Slipping (Ice vs High-Friction Grass on Flat & Inclined Slopes!)
+// -----------------------------------------------------------------------------
+test('Low-friction Snow/Ice slips far and slides downhill while High-Friction Grass grips & sticks', () => {
+  const slideOnFlat = (biome) => {
+    const world = new PhysicsWorld({
+      gravity: 520,
+      waterY: 5000,
+      terrain: makeAnalyticTerrain({ floorY: 500, slope: 0, biome }),
+    });
+    const box = world.addBody(
+      new RigidBody({
+        x: 200,
+        y: 488,
+        vx: 260,
+        vy: 0,
+        shape: new BoxShape(24, 24),
+        staticFriction: 0.75,
+        dynamicFriction: 0.6,
+        restitution: 0.0,
+        linearDamping: 0.02,
+        respondToWater: false,
+      })
+    );
+    for (let i = 0; i < 150; i++) world.stepFixed(1 / 60);
+    return box.x - 200;
+  };
+
+  const iceDist = slideOnFlat(BIOME_DEFINITIONS.snow_ice);
+  const grassDist = slideOnFlat(BIOME_DEFINITIONS.grass);
+  assert(
+    iceDist > grassDist * 2.0,
+    `Ice slide distance (${iceDist.toFixed(1)}px) should be >2x Grass (${grassDist.toFixed(1)}px)`
+  );
+
+  // Slope test (~22 degree incline, tan(22°) ≈ 0.40): ice slips downhill while grass sticks!
+  const testSlope = (biome) => {
+    const slope = 0.4;
+    const world = new PhysicsWorld({
+      gravity: 520,
+      waterY: 5000,
+      terrain: makeAnalyticTerrain({ floorY: 400, slope, pivotX: 300, biome }),
+    });
+    const box = world.addBody(
+      new RigidBody({
+        x: 300,
+        y: 386,
+        angle: Math.atan(slope),
+        shape: new BoxShape(26, 20),
+        staticFriction: 0.85,
+        dynamicFriction: 0.7,
+        restitution: 0.0,
+        linearDamping: 0.02,
+        respondToWater: false,
+      })
+    );
+    for (let i = 0; i < 120; i++) world.stepFixed(1 / 60);
+    return box.x - 300;
+  };
+
+  const iceSlopeDrift = testSlope(BIOME_DEFINITIONS.snow_ice);
+  const grassSlopeDrift = testSlope(BIOME_DEFINITIONS.grass);
+  assert(
+    iceSlopeDrift > 55 && grassSlopeDrift < 12,
+    `Expected ice to slip downhill (${iceSlopeDrift.toFixed(1)}px) and grass to grip (${grassSlopeDrift.toFixed(1)}px)`
+  );
+});
+
+// -----------------------------------------------------------------------------
+// 7. Realistic Jitter-Free Stacking (5-Box Tower + Crater Wakeup!)
+// -----------------------------------------------------------------------------
+test('5-box tower stacks stably without jitter, goes to sleep, and wakes when disturbed', () => {
+  const world = new PhysicsWorld({ gravity: 520, waterY: 5000, velocityIterations: 12, positionIterations: 5 });
+
+  // Static floor
+  world.addBody(
+    new RigidBody({
+      x: 500,
+      y: 620,
+      isStatic: true,
+      shape: new BoxShape(600, 40),
+      staticFriction: 0.85,
+      dynamicFriction: 0.7,
+      restitution: 0.0,
+    })
+  );
+
+  const boxH = 26;
+  const boxes = [];
+  for (let i = 0; i < 5; i++) {
+    boxes.push(
+      world.addBody(
+        new RigidBody({
+          label: `stack_${i}`,
+          x: 500,
+          y: 600 - boxH * 0.5 - i * (boxH + 0.5),
+          shape: new BoxShape(36, boxH),
+          mass: 1.5,
+          restitution: 0.0,
+          staticFriction: 0.85,
+          dynamicFriction: 0.7,
+          linearDamping: 0.06,
+          angularDamping: 0.25,
+          collideTerrain: false,
+          respondToWater: false,
+        })
+      )
+    );
+  }
+
+  // Let stack settle for 3.5 seconds
+  for (let i = 0; i < 210; i++) world.stepFixed(1 / 60);
+
+  // Measure jitter over 60 frames (1 full second!)
+  const baseYs = boxes.map((b) => b.y);
+  let maxDy = 0;
+  let maxVy = 0;
+  for (let f = 0; f < 60; f++) {
+    world.stepFixed(1 / 60);
+    for (let i = 0; i < boxes.length; i++) {
+      maxDy = Math.max(maxDy, Math.abs(boxes[i].y - baseYs[i]));
+      maxVy = Math.max(maxVy, Math.abs(boxes[i].vy));
+    }
+  }
+
+  // Verify stack order, uprightness, sleep, and near-zero jitter!
+  for (let i = 0; i < boxes.length; i++) {
+    assert(Math.abs(boxes[i].angle) < 0.06, `Box ${i} stayed upright (angle=${boxes[i].angle.toFixed(3)})`);
+    assert(boxes[i].sleeping, `Box ${i} should sleep cleanly when settled`);
+    if (i > 0) {
+      assert(boxes[i].y < boxes[i - 1].y - boxH * 0.8, `Box ${i} stayed cleanly above Box ${i - 1} (no collapse)`);
+    }
+  }
+  assert(maxDy < 0.25 && maxVy < 1.5, `Stack jitter must be negligible (maxDy=${maxDy.toFixed(3)}, maxVy=${maxVy.toFixed(3)})`);
+
+  // Verify explosion wakes & scatters the sleeping stack!
+  world.applyExplosion(500, 595, 180, { force: 420, upwardBias: 200 });
+  assert(boxes.some((b) => !b.sleeping && Math.hypot(b.vx, b.vy) > 60), 'Explosion wakes and launches sleeping stack');
+});
+
+test('Boxes resting on SDF terrain settle cleanly and fall when a crater is carved beneath them', () => {
+  const craterRef = { current: null };
+  const baseTerrain = makeAnalyticTerrain({ floorY: 500, biome: BIOME_DEFINITIONS.grass });
+  const dynamicTerrain = {
+    ...baseTerrain,
+    sampleField: (x, y) => {
+      let sdf = baseTerrain.sampleField(x, y);
+      if (craterRef.current) {
+        const d = Math.hypot(x - craterRef.current.cx, y - craterRef.current.cy) - craterRef.current.r;
+        if (d < sdf) sdf = d;
+      }
+      return sdf;
+    },
+    isSolid: (x, y) => dynamicTerrain.sampleField(x, y) >= 0,
+    getSurfaceNormal: (x, y) => {
+      const h = 1.5;
+      const gx = dynamicTerrain.sampleField(x + h, y) - dynamicTerrain.sampleField(x - h, y);
+      const gy = dynamicTerrain.sampleField(x, y + h) - dynamicTerrain.sampleField(x, y - h);
+      const len = Math.hypot(gx, gy) || 1;
+      return { x: -gx / len, y: -gy / len };
+    },
+  };
+
+  const world = new PhysicsWorld({ gravity: 520, waterY: 5000, terrain: dynamicTerrain });
+  const box = world.addBody(
+    new RigidBody({
+      x: 400,
+      y: 470,
+      shape: new BoxShape(24, 24),
+      restitution: 0.05,
+      respondToWater: false,
+    })
+  );
+
+  for (let i = 0; i < 150; i++) world.stepFixed(1 / 60);
+  assert(box.sleeping, 'Box on flat SDF terrain sleeps cleanly');
+  const restedY = box.y;
+  assertNear(restedY, 488, 2.5, 'Box rests on surface y=500');
+
+  // Carve a deep 70px crater directly underneath the sleeping box!
+  craterRef.current = { cx: 400, cy: 500, r: 70 };
+  for (let i = 0; i < 45; i++) world.stepFixed(1 / 60);
+
+  assert(!box.sleeping || box.y > restedY + 35, `Box must wake and fall into newly carved crater (y=${box.y.toFixed(1)} vs ${restedY.toFixed(1)})`);
+});
+
+// -----------------------------------------------------------------------------
+// 8. Continuous Collision Detection (CCD Bullet Anti-Tunneling)
+// -----------------------------------------------------------------------------
+test('Fast bullet projectile (1600 px/s) does NOT tunnel through a thin 12px terrain wall', () => {
+  const wallTerrain = makeAnalyticTerrain({ wallX: 400, wallThickness: 12 });
+  const world = new PhysicsWorld({ gravity: 0, waterY: 5000, terrain: wallTerrain });
+  let hitEvent = null;
+
+  const dart = world.addBody(
+    new RigidBody({
+      x: 340,
+      y: 250,
+      vx: 1600,
+      vy: 0,
+      bullet: true,
+      gravityScale: 0,
+      shape: new CircleShape(4),
+      respondToWater: false,
+      onTerrainContact: (info) => {
+        hitEvent = info;
+        dart._destroyed = true;
+        return true;
+      },
+    })
+  );
+
+  for (let i = 0; i < 10; i++) world.stepFixed(1 / 60);
+  assert(hitEvent !== null, 'Fast 1600 px/s bullet must detect thin 12px wall via swept CCD');
+  assert(hitEvent.x >= 390 && hitEvent.x <= 408, `Impact X (${hitEvent.x.toFixed(1)}) should occur at the wall`);
+});
+
+// -----------------------------------------------------------------------------
+// 9. Articulated Ragdoll Simulation (Joints, Angle Limits, & Breakable Joints)
+// -----------------------------------------------------------------------------
+test('Humanoid ragdoll stays connected on impact, respects joint angle limits, and settles', () => {
+  const world = new PhysicsWorld({
+    gravity: 520,
+    waterY: 5000,
+    terrain: makeAnalyticTerrain({ floorY: 520, biome: BIOME_DEFINITIONS.grass }),
+    velocityIterations: 12,
+    positionIterations: 6,
+  });
+
+  const ragdoll = createHumanoidRagdoll(world, 400, 360, { scale: 1.0 });
+  ragdoll.applyImpulse(160, -40);
+
+  for (let i = 0; i < 240; i++) world.stepFixed(1 / 60);
+
+  // Check every revolute joint kept its anchors tightly connected & within angle limits!
+  for (const j of ragdoll.joints) {
+    const anchors = j.getWorldAnchors();
+    const err = Math.hypot(anchors.b.x - anchors.a.x, anchors.b.y - anchors.a.y);
+    assert(err < 4.0, `Ragdoll joint anchor error (${err.toFixed(2)}px) stayed tight`);
+    const rel = j.getRelativeAngle();
+    assert(
+      rel >= j.lowerAngle - 0.25 && rel <= j.upperAngle + 0.25,
+      `Joint angle (${rel.toFixed(2)}) respected limits [${j.lowerAngle}, ${j.upperAngle}]`
+    );
+  }
+
+  const torso = ragdoll.getPart('torso');
+  assert(torso.y > 460 && torso.y < 525, `Ragdoll settled cleanly on ground (torso.y=${torso.y.toFixed(1)})`);
+});
+
+test('Breakable ragdoll joints snap under high explosive impulse and detach limbs', () => {
+  const world = new PhysicsWorld({
+    gravity: 520,
+    waterY: 5000,
+    terrain: makeAnalyticTerrain({ floorY: 560, biome: BIOME_DEFINITIONS.grass }),
+  });
+
+  const ragdoll = createHumanoidRagdoll(world, 400, 460, { breakForce: 900 });
+  const initialJoints = ragdoll.getActiveJointCount();
+  assert(initialJoints === 5, 'Humanoid ragdoll starts with 5 joints');
+
+  // Blast right on the torso/head junction to exceed breakForce!
+  const head = ragdoll.getPart('head');
+  head.applyImpulse(620, -480);
+  world.applyExplosion(400, 455, 160, { force: 680, upwardBias: 260 });
+
+  for (let i = 0; i < 40; i++) world.stepFixed(1 / 60);
+
+  assert(
+    ragdoll.getActiveJointCount() < initialJoints,
+    `Expected explosive blast to break ragdoll joints (active=${ragdoll.getActiveJointCount()} / ${initialJoints})`
+  );
+});
+
+// -----------------------------------------------------------------------------
+// 10. Water Drag, Buoyancy & DistanceJoint
+// -----------------------------------------------------------------------------
+test('Water entry triggers callback, dampens velocity with drag, and sinks smoothly', () => {
+  const world = new PhysicsWorld({ gravity: 520, waterY: 400, worldH: 900 });
+  let enteredWater = false;
+
+  const piece = world.addBody(
+    new RigidBody({
+      x: 200,
+      y: 350,
+      vy: 380,
+      shape: new CircleShape(8),
+      collideTerrain: false,
+      waterDrag: 5.0,
+      waterSinkSpeed: 28,
+      onWaterEnter: () => {
+        enteredWater = true;
+      },
+    })
+  );
+
+  for (let i = 0; i < 90; i++) world.stepFixed(1 / 60);
+  assert(enteredWater && piece.inWater, 'Body detected water entry');
+  assert(piece.vy < 80 && piece.vy > 0, `Underwater velocity damped smoothly toward sink speed (vy=${piece.vy.toFixed(1)})`);
+});
+
+test('DistanceJoint maintains fixed separation between two bodies under gravity', () => {
+  const world = new PhysicsWorld({ gravity: 500, waterY: 5000 });
+  const anchor = world.addBody(new RigidBody({ x: 300, y: 100, isStatic: true, shape: new CircleShape(6), collideTerrain: false }));
+  const bob = world.addBody(new RigidBody({ x: 380, y: 100, mass: 1, shape: new CircleShape(10), collideTerrain: false, respondToWater: false }));
+  world.addJoint(new DistanceJoint(anchor, bob, { length: 80 }));
+
+  for (let i = 0; i < 90; i++) world.stepFixed(1 / 60);
+  const dist = Math.hypot(bob.x - anchor.x, bob.y - anchor.y);
+  assertNear(dist, 80, 3.0, 'Pendulum bob stayed at target DistanceJoint length');
+});
+
+// -----------------------------------------------------------------------------
+// 11. Character Controller, Non-Pushing Rule, Domino Knockback & Real TerrainPhysics
+// -----------------------------------------------------------------------------
+test('CharacterController blocks active walking without pushing, and transfers elastic domino knockback', () => {
+  const terrain = new TerrainPhysics(42, { layout: 'flat_cliff', worldW: 1920, worldH: 1080, waterY: 940 });
+  const world = new PhysicsWorld({ gravity: 520, terrain });
+
+  const hull = {
+    halfW: 18,
+    stanceHalfW: 12,
+    height: 36,
+    centerYOffset: 18,
+    slices: [
+      { yFromFeet: 8, left: -14, right: 14 },
+      { yFromFeet: 20, left: -16, right: 16 },
+      { yFromFeet: 32, left: -13, right: 13 },
+    ],
+  };
+
+  const makeChar = (x) => {
+    const gy = terrain.findTopGroundY(x);
+    return {
+      alive: true,
+      x,
+      y: gy,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      grounded: true,
+      isKnocked: false,
+      isBackflipping: false,
+      isWalkingNow: false,
+      slideVx: 0,
+      groundAngle: 0,
+      fallStartY: gy,
+      launchGraceTimer: 0,
+      scrapCollisionCooldown: 0,
+      hull,
+      get centerX() { return this.x; },
+      get centerY() { return this.y - this.hull.centerYOffset; },
+    };
+  };
+
+  const walker = makeChar(900);
+  const bystander = makeChar(930);
+  const startBystanderX = bystander.x;
+  world.registerCharacter(walker);
+  world.registerCharacter(bystander);
+
+  // Active turn walk toward bystander MUST NOT push bystander!
+  for (let i = 0; i < 30; i++) {
+    world.characterController.walkCharacter(walker, 1, 1 / 60);
+    world.characterController.resolveCharacterCollisions([walker, bystander]);
+  }
+  assertNear(bystander.x, startBystanderX, 0.5, 'Active walking Scrap must never push a standing Scrap');
+
+  // Now weapon-knock walker into bystander -> elastic domino launch!
+  walker.isKnocked = true;
+  walker.grounded = false;
+  walker.vx = 320;
+  walker.vy = -20;
+  walker.x = bystander.x - 16;
+
+  let dominoFired = false;
+  world.characterController.resolveCharacterCollisions([walker, bystander], () => {
+    dominoFired = true;
+  });
+  assert(dominoFired, 'Knocked Scrap colliding with bystander triggers domino impact');
+  assert(bystander.isKnocked && !bystander.grounded && bystander.vx > 80, 'Bystander gets launched airborne by domino knockback');
+
+  // Raycast & Trajectory prediction work directly against TerrainPhysics
+  const clearRay = world.raycastTerrain(800, walker.y - 60, 1000, walker.y - 60);
+  assert(!clearRay.hit, 'Open air raycast above plateau should not hit terrain');
+  const groundRay = world.raycastTerrain(900, walker.y - 80, 900, walker.y + 80);
+  assert(groundRay.hit, 'Downward raycast into plateau must hit terrain');
+
+  const traj = world.simulateTrajectory({
+    x: 860,
+    y: walker.y - 25,
+    vx: 260,
+    vy: -260,
+    targetX: 1020,
+    targetY: walker.y - 18,
+  });
+  assert(traj.hitTerrain && traj.minDist < 120, `Trajectory simulation accurately predicts parabolic hit (minDist=${traj.minDist.toFixed(1)})`);
+});
+
+// -----------------------------------------------------------------------------
+// 12. Mixed Scrap-Debris Pile Stacking & Mid-Step Explosion Spawn Safety
+// -----------------------------------------------------------------------------
+test('Mixed Box/Circle/Capsule debris pile collides, settles stably, and survives mid-step explosion spawn', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 500, biome: BIOME_DEFINITIONS.grass });
+  const world = new PhysicsWorld({ gravity: 520, waterY: 920, terrain });
+
+  let spawnedPieces = [];
+  const rocket = world.addBody(
+    new RigidBody({
+      x: 400,
+      y: 440,
+      vx: 0,
+      vy: 420,
+      bullet: true,
+      shape: new CircleShape(5),
+      onTerrainContact: (info) => {
+        rocket._destroyed = true;
+        world.removeBody(rocket);
+        // Simulate Scrap shattering mid-step into mixed Box (torso), Circle (head), & Capsule (limbs)!
+        const specs = [
+          { shape: new BoxShape(24, 18), dx: 0, dy: -16, mass: 2.2 },
+          { shape: new CircleShape(10), dx: 6, dy: -32, mass: 1.6 },
+          { shape: new CapsuleShape(4.5, 8), dx: -10, dy: -12, mass: 0.9 },
+          { shape: new CapsuleShape(4.5, 8), dx: 10, dy: -12, mass: 0.9 },
+          { shape: new BoxShape(14, 10), dx: 4, dy: -44, mass: 0.6 },
+        ];
+        for (const sp of specs) {
+          const b = world.addBody(
+            new RigidBody({
+              x: info.x + sp.dx,
+              y: info.y + sp.dy,
+              vx: sp.dx * 8,
+              vy: -120 - Math.abs(sp.dx) * 3,
+              omega: sp.dx * 0.25,
+              mass: sp.mass,
+              shape: sp.shape,
+              restitution: 0.3,
+              staticFriction: 0.78,
+              dynamicFriction: 0.56,
+              respondToWater: false,
+            })
+          );
+          spawnedPieces.push(b);
+        }
+        return true;
+      },
+    })
+  );
+
+  for (let i = 0; i < 240; i++) world.stepFixed(1 / 60);
+  assert(spawnedPieces.length === 5, 'All 5 mixed debris shapes spawned cleanly during CCD callback');
+  for (const p of spawnedPieces) {
+    assert(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.angle), 'Piece state finite');
+    assert(p.y <= 505 && p.y > 420, `Piece settled cleanly on terrain (y=${p.y.toFixed(1)})`);
+    assert(p.sleeping || Math.hypot(p.vx, p.vy) < 15, 'Piece came to rest cleanly');
+  }
+});
+
+// -----------------------------------------------------------------------------
+// 13. Fixed-Timestep Accumulator Determinism Across Frame Rates (30fps vs 120fps)
+// -----------------------------------------------------------------------------
+test('Fixed-timestep accumulator yields identical results at 30fps and 120fps', () => {
+  const runAtFps = (fps) => {
+    const world = new PhysicsWorld({ gravity: 520, waterY: 5000, fixedDt: 1 / 60 });
+    const b = world.addBody(
+      new RigidBody({
+        x: 100,
+        y: 100,
+        vx: 140,
+        vy: -200,
+        shape: new CircleShape(10),
+        linearDamping: 0,
+        collideTerrain: false,
+        respondToWater: false,
+      })
+    );
+    const frames = fps; // 1.0 full second
+    for (let i = 0; i < frames; i++) world.step(1 / fps);
+    return { x: b.x, y: b.y, vx: b.vx, vy: b.vy };
+  };
+
+  const r30 = runAtFps(30);
+  const r120 = runAtFps(120);
+  assertNear(r30.x, r120.x, 0.01, 'x invariant across 30fps vs 120fps');
+  assertNear(r30.y, r120.y, 0.01, 'y invariant across 30fps vs 120fps');
+  assertNear(r30.vx, r120.vx, 0.01, 'vx invariant across 30fps vs 120fps');
+  assertNear(r30.vy, r120.vy, 0.01, 'vy invariant across 30fps vs 120fps');
+});
+
+// -----------------------------------------------------------------------------
+// Summary
+// -----------------------------------------------------------------------------
+log(`\nResults: ${passed} passed, ${failed} failed.`);
+if (failed > 0) {
+  throw new Error(`${failed} physics unit test(s) failed`);
+}

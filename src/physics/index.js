@@ -1,0 +1,34 @@
+export * from './math2d.js';
+export {
+  SHAPE_CIRCLE,
+  SHAPE_BOX,
+  SHAPE_CAPSULE,
+  SHAPE_POLYGON,
+  CircleShape,
+  BoxShape,
+  CapsuleShape,
+  ConvexPolygonShape,
+} from './shapes.js';
+export {
+  RigidBody,
+  CAT_TERRAIN,
+  CAT_SCRAP,
+  CAT_DEBRIS,
+  CAT_RAGDOLL,
+  CAT_PROJECTILE,
+  CAT_MINE,
+  CAT_WALKER,
+  CAT_ALL,
+  resetBodyIdCounter,
+} from './body.js';
+export { SpatialHashGrid } from './broadphase.js';
+export {
+  collideBodies,
+  collideBodyWithTerrain,
+  combineMaterials,
+} from './narrowphase.js';
+export { SequentialImpulseSolver } from './solver.js';
+export { RevoluteJoint, DistanceJoint } from './joints.js';
+export { Ragdoll, createRagdoll, createHumanoidRagdoll } from './ragdoll.js';
+export { CharacterController } from './character.js';
+export { PhysicsWorld } from './world.js';

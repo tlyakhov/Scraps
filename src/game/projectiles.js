@@ -1,4 +1,13 @@
-import { WORLD_W, WATER_Y, GRAVITY, SCRAP_RADIUS } from './constants.js';
+import { WORLD_W, WATER_Y, SCRAP_RADIUS } from './constants.js';
+import {
+  RigidBody,
+  CircleShape,
+  CAT_PROJECTILE,
+  CAT_MINE,
+  CAT_WALKER,
+  CAT_DEBRIS,
+  CAT_TERRAIN,
+} from '../physics/index.js';
 import { sfx } from '../audio/sfx.js';
 
 const WEAPON_TEX_MAP = {
@@ -289,38 +298,69 @@ export class WeaponSystem {
   _dropMine(scrap, weapon) {
     sfx.playBounce(0.9);
     const mx = scrap.x + scrap.facing * 20;
-    const my = scrap.y - 6;
+    const my = scrap.y - 8;
     const sprite = this.scene.add.image(mx, my, 'proj_mine').setScale(0.7).setDepth(28);
     const indicator = this.scene.add.graphics().setDepth(29);
 
-    this.mines.push({
+    const mine = {
       owner: scrap,
       weapon,
       sprite,
       indicator,
+      body: null,
       x: mx,
       y: my,
-      vx: scrap.facing * 45,
-      vy: -60,
       armTimer: 1.8,
       armed: false,
       triggered: false,
       triggerFuse: 1.25,
       blinkAcc: 0,
-      grounded: false,
+      alive: true,
+    };
+
+    const body = new RigidBody({
+      label: 'weapon_mine',
+      shape: new CircleShape(6),
+      x: mx,
+      y: my,
+      vx: scrap.facing * 48,
+      vy: -65,
+      mass: 1.35,
+      restitution: 0.28,
+      staticFriction: 0.85,
+      dynamicFriction: 0.65,
+      linearDamping: 0.1,
+      angularDamping: 0.4,
+      category: CAT_MINE,
+      mask: CAT_TERRAIN | CAT_DEBRIS | CAT_MINE,
+      allowSleep: true,
+      userData: mine,
+      onWaterEnter: (b, wy) => {
+        if (!mine.alive) return;
+        mine.alive = false;
+        b._destroyed = true;
+        sfx.playSplash();
+        this.scene.spawnWaterSplash(b.x, wy);
+      },
     });
+    mine.body = body;
+    if (this.scene.physicsWorld) this.scene.physicsWorld.addBody(body);
+
+    this.mines.push(mine);
   }
 
   _spawnWalker(scrap, weapon) {
     sfx.playLaunch(1.25);
+    const sx = scrap.x + scrap.facing * 18;
+    const sy = scrap.y - 12;
     const sprite = this.scene.add
-      .image(scrap.x + scrap.facing * 18, scrap.y - 12, 'proj_zoomie')
+      .image(sx, sy, 'proj_zoomie')
       .setScale(0.82)
       .setFlipX(scrap.facing < 0)
       .setDepth(38);
 
     const fuseText = this.scene.add
-      .text(scrap.x, scrap.y - 32, `${Math.ceil(weapon.fuse)}`, {
+      .text(sx, sy - 20, `${Math.ceil(weapon.fuse)}`, {
         fontFamily: '"Trebuchet MS", sans-serif',
         fontSize: '12px',
         fontStyle: 'bold',
@@ -331,15 +371,16 @@ export class WeaponSystem {
       .setOrigin(0.5)
       .setDepth(45);
 
-    this.projectiles.push({
+    const walker = {
       owner: scrap,
       weaponId: weapon.id,
       statWeaponId: weapon.id,
       kind: 'walker',
       sprite,
       fuseText,
-      x: scrap.x + scrap.facing * 18,
-      y: scrap.y - 12,
+      body: null,
+      x: sx,
+      y: sy,
       vx: scrap.facing * 155,
       vy: -130,
       dir: scrap.facing,
@@ -350,9 +391,54 @@ export class WeaponSystem {
       craterRadius: weapon.craterRadius,
       knockback: weapon.knockback,
       upwardBoost: weapon.upwardBoost,
-      hopTimer: 0.25,
+      turnCd: 0,
+      hopCd: 0,
       alive: true,
+    };
+
+    const body = new RigidBody({
+      label: 'weapon_walker',
+      shape: new CircleShape(8),
+      x: sx,
+      y: sy,
+      vx: scrap.facing * 155,
+      vy: -130,
+      mass: 1.0,
+      fixedRotation: true,
+      restitution: 0.0,
+      staticFriction: 0.1,
+      dynamicFriction: 0.08,
+      linearDamping: 0.0,
+      category: CAT_WALKER,
+      mask: CAT_TERRAIN,
+      allowSleep: false,
+      userData: walker,
+      onTerrainContact: (info) => {
+        if (!walker.alive) return;
+        if (Math.abs(info.normalX) > 0.62 && walker.turnCd <= 0) {
+          walker.dir *= -1;
+          walker.turnCd = 0.18;
+          body.setVelocity(walker.dir * 155, Math.min(body.vy, -90));
+          walker.sprite.setFlipX(walker.dir < 0);
+          sfx.playBounce(0.6);
+        } else if (info.normalY < -0.45 && walker.hopCd <= 0) {
+          walker.hopCd = 0.12;
+          body.setVelocity(walker.dir * 162, -205);
+          sfx.playBounce(0.5);
+        }
+      },
+      onWaterEnter: (b, wy) => {
+        if (!walker.alive) return;
+        walker.alive = false;
+        b._destroyed = true;
+        sfx.playSplash();
+        this.scene.spawnWaterSplash(b.x, wy);
+      },
     });
+    walker.body = body;
+    if (this.scene.physicsWorld) this.scene.physicsWorld.addBody(body);
+
+    this.projectiles.push(walker);
   }
 
   _spawnProjectile(cfg) {
@@ -381,10 +467,57 @@ export class WeaponSystem {
       ...cfg,
       sprite,
       fuseText,
+      body: null,
       age: 0,
       trailTimer: 0,
       alive: true,
     };
+
+    const body = new RigidBody({
+      label: `proj_${cfg.weaponId}`,
+      shape: new CircleShape(4.5),
+      x: cfg.x,
+      y: cfg.y,
+      vx: cfg.vx,
+      vy: cfg.vy,
+      mass: 0.6,
+      bullet: true,
+      windScale: cfg.windFactor ?? 0,
+      gravityScale: cfg.gravityFactor ?? 1,
+      restitution: cfg.restitution ?? 0.55,
+      linearDamping: 0,
+      category: CAT_PROJECTILE,
+      mask: CAT_TERRAIN,
+      allowSleep: false,
+      userData: p,
+      onTerrainContact: (info) => {
+        if (!p.alive) return true;
+        if (p.bounces) {
+          if (info.impactSpeed > 45) {
+            sfx.playBounce(Math.min(1, info.impactSpeed / 280));
+          }
+          return false; // Let PhysicsWorld apply biome-scaled elastic bounce!
+        }
+        p.x = info.x;
+        p.y = info.y;
+        body._destroyed = true;
+        this._detonateProjectile(p);
+        return true;
+      },
+      onWaterEnter: (b, wy) => {
+        if (!p.alive) return;
+        const W = this.scene.worldW || WORLD_W;
+        if (b.x > 0 && b.x < W) {
+          sfx.playSplash();
+          this.scene.spawnWaterSplash(b.x, wy);
+        }
+        p.alive = false;
+        b._destroyed = true;
+      },
+    });
+    p.body = body;
+    if (this.scene.physicsWorld) this.scene.physicsWorld.addBody(body);
+
     this.projectiles.push(p);
     return p;
   }
@@ -454,50 +587,39 @@ export class WeaponSystem {
     this._updateMines(dt, terrain);
   }
 
-  _updateWalker(p, dt, terrain) {
+  _updateWalker(p, dt) {
     p.fuse -= dt;
+    if (p.turnCd > 0) p.turnCd -= dt;
+    if (p.hopCd > 0) p.hopCd -= dt;
+
+    const b = p.body;
+    const W = this.scene.worldW || WORLD_W;
+
+    if (b) {
+      // World edge wall turnaround
+      if ((b.x < 24 && p.dir < 0) || (b.x > W - 24 && p.dir > 0)) {
+        p.dir *= -1;
+        b.setVelocity(p.dir * 155, b.vy);
+        p.sprite.setFlipX(p.dir < 0);
+        sfx.playBounce(0.6);
+      }
+      // Keep constant horizontal scamper speed
+      if (Math.abs(b.vx) < 90) {
+        b.vx = p.dir * 155;
+      }
+      p.x = b.x;
+      p.y = b.y;
+      p.vx = b.vx;
+      p.vy = b.vy;
+    }
+
     if (p.fuseText) {
       p.fuseText.setText(`${Math.max(1, Math.ceil(p.fuse))}`);
       p.fuseText.setPosition(p.x, p.y - 24);
     }
 
-    const W = this.scene.worldW || WORLD_W;
-    const wy = this.scene.waterY || WATER_Y;
-    const grav = this.scene.gravity ?? GRAVITY;
-
-    p.vy += grav * dt;
-    const nx = p.x + p.vx * dt;
-    const ny = p.y + p.vy * dt;
-
-    if (nx < 24 || nx > W - 24 || terrain.isSolid(nx + p.dir * 10, p.y - 6)) {
-      p.dir *= -1;
-      p.vx = p.dir * 155;
-      p.sprite.setFlipX(p.dir < 0);
-      sfx.playBounce(0.6);
-    } else {
-      p.x = nx;
-    }
-
-    if (p.vy >= 0 && terrain.isSolid(p.x, ny + 8)) {
-      let gy = ny + 8;
-      while (gy > 20 && terrain.isSolid(p.x, gy - 1)) gy--;
-      p.y = gy - 8;
-      p.vy = -205;
-      p.vx = p.dir * 162;
-      sfx.playBounce(0.5);
-    } else {
-      p.y = ny;
-    }
-
     p.sprite.setPosition(p.x, p.y);
     p.sprite.setRotation(Math.sin(p.age * 16) * 0.18);
-
-    if (p.y > wy + 12) {
-      sfx.playSplash();
-      this.scene.spawnWaterSplash(p.x, wy);
-      p.alive = false;
-      return;
-    }
 
     if (p.age > 0.35) {
       for (const s of this.scene.scraps) {
@@ -514,7 +636,19 @@ export class WeaponSystem {
     }
   }
 
-  _updateBallisticProjectile(p, dt, terrain, wind) {
+  _updateBallisticProjectile(p, dt) {
+    const b = p.body;
+    if (b) {
+      // Boomerang aerodynamic return force applied directly through PhysicsWorld!
+      if (p.boomerangAccel) {
+        b.applyForce(p.boomerangAccel * b.mass, 0);
+      }
+      p.x = b.x;
+      p.y = b.y;
+      p.vx = b.vx;
+      p.vy = b.vy;
+    }
+
     if (p.fuse !== null && p.fuse !== undefined) {
       p.fuse -= dt;
       if (p.fuseText) {
@@ -528,80 +662,32 @@ export class WeaponSystem {
     }
 
     const W = this.scene.worldW || WORLD_W;
-    const wy = this.scene.waterY || WATER_Y;
-    const grav = this.scene.gravity ?? GRAVITY;
+    if (p.x < -260 || p.x > W + 260) {
+      p.alive = false;
+      return;
+    }
 
-    p.vx += wind * (p.windFactor || 0) * dt;
-    if (p.boomerangAccel) p.vx += p.boomerangAccel * dt;
-    p.vy += grav * (p.gravityFactor ?? 1) * dt;
-
-    const speed = Math.hypot(p.vx, p.vy);
-    const steps = Math.max(1, Math.ceil((speed * dt) / 4));
-    const subDt = dt / steps;
-
-    for (let s = 0; s < steps; s++) {
-      const nx = p.x + p.vx * subDt;
-      const ny = p.y + p.vy * subDt;
-
-      if (nx < -260 || nx > W + 260 || ny > wy + 20) {
-        if (ny > wy + 8 && nx > 0 && nx < W) {
-          sfx.playSplash();
-          this.scene.spawnWaterSplash(nx, wy);
-        }
-        p.alive = false;
-        return;
-      }
-
-      for (const sc of this.scene.scraps) {
-        if (!sc.alive) continue;
-        if (sc === p.owner && p.age < 0.16) continue;
-        const dist = Math.hypot(sc.centerX - nx, sc.centerY - ny);
-        if (dist < SCRAP_RADIUS + 5) {
-          if (p.bounces) {
-            const dx = (nx - sc.centerX) / (dist || 1);
-            const dy = (ny - sc.centerY) / (dist || 1);
-            const dot = p.vx * dx + p.vy * dy;
-            if (dot < 0) {
-              p.vx = (p.vx - 2 * dot * dx) * 0.5;
-              p.vy = (p.vy - 2 * dot * dy) * 0.5;
-              sfx.playBounce(0.6);
-            }
-          } else {
-            p.x = nx;
-            p.y = ny;
-            this._detonateProjectile(p);
-            return;
-          }
-        }
-      }
-
-      if (ny > 0 && terrain.isSolid(nx, ny)) {
-        if (p.bounces) {
-          const n = terrain.getSurfaceNormal(nx, ny);
-          const surfBiome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(nx, ny) : null;
-          const bounceMult = surfBiome?.bounceMult ?? 1.0;
-          const dot = p.vx * n.x + p.vy * n.y;
+    // Check direct hits against alive Scraps
+    for (const sc of this.scene.scraps) {
+      if (!sc.alive) continue;
+      if (sc === p.owner && p.age < 0.16) continue;
+      const dist = Math.hypot(sc.centerX - p.x, sc.centerY - p.y);
+      if (dist < SCRAP_RADIUS + 6) {
+        if (p.bounces && b) {
+          const dx = (p.x - sc.centerX) / (dist || 1);
+          const dy = (p.y - sc.centerY) / (dist || 1);
+          const dot = b.vx * dx + b.vy * dy;
           if (dot < 0) {
-            const rest = Math.min(0.92, (p.restitution ?? 0.55) * bounceMult);
-            p.vx = (p.vx - 2 * dot * n.x) * rest;
-            p.vy = (p.vy - 2 * dot * n.y) * rest;
-            p.vx *= surfBiome && surfBiome.friction < 0.4 ? 0.96 : 0.88;
-            if (Math.hypot(p.vx, p.vy) > 45) {
-              sfx.playBounce(Math.min(1, Math.hypot(p.vx, p.vy) / 280));
-            }
+            b.setVelocity((b.vx - 2 * dot * dx) * 0.5, (b.vy - 2 * dot * dy) * 0.5);
+            b.setPosition(sc.centerX + dx * (SCRAP_RADIUS + 7), sc.centerY + dy * (SCRAP_RADIUS + 7));
+            p.x = b.x;
+            p.y = b.y;
+            sfx.playBounce(0.6);
           }
-          p.x += n.x * 2.5;
-          p.y += n.y * 2.5;
-          break;
         } else {
-          p.x = nx;
-          p.y = ny;
           this._detonateProjectile(p);
           return;
         }
-      } else {
-        p.x = nx;
-        p.y = ny;
       }
     }
 
@@ -733,41 +819,25 @@ export class WeaponSystem {
     });
   }
 
-  _updateMines(dt, terrain) {
+  _updateMines(dt) {
     const W = this.scene.worldW || WORLD_W;
-    const wy = this.scene.waterY || WATER_Y;
-    const grav = this.scene.gravity ?? GRAVITY;
     for (let i = this.mines.length - 1; i >= 0; i--) {
       const m = this.mines[i];
-
-      if (!m.grounded || !terrain.isSolid(m.x, m.y + 4)) {
-        m.grounded = false;
-        m.vy += grav * dt;
-        const nx = m.x + m.vx * dt;
-        const ny = m.y + m.vy * dt;
-        if (ny >= wy + 8) {
-          sfx.playSplash();
-          this.scene.spawnWaterSplash(m.x, wy);
-          m.sprite.destroy();
-          m.indicator.destroy();
-          this.mines.splice(i, 1);
-          continue;
-        }
-        if (m.vy >= 0 && terrain.isSolid(nx, ny + 4)) {
-          let gy = ny + 4;
-          while (gy > 20 && terrain.isSolid(nx, gy - 1)) gy--;
-          m.x = nx;
-          m.y = gy - 4;
-          m.vx = 0;
-          m.vy = 0;
-          m.grounded = true;
-        } else {
-          m.x = Math.max(20, Math.min(W - 20, nx));
-          m.y = ny;
-        }
+      if (!m.alive) {
+        this._cleanupMine(m);
+        this.mines.splice(i, 1);
+        continue;
       }
 
-      m.sprite.setPosition(m.x, m.y);
+      if (m.body) {
+        m.body.x = Math.max(20, Math.min(W - 20, m.body.x));
+        m.x = m.body.x;
+        m.y = m.body.y;
+        m.sprite.setPosition(m.x, m.y);
+        m.sprite.setRotation(m.body.angle);
+      } else {
+        m.sprite.setPosition(m.x, m.y);
+      }
 
       if (!m.armed) {
         m.armTimer -= dt;
@@ -809,8 +879,7 @@ export class WeaponSystem {
               weaponId: m.weapon.id,
             },
           });
-          m.sprite.destroy();
-          m.indicator.destroy();
+          this._cleanupMine(m);
           this.mines.splice(i, 1);
         }
       } else if (m.armed) {
@@ -822,17 +891,27 @@ export class WeaponSystem {
     }
   }
 
+  _cleanupMine(m) {
+    if (m.body && this.scene.physicsWorld) {
+      this.scene.physicsWorld.removeBody(m.body);
+      m.body = null;
+    }
+    if (m.sprite) m.sprite.destroy();
+    if (m.indicator) m.indicator.destroy();
+  }
+
   _cleanupProjectile(p) {
+    if (p.body && this.scene.physicsWorld) {
+      this.scene.physicsWorld.removeBody(p.body);
+      p.body = null;
+    }
     if (p.sprite) p.sprite.destroy();
     if (p.fuseText) p.fuseText.destroy();
   }
 
   destroy() {
     for (const p of this.projectiles) this._cleanupProjectile(p);
-    for (const m of this.mines) {
-      m.sprite.destroy();
-      m.indicator.destroy();
-    }
+    for (const m of this.mines) this._cleanupMine(m);
     for (const a of this.airplanes) a.sprite.destroy();
     this.projectiles = [];
     this.mines = [];

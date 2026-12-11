@@ -141,6 +141,10 @@ export class Scrap {
     this.chargeRatio = 0;
     this.isCharging = false;
     this.craneSprite = null;
+
+    if (scene.physicsWorld) {
+      scene.physicsWorld.registerCharacter(this);
+    }
   }
 
   get centerX() {
@@ -157,136 +161,6 @@ export class Scrap {
 
   getSelectedWeapon() {
     return this.weapons[this.selectedWeaponIndex];
-  }
-
-  // ===========================================================================
-  // ART-ASSET-BASED COLLISION HULL HELPERS
-  // ===========================================================================
-
-  /**
-   * Returns horizontal [minOffX, maxOffX] of a silhouette slice mirrored by facing.
-   */
-  _sliceExtents(sl, facing) {
-    if (facing < 0) {
-      return { left: -sl.right, right: -sl.left };
-    }
-    return { left: sl.left, right: sl.right };
-  }
-
-  /**
-   * Checks whether any point of the Scrap's art-asset silhouette (above minFootClearance)
-   * overlaps solid terrain at candidate position (cx, cy).
-   */
-  _bodyOverlapsTerrain(cx, cy, terrain, facing, minFootClearance = 5) {
-    const slices = this.hull.slices;
-    for (let i = 0; i < slices.length; i++) {
-      const sl = slices[i];
-      if (sl.yFromFeet < minFootClearance) continue;
-      const py = cy - sl.yFromFeet;
-      const { left, right } = this._sliceExtents(sl, facing);
-      // Inset by 1.5px so touching edges glide cleanly without snagging
-      const lx = cx + Math.min(-2, left + 1.5);
-      const rx = cx + Math.max(2, right - 1.5);
-      if (terrain.isSolid(lx, py) || terrain.isSolid(cx, py) || terrain.isSolid(rx, py)) {
-        return true;
-      }
-    }
-    // Crown clearance check across top of head
-    const crownY = cy - this.hull.height + 2;
-    const crownW = Math.max(5, this.hull.halfW * 0.55);
-    if (
-      terrain.isSolid(cx - crownW, crownY) ||
-      terrain.isSolid(cx, crownY) ||
-      terrain.isSolid(cx + crownW, crownY)
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * Checks specifically whether the leading side edge of the Scrap's art hull hits a wall.
-   */
-  _leadingEdgeHitsTerrain(cx, cy, dir, terrain, minFootClearance = 6) {
-    const slices = this.hull.slices;
-    for (let i = 0; i < slices.length; i++) {
-      const sl = slices[i];
-      if (sl.yFromFeet < minFootClearance) continue;
-      const py = cy - sl.yFromFeet;
-      const { left, right } = this._sliceExtents(sl, this.facing);
-      const edgeX = dir >= 0 ? cx + Math.max(4, right - 1) : cx + Math.min(-4, left + 1);
-      if (terrain.isSolid(edgeX, py)) return true;
-    }
-    return false;
-  }
-
-  /**
-   * Checks whether the top crown of the Scrap's art hull hits an overhang/ceiling.
-   */
-  _ceilingHitsTerrain(cx, cy, terrain) {
-    const topY = cy - this.hull.height + 1.5;
-    const crownW = Math.max(6, this.hull.halfW * 0.65);
-    return (
-      terrain.isSolid(cx - crownW, topY) ||
-      terrain.isSolid(cx, topY) ||
-      terrain.isSolid(cx + crownW, topY)
-    );
-  }
-
-  /**
-   * Probes solid ground across the full foot stance width (left foot, center, right foot)
-   * and returns the highest valid ground Y so feet rest ON top of terrain, never sunken inside!
-   */
-  _findSupportGroundY(cx, refY, terrain, maxStepUp = SCRAP_MAX_STEP, maxDropDown = 14) {
-    const sw = Math.min(this.hull.stanceHalfW * 0.82, 13);
-    const probes = [cx - sw, cx, cx + sw];
-    let bestY = null;
-    for (const px of probes) {
-      const gy = terrain.findGroundNear(px, refY, maxStepUp, maxDropDown);
-      if (gy !== null) {
-        if (bestY === null || gy < bestY) bestY = gy;
-      }
-    }
-    return bestY;
-  }
-
-  /**
-   * Checks if any foot across the Scrap's stance width touches solid ground at (cx, cy).
-   */
-  _feetTouchSolid(cx, cy, terrain) {
-    const sw = Math.min(this.hull.stanceHalfW * 0.78, 12);
-    return (
-      terrain.isSolid(cx, cy) ||
-      terrain.isSolid(cx - sw, cy) ||
-      terrain.isSolid(cx + sw, cy)
-    );
-  }
-
-  /**
-   * Resolves any residual overlap between the Scrap's art-asset hull and solid terrain
-   * by nudging out along the shortest non-overlapping displacement (upward or horizontal).
-   */
-  _resolvePenetration(terrain) {
-    if (!this._bodyOverlapsTerrain(this.x, this.y, terrain, this.facing, 6)) return;
-
-    // 1. Try minimal horizontal push away from overlapping wall side
-    for (let dist = 1; dist <= 16; dist++) {
-      if (!this._bodyOverlapsTerrain(this.x - dist, this.y, terrain, this.facing, 6)) {
-        this.x = Math.max(14, this.x - dist);
-        return;
-      }
-      if (!this._bodyOverlapsTerrain(this.x + dist, this.y, terrain, this.facing, 6)) {
-        this.x = Math.min((this.scene.worldW || WORLD_W) - 14, this.x + dist);
-        return;
-      }
-    }
-    // 2. Try pushing upward out of steep ground/ledge
-    for (let dy = 1; dy <= 14; dy++) {
-      if (!this._bodyOverlapsTerrain(this.x, this.y - dy, terrain, this.facing, 6)) {
-        this.y -= dy;
-        return;
-      }
-    }
   }
 
   // ===========================================================================
@@ -430,99 +304,39 @@ export class Scrap {
     this.hpText.setText(`${Math.ceil(this.hp)}`);
   }
 
-  /**
-   * Checks whether this Scrap at candidate (cx, cy) overlaps another alive Scrap's art hull.
-   */
-  _overlapsOtherScrap(cx, cy, other) {
-    if (!other || other === this || !other.alive) return false;
-    const minSepX = (this.hull.halfW + other.hull.halfW) * 0.78;
-    const dx = Math.abs(cx - other.x);
-    if (dx >= minSepX) return false;
-    const myTop = cy - this.hull.height * 0.92;
-    const myBot = cy;
-    const oTop = other.y - other.hull.height * 0.92;
-    const oBot = other.y;
-    return myBot > oTop + 2 && myTop < oBot - 2;
-  }
-
-  /**
-   * Returns the first alive Scrap blocking movement to (cx, cy) when moving closer to it.
-   */
-  _findBlockingScrap(cx, cy) {
-    const list = this.scene.scraps || [];
-    for (let i = 0; i < list.length; i++) {
-      const other = list[i];
-      if (!this._overlapsOtherScrap(cx, cy, other)) continue;
-      // Allow moving away if already touching; block moving into/through other Scrap!
-      const curDist = Math.abs(this.x - other.x);
-      const nextDist = Math.abs(cx - other.x);
-      if (nextDist <= curDist + 0.01) return other;
-    }
-    return null;
-  }
-
   // ===========================================================================
-  // MOVEMENT, JUMPING, DAMAGE & PHYSICS LOOP
+  // MOVEMENT, JUMPING, DAMAGE & PHYSICS LOOP (delegated to PhysicsWorld!)
   // ===========================================================================
 
-  walk(dir, dt, terrain) {
-    if (!this.alive || !this.grounded || this.isKnocked) return false;
-    this.facing = dir >= 0 ? 1 : -1;
-    const biome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(this.x, this.y + 4) : null;
-    this.currentBiomeId = biome?.id || 'grass';
-    const biomeSpeed = biome?.moveSpeedMult ?? 1.0;
-    const friction = biome?.friction ?? 0.92;
-    const moveScale = (this.scene.rules?.movementScale || 1.0) * biomeSpeed;
-    const W = this.scene.worldW || WORLD_W;
-    const walkSpeed = SCRAP_WALK_SPEED * moveScale;
-    const stepX = dir * walkSpeed * dt;
-    const margin = Math.max(24, Math.ceil(this.hull.halfW + 4));
-    const nextX = Math.max(margin, Math.min(W - margin, this.x + stepX));
+  walk(dir, dt, _terrain) {
+    const ctrl = this.scene.physicsWorld?.characterController;
+    if (!ctrl || !this.alive || !this.grounded || this.isKnocked) return false;
 
-    // Build skating momentum on slippery surfaces (Snow/Ice & Glass!)
-    if (friction < 0.5) {
-      const targetSlide = dir * walkSpeed * 1.15;
-      this.slideVx += (targetSlide - this.slideVx) * Math.min(1, dt * 6.5);
-    } else {
-      this.slideVx = 0;
-    }
+    const res = ctrl.walkCharacter(this, dir, dt, {
+      walkSpeed: SCRAP_WALK_SPEED,
+      maxStep: SCRAP_MAX_STEP,
+      moveScale: this.scene.rules?.movementScale || 1.0,
+      characters: this.scene.scraps,
+    });
 
-    const groundY = this._findSupportGroundY(nextX, this.y, terrain, SCRAP_MAX_STEP, 14);
-    if (groundY !== null) {
-      // Active-turn walk: stop cleanly against other Scraps (NEVER push them!)
-      if (this._findBlockingScrap(nextX, groundY)) return false;
-      // Verify the entire art-asset silhouette clears walls & overhangs at (nextX, groundY)!
-      if (!this._bodyOverlapsTerrain(nextX, groundY, terrain, this.facing, 6)) {
-        this.x = nextX;
-        this.y = groundY;
-        this.walkAnimTimer += dt * 7.5 * moveScale;
-        this.isWalkingNow = true;
-        this.fallStartY = this.y;
-        // Tactile splash / snow puff footprints on shallow water & snow/ice!
-        if (this.surfaceSplashCd <= 0) {
-          if (this.currentBiomeId === 'shallow_water') {
-            this.surfaceSplashCd = 0.22;
-            this.scene.spawnSmokePuff(this.x, this.y - 2, 0.22, 0x9bd7e8);
-          } else if (this.currentBiomeId === 'snow_ice') {
-            this.surfaceSplashCd = 0.28;
-            this.scene.spawnSmokePuff(this.x, this.y - 1, 0.2, 0xf2faff);
-          }
+    if (res.biome) this.currentBiomeId = res.biome.id;
+    if (!res.moved) return false;
+
+    if (!res.steppedOffLedge) {
+      this.walkAnimTimer += dt * 7.5 * (res.moveScale || 1.0);
+      this.isWalkingNow = true;
+      // Tactile splash / snow puff footprints on shallow water & snow/ice!
+      if (this.surfaceSplashCd <= 0) {
+        if (this.currentBiomeId === 'shallow_water') {
+          this.surfaceSplashCd = 0.22;
+          this.scene.spawnSmokePuff(this.x, this.y - 2, 0.22, 0x9bd7e8);
+        } else if (this.currentBiomeId === 'snow_ice') {
+          this.surfaceSplashCd = 0.28;
+          this.scene.spawnSmokePuff(this.x, this.y - 1, 0.2, 0xf2faff);
         }
-        return true;
-      }
-    } else {
-      if (this._findBlockingScrap(nextX, this.y)) return false;
-      // Stepping off a ledge: verify leading body edge isn't blocked by a cliff face
-      if (!this._bodyOverlapsTerrain(nextX, this.y, terrain, this.facing, 6)) {
-        this.x = nextX;
-        this.grounded = false;
-        this.vx = dir * walkSpeed * 0.75;
-        this.vy = 10;
-        this.fallStartY = this.y;
-        return true;
       }
     }
-    return false;
+    return true;
   }
 
   jump(backflip = false) {
@@ -641,6 +455,11 @@ export class Scrap {
     }
 
     const wy = this.scene.waterY || WATER_Y;
+    // Break apart all modular paper-cutout body shapes into individual colliding physics pieces!
+    if (this.scene.scrapDebris) {
+      this.scene.scrapDebris.shatterScrap(this, { fromWater });
+    }
+
     if (fromWater) {
       sfx.playSplash();
       scrapVoices.play(this.species, 'drown', { entityId: this.id, force: true });
@@ -652,7 +471,7 @@ export class Scrap {
     } else {
       sfx.playExplosion(0.75);
       scrapVoices.play(this.species, 'defeat', { entityId: this.id, force: true });
-      this.scene.spawnPaperConfetti(this.x, this.centerY, 24, [
+      this.scene.spawnPaperConfetti(this.x, this.centerY, 18, [
         this.team.color,
         '#F7F1E3',
         '#F2B44E',
@@ -660,16 +479,6 @@ export class Scrap {
       this.rig.setVisible(false);
       this.weaponSprite.setVisible(false);
       this.tagContainer.setVisible(false);
-
-      const gy = this.scene.terrainPhysics.findTopGroundY(this.x);
-      const craneY = gy !== null && gy < wy ? Math.min(this.y, gy) : this.y;
-      if (craneY < wy - 4) {
-        this.craneSprite = this.scene.add
-          .image(this.x, craneY - 2, 'mod_fx_crane_0')
-          .setOrigin(0.5, 0.9)
-          .setScale(0.36)
-          .setDepth(24);
-      }
     }
   }
 
@@ -689,191 +498,53 @@ export class Scrap {
       this.scrapCollisionCooldown = Math.max(0, this.scrapCollisionCooldown - dt);
     }
 
-    const W = this.scene.worldW || WORLD_W;
-    const wy = this.scene.waterY || WATER_Y;
-    const grav = this.scene.gravity ?? GRAVITY;
     const fallDmgScale = this.scene.rules?.fallDamageScale ?? 1.0;
+    const ctrl = this.scene.physicsWorld?.characterController;
 
-    if (!this.grounded) {
-      this.vy += grav * dt;
-      const drag = this.isKnocked ? 0.985 : 0.93;
-      this.vx *= Math.pow(drag, dt);
+    if (ctrl) {
+      const ev = ctrl.stepCharacter(this, dt, {
+        maxStep: SCRAP_MAX_STEP,
+        characters: this.scene.scraps,
+      });
 
-      const speed = Math.hypot(this.vx, this.vy);
-      const steps = Math.max(1, Math.ceil((speed * dt) / 3));
-      const subDt = dt / steps;
+      if (ev.biome) this.currentBiomeId = ev.biome.id;
 
-      for (let s = 0; s < steps; s++) {
-        const nx = this.x + this.vx * subDt;
-        const ny = this.y + this.vy * subDt;
-
-        // Horizontal motion checked against actual art-asset leading silhouette edge!
-        if (nx < 6 || nx > W - 6) {
-          this.x = nx;
-          if (nx < -60 || nx > W + 60) {
-            this.die(true);
-            return;
-          }
-        } else {
-          const skipHorizWall = this.launchGraceTimer > 0 && this.vy < -40;
-          const moveDir = this.vx >= 0 ? 1 : -1;
-          if (!skipHorizWall && Math.abs(this.vx) > 0.1 && this._leadingEdgeHitsTerrain(nx, this.y, moveDir, terrain, 6)) {
-            this.vx *= -0.45;
-          } else if (!this.isKnocked && this._findBlockingScrap(nx, this.y)) {
-            // Active-turn jump/backflip hits another Scrap: stop cleanly without pushing them!
-            this.vx = 0;
-          } else {
-            this.x = nx;
-          }
+      if (ev.bounced) {
+        sfx.playBounce(0.65);
+        this.scene.spawnSmokePuff(this.x, this.y, 0.32, 0xf5ecdc);
+        if (ev.fallDist > 175 && fallDmgScale > 0) {
+          const fallDmg = Math.round(Math.min(28, Math.floor((ev.fallDist - 160) * 0.11)) * fallDmgScale);
+          if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0);
         }
-
-        // Active-turn jump landing directly onto another Scrap's head: hop/slide off without pushing them!
-        if (!this.isKnocked && this.vy >= 0) {
-          const hitBelow = this._findBlockingScrap(this.x, ny);
-          if (hitBelow) {
-            const slideDir = this.x < hitBelow.x ? -1 : this.x > hitBelow.x ? 1 : -this.facing;
-            this.vx = slideDir * 95;
-            this.vy = -95;
-            break;
-          }
+      } else if (ev.landed) {
+        if (ev.fallDist > 185 && fallDmgScale > 0) {
+          const fallDmg = Math.round(Math.min(30, Math.floor((ev.fallDist - 170) * 0.12)) * fallDmgScale);
+          if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0);
         }
-
-        // Ceiling / overhang collision checked across actual head crown width!
-        if (this.vy < 0 && this._ceilingHitsTerrain(this.x, ny, terrain)) {
-          this.vy = Math.abs(this.vy) * 0.3;
-        }
-
-        // Landing check across the full art-asset foot stance width!
-        if (this.vy >= 0 && this.launchGraceTimer <= 0 && this._feetTouchSolid(this.x, ny, terrain)) {
-          let landY = ny;
-          let guard = 0;
-          while (landY > 0 && guard < 24 && this._feetTouchSolid(this.x, landY - 1, terrain)) {
-            landY -= 1;
-            guard++;
-          }
-          this.y = landY;
-          this._resolvePenetration(terrain);
-
-          const fallDist = this.y - this.fallStartY;
-          if (this.isKnocked && this.vy > 185) {
-            const n = terrain.getSurfaceNormal(this.x, this.y);
-            const dot = this.vx * n.x + this.vy * n.y;
-            this.vx = (this.vx - 2 * dot * n.x) * 0.48;
-            this.vy = (this.vy - 2 * dot * n.y) * 0.48;
-            sfx.playBounce(0.65);
-            this.scene.spawnSmokePuff(this.x, this.y, 0.32, 0xf5ecdc);
-            if (fallDist > 175 && fallDmgScale > 0) {
-              const fallDmg = Math.round(Math.min(28, Math.floor((fallDist - 160) * 0.11)) * fallDmgScale);
-              if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0);
-            }
-            this.fallStartY = this.y;
-            if (Math.abs(this.vy) < 75) {
-              const landBiome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(this.x, this.y + 4) : null;
-              if (landBiome && landBiome.friction < 0.5) {
-                this.slideVx = this.vx * (1 - landBiome.friction) * 0.72;
-              }
-              this.vy = 0;
-              this.vx = 0;
-              this.grounded = true;
-              this.isKnocked = false;
-              this.isBackflipping = false;
-            }
-          } else {
-            if (fallDist > 185 && fallDmgScale > 0) {
-              const fallDmg = Math.round(Math.min(30, Math.floor((fallDist - 170) * 0.12)) * fallDmgScale);
-              if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0);
-            }
-            const landBiome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(this.x, this.y + 4) : null;
-            if (landBiome && landBiome.friction < 0.5) {
-              this.slideVx = this.vx * (1 - landBiome.friction) * 0.65;
-            } else {
-              this.slideVx = 0;
-            }
-            this.vx = 0;
-            this.vy = 0;
-            this.grounded = true;
-            this.isKnocked = false;
-            this.isBackflipping = false;
-            this.scene.tweens.add({
-              targets: this.rig,
-              squashX: 1.12,
-              squashY: 0.88,
-              duration: 90,
-              yoyo: true,
-              ease: 'Quad.easeOut',
-            });
-          }
-          break;
-        } else {
-          this.y = ny;
-        }
+        this.scene.tweens.add({
+          targets: this.rig,
+          squashX: 1.12,
+          squashY: 0.88,
+          duration: 90,
+          yoyo: true,
+          ease: 'Quad.easeOut',
+        });
       }
 
-      if (this.isKnocked) {
+      if (!this.alive) return;
+
+      if (ev.drowned) {
+        this.die(true);
+        return;
+      }
+
+      if (!this.grounded && this.isKnocked) {
         this.knockTrailTimer += dt;
         if (this.knockTrailTimer > 0.065) {
           this.knockTrailTimer = 0;
           this.scene.spawnSmokePuff(this.centerX, this.centerY, 0.28, 0xf7f1e3);
         }
       }
-    } else {
-      // Grounded: ensure full foot stance stays supported & resolve any residual terrain penetration
-      const groundBiome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(this.x, this.y + 4) : null;
-      this.currentBiomeId = groundBiome?.id || 'grass';
-
-      // Slippery surface slide physics (Snow/Ice & Prismatic Glass!)
-      if (groundBiome && groundBiome.friction < 0.5) {
-        if (!this.isWalkingNow) {
-          // Gentle downhill slope pull on steep icy/glassy slopes
-          if (Math.abs(this.groundAngle) > 0.22) {
-            this.slideVx += Math.sin(this.groundAngle) * (1 - groundBiome.friction) * 145 * dt;
-          }
-          const decel = 1.6 + groundBiome.friction * 9.0;
-          this.slideVx *= Math.exp(-decel * dt);
-          if (Math.abs(this.slideVx) < 5) this.slideVx = 0;
-        }
-        if (Math.abs(this.slideVx) > 5 && !this.isWalkingNow) {
-          const margin = Math.max(24, Math.ceil(this.hull.halfW + 4));
-          const sx = Math.max(margin, Math.min(W - margin, this.x + this.slideVx * dt));
-          const gy = this._findSupportGroundY(sx, this.y, terrain, SCRAP_MAX_STEP, 14);
-          if (gy !== null && !this._findBlockingScrap(sx, gy) && !this._bodyOverlapsTerrain(sx, gy, terrain, this.facing, 6)) {
-            this.x = sx;
-            this.y = gy;
-            this.fallStartY = this.y;
-          } else if (gy === null && !this._findBlockingScrap(sx, this.y) && !this._bodyOverlapsTerrain(sx, this.y, terrain, this.facing, 6)) {
-            // Slid right off an icy cliff edge!
-            this.x = sx;
-            this.grounded = false;
-            this.vx = this.slideVx;
-            this.vy = 15;
-            this.slideVx = 0;
-            this.fallStartY = this.y;
-          } else {
-            this.slideVx *= -0.2;
-          }
-        }
-      } else {
-        this.slideVx = 0;
-      }
-
-      if (this.grounded) {
-        if (!this._feetTouchSolid(this.x, this.y + 1, terrain) && !this._feetTouchSolid(this.x, this.y + 2, terrain)) {
-          this.grounded = false;
-          this.fallStartY = this.y;
-        } else {
-          let guard = 0;
-          while (this.y > 40 && guard < 18 && this._feetTouchSolid(this.x, this.y - 1, terrain)) {
-            this.y -= 1;
-            guard++;
-          }
-          this._resolvePenetration(terrain);
-        }
-      }
-    }
-
-    if (this.y >= wy + 10) {
-      this.die(true);
-      return;
     }
 
     // Determine animation mode
@@ -889,12 +560,6 @@ export class Scrap {
       }
     } else if (this.isWalkingNow) {
       mode = 'walk';
-    }
-
-    // Smooth ground slope alignment across the Scrap's real foot stance width!
-    if (this.grounded) {
-      const targetSlope = this._computeGroundSlopeAngle(terrain);
-      this.groundAngle += (targetSlope - this.groundAngle) * Math.min(1, dt * 14);
     }
 
     let yVisualOffset = 0;
@@ -956,20 +621,6 @@ export class Scrap {
       this.pointer.setVisible(false);
       this.aimGfx.clear();
     }
-  }
-
-  _computeGroundSlopeAngle(terrain) {
-    const span = Math.max(8, Math.min(14, Math.round(this.hull.stanceHalfW)));
-    const yL = terrain.findGroundNear(this.x - span, this.y, 18, 18);
-    const yR = terrain.findGroundNear(this.x + span, this.y, 18, 18);
-    let angle = 0;
-    if (yL !== null && yR !== null) {
-      angle = Math.atan2(yR - yL, span * 2);
-    } else {
-      const n = terrain.getSurfaceNormal(this.x, this.y + 1);
-      angle = Math.atan2(n.x, -n.y);
-    }
-    return Phaser.Math.Clamp(angle, -0.55, 0.55);
   }
 
   _updateHeldWeapon(time, yVisualOffset) {
@@ -1049,6 +700,9 @@ export class Scrap {
   }
 
   destroy() {
+    if (this.scene.physicsWorld) {
+      this.scene.physicsWorld.unregisterCharacter(this);
+    }
     this.rig.destroy();
     this.weaponSprite.destroy();
     this.tagContainer.destroy();

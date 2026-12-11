@@ -343,6 +343,9 @@ export function buildDioramaBackdrop(scene, theme) {
       if (targets.terrainArt && typeof targets.terrainArt.setLightingTint === 'function') {
         targets.terrainArt.setLightingTint(terrainTint);
       }
+      if (targets.scrapDebris && typeof targets.scrapDebris.setLightingTint === 'function') {
+        targets.scrapDebris.setLightingTint(terrainTint);
+      }
 
       // Compute normalized Sun direction vector (pointing from Sun -> Terrain) for subtle daytime shadows!
       const sunArcU = clamp01(p / 0.5);

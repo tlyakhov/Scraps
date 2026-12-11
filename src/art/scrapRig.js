@@ -693,6 +693,88 @@ export class ScrapRig {
     this.container.setRotation(rot + extraBodyTilt * (facing < 0 ? -1 : 1));
   }
 
+  /**
+   * Exports every visible modular shape that composes this Scrap's body (head + XX-eye
+   * hurt face, torso, limbs, tail, and equipped accessories) at its EXACT current
+   * world-space center, rotation, scale, and art-measured radius for break-apart physics!
+   */
+  exportBreakApartPieces() {
+    const pieces = [];
+    const hurtFrames = modularAssets.getFrames(`mod_scrap_${this.species}_face_hurt`);
+    // hurt_1 is the classic XX-eye defeated face; fall back to hurt_0 or current face
+    const deadFaceKey =
+      hurtFrames[1] || hurtFrames[0] || this.faceSprite?.texture?.key || null;
+
+    const fo = this.rig.faceOffset || [0, 0];
+    const faceScale = this.rig.faceScale ?? 1.0;
+
+    const pushSprite = (sprite, kind, mass, zOrder, extra = null) => {
+      if (!sprite || !sprite.visible || !sprite.texture) return;
+      const texKey = sprite.texture.key;
+      if (!texKey || texKey === '__MISSING') return;
+
+      const m = sprite.getWorldTransformMatrix();
+      const tw = sprite.width || 32;
+      const th = sprite.height || 32;
+      const clx = (0.5 - (sprite.originX ?? 0.5)) * tw;
+      const cly = (0.5 - (sprite.originY ?? 0.5)) * th;
+      const pt = m.transformPoint(clx, cly);
+
+      const sx = Math.hypot(m.a, m.b);
+      const sy = Math.hypot(m.c, m.d);
+      const det = m.a * m.d - m.b * m.c;
+      const flipped = det < 0;
+      const rotation = flipped ? Math.atan2(-m.b, -m.a) : Math.atan2(m.b, m.a);
+      const scaleX = flipped ? -sx : sx;
+      const scaleY = sy;
+
+      const worldW = tw * sx;
+      const worldH = th * sy;
+      const radius = Math.max(4.8, Math.min(15.5, (worldW + worldH) * 0.21));
+
+      pieces.push({
+        kind,
+        texKey,
+        x: pt.x,
+        y: pt.y,
+        rotation,
+        scaleX,
+        scaleY,
+        worldW,
+        worldH,
+        radius,
+        mass,
+        zOrder,
+        ...(extra || {}),
+      });
+    };
+
+    let z = 0;
+    for (const bp of this.backParts) pushSprite(bp, 'accessory', 0.72, z++);
+    pushSprite(this.tailSprite, 'tail', 0.68, z++);
+    pushSprite(this.armBack, 'limb', 0.85, z++);
+    pushSprite(this.legBack, 'limb', 0.90, z++);
+    pushSprite(this.bBackLeg, 'limb', 0.88, z++);
+    pushSprite(this.bFrontLeg, 'limb', 0.88, z++);
+    pushSprite(this.bodySprite, 'body', 2.25, z++);
+    pushSprite(this.legFront, 'limb', 0.92, z++);
+    pushSprite(this.fBackLeg, 'limb', 0.90, z++);
+    pushSprite(this.fFrontLeg, 'limb', 0.90, z++);
+    pushSprite(this.outfitSprite, 'outfit', 0.82, z++);
+    pushSprite(this.neckSprite, 'neckwear', 0.65, z++);
+    pushSprite(this.headSprite, 'head', 1.85, z++, {
+      overlayTexKey: deadFaceKey,
+      overlayOffsetX: fo[0] * 2,
+      overlayOffsetY: fo[1] * 2,
+      overlayScale: faceScale,
+    });
+    pushSprite(this.headExtraSprite, 'extra', 0.55, z++);
+    pushSprite(this.hatSprite, 'hat', 0.62, z++);
+    pushSprite(this.armFront, 'limb', 0.88, z++);
+
+    return pieces;
+  }
+
   setVisible(v) {
     this.container.setVisible(v);
   }
