@@ -96,6 +96,26 @@ class ModularAssetRegistry {
     });
     this.frameBanks.set('mod_field_sun', sunKeys);
 
+    if (field.moon) {
+      const moonKeys = [];
+      field.moon.forEach((url, idx) => {
+        const key = `mod_field_moon_${idx}`;
+        moonKeys.push(key);
+        loadAssetToKey(key, url, { grain: true, scale: 1.5 });
+      });
+      this.frameBanks.set('mod_field_moon', moonKeys);
+    }
+
+    if (field.star) {
+      const starKeys = [];
+      field.star.forEach((url, idx) => {
+        const key = `mod_field_star_${idx}`;
+        starKeys.push(key);
+        loadAssetToKey(key, url, { grain: false, scale: 1.5 });
+      });
+      this.frameBanks.set('mod_field_star', starKeys);
+    }
+
     const cloudKeys = [];
     field.clouds.forEach((url, idx) => {
       const key = `mod_field_cloud_${idx}`;

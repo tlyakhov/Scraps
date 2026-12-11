@@ -1305,6 +1305,42 @@ def generate_field_elements():
         ])),
     ]
 
+    # Modular 2-frame glowing paper-cutout Crescent Moon!
+    env["moon"] = [
+        write_svg("env/moon_0.svg", 132, 132, "\n".join([
+            '  <circle cx="66" cy="66" r="56" fill="#DCE8FA" opacity="0.16"/>',
+            '  <circle cx="66" cy="66" r="46" fill="#EBF2FC" opacity="0.22"/>',
+            paper_shape(
+                '<path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="#F4EFDC"/>',
+                sdx=2.5, sdy=3.5, sop=0.22
+            ),
+            '  <circle cx="52" cy="58" r="5.5" fill="#DFD8BE" opacity="0.72"/>',
+            '  <circle cx="64" cy="84" r="4.2" fill="#DFD8BE" opacity="0.65"/>',
+            '  <circle cx="44" cy="76" r="3.0" fill="#DFD8BE" opacity="0.6"/>',
+        ])),
+        write_svg("env/moon_1.svg", 132, 132, "\n".join([
+            '  <circle cx="66" cy="66" r="60" fill="#DCE8FA" opacity="0.22"/>',
+            '  <circle cx="66" cy="66" r="49" fill="#EBF2FC" opacity="0.26"/>',
+            paper_shape(
+                '<path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="#F8F3E2"/>',
+                sdx=2.5, sdy=3.5, sop=0.22
+            ),
+            '  <circle cx="52" cy="58" r="5.5" fill="#DFD8BE" opacity="0.72"/>',
+            '  <circle cx="64" cy="84" r="4.2" fill="#DFD8BE" opacity="0.65"/>',
+            '  <circle cx="44" cy="76" r="3.0" fill="#DFD8BE" opacity="0.6"/>',
+        ])),
+    ]
+
+    # Modular 2-frame twinkling paper-cutout Star!
+    env["star"] = [
+        write_svg("env/star_0.svg", 24, 24,
+            f'  <polygon points="{star_pts(12,12,4,10,3.2,0)}" fill="#FFF8E0"/>'
+        ),
+        write_svg("env/star_1.svg", 24, 24,
+            f'  <polygon points="{star_pts(12,12,4,7.5,2.4,0.38)}" fill="#F6E6B4"/>'
+        ),
+    ]
+
     env["clouds"] = [
         write_svg("env/cloud_0.svg", 180, 96, paper_shape(
             '<path d="M28,74 Q14,74 16,56 Q18,36 42,38 Q54,14 88,16 Q120,16 130,38 Q162,36 164,58 Q164,74 144,74 Z" fill="#FAF6EC"/>',

@@ -79,6 +79,9 @@ export class PaperHUD {
       windPinwheel: document.getElementById('wind-pinwheel'),
       windLabel: document.getElementById('wind-label'),
       windFill: document.getElementById('wind-fill'),
+      todCard: document.getElementById('tod-card'),
+      todIcon: document.getElementById('tod-icon'),
+      todLabel: document.getElementById('tod-label'),
       activeSpecies: document.getElementById('active-species'),
       activeName: document.getElementById('active-name'),
       weaponSlots: document.getElementById('weapon-slots'),
@@ -870,6 +873,13 @@ export class PaperHUD {
       this.els.windLabel.textContent = `WIND ← ${Math.round(Math.abs(state.wind) / 10)}`;
       this.els.windFill.style.left = `${50 - windPct}%`;
       this.els.windFill.style.width = `${windPct}%`;
+    }
+
+    if (state.timeOfDay && this.els.todCard) {
+      this.els.todIcon.textContent = state.timeOfDay.icon;
+      this.els.todLabel.textContent = state.timeOfDay.label;
+      this.els.todCard.classList.remove('day', 'dawn', 'dusk', 'night');
+      this.els.todCard.classList.add(state.timeOfDay.tone || 'day');
     }
 
     const isHumanControl =

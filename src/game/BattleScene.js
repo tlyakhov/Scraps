@@ -296,9 +296,22 @@ export class BattleScene extends Phaser.Scene {
     const backdrop = buildDioramaBackdrop(this, this.theme);
     this.bgObjects = backdrop.bgObjects;
     this.sunObj = backdrop.sunObj;
+    this.moonObj = backdrop.moonObj;
     this.hangingClouds = backdrop.hangingClouds;
     this.fieldAnimators = backdrop.fieldAnimators || [];
+    this.dayNight = backdrop.dayNight;
     this.fxAnimators = [];
+
+    // 4-turn Day/Night Cycle state (1 full cycle = 4 turns = 1.0 phase)
+    // Starts at crisp sunrise/morning (0.06):
+    //   Turn 1: 0.06 -> 0.31 (Sunrise -> Bright Daytime)
+    //   Turn 2: 0.31 -> 0.56 (Afternoon -> Sunset -> Moonrise)
+    //   Turn 3: 0.56 -> 0.81 (Twilight -> Starry Midnight)
+    //   Turn 4: 0.81 -> 1.06 (Late Night -> Moonset -> Dawn)
+    this.dayCycleStartOffset = 0.06;
+    this.dayPhase = this.dayCycleStartOffset;
+    this.targetDayPhase = this.dayCycleStartOffset;
+    this._lastTodLabel = '';
 
     // Decoupled terrain physics + modular cardboard terrain art
     const seed = Math.floor(Math.random() * 999999);
@@ -449,6 +462,8 @@ export class BattleScene extends Phaser.Scene {
     this.wind = Math.round((Math.random() * 2 - 1) * MAX_WIND);
     this.turnNumber++;
     this.matchStats.turns = this.turnNumber;
+    // Advance target Day/Night phase smoothly by 1/4 of a full cycle per turn (4 turns = full cycle!)
+    this.targetDayPhase = this.dayCycleStartOffset + (this.turnNumber - 1) * 0.25;
     this.turnTimer = TURN_DURATION;
     this.lastTickSecond = 6;
     this.shotsRemainingThisTurn = 1;
@@ -973,7 +988,39 @@ export class BattleScene extends Phaser.Scene {
 
   _updateAtmosphere(time, dt) {
     const t = time * 0.001;
-    if (this.sunObj) this.sunObj.rotation = Math.sin(t * 0.35) * 0.06;
+
+    // Smooth continuous Day/Night Cycle progression (4 game turns = 1 full day/night cycle!)
+    if (this.dayNight) {
+      if (this.matchRunning && this.turnNumber > 0) {
+        const turnBase = this.dayCycleStartOffset + (this.turnNumber - 1) * 0.25;
+        const turnProgress = Phaser.Math.Clamp(
+          (TURN_DURATION - this.turnTimer) / TURN_DURATION,
+          0,
+          0.92
+        );
+        const desired = turnBase + turnProgress * 0.25;
+        if (desired > this.targetDayPhase) {
+          this.targetDayPhase = desired;
+        }
+        // Silky smooth catch-up so sun/moon glide across the sky even on quick turns!
+        const diff = this.targetDayPhase - this.dayPhase;
+        this.dayPhase += diff * Math.min(1, dt * 1.6);
+      } else {
+        // Gentle scenic day/night drift on the Title Screen!
+        this.dayPhase += dt * 0.018;
+        this.targetDayPhase = this.dayPhase;
+      }
+
+      const meta = this.dayNight.applyPhase(this.dayPhase, t, {
+        waterLayers: this.waterLayers,
+        terrainArt: this.terrainArt,
+        activeScrap: this.activeScrap,
+      });
+      if (meta && meta.label !== this._lastTodLabel) {
+        this._lastTodLabel = meta.label;
+        if (this.matchRunning) this.emitHudState();
+      }
+    }
 
     for (const w of this.waterLayers) {
       w.img.x = w.baseX + Math.sin(t * w.speed) * w.amp;
@@ -1309,6 +1356,7 @@ export class BattleScene extends Phaser.Scene {
           }
         : null,
       themeName: this.theme?.name || 'Meadow Diorama',
+      timeOfDay: this.dayNight?.lastMeta || { label: 'Daytime', icon: '☀️', tone: 'day' },
     });
   }
 }

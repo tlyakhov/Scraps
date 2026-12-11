@@ -661,6 +661,24 @@ export class TerrainArtRenderer {
     }
   }
 
+  setLightingTint(tintHex) {
+    if (this.mainSprite) {
+      this.mainSprite.setTint(tintHex);
+    }
+    const baseTint =
+      this.theme.id === 'alpine' ? 0xeaf0f5 : this.theme.id === 'autumn' ? 0xf6ede2 : 0xf2f4ec;
+    // Multiply base atmospheric prop tint with current day/night lighting tint
+    const r = Math.round((((baseTint >> 16) & 0xff) * ((tintHex >> 16) & 0xff)) / 255);
+    const g = Math.round((((baseTint >> 8) & 0xff) * ((tintHex >> 8) & 0xff)) / 255);
+    const b = Math.round(((baseTint & 0xff) * (tintHex & 0xff)) / 255);
+    const combined = (r << 16) | (g << 8) | b;
+    for (const d of this.decorations) {
+      if (!d.destroyed && d.sprite) {
+        d.sprite.setTint(combined);
+      }
+    }
+  }
+
   update(dt) {
     for (const anim of this.animators) {
       anim.update(dt);

@@ -979,6 +979,14 @@
       "assets/svg/env/sun_0.svg",
       "assets/svg/env/sun_1.svg"
     ],
+    "moon": [
+      "assets/svg/env/moon_0.svg",
+      "assets/svg/env/moon_1.svg"
+    ],
+    "star": [
+      "assets/svg/env/star_0.svg",
+      "assets/svg/env/star_1.svg"
+    ],
     "clouds": [
       "assets/svg/env/cloud_0.svg",
       "assets/svg/env/cloud_1.svg"
