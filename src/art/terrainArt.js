@@ -1883,7 +1883,16 @@ export class TerrainArtRenderer {
         anim = new ModularFrameAnimator(sp, frames, fps, true);
         this.animators.push(anim);
       }
-      this.decorations.push({ x, y, sprite: sp, anim, destroyed: false });
+      const perchOffset = Math.max(18, (sp.displayHeight || 42) * 0.86);
+      this.decorations.push({
+        x,
+        y,
+        texKey,
+        perchY: y + 6 - perchOffset,
+        sprite: sp,
+        anim,
+        destroyed: false,
+      });
     };
 
     // Asset pools from our modular SVG manifest
@@ -2195,6 +2204,42 @@ export class TerrainArtRenderer {
         lt.sprite.setTint(lampTint);
       }
     }
+  }
+
+  /**
+   * Returns live elevated background scenery spots (trees, signposts, lamps, pillars, fences,
+   * bushes, stumps) where foreground-sky paper birds can land, rest, and take off!
+   */
+  getBirdPerches() {
+    const perches = [];
+    const perchablePattern =
+      /tree_|streetlamp|brick_pillar|signpost|fence|stump|bush|dry_shrub|ice_crystal|glass_prism/;
+    for (let i = 0; i < this.decorations.length; i++) {
+      const d = this.decorations[i];
+      if (d.destroyed || !d.sprite || !d.texKey || !perchablePattern.test(d.texKey)) continue;
+      // Only perch if the landing spot above the prop is clear air (not buried under an overhang)
+      const py = d.perchY ?? d.y - 36;
+      if (this.physics.isSolid(d.x, py - 6)) continue;
+      perches.push({
+        id: `dec_${i}`,
+        x: d.x,
+        y: py,
+        ref: d,
+      });
+    }
+    for (let i = 0; i < this.lights.length; i++) {
+      const lt = this.lights[i];
+      if (lt.destroyed || !lt.sprite || lt.kind === 'tiki') continue;
+      const py = lt.y + 6 - Math.max(24, (lt.sprite.displayHeight || 56) * 0.9);
+      if (this.physics.isSolid(lt.x, py - 6)) continue;
+      perches.push({
+        id: `light_${i}`,
+        x: lt.x,
+        y: py,
+        ref: lt,
+      });
+    }
+    return perches;
   }
 
   update(dt) {

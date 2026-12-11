@@ -161,14 +161,19 @@ export function buildDioramaBackdrop(scene, theme) {
   }
 
   // 7. Parallax cut-paper mountains
-  const addMountainLayer = (texKey, color, baseY, amp, freq, scrollFactor, depth) => {
+  const mountainRidges = {};
+  const addMountainLayer = (idKey, texKey, color, baseY, amp, freq, scrollFactor, depth) => {
     const texW = W + 300;
+    const sampleLocalRidgeY = (lx) => {
+      const ridge =
+        Math.sin(lx * freq + depth) * amp * 0.65 + Math.cos(lx * freq * 2.1 - depth) * amp * 0.35;
+      return baseY - Math.abs(ridge) * 0.75 + ridge * 0.45;
+    };
     makeCanvasTexture(scene, texKey, texW, H, (ctx) => {
       const pts = [];
       const step = 48;
       for (let x = -step; x <= texW + step; x += step) {
-        const ridge = Math.sin(x * freq + depth) * amp * 0.65 + Math.cos(x * freq * 2.1 - depth) * amp * 0.35;
-        pts.push([x, baseY - Math.abs(ridge) * 0.75 + ridge * 0.45]);
+        pts.push([x, sampleLocalRidgeY(x)]);
       }
       const trace = () => {
         ctx.beginPath();
@@ -207,11 +212,19 @@ export function buildDioramaBackdrop(scene, theme) {
     const img = scene.add.image(-150, 0, texKey).setOrigin(0, 0).setScrollFactor(scrollFactor).setDepth(depth);
     bgObjects.push(img);
     mountainImgs.push(img);
+    mountainRidges[idKey] = {
+      baseY,
+      amp,
+      freq,
+      scrollFactor,
+      depth,
+      sampleRidgeY: (layerX) => sampleLocalRidgeY(layerX + 150),
+    };
   };
 
   const wyRatio = (scene.waterY || WATER_Y) / WATER_Y;
-  addMountainLayer('bg_mtn_far', theme.mountainFar, Math.round(710 * wyRatio), 155, 0.0034, 0.3, 5);
-  addMountainLayer('bg_mtn_mid', theme.mountainMid, Math.round(825 * wyRatio), 135, 0.0052, 0.48, 8);
+  addMountainLayer('far', 'bg_mtn_far', theme.mountainFar, Math.round(710 * wyRatio), 155, 0.0034, 0.3, 5);
+  addMountainLayer('mid', 'bg_mtn_mid', theme.mountainMid, Math.round(825 * wyRatio), 135, 0.0052, 0.48, 8);
 
   // 8. Modular SVG hanging clouds suspended on twine!
   const cloudFrames = modularAssets.getFrames('mod_field_cloud');
@@ -346,6 +359,15 @@ export function buildDioramaBackdrop(scene, theme) {
       if (targets.scrapDebris && typeof targets.scrapDebris.setLightingTint === 'function') {
         targets.scrapDebris.setLightingTint(terrainTint);
       }
+      if (targets.skyBirds && typeof targets.skyBirds.setLightingState === 'function') {
+        targets.skyBirds.setLightingState({
+          nearTint: terrainTint,
+          midTint: cloudTint,
+          farTint: mtnTint,
+          nightWeight,
+          goldenWeight,
+        });
+      }
 
       // Compute normalized Sun direction vector (pointing from Sun -> Terrain) for subtle daytime shadows!
       const sunArcU = clamp01(p / 0.5);
@@ -364,7 +386,7 @@ export function buildDioramaBackdrop(scene, theme) {
     },
   };
 
-  return { bgObjects, sunObj, moonObj, hangingClouds, fieldAnimators, dayNight };
+  return { bgObjects, sunObj, moonObj, hangingClouds, mountainRidges, fieldAnimators, dayNight };
 }
 
 /**

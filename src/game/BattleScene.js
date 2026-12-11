@@ -32,6 +32,7 @@ import { Scrap } from './scrap.js';
 import { WeaponSystem } from './projectiles.js';
 import { AIController } from './ai.js';
 import { PaperMarineLife } from './marineLife.js';
+import { PaperSkyBirds } from './skyBirds.js';
 import { ScrapDebrisSystem } from './scrapDebris.js';
 import { PhysicsWorld } from '../physics/index.js';
 import { teamStore } from './teamStore.js';
@@ -210,6 +211,7 @@ export class BattleScene extends Phaser.Scene {
     this.weapons = null;
     this.ai = null;
     this.marineLife = null;
+    this.skyBirds = null;
     this.scrapDebris = null;
 
     modularAssets
@@ -397,6 +399,10 @@ export class BattleScene extends Phaser.Scene {
 
     this.waterLayers = buildPaperOceanWaves(this, this.theme);
     this.marineLife = new PaperMarineLife(this);
+    this.skyBirds = new PaperSkyBirds(this, {
+      terrainArt: this.terrainArt,
+      mountainRidges: backdrop.mountainRidges,
+    });
     this.scrapDebris = new ScrapDebrisSystem(this, this.physicsWorld);
 
     this.windLeaves = [];
@@ -592,6 +598,10 @@ export class BattleScene extends Phaser.Scene {
       this.marineLife.destroy();
       this.marineLife = null;
     }
+    if (this.skyBirds) {
+      this.skyBirds.destroy();
+      this.skyBirds = null;
+    }
     if (this.scrapDebris) {
       this.scrapDebris.destroy();
       this.scrapDebris = null;
@@ -666,6 +676,10 @@ export class BattleScene extends Phaser.Scene {
 
     this.waterLayers = buildPaperOceanWaves(this, this.theme);
     this.marineLife = new PaperMarineLife(this);
+    this.skyBirds = new PaperSkyBirds(this, {
+      terrainArt: this.terrainArt,
+      mountainRidges: backdrop.mountainRidges,
+    });
     this.scrapDebris = new ScrapDebrisSystem(this, this.physicsWorld);
 
     this.windLeaves = [];
@@ -1053,6 +1067,9 @@ export class BattleScene extends Phaser.Scene {
       r: scaledCraterRadius,
     });
     this.terrainArt.paintCrater(craterPoly);
+    if (this.skyBirds) {
+      this.skyBirds.notifyExplosion(x, y, blastRadius);
+    }
 
     // 2. SFX & camera shake
     const scale = Math.max(0.55, blastRadius / 46);
@@ -1244,6 +1261,7 @@ export class BattleScene extends Phaser.Scene {
     for (const a of this.fxAnimators) a.update(dt);
     if (this.terrainArt) this.terrainArt.update(dt);
     if (this.marineLife) this.marineLife.update(dt, time);
+    if (this.skyBirds) this.skyBirds.update(dt);
     this._updateParticles(dt);
 
     if (this.terrainPhysics && this.physicsWorld) {
@@ -1329,6 +1347,7 @@ export class BattleScene extends Phaser.Scene {
         waterLayers: this.waterLayers,
         terrainArt: this.terrainArt,
         scrapDebris: this.scrapDebris,
+        skyBirds: this.skyBirds,
       });
       if (this.landscapeLighting) {
         this.landscapeLighting.update(dt, meta, this.scraps);

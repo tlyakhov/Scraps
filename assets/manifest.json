@@ -1141,6 +1141,41 @@
         "assets/svg/marine/shark_1.svg"
       ]
     },
+    "sky": {
+      "bird_cream_fly": [
+        "assets/svg/sky/bird_cream_fly_0.svg",
+        "assets/svg/sky/bird_cream_fly_1.svg",
+        "assets/svg/sky/bird_cream_fly_2.svg",
+        "assets/svg/sky/bird_cream_fly_1.svg"
+      ],
+      "bird_cream_perch": [
+        "assets/svg/sky/bird_cream_perch.svg"
+      ],
+      "bird_slate_fly": [
+        "assets/svg/sky/bird_slate_fly_0.svg",
+        "assets/svg/sky/bird_slate_fly_1.svg",
+        "assets/svg/sky/bird_slate_fly_2.svg",
+        "assets/svg/sky/bird_slate_fly_1.svg"
+      ],
+      "bird_slate_perch": [
+        "assets/svg/sky/bird_slate_perch.svg"
+      ],
+      "bird_ochre_fly": [
+        "assets/svg/sky/bird_ochre_fly_0.svg",
+        "assets/svg/sky/bird_ochre_fly_1.svg",
+        "assets/svg/sky/bird_ochre_fly_2.svg",
+        "assets/svg/sky/bird_ochre_fly_1.svg"
+      ],
+      "bird_ochre_perch": [
+        "assets/svg/sky/bird_ochre_perch.svg"
+      ],
+      "goose_fly": [
+        "assets/svg/sky/goose_fly_0.svg",
+        "assets/svg/sky/goose_fly_1.svg",
+        "assets/svg/sky/goose_fly_2.svg",
+        "assets/svg/sky/goose_fly_1.svg"
+      ]
+    },
     "fx": {
       "starburst": [
         "assets/svg/fx/starburst_0.svg",

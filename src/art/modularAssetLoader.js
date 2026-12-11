@@ -144,6 +144,18 @@ class ModularAssetRegistry {
       this.frameBanks.set(`mod_marine_${creatureName}`, keys);
     }
 
+    if (field.sky) {
+      for (const [skyName, urls] of Object.entries(field.sky)) {
+        const keys = [];
+        urls.forEach((url, idx) => {
+          const key = `mod_sky_${skyName}_${idx}`;
+          keys.push(key);
+          loadAssetToKey(key, url, { grain: true, scale: 1.5 });
+        });
+        this.frameBanks.set(`mod_sky_${skyName}`, keys);
+      }
+    }
+
     for (const [fxName, urls] of Object.entries(field.fx)) {
       const keys = [];
       urls.forEach((url, idx) => {
