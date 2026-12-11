@@ -209,6 +209,7 @@
         <button id="btn-open-deathmatch" class="primary-btn main-menu-btn">Standard Deathmatch</button>
         <button id="btn-open-training" class="secondary-btn training-open-btn main-menu-btn">Training Mode</button>
         <button id="btn-open-custom" class="secondary-btn custom-open-btn main-menu-btn">Full-Custom Mode</button>
+        <button id="btn-open-editor" class="secondary-btn editor-open-btn main-menu-btn">Custom Level Editor</button>
         <button id="btn-manage-teams" class="secondary-btn main-menu-btn">Customize Teams &amp; Stats</button>
         <button id="btn-open-trophies" class="secondary-btn trophies-open-btn main-menu-btn">
           Trophies &amp; Achievements <span id="title-trophy-count" class="trophy-count-pill">0 / 20</span>
@@ -636,6 +637,13 @@
         <!-- Section 1: Diorama, Map Size & Battlefield Proportions -->
         <div class="custom-section">
           <h3>Diorama, Map Size &amp; Battlefield Composition</h3>
+          <div class="cm-custom-level-bar">
+            <div class="tm-field" style="flex:1;">
+              <label for="cm-custom-level">Saved Custom Landscape (Optional)</label>
+              <select id="cm-custom-level" class="paper-select-sm"></select>
+            </div>
+            <button type="button" id="btn-cm-open-editor" class="mini-craft-btn">Open Level Editor</button>
+          </div>
           <div class="custom-grid-2">
             <div class="tm-field">
               <label for="cm-theme">Diorama Style</label>
@@ -953,6 +961,123 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Custom Level Editor Overlay HUD -->
+  <div id="editor-layer" class="editor-layer hidden">
+    <div class="paper-card editor-topbar">
+      <div class="ed-brand">
+        <span class="ed-kicker">DIORAMA WORKSHOP</span>
+        <input id="ed-level-name" class="paper-input-sm ed-name-input" type="text" maxlength="38" placeholder="Landscape Name..." />
+      </div>
+      <div class="ed-file-controls">
+        <select id="ed-load-select" class="paper-select-sm ed-load-select" title="Load a saved landscape"></select>
+        <button type="button" id="btn-ed-load" class="mini-craft-btn">Load</button>
+        <button type="button" id="btn-ed-new" class="mini-craft-btn">New</button>
+        <button type="button" id="btn-ed-save" class="mini-craft-btn ed-save-btn">Save</button>
+        <button type="button" id="btn-ed-delete" class="mini-craft-btn ed-del-btn">Delete</button>
+        <span id="ed-status" class="ed-status-pill"></span>
+      </div>
+      <div class="ed-exit-controls">
+        <button type="button" id="btn-ed-play" class="primary-btn ed-play-btn">Play in Custom Mode</button>
+        <button type="button" id="btn-ed-exit" class="secondary-btn ed-exit-btn">Back to Title</button>
+      </div>
+    </div>
+
+    <aside class="paper-card editor-sidebar">
+      <div class="ed-section">
+        <div class="ed-section-title">Sculpt &amp; Place Tools</div>
+        <div id="ed-tool-grid" class="ed-tool-grid">
+          <button type="button" class="ed-tool-btn active" data-ed-tool="add">Add Land</button>
+          <button type="button" class="ed-tool-btn" data-ed-tool="erase">Carve Hole</button>
+          <button type="button" class="ed-tool-btn" data-ed-tool="rect">Platform</button>
+          <button type="button" class="ed-tool-btn" data-ed-tool="boulder">Boulder</button>
+          <button type="button" class="ed-tool-btn" data-ed-tool="light">Light</button>
+          <button type="button" class="ed-tool-btn" data-ed-tool="prop">Scenery</button>
+          <button type="button" class="ed-tool-btn" data-ed-tool="remove">Remove Item</button>
+          <button type="button" class="ed-tool-btn" data-ed-tool="pan">Pan Cam</button>
+        </div>
+      </div>
+
+      <div id="ed-opt-brush" class="ed-section">
+        <div class="ed-row-label">
+          <span>Brush Size</span>
+          <strong id="ed-radius-val">54px</strong>
+        </div>
+        <input id="ed-radius" type="range" min="20" max="120" step="4" value="54" />
+      </div>
+
+      <div id="ed-opt-biome" class="ed-section">
+        <label class="ed-label" for="ed-biome">Surface Biome</label>
+        <select id="ed-biome" class="paper-select-sm"></select>
+      </div>
+
+      <div id="ed-opt-rect" class="ed-section hidden">
+        <div class="ed-row-label">
+          <span>Platform Width</span>
+          <strong id="ed-rect-w-val">180px</strong>
+        </div>
+        <input id="ed-rect-w" type="range" min="60" max="420" step="10" value="180" />
+        <div class="ed-row-label">
+          <span>Platform Angle</span>
+          <strong id="ed-rect-ang-val">0°</strong>
+        </div>
+        <input id="ed-rect-ang" type="range" min="-45" max="45" step="5" value="0" />
+      </div>
+
+      <div id="ed-opt-boulder" class="ed-section hidden">
+        <div class="ed-row-label">
+          <span>Boulder Radius</span>
+          <strong id="ed-boulder-val">28px</strong>
+        </div>
+        <input id="ed-boulder-size" type="range" min="16" max="54" step="2" value="28" />
+      </div>
+
+      <div id="ed-opt-light" class="ed-section hidden">
+        <label class="ed-label" for="ed-light-kind">Light Fixture</label>
+        <select id="ed-light-kind" class="paper-select-sm"></select>
+        <div class="ed-mini-hint">Snaps cleanly onto terrain edges (max 16 lights).</div>
+      </div>
+
+      <div id="ed-opt-prop" class="ed-section hidden">
+        <label class="ed-label" for="ed-prop-kind">Scenery Element</label>
+        <select id="ed-prop-kind" class="paper-select-sm"></select>
+      </div>
+
+      <div class="ed-section ed-divider">
+        <div class="ed-section-title">Diorama &amp; Lighting</div>
+        <label class="ed-label" for="ed-theme">Diorama Theme</label>
+        <select id="ed-theme" class="paper-select-sm">
+          <option value="meadow">Meadow Diorama</option>
+          <option value="autumn">Autumn Scrapbook</option>
+          <option value="coastal">Alpine Harbor</option>
+        </select>
+
+        <label class="ed-label" for="ed-base-preset" style="margin-top:6px;">Starter Canvas</label>
+        <select id="ed-base-preset" class="paper-select-sm"></select>
+
+        <label class="ed-label" style="margin-top:6px;">Preview Lighting</label>
+        <div id="ed-tod-bar" class="ed-tod-bar">
+          <button type="button" class="ed-tod-btn active" data-ed-phase="0.18">☀️ Day</button>
+          <button type="button" class="ed-tod-btn" data-ed-phase="0.48">🌇 Dusk</button>
+          <button type="button" class="ed-tod-btn" data-ed-phase="0.74">🌙 Night</button>
+        </div>
+      </div>
+
+      <div class="ed-section ed-divider">
+        <div id="ed-counts" class="ed-counts">0 strokes • 0 boulders • 0 lights • 0 props</div>
+        <div class="ed-undo-row">
+          <button type="button" id="btn-ed-undo" class="mini-craft-btn">Undo</button>
+          <button type="button" id="btn-ed-clear" class="mini-craft-btn ed-del-btn">Clear Edits</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="ed-bottom-hint">
+      <span>Left-Click / Drag: Sculpt or Place</span>
+      <span>Right-Drag or WASD / Arrows: Pan Camera</span>
+      <span>Scroll Wheel: Zoom</span>
     </div>
   </div>
 

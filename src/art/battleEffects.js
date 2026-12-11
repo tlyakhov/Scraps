@@ -105,6 +105,110 @@ export class BattleEffectsPresenter {
     if (this.airstrikePreview) this.airstrikePreview.clear();
   }
 
+  drawEditorCursor(worldX, worldY, toolState) {
+    const g = this.airstrikePreview;
+    if (!g) return;
+    g.clear();
+    if (!toolState || toolState.tool === 'pan') return;
+
+    switch (toolState.tool) {
+      case 'add': {
+        const r = toolState.radius || 54;
+        g.fillStyle(0x6d9c60, 0.22);
+        g.fillCircle(worldX, worldY, r);
+        g.lineStyle(2.5, 0x3f6f36, 0.9);
+        g.strokeCircle(worldX, worldY, r);
+        g.lineStyle(1.5, 0xfaf3e3, 0.8);
+        g.strokeCircle(worldX, worldY, Math.max(4, r - 2.5));
+        break;
+      }
+      case 'erase': {
+        const r = toolState.radius || 54;
+        g.fillStyle(0xd65a47, 0.18);
+        g.fillCircle(worldX, worldY, r);
+        g.lineStyle(2.5, 0xc84b39, 0.9);
+        g.strokeCircle(worldX, worldY, r);
+        g.beginPath();
+        g.moveTo(worldX - 8, worldY - 8);
+        g.lineTo(worldX + 8, worldY + 8);
+        g.moveTo(worldX + 8, worldY - 8);
+        g.lineTo(worldX - 8, worldY + 8);
+        g.strokePath();
+        break;
+      }
+      case 'rect': {
+        const hw = (toolState.rectW || 180) * 0.5;
+        const hh = (toolState.rectH || 34) * 0.5;
+        const ang = ((toolState.rectAngle || 0) * Math.PI) / 180;
+        const cos = Math.cos(ang);
+        const sin = Math.sin(ang);
+        const pts = [
+          { x: worldX + (-hw * cos - -hh * sin), y: worldY + (-hw * sin + -hh * cos) },
+          { x: worldX + (hw * cos - -hh * sin), y: worldY + (hw * sin + -hh * cos) },
+          { x: worldX + (hw * cos - hh * sin), y: worldY + (hw * sin + hh * cos) },
+          { x: worldX + (-hw * cos - hh * sin), y: worldY + (-hw * sin + hh * cos) },
+        ];
+        g.fillStyle(0xc58a52, 0.34);
+        g.beginPath();
+        g.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+        g.closePath();
+        g.fillPath();
+        g.lineStyle(2.5, 0x5c391e, 0.9);
+        g.strokePath();
+        break;
+      }
+      case 'boulder': {
+        const rx = toolState.boulderSize || 28;
+        const ry = Math.round(rx * 0.78);
+        g.fillStyle(0x8a847c, 0.36);
+        g.fillEllipse(worldX, worldY, rx * 2, ry * 2);
+        g.lineStyle(2.5, 0x4f4b46, 0.9);
+        g.strokeEllipse(worldX, worldY, rx * 2, ry * 2);
+        break;
+      }
+      case 'light': {
+        g.fillStyle(0xf5c85c, 0.35);
+        g.fillCircle(worldX, worldY - 24, 18);
+        g.lineStyle(2.5, 0xd4942a, 0.95);
+        g.strokeCircle(worldX, worldY - 24, 18);
+        g.beginPath();
+        g.moveTo(worldX, worldY - 6);
+        g.lineTo(worldX, worldY + 4);
+        g.moveTo(worldX - 10, worldY);
+        g.lineTo(worldX + 10, worldY);
+        g.strokePath();
+        break;
+      }
+      case 'prop': {
+        g.fillStyle(0x76a465, 0.28);
+        g.fillCircle(worldX, worldY - 22, 18);
+        g.lineStyle(2.2, 0x4b7740, 0.95);
+        g.strokeCircle(worldX, worldY - 22, 18);
+        g.beginPath();
+        g.moveTo(worldX - 10, worldY);
+        g.lineTo(worldX + 10, worldY);
+        g.strokePath();
+        break;
+      }
+      case 'remove': {
+        g.fillStyle(0xd65a47, 0.16);
+        g.fillCircle(worldX, worldY, 44);
+        g.lineStyle(2.5, 0xc84b39, 0.9);
+        g.strokeCircle(worldX, worldY, 44);
+        g.beginPath();
+        g.moveTo(worldX - 12, worldY - 12);
+        g.lineTo(worldX + 12, worldY + 12);
+        g.moveTo(worldX + 12, worldY - 12);
+        g.lineTo(worldX - 12, worldY + 12);
+        g.strokePath();
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
   drawBarrierPreview(worldX, worldY, angle, length, thickness, originX, originY, maxRange, isValid) {
     const g = this.airstrikePreview;
     if (!g) return;

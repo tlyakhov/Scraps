@@ -1,5 +1,6 @@
 import { WATER_Y } from '../game/constants.js';
 import { createSeededRng } from '../game/terrainPhysics.js';
+import { EDITOR_PROP_KINDS } from '../game/customLevelStore.js';
 import { getPaperGrainCanvas } from './paperPrimitives.js';
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 
@@ -403,7 +404,44 @@ export class TerrainArtRenderer {
       ctx.restore();
     }
 
+    // Apply player-painted custom biome stamps (glass adds to mask, opaque biomes carve out of glass mask)
+    for (const st of this.physics.customBiomeStamps || []) {
+      const p = this._buildCustomStampPath(st, 8);
+      ctx.save();
+      if (st.biome === 'glass') {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill(p);
+      } else if (st.biome) {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fill(p);
+      }
+      ctx.restore();
+    }
+
     return canvas;
+  }
+
+  _buildCustomStampPath(st, pad = 6) {
+    const p = new Path2D();
+    if (st.shape === 'rect') {
+      const hw = st.w * 0.5 + pad;
+      const hh = st.h * 0.5 + pad;
+      const cos = Math.cos(st.angle || 0);
+      const sin = Math.sin(st.angle || 0);
+      const pts = [
+        [st.x + (-hw * cos - -hh * sin), st.y + (-hw * sin + -hh * cos)],
+        [st.x + (hw * cos - -hh * sin), st.y + (hw * sin + -hh * cos)],
+        [st.x + (hw * cos - hh * sin), st.y + (hw * sin + hh * cos)],
+        [st.x + (-hw * cos - hh * sin), st.y + (-hw * sin + hh * cos)],
+      ];
+      p.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) p.lineTo(pts[i][0], pts[i][1]);
+      p.closePath();
+    } else {
+      p.arc(st.x, st.y, (st.r || 48) + pad, 0, Math.PI * 2);
+    }
+    return p;
   }
 
   /**
@@ -1158,6 +1196,21 @@ export class TerrainArtRenderer {
       }
     }
 
+    // 4b. Custom-level painted biome stamps
+    for (const st of this.physics.customBiomeStamps || []) {
+      if (st.biome && st.biome !== 'glass') {
+        const halfSpan = st.shape === 'rect' ? Math.hypot(st.w, st.h) * 0.5 + 12 : (st.r || 48) + 12;
+        this._paintBiomeInteriorStyle(
+          ctx,
+          st.biome,
+          this._buildCustomStampPath(st, 8),
+          st.x - halfSpan,
+          st.x + halfSpan,
+          artRng
+        );
+      }
+    }
+
     this._paintSolidOutcrops(ctx);
 
     const grainPat = ctx.createPattern(getPaperGrainCanvas(), 'repeat');
@@ -1515,8 +1568,32 @@ export class TerrainArtRenderer {
 
     // 4. Smoothly cross-faded biome top-surface crusts (matching interior S-curve seams pixel-for-pixel!)
     if (mainTopRuns.length > 0) {
+      const hasCustomStamps = (this.physics.customBiomeStamps?.length || 0) > 0;
       const zones = this.opaqueBlendZones;
-      if (zones.length <= 1 || !this.ribbonAccumCtx || !this.surfaceScratchCtx) {
+      if (hasCustomStamps) {
+        // Segment each top-surface run by exact custom biome at each point so painted biomes show matching crusts!
+        for (const run of mainTopRuns) {
+          let segBiome = null;
+          let segPts = [];
+          const flushSeg = () => {
+            if (segPts.length >= 2 && segBiome && segBiome !== 'glass') {
+              this._drawBiomeSurfaceRibbon(ctx, segPts, segBiome);
+            }
+          };
+          for (const pt of run.pts) {
+            const b = this.physics.getBiomeAt(pt.x, pt.y + 4);
+            if (segBiome !== null && b !== segBiome) {
+              segPts.push(pt);
+              flushSeg();
+              segPts = [pt];
+            } else {
+              segPts.push(pt);
+            }
+            segBiome = b;
+          }
+          flushSeg();
+        }
+      } else if (zones.length <= 1 || !this.ribbonAccumCtx || !this.surfaceScratchCtx) {
         const b = zones[0]?.biome || 'grass';
         for (const run of mainTopRuns) {
           this._drawBiomeSurfaceRibbon(ctx, run.pts, b);
@@ -1911,6 +1988,30 @@ export class TerrainArtRenderer {
       });
     };
 
+    // Custom Levels use the exact player-placed scenery props instead of random scatter!
+    if (this.physics.customLevel) {
+      const list = Array.isArray(this.physics.customLevel.props)
+        ? this.physics.customLevel.props
+        : [];
+      for (const pr of list) {
+        const def = EDITOR_PROP_KINDS.find((k) => k.id === pr.propId);
+        if (!def) continue;
+        const frames = modularAssets.getFrames(def.bank);
+        if (!frames || !frames.length) continue;
+        addBgProp(
+          frames[0],
+          pr.x,
+          pr.y,
+          pr.scale || def.scale || 0.9,
+          0,
+          frames.length > 1 ? frames : null,
+          frames.length > 1 ? 1.6 : 0,
+          !!pr.flipX
+        );
+      }
+      return;
+    }
+
     // Asset pools from our modular SVG manifest
     const assets = {
       pine: modularAssets.getFrames('mod_terrain_tree_pine'),
@@ -2077,14 +2178,14 @@ export class TerrainArtRenderer {
       return r < 0.38 ? 'streetlamp' : r < 0.72 ? 'lantern' : 'tiki';
     };
 
-    const placeFixtureAt = (x, y, slope, biome) => {
+    const placeFixtureAt = (x, y, slope, biome, forcedKind = null, forcedFlip = null) => {
       if (this.lights.length >= 16) return;
-      const kind = pickLightKind(biome);
+      const kind = forcedKind || pickLightKind(biome);
       const frames = lampFrames[kind];
       if (!frames || !frames.length) return;
 
       const scale = kind === 'streetlamp' ? 0.96 : kind === 'lantern' ? 0.92 : 0.88;
-      const flipX = rng() < 0.5;
+      const flipX = forcedFlip !== null ? !!forcedFlip : rng() < 0.5;
       const sp = this.scene.add
         .image(x, y + 5, frames[0])
         .setOrigin(0.5, 0.95)
@@ -2150,6 +2251,17 @@ export class TerrainArtRenderer {
         destroyed: false,
       });
     };
+
+    // Custom Levels place ONLY the player's exact placed lights!
+    if (this.physics.customLevel) {
+      const list = Array.isArray(this.physics.customLevel.lights)
+        ? this.physics.customLevel.lights
+        : [];
+      for (const lt of list) {
+        placeFixtureAt(lt.x, lt.y, 0, 'grass', lt.kind, !!lt.flipX);
+      }
+      return;
+    }
 
     // 1. One randomly jittered fixture per evenly spaced horizontal sector across the island
     for (let s = 0; s < sectorCount; s++) {
@@ -2405,6 +2517,41 @@ export class TerrainArtRenderer {
       gmCtx.restore();
     }
 
+    this._redrawFromContours();
+  }
+
+  /**
+   * Fast incremental visual refresh for live Level Editor brush sculpting.
+   */
+  applyCustomStrokeVisual(stroke) {
+    if (!stroke) return;
+    if (stroke.tool !== 'erase' && stroke.biome) {
+      const stamp =
+        stroke.tool === 'rect'
+          ? { shape: 'rect', x: stroke.x, y: stroke.y, w: stroke.w, h: stroke.h, angle: stroke.angle || 0, biome: stroke.biome }
+          : { shape: 'circle', x: stroke.x, y: stroke.y, r: stroke.r || 52, biome: stroke.biome };
+      const clipPath = this._buildCustomStampPath(stamp, 8);
+      if (stroke.biome !== 'glass' && this.interiorCanvas) {
+        const ctx = this.interiorCanvas.getContext('2d');
+        const halfSpan = stamp.shape === 'rect' ? Math.hypot(stamp.w, stamp.h) * 0.5 + 12 : (stamp.r || 52) + 12;
+        this._paintBiomeInteriorStyle(
+          ctx,
+          stroke.biome,
+          clipPath,
+          stamp.x - halfSpan,
+          stamp.x + halfSpan,
+          createSeededRng((Math.round(stamp.x) * 31 + Math.round(stamp.y) * 17) >>> 0)
+        );
+      }
+      if (this.glassMaskCanvas) {
+        const gmCtx = this.glassMaskCanvas.getContext('2d');
+        gmCtx.save();
+        gmCtx.globalCompositeOperation = stroke.biome === 'glass' ? 'source-over' : 'destination-out';
+        gmCtx.fillStyle = '#FFFFFF';
+        gmCtx.fill(clipPath);
+        gmCtx.restore();
+      }
+    }
     this._redrawFromContours();
   }
 

@@ -38,6 +38,10 @@ import {
   AchievementStore,
   getTrophyMedalSvg,
 } from '../src/game/achievements.js';
+import {
+  CustomLevelStore,
+  SAMPLE_CUSTOM_LEVEL,
+} from '../src/game/customLevelStore.js';
 
 // =============================================================================
 // Lightweight Zero-Dependency Assertion Harness (works in JSC, Node, & Browser)
@@ -1609,6 +1613,61 @@ test('All 29 splash-damage weapons hurt the firing Scrap when detonated at close
       `Splash weapon '${weapon.id}' (kind=${weapon.kind}) must damage own Scrap at close range`
     );
   }
+});
+
+// -----------------------------------------------------------------------------
+// 19. Custom Level Editor Store, SDF Sculpting, Painted Biomes & Spawning
+// -----------------------------------------------------------------------------
+test('CustomLevelStore saves/loads custom landscapes and TerrainPhysics replays strokes, biomes, and boulders', () => {
+  const mem = {};
+  const mockStorage = {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+    setItem(k, v) { mem[k] = String(v); },
+  };
+
+  const store = new CustomLevelStore(mockStorage);
+  assert(store.getAll().length === 1 && store.getById(SAMPLE_CUSTOM_LEVEL.id), 'Sample custom level included by default');
+  assert(!store.delete(SAMPLE_CUSTOM_LEVEL.id), 'Built-in sample level cannot be deleted');
+
+  const draft = store.createBlank('blank', 'autumn');
+  draft.name = 'Sky Bridge Citadel';
+  draft.strokes.push(
+    { tool: 'rect', x: 1100, y: 780, w: 320, h: 120, angle: 0, biome: 'brick' },
+    { tool: 'rect', x: 1500, y: 740, w: 260, h: 40, angle: 0, biome: 'glass' },
+    { tool: 'add', x: 1820, y: 780, r: 95, biome: 'snow_ice' },
+    { tool: 'erase', x: 1100, y: 790, r: 44 }
+  );
+  draft.boulders.push({ x: 1180, y: 710, rx: 28, ry: 22, variant: 1, seed: 555 });
+  draft.lights.push({ kind: 'tiki', x: 1820, y: 685, flipX: false });
+  draft.props.push({ propId: 'tree_snow_pine', x: 1860, y: 690, scale: 0.9, flipX: false });
+
+  const saved = store.save(draft);
+  const store2 = new CustomLevelStore(mockStorage);
+  const reloaded = store2.getById(saved.id);
+  assert(reloaded && reloaded.name === 'Sky Bridge Citadel', 'Custom level persists across store reload');
+  assert(reloaded.strokes.length === 4 && reloaded.boulders.length === 1 && reloaded.lights.length === 1, 'All custom strokes, boulders & lights persisted');
+
+  // Build real TerrainPhysics from the reloaded custom level!
+  const terrain = new TerrainPhysics(4242, {
+    layout: 'custom_level',
+    customLevel: reloaded,
+    themeId: reloaded.themeId,
+    biomeMix: 'meadow_classic',
+  });
+  assert(terrain.isSolid(1000, 780), 'Painted brick platform is solid');
+  assert(!terrain.isSolid(1100, 790), 'Erased swiss-cheese hole inside platform is open air');
+  assert(terrain.isSolid(1500, 740) && terrain.getBiomeAt(1500, 740) === 'glass', 'Painted glass bridge is solid and tagged glass');
+  assert(terrain.hasGlassBiome(), 'hasGlassBiome detects painted glass');
+  assert(terrain.getBiomeAt(1820, 780) === 'snow_ice', 'Painted snow_ice brush sets biome accurately');
+  assert(terrain.isSolid(1180, 710) && terrain.solidOutcrops.length === 1, 'Placed boulder is solid and destructible');
+
+  // Verify teams spawn safely on the custom sculpted terrain!
+  const spawns = terrain.findMultiTeamSpawnPoints([
+    { slotId: 'teamA', count: 2, spread: 0.85 },
+    { slotId: 'teamB', count: 2, spread: 0.85 },
+  ]);
+  assert(spawns.teamA.length === 2 && spawns.teamB.length === 2, 'Teams spawn cleanly on custom level');
+  assert(store2.delete(saved.id) && !store2.getById(saved.id), 'Saved custom level deletes cleanly');
 });
 
 // -----------------------------------------------------------------------------

@@ -64,6 +64,7 @@ export const DEFAULT_MATCH_RULES = {
 
   // Diorama & Battlefield
   themeId: 'random', // 'random' | 'meadow' | 'autumn' | 'coastal'
+  customLevelId: '', // '' for procedural map, or saved custom level ID
   mapSize: 'standard', // 'compact' | 'standard' | 'large' | 'epic'
   terrainArchetype: 'random',
   biomeMix: 'mixed', // 'mixed' | 'wild_mix' | 'alpine_ice' | 'urban_masonry' | 'wetlands' | 'classic_single' | 'glass_palace'
@@ -210,6 +211,7 @@ export function normalizeMatchRules(raw = {}) {
   const mapSize = MAP_SIZE_PRESETS[src.mapSize] ? src.mapSize : DEFAULT_MATCH_RULES.mapSize;
   const themeId =
     src.themeId === 'random' || MAP_THEMES[src.themeId] ? src.themeId : DEFAULT_MATCH_RULES.themeId;
+  const customLevelId = typeof src.customLevelId === 'string' ? src.customLevelId.trim() : '';
   const terrainArchetype = TERRAIN_ARCHETYPE_OPTIONS.some((a) => a.id === src.terrainArchetype)
     ? src.terrainArchetype
     : 'random';
@@ -259,6 +261,7 @@ export function normalizeMatchRules(raw = {}) {
     teamDSpread: Number(clamp(src.teamDSpread, 0.1, 1.0, 0.85).toFixed(2)),
 
     themeId,
+    customLevelId,
     mapSize,
     terrainArchetype,
     biomeMix,

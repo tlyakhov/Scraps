@@ -49,6 +49,11 @@ import { ScrapDebrisSystem } from './scrapDebris.js';
 import { PhysicsWorld } from '../physics/index.js';
 import { teamStore } from './teamStore.js';
 import { achievementStore } from './achievements.js';
+import {
+  customLevelStore,
+  normalizeCustomLevel,
+  EDITOR_PROP_KINDS,
+} from './customLevelStore.js';
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices } from '../audio/scrapVoices.js';
 
@@ -170,9 +175,15 @@ export class BattleScene extends Phaser.Scene {
     this.camTargetY = 740;
     this.targetZoom = 1.05;
 
+    this.input.mouse?.disableContextMenu();
+
     this.input.on('pointerdown', (pointer) => {
       sfx.unlock();
       if (this.isPaused) return;
+      if (this.isEditorMode) {
+        this._handleEditorPointerDown(pointer);
+        return;
+      }
       this.isDraggingCam = true;
       this.dragMoved = false;
       this.dragStartX = pointer.x;
@@ -182,6 +193,10 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.input.on('pointermove', (pointer) => {
+      if (this.isEditorMode) {
+        this._handleEditorPointerMove(pointer);
+        return;
+      }
       if (this.isDraggingCam && pointer.isDown) {
         const dx = pointer.x - this.dragStartX;
         const dy = pointer.y - this.dragStartY;
@@ -196,6 +211,10 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.input.on('pointerup', (pointer) => {
+      if (this.isEditorMode) {
+        this._handleEditorPointerUp(pointer);
+        return;
+      }
       const wasClick = this.isDraggingCam && !this.dragMoved;
       this.isDraggingCam = false;
       if (wasClick && this.matchRunning && !this.isPaused) {
@@ -239,6 +258,24 @@ export class BattleScene extends Phaser.Scene {
     this.isTrainingMode = false;
     this.activeTrainingScenario = null;
     this._pendingTrainingScenario = null;
+    this.isEditorMode = false;
+    this.editorLevel = null;
+    this._pendingEditorLevel = null;
+    this.editorUndoStack = [];
+    this.editorPainting = false;
+    this.editorLastPaintPt = null;
+    this.editorTool = {
+      tool: 'add',
+      radius: 54,
+      biome: 'grass',
+      rectW: 180,
+      rectH: 34,
+      rectAngle: 0,
+      boulderSize: 28,
+      lightKind: 'streetlamp',
+      propId: 'tree_pine',
+      dayPhase: 0.18,
+    };
     this._trainingDummyRespawnEvent = null;
     this._trainingPlayerRespawnEvent = null;
 
@@ -246,7 +283,11 @@ export class BattleScene extends Phaser.Scene {
       .ensureLoaded(this)
       .then(() => {
         this.assetsReady = true;
-        if (this._pendingTrainingScenario) {
+        if (this._pendingEditorLevel !== null) {
+          const lvl = this._pendingEditorLevel;
+          this._pendingEditorLevel = null;
+          this.startLevelEditor(lvl || null);
+        } else if (this._pendingTrainingScenario) {
           const drill = this._pendingTrainingScenario;
           this._pendingTrainingScenario = null;
           this.startTrainingScenario(drill);
@@ -299,6 +340,8 @@ export class BattleScene extends Phaser.Scene {
     this.activeTestCase = null;
     this.isTrainingMode = false;
     this.activeTrainingScenario = null;
+    this.isEditorMode = false;
+    this.editorPainting = false;
     this.isCustomMode = false;
     this._testCaseFixedWind = null;
     if (!this.assetsReady) return;
@@ -311,6 +354,8 @@ export class BattleScene extends Phaser.Scene {
     this.activeTestCase = null;
     this.isTrainingMode = false;
     this.activeTrainingScenario = null;
+    this.isEditorMode = false;
+    this.editorPainting = false;
     this._testCaseFixedWind = null;
     if (!this.assetsReady) {
       this._pendingStartOptions = options;
@@ -778,6 +823,381 @@ export class BattleScene extends Phaser.Scene {
     this.selectActiveWeapon(idx);
   }
 
+  // ===========================================================================
+  // CUSTOM LEVEL EDITOR MODE
+  // ===========================================================================
+
+  startLevelEditor(level = null) {
+    sfx.unlock();
+    this.setPaused(false);
+    if (!this.assetsReady) {
+      this._pendingEditorLevel = level || false;
+      return;
+    }
+
+    this.activeTestCase = null;
+    this.isTrainingMode = false;
+    this.activeTrainingScenario = null;
+    this.isCustomMode = false;
+    this.matchRunning = false;
+    this.isEditorMode = true;
+    this.editorPainting = false;
+    this.editorLastPaintPt = null;
+    this.editorUndoStack = [];
+    this.editorLevel = level
+      ? normalizeCustomLevel(JSON.parse(JSON.stringify(level)))
+      : customLevelStore.createBlank('flat_island', 'meadow');
+
+    this._rebuildEditorScene(false);
+    this._notifyEditorState();
+  }
+
+  exitLevelEditor() {
+    this.isEditorMode = false;
+    this.editorPainting = false;
+    this.fx?.clearAirstrikeReticle();
+    this.returnToTitle();
+  }
+
+  setEditorTool(patch = {}) {
+    this.editorTool = { ...this.editorTool, ...patch };
+    if (patch.dayPhase !== undefined && this.isEditorMode) {
+      this.dayPhase = Number(patch.dayPhase) || 0.18;
+      this.targetDayPhase = this.dayPhase;
+    }
+    this._notifyEditorState();
+  }
+
+  setEditorLevelMeta(patch = {}) {
+    if (!this.isEditorMode || !this.editorLevel) return;
+    const needsRebuild =
+      (patch.themeId && patch.themeId !== this.editorLevel.themeId) ||
+      (patch.basePreset && patch.basePreset !== this.editorLevel.basePreset);
+    if (patch.name !== undefined) this.editorLevel.name = String(patch.name);
+    if (patch.themeId) this.editorLevel.themeId = patch.themeId;
+    if (patch.basePreset) this.editorLevel.basePreset = patch.basePreset;
+    if (needsRebuild) {
+      this._rebuildEditorScene(true);
+    }
+    this._notifyEditorState();
+  }
+
+  _pushEditorUndo() {
+    if (!this.editorLevel) return;
+    this.editorUndoStack.push(
+      JSON.stringify({
+        strokes: this.editorLevel.strokes,
+        boulders: this.editorLevel.boulders,
+        lights: this.editorLevel.lights,
+        props: this.editorLevel.props,
+      })
+    );
+    if (this.editorUndoStack.length > 40) this.editorUndoStack.shift();
+  }
+
+  editorUndo() {
+    if (!this.isEditorMode || !this.editorLevel || this.editorUndoStack.length === 0) return false;
+    const snap = JSON.parse(this.editorUndoStack.pop());
+    this.editorLevel.strokes = snap.strokes || [];
+    this.editorLevel.boulders = snap.boulders || [];
+    this.editorLevel.lights = snap.lights || [];
+    this.editorLevel.props = snap.props || [];
+    this._rebuildEditorScene(true);
+    this._notifyEditorState();
+    return true;
+  }
+
+  editorClear() {
+    if (!this.isEditorMode || !this.editorLevel) return;
+    this._pushEditorUndo();
+    this.editorLevel.strokes = [];
+    this.editorLevel.boulders = [];
+    this.editorLevel.lights = [];
+    this.editorLevel.props = [];
+    this._rebuildEditorScene(true);
+    this._notifyEditorState();
+  }
+
+  saveCurrentEditorLevel() {
+    if (!this.editorLevel) return null;
+    const saved = customLevelStore.save(this.editorLevel);
+    this.editorLevel = normalizeCustomLevel(JSON.parse(JSON.stringify(saved)));
+    this._notifyEditorState();
+    return saved;
+  }
+
+  _notifyEditorState() {
+    if (this.hudCallbacks?.onEditorUpdate && this.editorLevel) {
+      this.hudCallbacks.onEditorUpdate({
+        level: this.editorLevel,
+        tool: { ...this.editorTool },
+        canUndo: this.editorUndoStack.length > 0,
+      });
+    }
+  }
+
+  _rebuildEditorScene(preserveCamera = true) {
+    const cam = this.cameras.main;
+    const prevScrollX = cam.scrollX;
+    const prevScrollY = cam.scrollY;
+    const prevZoom = this.targetZoom;
+
+    this._clearMatch();
+    achievementStore.endMatchTracking();
+
+    const lvl = this.editorLevel;
+    this.worldW = lvl.worldW || WORLD_W;
+    this.worldH = lvl.worldH || WORLD_H;
+    this.waterY = lvl.waterY || WATER_Y;
+    this.targetWaterY = this.waterY;
+    this.gravity = GRAVITY;
+    this.wind = 0;
+    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
+
+    this.theme = this._pickTheme(lvl.themeId || 'meadow');
+    const backdrop = buildDioramaBackdrop(this, this.theme);
+    this.bgObjects = backdrop.bgObjects;
+    this.sunObj = backdrop.sunObj;
+    this.moonObj = backdrop.moonObj;
+    this.hangingClouds = backdrop.hangingClouds;
+    this.fieldAnimators = backdrop.fieldAnimators || [];
+    this.dayNight = backdrop.dayNight;
+    this.dayPhase = this.editorTool.dayPhase ?? 0.18;
+    this.targetDayPhase = this.dayPhase;
+
+    this.terrainSeed = 4242;
+    this.terrainSpec = {
+      layout: 'custom_level',
+      customLevel: lvl,
+      themeId: this.theme.id,
+      biomeMix: 'meadow_classic',
+      worldW: this.worldW,
+      worldH: this.worldH,
+      waterY: this.waterY,
+      craters: [],
+    };
+    this.terrainPhysics = new TerrainPhysics(this.terrainSeed, this.terrainSpec);
+    this.physicsWorld = new PhysicsWorld({
+      gravity: this.gravity,
+      wind: 0,
+      terrain: this.terrainPhysics,
+    });
+    this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
+    this.landscapeLighting = new LandscapeLightingSystem(this, this.terrainArt);
+    this.waterLayers = buildPaperOceanWaves(this, this.theme);
+    this.marineLife = new PaperMarineLife(this);
+    this.fx = new BattleEffectsPresenter(this);
+    this.fx.initWindLeaves(this.worldW, this.waterY);
+    this.scraps = [];
+
+    if (preserveCamera) {
+      this.targetZoom = prevZoom;
+      cam.setZoom(prevZoom);
+      cam.scrollX = prevScrollX;
+      cam.scrollY = prevScrollY;
+    } else {
+      const fitZoom = Math.max(
+        CAMERA_CONFIG.MIN_ZOOM_FLOOR,
+        Math.min(0.82, cam.width / this.worldW)
+      );
+      this.targetZoom = fitZoom;
+      cam.setZoom(fitZoom);
+      cam.centerOn(this.worldW * 0.5, this.worldH * 0.56);
+    }
+  }
+
+  _snapEditorSurfaceY(x, y) {
+    if (!this.terrainPhysics) return Math.round(y);
+    const snapped = this.terrainPhysics.findGroundNear(x, y, 28, 36);
+    return snapped !== null ? Math.round(snapped) : Math.round(y);
+  }
+
+  _applyEditorBrushPoint(wx, wy) {
+    if (!this.editorLevel || !this.terrainPhysics || !this.terrainArt) return;
+    const t = this.editorTool;
+    const stroke = {
+      tool: t.tool === 'erase' ? 'erase' : 'add',
+      x: Math.round(wx),
+      y: Math.round(wy),
+      r: Math.round(t.radius || 54),
+      biome: t.tool === 'erase' ? undefined : t.biome || 'grass',
+    };
+    this.editorLevel.strokes.push(stroke);
+    if (this.editorLevel.strokes.length > 600) this.editorLevel.strokes.shift();
+
+    // If first time painting Prismatic Glass on a non-glass canvas, rebuild once to enable WebGL glass shader!
+    if (stroke.biome === 'glass' && !this.terrainArt.hasGlass) {
+      this._rebuildEditorScene(true);
+      this._notifyEditorState();
+      return;
+    }
+
+    this.terrainPhysics.applyCustomStroke(stroke);
+    this.terrainPhysics.commitInitialFieldSnapshot();
+    this.terrainArt.applyCustomStrokeVisual(stroke);
+    this._notifyEditorState();
+  }
+
+  _handleEditorPointerDown(pointer) {
+    const isPanMode = this.editorTool.tool === 'pan' || pointer.rightButtonDown() || pointer.middleButtonDown();
+    if (isPanMode) {
+      this.isDraggingCam = true;
+      this.dragMoved = false;
+      this.dragStartX = pointer.x;
+      this.dragStartY = pointer.y;
+      this.camStartScrollX = this.cameras.main.scrollX;
+      this.camStartScrollY = this.cameras.main.scrollY;
+      return;
+    }
+
+    const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    const t = this.editorTool;
+
+    switch (t.tool) {
+      case 'add':
+      case 'erase':
+        this._pushEditorUndo();
+        this.editorPainting = true;
+        this.editorLastPaintPt = { x: wp.x, y: wp.y };
+        this._applyEditorBrushPoint(wp.x, wp.y);
+        sfx.playBounce(0.5);
+        break;
+
+      case 'rect':
+        this._pushEditorUndo();
+        this.editorLevel.strokes.push({
+          tool: 'rect',
+          x: Math.round(wp.x),
+          y: Math.round(wp.y),
+          w: Math.round(t.rectW || 180),
+          h: Math.round(t.rectH || 34),
+          angle: ((t.rectAngle || 0) * Math.PI) / 180,
+          biome: t.biome || 'grass',
+        });
+        this._rebuildEditorScene(true);
+        sfx.playWoodBuild();
+        this._notifyEditorState();
+        break;
+
+      case 'boulder': {
+        this._pushEditorUndo();
+        const rx = Math.round(t.boulderSize || 28);
+        const ry = Math.round(rx * 0.78);
+        this.editorLevel.boulders.push({
+          x: Math.round(wp.x),
+          y: Math.round(wp.y),
+          rx,
+          ry,
+          variant: this.editorLevel.boulders.length % 3,
+          seed: Math.floor(100 + Math.random() * 9000),
+        });
+        this._rebuildEditorScene(true);
+        sfx.playBounce(0.8);
+        this._notifyEditorState();
+        break;
+      }
+
+      case 'light': {
+        this._pushEditorUndo();
+        const sy = this._snapEditorSurfaceY(wp.x, wp.y);
+        if (this.editorLevel.lights.length >= 16) {
+          this.editorLevel.lights.shift();
+        }
+        this.editorLevel.lights.push({
+          kind: t.lightKind || 'streetlamp',
+          x: Math.round(wp.x),
+          y: sy,
+          flipX: Math.random() < 0.5,
+        });
+        this._rebuildEditorScene(true);
+        sfx.playWeaponSwitch();
+        this._notifyEditorState();
+        break;
+      }
+
+      case 'prop': {
+        this._pushEditorUndo();
+        const sy = this._snapEditorSurfaceY(wp.x, wp.y);
+        const def = EDITOR_PROP_KINDS.find((k) => k.id === t.propId) || EDITOR_PROP_KINDS[0];
+        this.editorLevel.props.push({
+          propId: def.id,
+          x: Math.round(wp.x),
+          y: sy,
+          scale: def.scale || 0.9,
+          flipX: Math.random() < 0.5,
+        });
+        this._rebuildEditorScene(true);
+        sfx.playWeaponSwitch();
+        this._notifyEditorState();
+        break;
+      }
+
+      case 'remove': {
+        const hitRadius = 56;
+        let bestType = null;
+        let bestIdx = -1;
+        let bestDist = hitRadius;
+
+        const scan = (arr, type) => {
+          arr.forEach((it, idx) => {
+            const d = Math.hypot(it.x - wp.x, it.y - wp.y);
+            if (d < bestDist) {
+              bestDist = d;
+              bestType = type;
+              bestIdx = idx;
+            }
+          });
+        };
+        scan(this.editorLevel.lights, 'lights');
+        scan(this.editorLevel.boulders, 'boulders');
+        scan(this.editorLevel.props, 'props');
+
+        if (bestType && bestIdx >= 0) {
+          this._pushEditorUndo();
+          this.editorLevel[bestType].splice(bestIdx, 1);
+          this._rebuildEditorScene(true);
+          sfx.playDig();
+          this._notifyEditorState();
+        }
+        break;
+      }
+
+      default:
+        break;
+    }
+  }
+
+  _handleEditorPointerMove(pointer) {
+    const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    this.fx?.drawEditorCursor(wp.x, wp.y, this.editorTool);
+
+    if (this.isDraggingCam && pointer.isDown) {
+      const dx = pointer.x - this.dragStartX;
+      const dy = pointer.y - this.dragStartY;
+      const zoom = this.cameras.main.zoom || 1;
+      this.cameras.main.scrollX = this.camStartScrollX - dx / zoom;
+      this.cameras.main.scrollY = this.camStartScrollY - dy / zoom;
+      return;
+    }
+
+    if (this.editorPainting && pointer.isDown) {
+      const minStep = Math.max(12, (this.editorTool.radius || 54) * 0.38);
+      if (
+        !this.editorLastPaintPt ||
+        Math.hypot(wp.x - this.editorLastPaintPt.x, wp.y - this.editorLastPaintPt.y) >= minStep
+      ) {
+        this.editorLastPaintPt = { x: wp.x, y: wp.y };
+        this._applyEditorBrushPoint(wp.x, wp.y);
+      }
+    }
+  }
+
+  _handleEditorPointerUp() {
+    this.isDraggingCam = false;
+    this.editorPainting = false;
+    this.editorLastPaintPt = null;
+  }
+
   captureLiveTestCase(customName = '') {
     const aliveScraps = this.scraps.filter((s) => s.alive);
     const sourceScraps = aliveScraps.length > 0 ? aliveScraps : this.scraps;
@@ -875,11 +1295,13 @@ export class BattleScene extends Phaser.Scene {
       rulesInput || { ...DEFAULT_MATCH_RULES, themeId: themeId || 'random' }
     );
     this.rules = rules;
+    const loadedCustomLevel =
+      activePlay && rules.customLevelId ? customLevelStore.getById(rules.customLevelId) : null;
     const metrics = resolveWorldMetrics(rules);
-    this.worldW = metrics.worldW;
-    this.worldH = metrics.worldH;
-    this.waterY = metrics.waterY;
-    this.targetWaterY = metrics.waterY;
+    this.worldW = loadedCustomLevel ? loadedCustomLevel.worldW : metrics.worldW;
+    this.worldH = loadedCustomLevel ? loadedCustomLevel.worldH : metrics.worldH;
+    this.waterY = loadedCustomLevel ? loadedCustomLevel.waterY : metrics.waterY;
+    this.targetWaterY = this.waterY;
     this.gravity = metrics.gravity;
     this.maxWind = rules.maxWind;
     this.turnDuration = rules.turnDuration;
@@ -887,7 +1309,9 @@ export class BattleScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
 
-    this.theme = this._pickTheme(themeId || rules.themeId);
+    this.theme = this._pickTheme(
+      loadedCustomLevel ? loadedCustomLevel.themeId : themeId || rules.themeId
+    );
     const backdrop = buildDioramaBackdrop(this, this.theme);
     this.bgObjects = backdrop.bgObjects;
     this.sunObj = backdrop.sunObj;
@@ -906,12 +1330,17 @@ export class BattleScene extends Phaser.Scene {
     const seed = Math.floor(Math.random() * 999999);
     this.terrainSeed = seed;
     const presetLayouts = ['flat_cliff', 'steep_overhang', 'twin_towers', 'arch_canyon'];
-    const layout = presetLayouts.includes(rules.terrainArchetype) ? rules.terrainArchetype : 'random';
+    const layout = loadedCustomLevel
+      ? 'custom_level'
+      : presetLayouts.includes(rules.terrainArchetype)
+        ? rules.terrainArchetype
+        : 'random';
     this.terrainSpec = {
       layout,
+      customLevel: loadedCustomLevel || null,
       archetype: layout === 'random' ? rules.terrainArchetype : layout,
       themeId: this.theme.id,
-      biomeMix: rules.biomeMix || 'mixed',
+      biomeMix: loadedCustomLevel ? 'meadow_classic' : rules.biomeMix || 'mixed',
       worldW: this.worldW,
       worldH: this.worldH,
       waterY: this.waterY,
@@ -1725,7 +2154,10 @@ export class BattleScene extends Phaser.Scene {
     // Smooth continuous Day/Night Cycle progression (configurable cycle turns; 0 = frozen time)
     if (this.dayNight) {
       const cycleTurns = this.rules?.dayCycleTurns ?? 4;
-      if (this.matchRunning && this.turnNumber > 0) {
+      if (this.isEditorMode) {
+        const diff = (this.editorTool.dayPhase ?? 0.18) - this.dayPhase;
+        this.dayPhase += diff * Math.min(1, dt * 5.0);
+      } else if (this.matchRunning && this.turnNumber > 0) {
         if (cycleTurns > 0) {
           const step = 1 / cycleTurns;
           const turnBase = this.dayCycleStartOffset + (this.turnNumber - 1) * step;
@@ -2017,6 +2449,15 @@ export class BattleScene extends Phaser.Scene {
   _updateCamera(dt) {
     const cam = this.cameras.main;
     cam.zoom += (this.targetZoom - cam.zoom) * Math.min(1, dt * CAMERA_CONFIG.ZOOM_LERP_RATE);
+
+    if (this.isEditorMode) {
+      const panSpeed = 620 / Math.max(0.45, cam.zoom || 1);
+      if (this.keys.left.isDown || this.keys.a.isDown) cam.scrollX -= panSpeed * dt;
+      if (this.keys.right.isDown || this.keys.d.isDown) cam.scrollX += panSpeed * dt;
+      if (this.keys.up.isDown || this.keys.w.isDown) cam.scrollY -= panSpeed * dt;
+      if (this.keys.down.isDown || this.keys.s.isDown) cam.scrollY += panSpeed * dt;
+      return;
+    }
 
     if (this.manualCamTimer > 0) {
       this.manualCamTimer -= dt;

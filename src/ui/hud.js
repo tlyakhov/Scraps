@@ -22,7 +22,14 @@ import {
   normalizeMatchRules,
   matchConfigStore,
 } from '../game/matchConfig.js';
-import { BIOME_MIX_OPTIONS } from '../game/biomes.js';
+import {
+  EDITOR_LIGHT_KINDS,
+  EDITOR_PROP_KINDS,
+  EDITOR_BASE_PRESETS,
+  EDITOR_BIOME_CHOICES,
+  customLevelStore,
+} from '../game/customLevelStore.js';
+import { BIOME_MIX_OPTIONS, BIOME_DEFINITIONS } from '../game/biomes.js';
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices, VOICE_EVENTS } from '../audio/scrapVoices.js';
 
@@ -174,6 +181,7 @@ export class PaperHUD {
       btnStart: document.getElementById('btn-start-match'),
       btnOpenTraining: document.getElementById('btn-open-training'),
       btnOpenCustom: document.getElementById('btn-open-custom'),
+      btnOpenEditor: document.getElementById('btn-open-editor'),
       btnManageTeams: document.getElementById('btn-manage-teams'),
       btnOpenTrophies: document.getElementById('btn-open-trophies'),
       titleTrophyCount: document.getElementById('title-trophy-count'),
@@ -217,10 +225,48 @@ export class PaperHUD {
       btnTgMenu: document.getElementById('btn-tg-menu'),
       btnPauseTrainingMenu: document.getElementById('btn-pause-training-menu'),
 
+      // Custom Level Editor Overlay
+      editorLayer: document.getElementById('editor-layer'),
+      edLevelName: document.getElementById('ed-level-name'),
+      edLoadSelect: document.getElementById('ed-load-select'),
+      btnEdLoad: document.getElementById('btn-ed-load'),
+      btnEdNew: document.getElementById('btn-ed-new'),
+      btnEdSave: document.getElementById('btn-ed-save'),
+      btnEdDelete: document.getElementById('btn-ed-delete'),
+      edStatus: document.getElementById('ed-status'),
+      btnEdPlay: document.getElementById('btn-ed-play'),
+      btnEdExit: document.getElementById('btn-ed-exit'),
+      edToolGrid: document.getElementById('ed-tool-grid'),
+      edOptBrush: document.getElementById('ed-opt-brush'),
+      edOptBiome: document.getElementById('ed-opt-biome'),
+      edOptRect: document.getElementById('ed-opt-rect'),
+      edOptBoulder: document.getElementById('ed-opt-boulder'),
+      edOptLight: document.getElementById('ed-opt-light'),
+      edOptProp: document.getElementById('ed-opt-prop'),
+      edRadius: document.getElementById('ed-radius'),
+      edRadiusVal: document.getElementById('ed-radius-val'),
+      edBiome: document.getElementById('ed-biome'),
+      edRectW: document.getElementById('ed-rect-w'),
+      edRectWVal: document.getElementById('ed-rect-w-val'),
+      edRectAng: document.getElementById('ed-rect-ang'),
+      edRectAngVal: document.getElementById('ed-rect-ang-val'),
+      edBoulderSize: document.getElementById('ed-boulder-size'),
+      edBoulderVal: document.getElementById('ed-boulder-val'),
+      edLightKind: document.getElementById('ed-light-kind'),
+      edPropKind: document.getElementById('ed-prop-kind'),
+      edTheme: document.getElementById('ed-theme'),
+      edBasePreset: document.getElementById('ed-base-preset'),
+      edTodBar: document.getElementById('ed-tod-bar'),
+      edCounts: document.getElementById('ed-counts'),
+      btnEdUndo: document.getElementById('btn-ed-undo'),
+      btnEdClear: document.getElementById('btn-ed-clear'),
+
       // Full-Custom Game Mode Modal
       customModal: document.getElementById('custom-modal'),
       btnCloseCustom: document.getElementById('btn-close-custom'),
       customPresetsBar: document.getElementById('custom-presets-bar'),
+      cmCustomLevel: document.getElementById('cm-custom-level'),
+      btnCmOpenEditor: document.getElementById('btn-cm-open-editor'),
       cmTheme: document.getElementById('cm-theme'),
       cmBiomeMix: document.getElementById('cm-biome-mix'),
       cmMapSize: document.getElementById('cm-map-size'),
@@ -487,6 +533,27 @@ export class PaperHUD {
     }
     if (this.els.tcLayoutSelect) {
       this.els.tcLayoutSelect.innerHTML = LANDSCAPE_PRESETS.map(
+        (p) => `<option value="${p.id}">${p.label}</option>`
+      ).join('');
+    }
+    if (this.els.edBiome) {
+      this.els.edBiome.innerHTML = EDITOR_BIOME_CHOICES.map((id) => {
+        const b = BIOME_DEFINITIONS[id];
+        return `<option value="${id}">${b?.icon || ''} ${b?.label || id}</option>`;
+      }).join('');
+    }
+    if (this.els.edLightKind) {
+      this.els.edLightKind.innerHTML = EDITOR_LIGHT_KINDS.map(
+        (k) => `<option value="${k.id}">${k.label}</option>`
+      ).join('');
+    }
+    if (this.els.edPropKind) {
+      this.els.edPropKind.innerHTML = EDITOR_PROP_KINDS.map(
+        (p) => `<option value="${p.id}">${p.label}</option>`
+      ).join('');
+    }
+    if (this.els.edBasePreset) {
+      this.els.edBasePreset.innerHTML = EDITOR_BASE_PRESETS.map(
         (p) => `<option value="${p.id}">${p.label}</option>`
       ).join('');
     }
@@ -926,6 +993,7 @@ export class PaperHUD {
     this._bindCustomModeEvents();
     this._bindTrainingEvents();
     this._bindTrophyEvents();
+    this._bindEditorEvents();
 
     this.els.btnStart.addEventListener('click', () => {
       this.els.btnStart.blur();
@@ -1318,6 +1386,237 @@ export class PaperHUD {
     }, 3400);
   }
 
+  // ===========================================================================
+  // CUSTOM LEVEL EDITOR UI & FULL-CUSTOM LEVEL LOADER
+  // ===========================================================================
+
+  _bindEditorEvents() {
+    this.els.btnOpenEditor?.addEventListener('click', () => {
+      this._openLevelEditor();
+    });
+    this.els.btnCmOpenEditor?.addEventListener('click', () => {
+      this.els.customModal.classList.add('hidden');
+      const selectedId = this.els.cmCustomLevel?.value || '';
+      const existing = selectedId ? customLevelStore.getById(selectedId) : null;
+      this._openLevelEditor(existing);
+    });
+    this.els.btnEdExit?.addEventListener('click', () => {
+      this.els.btnEdExit.blur();
+      this.els.editorLayer?.classList.add('hidden');
+      this.els.titleModal.classList.remove('hidden');
+      this.scene.exitLevelEditor();
+    });
+    this.els.btnEdPlay?.addEventListener('click', () => {
+      this.els.btnEdPlay.blur();
+      const saved = this.scene.saveCurrentEditorLevel();
+      this.els.editorLayer?.classList.add('hidden');
+      this.scene.isEditorMode = false;
+      this.scene.fx?.clearAirstrikeReticle();
+      if (saved) {
+        const nextRules = matchConfigStore.updateRules({
+          ...matchConfigStore.getRules(),
+          customLevelId: saved.id,
+        });
+        this.customDraft = nextRules;
+      }
+      this._openCustomModal();
+    });
+
+    this.els.edLevelName?.addEventListener('input', () => {
+      this.scene.setEditorLevelMeta({ name: this.els.edLevelName.value });
+    });
+    this.els.edTheme?.addEventListener('change', () => {
+      this.scene.setEditorLevelMeta({ themeId: this.els.edTheme.value });
+    });
+    this.els.edBasePreset?.addEventListener('change', () => {
+      this.scene.setEditorLevelMeta({ basePreset: this.els.edBasePreset.value });
+    });
+
+    this.els.btnEdNew?.addEventListener('click', () => {
+      this.els.btnEdNew.blur();
+      const fresh = customLevelStore.createBlank(
+        this.els.edBasePreset?.value || 'flat_island',
+        this.els.edTheme?.value || 'meadow'
+      );
+      this.scene.startLevelEditor(fresh);
+      this._setEditorStatus('New canvas created');
+    });
+    this.els.btnEdLoad?.addEventListener('click', () => {
+      this.els.btnEdLoad.blur();
+      const id = this.els.edLoadSelect?.value;
+      const lvl = customLevelStore.getById(id);
+      if (lvl) {
+        this.scene.startLevelEditor(lvl);
+        this._setEditorStatus(`Loaded "${lvl.name}"`);
+      }
+    });
+    this.els.btnEdSave?.addEventListener('click', () => {
+      this.els.btnEdSave.blur();
+      const saved = this.scene.saveCurrentEditorLevel();
+      if (saved) {
+        this._refreshEditorLevelSelects(saved.id);
+        this._setEditorStatus(`Saved "${saved.name}"!`);
+      }
+    });
+    this.els.btnEdDelete?.addEventListener('click', () => {
+      this.els.btnEdDelete.blur();
+      const id = this.els.edLoadSelect?.value;
+      if (customLevelStore.delete(id)) {
+        this._refreshEditorLevelSelects();
+        this._setEditorStatus('Deleted saved level');
+      } else {
+        this._setEditorStatus('Sample level cannot be deleted');
+      }
+    });
+
+    this.els.edToolGrid?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ed-tool]');
+      if (!btn) return;
+      btn.blur();
+      this.scene.setEditorTool({ tool: btn.dataset.edTool });
+    });
+    this.els.edRadius?.addEventListener('input', () => {
+      const r = Number(this.els.edRadius.value) || 54;
+      if (this.els.edRadiusVal) this.els.edRadiusVal.textContent = `${r}px`;
+      this.scene.setEditorTool({ radius: r });
+    });
+    this.els.edBiome?.addEventListener('change', () => {
+      this.scene.setEditorTool({ biome: this.els.edBiome.value });
+    });
+    this.els.edRectW?.addEventListener('input', () => {
+      const w = Number(this.els.edRectW.value) || 180;
+      if (this.els.edRectWVal) this.els.edRectWVal.textContent = `${w}px`;
+      this.scene.setEditorTool({ rectW: w });
+    });
+    this.els.edRectAng?.addEventListener('input', () => {
+      const a = Number(this.els.edRectAng.value) || 0;
+      if (this.els.edRectAngVal) this.els.edRectAngVal.textContent = `${a}°`;
+      this.scene.setEditorTool({ rectAngle: a });
+    });
+    this.els.edBoulderSize?.addEventListener('input', () => {
+      const r = Number(this.els.edBoulderSize.value) || 28;
+      if (this.els.edBoulderVal) this.els.edBoulderVal.textContent = `${r}px`;
+      this.scene.setEditorTool({ boulderSize: r });
+    });
+    this.els.edLightKind?.addEventListener('change', () => {
+      this.scene.setEditorTool({ lightKind: this.els.edLightKind.value });
+    });
+    this.els.edPropKind?.addEventListener('change', () => {
+      this.scene.setEditorTool({ propId: this.els.edPropKind.value });
+    });
+    this.els.edTodBar?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ed-phase]');
+      if (!btn) return;
+      btn.blur();
+      this.scene.setEditorTool({ dayPhase: Number(btn.dataset.edPhase) || 0.18 });
+    });
+    this.els.btnEdUndo?.addEventListener('click', () => {
+      this.els.btnEdUndo.blur();
+      this.scene.editorUndo();
+    });
+    this.els.btnEdClear?.addEventListener('click', () => {
+      this.els.btnEdClear.blur();
+      this.scene.editorClear();
+      this._setEditorStatus('Cleared strokes & elements');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!this.scene.isEditorMode) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        this.scene.editorUndo();
+      }
+    });
+  }
+
+  _setEditorStatus(msg) {
+    if (!this.els.edStatus) return;
+    this.els.edStatus.textContent = msg;
+    clearTimeout(this._edStatusTimer);
+    this._edStatusTimer = setTimeout(() => {
+      if (this.els.edStatus) this.els.edStatus.textContent = '';
+    }, 2600);
+  }
+
+  _refreshEditorLevelSelects(selectedId = '') {
+    const levels = customLevelStore.getAll();
+    if (this.els.edLoadSelect) {
+      const cur = selectedId || this.els.edLoadSelect.value;
+      this.els.edLoadSelect.innerHTML = levels
+        .map(
+          (l) =>
+            `<option value="${l.id}">${this._escapeHtml(l.name)}${l.builtin ? ' ★' : ''}</option>`
+        )
+        .join('');
+      if (cur && levels.some((l) => l.id === cur)) {
+        this.els.edLoadSelect.value = cur;
+      }
+    }
+    if (this.els.cmCustomLevel) {
+      const curCm = this.customDraft?.customLevelId || '';
+      this.els.cmCustomLevel.innerHTML =
+        '<option value="">Procedural Map (Use Archetype Below)</option>' +
+        levels
+          .map(
+            (l) =>
+              `<option value="${l.id}">Custom: ${this._escapeHtml(l.name)}</option>`
+          )
+          .join('');
+      this.els.cmCustomLevel.value = levels.some((l) => l.id === curCm) ? curCm : '';
+    }
+  }
+
+  _openLevelEditor(level = null) {
+    this.els.titleModal.classList.add('hidden');
+    this.els.deathmatchModal?.classList.add('hidden');
+    this.els.customModal.classList.add('hidden');
+    this.els.hudLayer.classList.add('hidden');
+    this.els.editorLayer?.classList.remove('hidden');
+    const targetLevel = level || customLevelStore.getAll()[0] || null;
+    this._refreshEditorLevelSelects(targetLevel?.id || '');
+    this.scene.startLevelEditor(targetLevel);
+  }
+
+  updateEditorState({ level, tool, canUndo }) {
+    if (!level || !tool) return;
+    if (this.els.edLevelName && document.activeElement !== this.els.edLevelName) {
+      this.els.edLevelName.value = level.name;
+    }
+    if (this.els.edTheme) this.els.edTheme.value = level.themeId;
+    if (this.els.edBasePreset) this.els.edBasePreset.value = level.basePreset;
+    if (this.els.edBiome) this.els.edBiome.value = tool.biome;
+    if (this.els.edLightKind) this.els.edLightKind.value = tool.lightKind;
+    if (this.els.edPropKind) this.els.edPropKind.value = tool.propId;
+    if (this.els.btnEdUndo) this.els.btnEdUndo.disabled = !canUndo;
+
+    if (this.els.edToolGrid) {
+      for (const btn of this.els.edToolGrid.querySelectorAll('[data-ed-tool]')) {
+        btn.classList.toggle('active', btn.dataset.edTool === tool.tool);
+      }
+    }
+    if (this.els.edTodBar) {
+      for (const btn of this.els.edTodBar.querySelectorAll('[data-ed-phase]')) {
+        btn.classList.toggle(
+          'active',
+          Math.abs(Number(btn.dataset.edPhase) - (tool.dayPhase ?? 0.18)) < 0.08
+        );
+      }
+    }
+
+    const t = tool.tool;
+    this.els.edOptBrush?.classList.toggle('hidden', t !== 'add' && t !== 'erase');
+    this.els.edOptBiome?.classList.toggle('hidden', t !== 'add' && t !== 'rect');
+    this.els.edOptRect?.classList.toggle('hidden', t !== 'rect');
+    this.els.edOptBoulder?.classList.toggle('hidden', t !== 'boulder');
+    this.els.edOptLight?.classList.toggle('hidden', t !== 'light');
+    this.els.edOptProp?.classList.toggle('hidden', t !== 'prop');
+
+    if (this.els.edCounts) {
+      this.els.edCounts.textContent =
+        `${level.strokes.length} strokes • ${level.boulders.length} boulders • ${level.lights.length}/16 lights • ${level.props.length} props`;
+    }
+  }
+
   _openDebugShowcase() {
     this.els.titleModal.classList.add('hidden');
     this.els.debugModal.classList.remove('hidden');
@@ -1462,6 +1761,7 @@ export class PaperHUD {
     this.customDraft = normalizeMatchRules({ ...rules, teamCount: matchup.teamCount });
     this.els.titleModal.classList.add('hidden');
     this.els.customModal.classList.remove('hidden');
+    this._refreshEditorLevelSelects();
     this._syncCustomModalUI();
   }
 
@@ -1492,6 +1792,7 @@ export class PaperHUD {
       });
     };
 
+    bindVal(this.els.cmCustomLevel, 'customLevelId');
     bindVal(this.els.cmTheme, 'themeId');
     bindVal(this.els.cmBiomeMix, 'biomeMix');
     bindVal(this.els.cmMapSize, 'mapSize');
@@ -1555,6 +1856,14 @@ export class PaperHUD {
 
   _syncCustomModalUI() {
     const r = this.customDraft;
+    if (this.els.cmCustomLevel) {
+      this._refreshEditorLevelSelects();
+      const usingCustom = !!r.customLevelId && !!customLevelStore.getById(r.customLevelId);
+      this.els.cmCustomLevel.value = usingCustom ? r.customLevelId : '';
+      this.els.cmArchetype.disabled = usingCustom;
+      this.els.cmMapSize.disabled = usingCustom;
+      this.els.cmBiomeMix.disabled = usingCustom;
+    }
     this.els.cmTheme.value = r.themeId;
     if (this.els.cmBiomeMix) this.els.cmBiomeMix.value = r.biomeMix || 'mixed';
     this.els.cmMapSize.value = r.mapSize;

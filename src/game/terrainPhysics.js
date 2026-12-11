@@ -90,6 +90,8 @@ export class TerrainPhysics {
     this.floatingLedges = [];
     this.cavernPockets = [];
     this.woodBarriers = [];
+    this.customLevel = this.terrainSpec.customLevel || null;
+    this.customBiomeStamps = [];
     this.biomeZones = [];
     this.biomeSeamPhase = 0;
     this.archetype = 'classic_hills';
@@ -315,6 +317,70 @@ export class TerrainPhysics {
           const mask = leftRise * rightCliff;
           return wySurf + 75 - mask * (wySurf + 75 - baseY);
         });
+        break;
+      }
+
+      case 'custom_level': {
+        const lvl = this.customLevel || {};
+        const preset = lvl.basePreset || 'flat_island';
+        this.customBiomeStamps = [];
+        switch (preset) {
+          case 'blank':
+            this.field.fill(-64);
+            break;
+          case 'twin_peaks': {
+            fillSurface((wx) => {
+              const u = wx / W;
+              const mask = smoothstep(0.1, 0.16, u) * (1 - smoothstep(0.84, 0.9, u));
+              const p1 = Math.exp(-Math.pow((u - 0.28) / 0.13, 2)) * 340;
+              const p2 = Math.exp(-Math.pow((u - 0.72) / 0.13, 2)) * 340;
+              const elev = (175 + p1 + p2) * (H / WORLD_H);
+              return wySurf + 60 - mask * (60 + elev);
+            });
+            break;
+          }
+          case 'swiss_cheese': {
+            fillSurface((wx) => {
+              const u = wx / W;
+              const mask = smoothstep(0.12, 0.18, u) * (1 - smoothstep(0.82, 0.88, u));
+              const dome = Math.sin(Math.max(0, Math.min(1, (u - 0.12) / 0.76)) * Math.PI) * 180;
+              const elev = (350 + dome) * (H / WORLD_H);
+              return wySurf + 60 - mask * (60 + elev);
+            });
+            const cRng = createSeededRng(7007);
+            for (const [cx, cy, rx, ry] of [
+              [W * 0.32, wySurf - 220, 88, 60],
+              [W * 0.5, wySurf - 310, 96, 66],
+              [W * 0.68, wySurf - 220, 88, 60],
+              [W * 0.42, wySurf - 140, 72, 50],
+              [W * 0.58, wySurf - 140, 72, 50],
+            ]) {
+              this._carveEllipseSdf(cx, cy, rx * sx, ry * (H / WORLD_H), cRng);
+            }
+            break;
+          }
+          default: {
+            // 'flat_island': clean wide starter island ready for hand-sculpting
+            const baseY = Math.round(wySurf - 365 * (H / WORLD_H));
+            fillSurface((wx) => {
+              const u = wx / W;
+              const mask = smoothstep(0.14, 0.19, u) * (1 - smoothstep(0.81, 0.86, u));
+              return wySurf + 75 - mask * (wySurf + 75 - baseY);
+            });
+            break;
+          }
+        }
+
+        if (Array.isArray(lvl.strokes)) {
+          for (const st of lvl.strokes) {
+            this.applyCustomStroke(st);
+          }
+        }
+        if (Array.isArray(lvl.boulders)) {
+          for (const b of lvl.boulders) {
+            this.addCustomBoulder(b);
+          }
+        }
         break;
       }
 
@@ -634,6 +700,29 @@ export class TerrainPhysics {
   }
 
   getBiomeAt(x, y) {
+    // Check player-painted custom biome stamps (newest first)
+    if (this.customBiomeStamps.length > 0) {
+      for (let i = this.customBiomeStamps.length - 1; i >= 0; i--) {
+        const s = this.customBiomeStamps[i];
+        if (!s.biome) continue;
+        if (s.shape === 'rect') {
+          const dx = x - s.x;
+          const dy = y - s.y;
+          const cos = Math.cos(-(s.angle || 0));
+          const sin = Math.sin(-(s.angle || 0));
+          const lx = dx * cos - dy * sin;
+          const ly = dx * sin + dy * cos;
+          if (Math.abs(lx) <= s.w * 0.5 + 8 && Math.abs(ly) <= s.h * 0.5 + 8) {
+            return s.biome;
+          }
+        } else {
+          if (Math.hypot(x - s.x, y - s.y) <= s.r + 8) {
+            return s.biome;
+          }
+        }
+      }
+    }
+
     // Check floating ledges first so elevated specialty ledges keep crisp identity
     for (let i = 0; i < this.floatingLedges.length; i++) {
       const l = this.floatingLedges[i];
@@ -663,6 +752,7 @@ export class TerrainPhysics {
 
   hasGlassBiome() {
     return (
+      this.customBiomeStamps.some((s) => s.biome === 'glass') ||
       this.biomeZones.some((z) => z.biome === 'glass') ||
       this.floatingLedges.some((l) => l.biome === 'glass')
     );
@@ -670,6 +760,9 @@ export class TerrainPhysics {
 
   getActiveBiomes() {
     const set = new Set();
+    for (const s of this.customBiomeStamps) {
+      if (s.biome) set.add(s.biome);
+    }
     for (const z of this.biomeZones) set.add(z.biome);
     for (const l of this.floatingLedges) {
       if (l.biome) set.add(l.biome);
@@ -883,6 +976,120 @@ export class TerrainPhysics {
       }
     }
     return false;
+  }
+
+  _unionCircleSdf(cx, cy, radius) {
+    const r = Math.max(12, radius);
+    const pad = this.cellSize * 2.5;
+    const gx0 = Math.max(1, Math.floor((cx - r - pad) / this.cellSize) + 1);
+    const gx1 = Math.min(this.cols - 2, Math.ceil((cx + r + pad) / this.cellSize) + 1);
+    const gy0 = Math.max(1, Math.floor((cy - r - pad) / this.cellSize) + 1);
+    const gy1 = Math.min(this.rows - 2, Math.ceil((cy + r + pad) / this.cellSize) + 1);
+
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const wy = this._gridToWorldY(gy);
+      const dy = wy - cy;
+      const rowOff = gy * this.cols;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const wx = this._gridToWorldX(gx);
+        const sdf = r - Math.hypot(wx - cx, dy);
+        const idx = rowOff + gx;
+        if (sdf > this.field[idx]) {
+          this.field[idx] = Math.min(80, sdf);
+        }
+      }
+    }
+  }
+
+  _carveCircleSdf(cx, cy, radius) {
+    const r = Math.max(12, radius);
+    const pad = this.cellSize * 2.5;
+    const gx0 = Math.max(1, Math.floor((cx - r - pad) / this.cellSize) + 1);
+    const gx1 = Math.min(this.cols - 2, Math.ceil((cx + r + pad) / this.cellSize) + 1);
+    const gy0 = Math.max(1, Math.floor((cy - r - pad) / this.cellSize) + 1);
+    const gy1 = Math.min(this.rows - 2, Math.ceil((cy + r + pad) / this.cellSize) + 1);
+
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const wy = this._gridToWorldY(gy);
+      const dy = wy - cy;
+      const rowOff = gy * this.cols;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        const wx = this._gridToWorldX(gx);
+        const sdf = Math.hypot(wx - cx, dy) - r;
+        const idx = rowOff + gx;
+        if (sdf < this.field[idx]) {
+          this.field[idx] = Math.max(-80, sdf);
+        }
+      }
+    }
+  }
+
+  applyCustomStroke(stroke) {
+    if (!stroke) return;
+    switch (stroke.tool) {
+      case 'erase':
+        this._carveCircleSdf(stroke.x, stroke.y, stroke.r || 48);
+        break;
+      case 'rect': {
+        const w = stroke.w || 160;
+        const h = stroke.h || 36;
+        const hw = w * 0.5;
+        const hh = h * 0.5;
+        const angle = stroke.angle || 0;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const cx = stroke.x;
+        const cy = stroke.y;
+        const poly = [
+          [cx + (-hw * cos - -hh * sin), cy + (-hw * sin + -hh * cos)],
+          [cx + (hw * cos - -hh * sin), cy + (hw * sin + -hh * cos)],
+          [cx + (hw * cos - hh * sin), cy + (hw * sin + hh * cos)],
+          [cx + (-hw * cos - hh * sin), cy + (-hw * sin + hh * cos)],
+        ];
+        this._unionPolygonSdf(poly);
+        if (stroke.biome) {
+          this.customBiomeStamps.push({
+            shape: 'rect',
+            x: cx,
+            y: cy,
+            w,
+            h,
+            angle,
+            biome: stroke.biome,
+          });
+        }
+        break;
+      }
+      default: {
+        const r = stroke.r || 52;
+        this._unionCircleSdf(stroke.x, stroke.y, r);
+        if (stroke.biome) {
+          this.customBiomeStamps.push({
+            shape: 'circle',
+            x: stroke.x,
+            y: stroke.y,
+            r,
+            biome: stroke.biome,
+          });
+        }
+        break;
+      }
+    }
+    this._enforceBorderAir();
+  }
+
+  addCustomBoulder({ x, y, rx = 28, ry = 22, variant = 0, seed = 101 }) {
+    const rng = createSeededRng(seed);
+    const poly = this._makeRockPolygon(x, y, rx, ry, rng);
+    this._unionPolygonSdf(poly);
+    this._enforceBorderAir();
+    const outcrop = { cx: x, cy: y, rx, ry, variant: variant % 3, poly };
+    this.solidOutcrops.push(outcrop);
+    return outcrop;
+  }
+
+  commitInitialFieldSnapshot() {
+    this.initialField = new Float32Array(this.field);
   }
 
   /**
