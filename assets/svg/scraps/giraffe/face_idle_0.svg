@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40" width="52" height="40">
-  <ellipse cx="16.5" cy="23.5" rx="5.0" ry="3.0" fill="#E89C8A" opacity="0.72"/>
-  <ellipse cx="19" cy="15" rx="4.4" ry="5.0" fill="#3B291F"/>
-  <circle cx="20.5" cy="13.2" r="1.7" fill="#FFF9EE"/>
-  <path d="M14.5,11.2 L11.5,9.2 M16.8,10.2 L14.8,7.6" stroke="#3B291F" stroke-width="1.8" stroke-linecap="round"/>
+  <ellipse cx="16.4" cy="24.0" rx="5.6" ry="3.3" fill="#EC8F82" opacity="0.68"/>
+  <ellipse cx="15.4" cy="23.1" rx="2.0" ry="1.0" fill="#FFF7EE" opacity="0.42"/>
+  <ellipse cx="19" cy="15.8" rx="6.6" ry="6.2" fill="#3B2316" opacity="0.12"/>
+  <ellipse cx="19" cy="15" rx="5.1" ry="5.8" fill="#2B1C14" stroke="#5A3A24" stroke-width="1.1"/>
+  <circle cx="20.8" cy="13.0" r="2.0" fill="#FFFDF6"/>
+  <circle cx="17.5" cy="17.2" r="1.0" fill="#FBE6C2" opacity="0.85"/>
+  <path d="M14.2,11.0 L11.0,8.8 M16.8,9.8 L14.6,7.0" stroke="#3B291F" stroke-width="1.9" stroke-linecap="round"/>
   <ellipse cx="38" cy="19" rx="2.6" ry="1.8" transform="rotate(-18 38 19)" fill="#6B4229"/>
   <ellipse cx="43.5" cy="19.5" rx="2.1" ry="1.5" transform="rotate(14 43.5 19.5)" fill="#6B4229"/>
   <path d="M35,25 Q40,28.5 45,25" fill="none" stroke="#6B4229" stroke-width="2.0" stroke-linecap="round"/>

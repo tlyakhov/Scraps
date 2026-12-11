@@ -37,6 +37,30 @@ def write_svg(rel_path, w, h, body_markup):
     return f"assets/svg/{rel_path}"
 
 
+_GRAD_COUNTER = 0
+
+
+def _hex_to_rgb(h):
+    h = h.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def _rgb_to_hex(r, g, b):
+    return "#{:02X}{:02X}{:02X}".format(
+        max(0, min(255, int(round(r)))),
+        max(0, min(255, int(round(g)))),
+        max(0, min(255, int(round(b)))),
+    )
+
+
+def mix_hex(c1, c2, t):
+    r1, g1, b1 = _hex_to_rgb(c1)
+    r2, g2, b2 = _hex_to_rgb(c2)
+    return _rgb_to_hex(r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t)
+
+
 def el_recolor(el, color):
     return re.sub(r'fill="[^"]*"', f'fill="{color}"', el)
 
@@ -45,19 +69,80 @@ def el_strip_fill(el):
     return re.sub(r'fill="[^"]*"', 'fill="none"', el)
 
 
-def paper_shape(el, bevel=True, shadow=True, sdx=2, sdy=2.8, sop=0.2):
+def craft_stitch(d_or_shape, color="#FAF1DF", opacity=0.62, width=1.25):
+    return (
+        f'  <path d="{d_or_shape}" fill="none" stroke="{color}" '
+        f'stroke-width="{width}" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="{opacity}"/>'
+    )
+
+
+def origami_facet(points, shade="light", opacity=None):
+    """Crisp folded-paper polygonal facet (sunlit upper plane or shaded lower plane)."""
+    if shade == "light":
+        col = "#FFFDF6"
+        op = 0.22 if opacity is None else opacity
+    elif shade == "dark":
+        col = "#2C180C"
+        op = 0.16 if opacity is None else opacity
+    else:
+        col = shade
+        op = 0.24 if opacity is None else opacity
+    return f'  <polygon points="{points}" fill="{col}" opacity="{op}"/>'
+
+
+def origami_crease(x1, y1, x2, y2, opacity=0.45):
+    """Crisp folded-paper mountain crease (bright paper ridge paired with subtle valley shadow)."""
+    return (
+        f'  <line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="#FFFBF0" '
+        f'stroke-width="1.35" stroke-linecap="round" opacity="{opacity}"/>\n'
+        f'  <line x1="{x1 + 0.8}" y1="{y1 + 1.0}" x2="{x2 + 0.8}" y2="{y2 + 1.0}" stroke="#331E12" '
+        f'stroke-width="1.0" stroke-linecap="round" opacity="{opacity * 0.42:.2f}"/>'
+    )
+
+
+def paper_shape(el, bevel=True, shadow=True, sdx=1.8, sdy=2.4, sop=0.22, outline=True, origami_grad=True):
+    """
+    Renders a tactile Laika / LittleBigPlanet / Origami sculpted paper-craft shape:
+    - Directional 3-stop warm studio cardstock shading gradient (upper-left key light -> lower-right shade)
+    - Grounded soft paper cast shadow
+    - Crisp cut-paper sunlit bevel + delicate warm-espresso craft ink silhouette rim
+    """
+    global _GRAD_COUNTER
     out = []
+    fill_match = re.search(r'fill="(#[0-9A-Fa-f]{3,6})"', el)
+    grad_el = el
+    if origami_grad and fill_match:
+        base_hex = fill_match.group(1)
+        hi_hex = mix_hex(base_hex, "#FFF9EB", 0.22)
+        lo_hex = mix_hex(base_hex, "#2A170C", 0.24)
+        _GRAD_COUNTER += 1
+        gid = f"pg{_GRAD_COUNTER}"
+        out.append(
+            f'  <defs><linearGradient id="{gid}" x1="12%" y1="6%" x2="88%" y2="94%">'
+            f'<stop offset="0%" stop-color="{hi_hex}"/>'
+            f'<stop offset="52%" stop-color="{base_hex}"/>'
+            f'<stop offset="100%" stop-color="{lo_hex}"/>'
+            f'</linearGradient></defs>'
+        )
+        grad_el = el.replace(f'fill="{base_hex}"', f'fill="url(#{gid})"', 1)
+
     if shadow:
         out.append(
             f'  <g transform="translate({sdx},{sdy})" opacity="{sop}">\n'
-            f"    {el_recolor(el, '#2B1D13')}\n"
+            f"    {el_recolor(el, '#26170E')}\n"
             f"  </g>"
         )
-    out.append(f"  {el}")
+    out.append(f"  {grad_el}")
     if bevel:
         out.append(
-            f'  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" '
-            f'transform="translate(0.7,0.7)">\n'
+            f'  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" '
+            f'transform="translate(0.65,0.65)">\n'
+            f"    {el_strip_fill(el)}\n"
+            f"  </g>"
+        )
+    if outline:
+        out.append(
+            f'  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">\n'
             f"    {el_strip_fill(el)}\n"
             f"  </g>"
         )
@@ -65,14 +150,15 @@ def paper_shape(el, bevel=True, shadow=True, sdx=2, sdy=2.8, sop=0.2):
 
 
 # =============================================================================
-# 1. SPECIES-SPECIFIC MULTI-FRAME EXPRESSIVE FACES (ViewBox 52 x 40)
-#    Each animal has distinct eye geometry, brows, nose/nostrils, and mouth!
+# 1. SPECIES-SPECIFIC LAIKA / LITTLEBIGPLANET EXPRESSIVE FACES (ViewBox 52 x 40)
+#    Sculpted eye sockets, glossy button-doll eyes with dual catchlights, rosy
+#    folded cheeks, and adorable readable expressions!
 # =============================================================================
 def build_face_svgs(prefix, opts=None):
     opts = opts or {}
     eye_style = opts.get("eye_style", "round")  # round | capy | cat | fox | sloth | giraffe | primate | bear | beady
-    cheek_color = opts.get("cheek", "#E89C8A")
-    nose_markup = opts.get("nose", '<ellipse cx="40" cy="21" rx="4.2" ry="3.2" fill="#3D2B22"/>')
+    cheek_color = opts.get("cheek", "#EC8F82")
+    nose_markup = opts.get("nose", '<ellipse cx="40" cy="21" rx="4.4" ry="3.4" fill="#322118"/>')
     mouth_idle = opts.get("mouth_idle", "")
     whiskers = opts.get("whiskers", "")
     tongue = opts.get("tongue", False)
@@ -81,79 +167,111 @@ def build_face_svgs(prefix, opts=None):
     brow_col = opts.get("brow_col", "#4A3327")
     show_cheek = opts.get("show_cheek", True)
 
+    # Soft Laika/LBP rosy felt cheek patch + subtle craft stitch accent
     cheek = (
-        f'  <ellipse cx="{eye_x - 2.5}" cy="{eye_y + 8.5}" rx="5.0" ry="3.0" fill="{cheek_color}" opacity="0.72"/>'
+        f'  <ellipse cx="{eye_x - 2.6}" cy="{eye_y + 9.0}" rx="5.6" ry="3.3" fill="{cheek_color}" opacity="0.68"/>\n'
+        f'  <ellipse cx="{eye_x - 3.6}" cy="{eye_y + 8.1}" rx="2.0" ry="1.0" fill="#FFF7EE" opacity="0.42"/>'
         if show_cheek else ""
     )
-    tongue_idle = '  <rect x="30" y="25" width="7" height="7.5" rx="3.4" fill="#E57A7A"/>' if tongue else ""
-    tongue_big = '  <rect x="30" y="25" width="7.5" height="9.5" rx="3.6" fill="#E57A7A"/>' if tongue else ""
+    # Recessed stop-motion eye socket soft halo behind eye for sculptural depth
+    socket = (
+        f'  <ellipse cx="{eye_x}" cy="{eye_y + 0.8}" rx="6.6" ry="6.2" fill="#3B2316" opacity="0.12"/>'
+    )
+    tongue_idle = (
+        '  <rect x="30" y="25" width="7.2" height="7.8" rx="3.5" fill="#EC7A7A" stroke="#5A2A2A" stroke-width="0.9"/>\n'
+        '  <line x1="33.6" y1="26" x2="33.6" y2="30.5" stroke="#C65656" stroke-width="1.1" stroke-linecap="round"/>'
+        if tongue else ""
+    )
+    tongue_big = (
+        '  <rect x="30" y="25" width="7.8" height="9.8" rx="3.8" fill="#EC7A7A" stroke="#5A2A2A" stroke-width="0.9"/>'
+        if tongue else ""
+    )
 
-    # ---- IDLE 0: Species-specific distinctive eyes! ----
+    # ---- IDLE 0: Expressive glossy Laika / LBP button-doll eyes with dual catchlights! ----
     if eye_style == "capy":
-        # Iconic calm half-lidded horizontal capybara eye with serene brow crease
+        # Iconic zen half-lidded capybara eye — warm, glossy, super cute!
         eye_idle0 = (
-            f'  <path d="M{eye_x - 6.5},{eye_y - 3.6} Q{eye_x},{eye_y - 5.2} {eye_x + 6.5},{eye_y - 3.0}" '
-            f'fill="none" stroke="#7E5236" stroke-width="1.8" stroke-linecap="round"/>\n'
-            f'  <rect x="{eye_x - 6.2}" y="{eye_y - 1.8}" width="12.4" height="4.5" rx="2.2" fill="#36241B"/>\n'
-            f'  <circle cx="{eye_x + 2.2}" cy="{eye_y - 0.2}" r="1.4" fill="#FFF9EE"/>'
+            f"{socket}\n"
+            f'  <ellipse cx="{eye_x}" cy="{eye_y + 1.0}" rx="6.0" ry="3.6" fill="#2A1B14"/>\n'
+            f'  <path d="M{eye_x - 6.8},{eye_y - 1.2} Q{eye_x},{eye_y - 4.8} {eye_x + 6.8},{eye_y - 0.8} '
+            f'Q{eye_x},{eye_y + 0.6} {eye_x - 6.8},{eye_y - 1.2} Z" fill="#9E6A45" stroke="#4D301D" stroke-width="1.2"/>\n'
+            f'  <circle cx="{eye_x + 2.2}" cy="{eye_y + 0.8}" r="1.5" fill="#FFFDF6"/>\n'
+            f'  <circle cx="{eye_x - 1.8}" cy="{eye_y + 2.1}" r="0.8" fill="#FBE5C2" opacity="0.8"/>'
         )
     elif eye_style == "cat":
-        # Almond slanty feline eye with amber iris & vertical slit pupil!
+        # Glossy emerald button-almond feline eye with dual specular pearls!
         eye_idle0 = (
-            f'  <path d="M{eye_x - 6.5},{eye_y} Q{eye_x},{eye_y - 6.2} {eye_x + 6.5},{eye_y - 1.2} Q{eye_x},{eye_y + 5.5} {eye_x - 6.5},{eye_y} Z" fill="#82A86C"/>\n'
-            f'  <ellipse cx="{eye_x + 0.4}" cy="{eye_y - 0.3}" rx="2.0" ry="4.1" fill="#2A201B"/>\n'
-            f'  <circle cx="{eye_x + 2.0}" cy="{eye_y - 2.0}" r="1.5" fill="#FFFBF0"/>'
+            f"{socket}\n"
+            f'  <path d="M{eye_x - 7.0},{eye_y + 0.4} Q{eye_x},{eye_y - 7.2} {eye_x + 7.0},{eye_y - 1.0} '
+            f'Q{eye_x},{eye_y + 6.8} {eye_x - 7.0},{eye_y + 0.4} Z" fill="#77AD6A" stroke="#36241B" stroke-width="1.35"/>\n'
+            f'  <ellipse cx="{eye_x + 0.5}" cy="{eye_y - 0.2}" rx="2.5" ry="4.6" fill="#221814"/>\n'
+            f'  <circle cx="{eye_x + 2.3}" cy="{eye_y - 2.3}" r="1.9" fill="#FFFDF6"/>\n'
+            f'  <circle cx="{eye_x - 1.8}" cy="{eye_y + 2.2}" r="1.0" fill="#E8FAD8" opacity="0.85"/>'
         )
     elif eye_style == "fox":
-        # Clever tilted vulpine eye with sly upper slant
+        # Clever sculpted vulpine eye with golden iris rim & bright catchlights
         eye_idle0 = (
-            f'  <path d="M{eye_x - 6.0},{eye_y + 1.2} Q{eye_x},{eye_y - 5.2} {eye_x + 6.2},{eye_y - 2.2} Q{eye_x + 1},{eye_y + 4.2} {eye_x - 6.0},{eye_y + 1.2} Z" fill="#3A281E"/>\n'
-            f'  <circle cx="{eye_x + 1.8}" cy="{eye_y - 1.4}" r="1.6" fill="#FFF9EE"/>\n'
-            f'  <path d="M{eye_x - 5.5},{eye_y - 4.5} Q{eye_x},{eye_y - 6.8} {eye_x + 5.5},{eye_y - 4.8}" fill="none" stroke="#9C431C" stroke-width="1.8" stroke-linecap="round"/>'
+            f"{socket}\n"
+            f'  <path d="M{eye_x - 6.6},{eye_y + 1.4} Q{eye_x},{eye_y - 6.0} {eye_x + 6.8},{eye_y - 2.0} '
+            f'Q{eye_x + 1},{eye_y + 5.2} {eye_x - 6.6},{eye_y + 1.4} Z" fill="#291B14" stroke="#5E2D16" stroke-width="1.2"/>\n'
+            f'  <circle cx="{eye_x + 2.0}" cy="{eye_y - 1.6}" r="1.9" fill="#FFFDF6"/>\n'
+            f'  <circle cx="{eye_x - 1.6}" cy="{eye_y + 1.6}" r="0.95" fill="#F8D29B" opacity="0.82"/>\n'
+            f'  <path d="M{eye_x - 6.0},{eye_y - 5.2} Q{eye_x},{eye_y - 7.6} {eye_x + 6.0},{eye_y - 5.2}" fill="none" stroke="#8C3915" stroke-width="2.0" stroke-linecap="round"/>'
         )
     elif eye_style == "sloth":
-        # Warm sleepy smiling eyes nested cleanly in sloth eye-mask bands
+        # Cozy Laika button-gloss sleepy eye with gentle arched upper lid
         eye_idle0 = (
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="4.2" ry="3.8" fill="#2F241E"/>\n'
-            f'  <path d="M{eye_x - 5.2},{eye_y - 2.6} Q{eye_x},{eye_y - 4.5} {eye_x + 5.2},{eye_y - 1.5}" fill="none" stroke="#2F241E" stroke-width="2.0" stroke-linecap="round"/>\n'
-            f'  <circle cx="{eye_x + 1.4}" cy="{eye_y - 1.2}" r="1.5" fill="#FFF9EE"/>'
+            f'  <ellipse cx="{eye_x}" cy="{eye_y + 0.2}" rx="4.9" ry="4.6" fill="#231914"/>\n'
+            f'  <circle cx="{eye_x + 1.7}" cy="{eye_y - 1.5}" r="1.8" fill="#FFFDF6"/>\n'
+            f'  <circle cx="{eye_x - 1.5}" cy="{eye_y + 1.8}" r="0.9" fill="#E9DEC9" opacity="0.8"/>\n'
+            f'  <path d="M{eye_x - 5.8},{eye_y - 2.5} Q{eye_x},{eye_y - 5.4} {eye_x + 5.8},{eye_y - 1.6}" fill="none" stroke="#231914" stroke-width="2.1" stroke-linecap="round"/>'
         )
     elif eye_style == "giraffe":
-        # Big gentle almond giraffe eye with cute curved eyelashes!
+        # Big gentle glossy doll eye with cute fluttery origami lashes!
         eye_idle0 = (
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="4.4" ry="5.0" fill="#3B291F"/>\n'
-            f'  <circle cx="{eye_x + 1.5}" cy="{eye_y - 1.8}" r="1.7" fill="#FFF9EE"/>\n'
-            f'  <path d="M{eye_x - 4.5},{eye_y - 3.8} L{eye_x - 7.5},{eye_y - 5.8} M{eye_x - 2.2},{eye_y - 4.8} L{eye_x - 4.2},{eye_y - 7.4}" '
-            f'stroke="#3B291F" stroke-width="1.8" stroke-linecap="round"/>'
+            f"{socket}\n"
+            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="5.1" ry="5.8" fill="#2B1C14" stroke="#5A3A24" stroke-width="1.1"/>\n'
+            f'  <circle cx="{eye_x + 1.8}" cy="{eye_y - 2.0}" r="2.0" fill="#FFFDF6"/>\n'
+            f'  <circle cx="{eye_x - 1.5}" cy="{eye_y + 2.2}" r="1.0" fill="#FBE6C2" opacity="0.85"/>\n'
+            f'  <path d="M{eye_x - 4.8},{eye_y - 4.0} L{eye_x - 8.0},{eye_y - 6.2} M{eye_x - 2.2},{eye_y - 5.2} L{eye_x - 4.4},{eye_y - 8.0}" '
+            f'stroke="#3B291F" stroke-width="1.9" stroke-linecap="round"/>'
         )
     elif eye_style == "primate":
-        # Expressive close-set primate eye with warm brow & bright sclera gleam
+        # Soulful Laika puppet eye with warm cream sclera & glossy amber-dark iris!
         eye_idle0 = (
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="4.6" ry="4.8" fill="#F8F1E2"/>\n'
-            f'  <circle cx="{eye_x + 0.8}" cy="{eye_y + 0.2}" r="3.2" fill="#3A251A"/>\n'
-            f'  <circle cx="{eye_x + 2.0}" cy="{eye_y - 1.3}" r="1.4" fill="#FFFBF0"/>\n'
-            f'  <path d="M{eye_x - 5.5},{eye_y - 5.2} Q{eye_x},{eye_y - 7.4} {eye_x + 5.5},{eye_y - 4.8}" fill="none" stroke="{brow_col}" stroke-width="2.4" stroke-linecap="round"/>'
+            f"{socket}\n"
+            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="5.4" ry="5.5" fill="#FAF2E2" stroke="#6B3219" stroke-width="1.2"/>\n'
+            f'  <circle cx="{eye_x + 0.8}" cy="{eye_y + 0.3}" r="3.7" fill="#2A1910"/>\n'
+            f'  <circle cx="{eye_x + 2.2}" cy="{eye_y - 1.5}" r="1.7" fill="#FFFDF6"/>\n'
+            f'  <circle cx="{eye_x - 0.8}" cy="{eye_y + 2.0}" r="0.9" fill="#F2C89B" opacity="0.82"/>\n'
+            f'  <path d="M{eye_x - 6.0},{eye_y - 5.8} Q{eye_x},{eye_y - 8.2} {eye_x + 6.0},{eye_y - 5.2}" fill="none" stroke="{brow_col}" stroke-width="2.5" stroke-linecap="round"/>'
         )
     elif eye_style == "bear":
-        # Warm friendly bear eye with cute light tan eyebrow dot!
+        # Endearing plush teddy-bear glossy button eye + warm tan felt eyebrow dot!
         eye_idle0 = (
-            f'  <ellipse cx="{eye_x}" cy="{eye_y - 6.8}" rx="3.4" ry="1.8" fill="#C99D76"/>\n'
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="4.2" ry="4.6" fill="#2E1E16"/>\n'
-            f'  <circle cx="{eye_x + 1.4}" cy="{eye_y - 1.5}" r="1.6" fill="#FFF9EE"/>'
+            f"{socket}\n"
+            f'  <ellipse cx="{eye_x}" cy="{eye_y - 7.4}" rx="3.8" ry="2.0" fill="#D4A67C"/>\n'
+            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="4.9" ry="5.3" fill="#24160F" stroke="#4D2F1E" stroke-width="1.1"/>\n'
+            f'  <circle cx="{eye_x + 1.7}" cy="{eye_y - 1.8}" r="1.9" fill="#FFFDF6"/>\n'
+            f'  <circle cx="{eye_x - 1.4}" cy="{eye_y + 2.0}" r="0.95" fill="#E8C6A2" opacity="0.8"/>'
         )
     elif eye_style == "beady":
-        # Bright curious armadillo eye with subtle lid rim
+        # Bright glossy handcrafted button eye with warm lid rim
         eye_idle0 = (
-            f'  <circle cx="{eye_x}" cy="{eye_y}" r="4.0" fill="#2F221A"/>\n'
-            f'  <circle cx="{eye_x + 1.3}" cy="{eye_y - 1.4}" r="1.5" fill="#FFF9EE"/>\n'
-            f'  <path d="M{eye_x - 4.2},{eye_y - 4.2} Q{eye_x},{eye_y - 5.8} {eye_x + 4.2},{eye_y - 3.8}" fill="none" stroke="#8C735F" stroke-width="1.6" stroke-linecap="round"/>'
+            f"{socket}\n"
+            f'  <circle cx="{eye_x}" cy="{eye_y}" r="4.8" fill="#261A13" stroke="#6B5342" stroke-width="1.1"/>\n'
+            f'  <circle cx="{eye_x + 1.6}" cy="{eye_y - 1.7}" r="1.8" fill="#FFFDF6"/>\n'
+            f'  <circle cx="{eye_x - 1.4}" cy="{eye_y + 1.7}" r="0.9" fill="#EBD8C0" opacity="0.8"/>\n'
+            f'  <path d="M{eye_x - 4.8},{eye_y - 4.8} Q{eye_x},{eye_y - 6.4} {eye_x + 4.8},{eye_y - 4.2}" fill="none" stroke="#8C735F" stroke-width="1.7" stroke-linecap="round"/>'
         )
     else:
-        # Cheerful expressive round eye (Dog, Zebra) with arched eyebrow
+        # Adorable oversized LittleBigPlanet glossy button eye (Dog, Zebra)
         eye_idle0 = (
-            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="4.5" ry="5.0" fill="#35241B"/>\n'
-            f'  <circle cx="{eye_x + 1.6}" cy="{eye_y - 1.7}" r="1.7" fill="#FFF9EE"/>\n'
-            f'  <path d="M{eye_x - 4.8},{eye_y - 6.2} Q{eye_x},{eye_y - 8.4} {eye_x + 4.8},{eye_y - 5.8}" fill="none" stroke="{brow_col}" stroke-width="2.1" stroke-linecap="round"/>'
+            f"{socket}\n"
+            f'  <ellipse cx="{eye_x}" cy="{eye_y}" rx="5.2" ry="5.7" fill="#261811" stroke="#5C3D28" stroke-width="1.1"/>\n'
+            f'  <circle cx="{eye_x + 1.8}" cy="{eye_y - 2.0}" r="2.1" fill="#FFFDF6"/>\n'
+            f'  <circle cx="{eye_x - 1.6}" cy="{eye_y + 2.1}" r="1.0" fill="#F8DFC0" opacity="0.82"/>\n'
+            f'  <path d="M{eye_x - 5.2},{eye_y - 6.8} Q{eye_x},{eye_y - 9.0} {eye_x + 5.2},{eye_y - 6.2}" fill="none" stroke="{brow_col}" stroke-width="2.2" stroke-linecap="round"/>'
         )
 
     # IDLE 1 (gentle happy blink!)
@@ -224,21 +342,43 @@ def build_face_svgs(prefix, opts=None):
 
 
 def build_leg_svg(species, slot, w, h, color, sock_color=None, foot_flare=False):
-    vw = int(w + 14)
-    vh = int(h + 12)
+    """Tapered folded-paper origami limb with split light/shadow crease & LBP joint brad pin."""
+    vw = int(w + 16)
+    vh = int(h + 14)
     cx = vw / 2
-    r = min(6, w / 2)
+    hw = w * 0.5
+    top_hw = hw * 1.04
+    bot_hw = hw * 0.84
+    y0, y1 = 3.0, 3.0 + h
+    poly = (
+        f"M{cx - top_hw:.1f},{y0 + 3:.1f} Q{cx:.1f},{y0:.1f} {cx + top_hw:.1f},{y0 + 3:.1f} "
+        f"L{cx + bot_hw:.1f},{y1 - 2:.1f} Q{cx:.1f},{y1 + 1:.1f} {cx - bot_hw:.1f},{y1 - 2:.1f} Z"
+    )
     parts = [
-        paper_shape(f'<rect x="{cx - w/2:.1f}" y="3" width="{w}" height="{h}" rx="{r:.1f}" fill="{color}"/>')
+        paper_shape(f'<path d="{poly}" fill="{color}"/>'),
+        # Crisp folded origami two-plane split (sunlit front half vs shaded rear half!)
+        origami_facet(
+            f"{cx - top_hw + 1:.1f},{y0 + 3:.1f} {cx:.1f},{y0 + 1:.1f} {cx:.1f},{y1 - 1:.1f} {cx - bot_hw + 1:.1f},{y1 - 2:.1f}",
+            "light", 0.22
+        ),
+        origami_facet(
+            f"{cx:.1f},{y0 + 1:.1f} {cx + top_hw - 1:.1f},{y0 + 3:.1f} {cx + bot_hw - 1:.1f},{y1 - 2:.1f} {cx:.1f},{y1 - 1:.1f}",
+            "dark", 0.14
+        ),
+        origami_crease(cx, y0 + 2.5, cx, y1 - 3, 0.38),
+        # Cute LittleBigPlanet paper-puppet brass brad joint fastener
+        f'  <circle cx="{cx:.1f}" cy="{y0 + 4.5:.1f}" r="1.8" fill="#E8C688" stroke="#5A3D22" stroke-width="0.9" opacity="0.82"/>',
     ]
     if sock_color:
         parts.append(
-            f'  <rect x="{cx - w/2:.1f}" y="{3 + h - 7:.1f}" width="{w}" height="7" rx="2.5" fill="{sock_color}"/>'
+            f'  <path d="M{cx - bot_hw - 0.5:.1f},{y1 - 7.5:.1f} L{cx + bot_hw + 0.5:.1f},{y1 - 7.5:.1f} '
+            f'L{cx + bot_hw:.1f},{y1 - 1.5:.1f} Q{cx:.1f},{y1 + 1:.1f} {cx - bot_hw:.1f},{y1 - 1.5:.1f} Z" '
+            f'fill="{sock_color}" stroke="#382418" stroke-width="1.1" stroke-opacity="0.4"/>'
         )
     if foot_flare:
         parts.append(
             paper_shape(
-                f'<ellipse cx="{cx + 2.5:.1f}" cy="{3 + h - 2:.1f}" rx="{w * 0.68:.1f}" ry="4.6" fill="{sock_color or color}"/>',
+                f'<ellipse cx="{cx + 2.8:.1f}" cy="{y1 - 1.5:.1f}" rx="{w * 0.68:.1f}" ry="4.8" fill="{sock_color or color}"/>',
                 bevel=False, sdx=1, sdy=1.5
             )
         )
@@ -246,22 +386,40 @@ def build_leg_svg(species, slot, w, h, color, sock_color=None, foot_flare=False)
 
 
 def build_arm_svg(species, slot, w, h, color, hand_color=None, claws=False):
-    vw = int(w + 18)
-    vh = int(h + 16)
+    """Tapered folded-paper origami arm with vertical ridge crease, paw & LBP shoulder brad."""
+    vw = int(w + 20)
+    vh = int(h + 18)
     cx = vw / 2
-    r = min(6, w / 2)
+    hw = w * 0.5
+    top_hw = hw * 1.05
+    bot_hw = hw * 0.82
+    y0, y1 = 3.0, 3.0 + h
+    poly = (
+        f"M{cx - top_hw:.1f},{y0 + 3:.1f} Q{cx:.1f},{y0:.1f} {cx + top_hw:.1f},{y0 + 3:.1f} "
+        f"L{cx + bot_hw:.1f},{y1 - 2:.1f} Q{cx:.1f},{y1 + 1:.1f} {cx - bot_hw:.1f},{y1 - 2:.1f} Z"
+    )
     parts = [
-        paper_shape(f'<rect x="{cx - w/2:.1f}" y="3" width="{w}" height="{h}" rx="{r:.1f}" fill="{color}"/>')
+        paper_shape(f'<path d="{poly}" fill="{color}"/>'),
+        origami_facet(
+            f"{cx - top_hw + 1:.1f},{y0 + 3:.1f} {cx:.1f},{y0 + 1:.1f} {cx:.1f},{y1 - 1:.1f} {cx - bot_hw + 1:.1f},{y1 - 2:.1f}",
+            "light", 0.22
+        ),
+        origami_facet(
+            f"{cx:.1f},{y0 + 1:.1f} {cx + top_hw - 1:.1f},{y0 + 3:.1f} {cx + bot_hw - 1:.1f},{y1 - 2:.1f} {cx:.1f},{y1 - 1:.1f}",
+            "dark", 0.14
+        ),
+        origami_crease(cx, y0 + 2.5, cx, y1 - 3, 0.4),
+        f'  <circle cx="{cx:.1f}" cy="{y0 + 4.5:.1f}" r="2.0" fill="#E8C688" stroke="#5A3D22" stroke-width="0.9" opacity="0.84"/>',
     ]
     if hand_color:
         parts.append(
             paper_shape(
-                f'<ellipse cx="{cx + 1:.1f}" cy="{3 + h:.1f}" rx="{w * 0.62:.1f}" ry="{w * 0.56:.1f}" fill="{hand_color}"/>',
-                bevel=False, sdx=1, sdy=1.5
+                f'<ellipse cx="{cx + 1:.1f}" cy="{y1 + 0.5:.1f}" rx="{w * 0.64:.1f}" ry="{w * 0.58:.1f}" fill="{hand_color}"/>',
+                bevel=True, sdx=1, sdy=1.5
             )
         )
     if claws:
-        cy = 3 + h + 2
+        cy = y1 + 2.2
         parts.append(
             f'  <path d="M{cx - 3:.1f},{cy:.1f} Q{cx - 1:.1f},{cy + 8:.1f} {cx + 5:.1f},{cy + 9:.1f}" '
             f'fill="none" stroke="#F4EBDC" stroke-width="2.6" stroke-linecap="round"/>\n'
@@ -280,31 +438,35 @@ def build_arm_svg(species, slot, w, h, color, hand_color=None, claws=False):
 def generate_all_scraps():
     scraps_manifest = {}
 
-    # 1. CAPYBARA (QUADRUPED — long low barrel + iconic rectangular flat-topped snout & split lip!)
+    # 1. CAPYBARA (QUADRUPED — origami folded loaf barrel + sculpted flat-top snout & LBP craft stitching!)
     sp = "capybara"
     body = write_svg(
         f"scraps/{sp}/body.svg", 98, 56,
         "\n".join([
-            paper_shape('<path d="M6,30 Q6,6 32,5 L70,7 Q93,10 92,31 Q91,51 50,51 Q8,51 6,30 Z" fill="#B57E52"/>'),
-            '  <path d="M16,22 Q48,18 82,23" fill="none" stroke="#FFFBF0" stroke-opacity="0.22" stroke-width="2"/>',
-            '  <ellipse cx="48" cy="39" rx="31" ry="10" fill="#CFA178"/>',
-            '  <path d="M8,31 Q12,12 28,9 Q18,22 20,46 Q10,44 8,31 Z" fill="#9A6842" opacity="0.45"/>',
+            paper_shape('<path d="M6,30 L12,11 L32,5 L71,7 L91,17 L92,34 L82,49 L22,50 L8,43 Z" fill="#B57E52"/>'),
+            # Crisp origami planar fold facets across the back & flanks
+            origami_facet("12,11 32,5 71,7 64,23 26,21", "light", 0.24),
+            origami_facet("8,43 22,50 82,49 92,34 64,23 26,21", "dark", 0.14),
+            origami_crease(18, 22, 82, 23, 0.52),
+            origami_crease(32, 5, 26, 21, 0.36),
+            origami_crease(71, 7, 64, 23, 0.36),
+            paper_shape('<ellipse cx="49" cy="40" rx="30" ry="9.5" fill="#D5A880"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M22,39 Q49,33 76,39", "#FAF1DF", 0.65),
         ])
     )
     head = write_svg(
         f"scraps/{sp}/head.svg", 76, 50,
         "\n".join([
-            # High-set tiny rounded capybara ears
-            paper_shape('<ellipse cx="18" cy="10" rx="5.2" ry="6.2" transform="rotate(-14 18 10)" fill="#8B5B39"/>', bevel=False),
-            # Signature long flat-topped rectangular snout with squared nose bridge
-            paper_shape('<path d="M7,19 Q9,7 27,6 L61,8 Q71,10 71,24 Q71,38 58,41 L18,41 Q6,39 7,19 Z" fill="#C68E60"/>'),
-            # Warm highlight along the flat top bridge of the snout
-            '  <path d="M22,9 L59,11" fill="none" stroke="#E5B990" stroke-width="3" stroke-linecap="round" opacity="0.55"/>',
-            # Distinct darker squared blunt muzzle end
-            '  <path d="M48,9 L61,10 Q70,12 70,24 Q70,37 58,40 L47,40 Q45,25 48,9 Z" fill="#A16C47"/>',
-            # Front tiny rounded ear
-            paper_shape('<ellipse cx="11" cy="11" rx="5.5" ry="7" transform="rotate(-22 11 11)" fill="#A16C47"/>', bevel=False),
-            '  <ellipse cx="11" cy="12" rx="2.6" ry="3.8" transform="rotate(-22 11 12)" fill="#D8B08E"/>',
+            paper_shape('<ellipse cx="18" cy="10" rx="5.4" ry="6.4" transform="rotate(-14 18 10)" fill="#8B5B39"/>', bevel=False),
+            # Signature origami faceted capybara snout (flat folded bridge + angled cheek planes)
+            paper_shape('<path d="M7,20 L13,8 L29,6 L62,8 L71,16 L71,32 L60,41 L19,41 L7,34 Z" fill="#C68E60"/>'),
+            origami_facet("13,8 29,6 62,8 56,19 20,18", "light", 0.26),
+            origami_facet("7,34 19,41 60,41 71,32 56,19 20,18", "dark", 0.14),
+            origami_crease(18, 18, 66, 19, 0.52),
+            paper_shape('<path d="M48,9 L62,9 L70,16 L70,32 L59,40 L47,40 L45,24 Z" fill="#A16C47"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M48,12 L46,37", "#F7E9D2", 0.52),
+            paper_shape('<ellipse cx="11" cy="11" rx="5.8" ry="7.2" transform="rotate(-22 11 11)" fill="#A16C47"/>', bevel=False),
+            '  <ellipse cx="11" cy="12" rx="2.7" ry="4.0" transform="rotate(-22 11 12)" fill="#E0B896"/>',
         ])
     )
     faces = build_face_svgs(sp, {
@@ -349,37 +511,41 @@ def generate_all_scraps():
         },
     }
 
-    # 2. GIRAFFE (QUADRUPED — tall neck, ossicones, spotted blaze, big lashed eyes & tapered cream muzzle!)
+    # 2. GIRAFFE (QUADRUPED — origami folded tall neck, ossicones, patchwork spots & stitched muzzle!)
     sp = "giraffe"
     body = write_svg(
         f"scraps/{sp}/body.svg", 68, 86,
         "\n".join([
             paper_shape('<polygon points="36,56 44,2 58,4 56,60" fill="#E8BB5E"/>'),
+            origami_facet("44,2 51,3 48,58 36,56", "light", 0.22),
+            origami_crease(49, 4, 46, 56, 0.45),
             '  <polygon points="36,52 33,44 38,38 35,30 40,22 39,12 44,4 46,12 42,54" fill="#9A6237"/>',
             '  <polygon points="44,36 53,34 54,42 44,43" fill="#9A6237"/>',
             '  <polygon points="45,18 53,17 54,25 45,26" fill="#9A6237"/>',
-            paper_shape('<rect x="7" y="52" width="50" height="28" rx="13" fill="#E8BB5E"/>'),
+            paper_shape('<path d="M9,62 L16,52 L50,52 L57,62 L55,76 L45,80 L16,80 L7,74 Z" fill="#E8BB5E"/>'),
+            origami_facet("16,52 50,52 57,62 9,62", "light", 0.24),
+            origami_crease(11, 63, 55, 63, 0.46),
             '  <polygon points="16,58 25,56 27,64 17,66" fill="#9A6237"/>',
             '  <polygon points="31,63 40,61 42,69 32,71" fill="#9A6237"/>',
             '  <polygon points="13,69 21,69 20,76 12,75" fill="#9A6237"/>',
+            craft_stitch("M14,76 Q32,79 50,76", "#FFF5DF", 0.55),
         ])
     )
     head = write_svg(
         f"scraps/{sp}/head.svg", 68, 48,
         "\n".join([
-            # Iconic giraffe ossicones with furry dark brown knobs
-            paper_shape('<rect x="19" y="5" width="4.2" height="14" rx="2" fill="#C7963E"/>', bevel=False),
-            '  <circle cx="21" cy="5" r="4.4" fill="#784A29"/>',
-            paper_shape('<rect x="29" y="4" width="4.2" height="14" rx="2" fill="#C7963E"/>', bevel=False),
-            '  <circle cx="31" cy="4" r="4.4" fill="#784A29"/>',
-            # Pointed leaf-shaped giraffe ear with cream inner ear
-            paper_shape('<path d="M18,18 Q6,13 3,18 Q9,26 19,25 Z" fill="#D4A246"/>', bevel=False),
-            '  <path d="M16,20 Q9,17 7,19 Q11,23 17,23 Z" fill="#F5E4C3"/>',
-            # Sculpted long tapered giraffe face + forehead spot
-            paper_shape('<path d="M15,17 Q24,10 38,15 L57,22 Q63,29 55,35 L20,33 Q13,28 15,17 Z" fill="#ECC167"/>'),
-            '  <polygon points="24,15 31,15 30,21 23,20" fill="#9A6237" opacity="0.8"/>',
-            # Soft cream giraffe muzzle
-            '  <ellipse cx="51" cy="28" rx="10.5" ry="7.2" fill="#F6E6C6"/>',
+            paper_shape('<rect x="19" y="5" width="4.4" height="14" rx="2" fill="#C7963E"/>', bevel=False),
+            paper_shape('<circle cx="21" cy="5" r="4.5" fill="#784A29"/>', bevel=False, shadow=False),
+            paper_shape('<rect x="29" y="4" width="4.4" height="14" rx="2" fill="#C7963E"/>', bevel=False),
+            paper_shape('<circle cx="31" cy="4" r="4.5" fill="#784A29"/>', bevel=False, shadow=False),
+            paper_shape('<polygon points="18,18 5,14 3,20 15,25" fill="#D4A246"/>', bevel=False),
+            '  <polygon points="16,20 8,17 7,20 14,23" fill="#F5E4C3"/>',
+            paper_shape('<polygon points="14,19 25,11 40,15 60,23 62,31 53,36 20,34 13,27" fill="#ECC167"/>'),
+            origami_facet("14,19 25,11 40,15 58,23 18,24", "light", 0.25),
+            origami_crease(16, 24, 56, 25, 0.48),
+            '  <polygon points="24,15 31,15 30,21 23,20" fill="#9A6237" opacity="0.82"/>',
+            paper_shape('<ellipse cx="51" cy="28.5" rx="10.8" ry="7.4" fill="#F6E6C6"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M42,24 Q40,29 44,34", "#C99F68", 0.6),
         ])
     )
     tail = write_svg(
@@ -429,31 +595,33 @@ def generate_all_scraps():
         },
     }
 
-    # 3. DOG (QUADRUPED — sculpted puppy head, floppy+perked ear charm, shiny nose, w-mouth & happy tongue!)
+    # 3. DOG (QUADRUPED — folded origami puppy charm, stitched cream chest & floppy origami ear!)
     sp = "dog"
     body = write_svg(
         f"scraps/{sp}/body.svg", 70, 50,
         "\n".join([
-            paper_shape('<rect x="6" y="6" width="58" height="38" rx="18" fill="#DC9B5B"/>'),
-            '  <line x1="13" y1="22" x2="57" y2="22" stroke="#FFFBF0" stroke-opacity="0.24" stroke-width="2"/>',
-            '  <ellipse cx="49" cy="28" rx="17" ry="15" transform="rotate(-12 49 28)" fill="#F5E8D3"/>',
+            paper_shape('<path d="M8,22 L17,7 L53,7 L63,20 L61,37 L51,44 L18,44 L7,35 Z" fill="#DC9B5B"/>'),
+            origami_facet("17,7 53,7 63,20 8,22", "light", 0.24),
+            origami_facet("7,35 18,44 51,44 61,37 8,22", "dark", 0.13),
+            origami_crease(10, 22, 60, 21, 0.48),
+            paper_shape('<ellipse cx="49" cy="28" rx="17" ry="15" transform="rotate(-12 49 28)" fill="#F5E8D3"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M35,19 Q32,29 39,39", "#C28A54", 0.6),
         ])
     )
     head = write_svg(
         f"scraps/{sp}/head.svg", 68, 58,
         "\n".join([
-            # Back perked ear
-            paper_shape('<path d="M29,22 Q36,4 45,10 Q48,18 44,26 Z" fill="#BD7B3E"/>', bevel=False),
-            # Sculpted canine head + projecting snout
-            paper_shape('<path d="M9,35 Q9,15 31,16 Q49,17 55,27 L62,33 Q63,47 46,51 Q13,52 9,35 Z" fill="#E09F5E"/>'),
-            # Warm cream canine muzzle & jowls
-            '  <path d="M16,40 Q31,30 61,34 Q62,49 41,51 Q18,51 16,40 Z" fill="#F7EBD8"/>',
-            # Cute cream eyebrow spot & freckle dots on muzzle
+            paper_shape('<polygon points="29,22 39,4 48,14 44,26" fill="#BD7B3E"/>', bevel=False),
+            paper_shape('<path d="M9,35 L15,19 L34,15 L52,22 L62,33 L58,46 L44,52 L16,51 L8,43 Z" fill="#E09F5E"/>'),
+            origami_facet("15,19 34,15 52,22 58,32 13,31", "light", 0.24),
+            origami_crease(14, 31, 56, 32, 0.45),
+            paper_shape('<path d="M16,40 Q31,30 61,34 Q61,48 41,51 Q18,51 16,40 Z" fill="#F7EBD8"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M20,39 Q38,32 57,36", "#C8925C", 0.55),
             '  <ellipse cx="38" cy="24" rx="4.5" ry="2.6" fill="#F7EBD8"/>',
             '  <circle cx="48" cy="42" r="1.2" fill="#B88250" opacity="0.65"/>',
             '  <circle cx="52" cy="40" r="1.2" fill="#B88250" opacity="0.65"/>',
-            # Expressive floppy folded front dog ear!
-            paper_shape('<path d="M26,20 Q12,16 7,30 Q6,41 16,41 Q24,38 26,20 Z" fill="#B8763A"/>', sdx=1.5, sdy=2),
+            paper_shape('<polygon points="26,20 13,17 6,31 12,42 23,37" fill="#B8763A"/>', sdx=1.5, sdy=2),
+            origami_crease(16, 20, 14, 39, 0.42),
         ])
     )
     tail = write_svg(
@@ -506,27 +674,31 @@ def generate_all_scraps():
         },
     }
 
-    # 4. CAT (QUADRUPED — sculpted feline cheeks, tall pointed ears, green slit-pupil cat eyes, :3 mouth & whiskers!)
+    # 4. CAT (QUADRUPED — crisp origami calico facets, tall folded ears, button emerald eyes & stitched patches!)
     sp = "cat"
     body = write_svg(
         f"scraps/{sp}/body.svg", 64, 48,
         "\n".join([
-            paper_shape('<path d="M6,36 Q3,8 26,6 L44,6 Q60,10 58,34 Q56,44 31,44 Q8,44 6,36 Z" fill="#EFE6D8"/>'),
+            paper_shape('<path d="M6,35 L11,12 L26,6 L46,6 L58,18 L57,36 L47,44 L17,44 Z" fill="#EFE6D8"/>'),
+            origami_facet("11,12 26,6 46,6 58,18 10,22", "light", 0.25),
+            origami_crease(10, 22, 56, 20, 0.45),
             '  <polygon points="10,16 28,10 32,24 13,26" fill="#5C565B"/>',
             '  <polygon points="22,25 38,22 36,34 20,34" fill="#DE9A6B"/>',
+            craft_stitch("M14,25 L31,24 L36,34", "#FAF2E4", 0.58),
         ])
     )
     head = write_svg(
         f"scraps/{sp}/head.svg", 64, 58,
         "\n".join([
-            paper_shape('<polygon points="29,23 41,4 49,25" fill="#5C565B"/>', bevel=False),
+            paper_shape('<polygon points="29,23 41,3 50,25" fill="#5C565B"/>', bevel=False),
             '  <polygon points="34,21 41,10 45,22" fill="#E8A39B"/>',
-            # Sculpted feline head with subtle fluffy cheek tufts!
-            paper_shape('<path d="M10,36 Q10,17 32,17 Q54,17 55,35 Q56,45 48,50 Q33,55 16,50 Q7,45 10,36 Z" fill="#F4EDE2"/>'),
-            '  <polygon points="12,28 30,17 35,29 16,35" fill="#DE9A6B"/>',
-            # Classic forehead kitty stripe markings
+            paper_shape('<polygon points="8,36 14,21 32,16 50,21 56,35 49,49 32,54 15,49" fill="#F4EDE2"/>'),
+            origami_facet("14,21 32,16 50,21 54,32 10,32", "light", 0.26),
+            origami_crease(32, 16, 32, 52, 0.35),
+            '  <polygon points="11,29 30,17 35,29 15,36" fill="#DE9A6B"/>',
+            craft_stitch("M14,34 L34,28", "#FAF2E4", 0.55),
             '  <path d="M35,19 L34,25 M40,19 L40,26 M45,20 L46,25" stroke="#5C565B" stroke-width="2.1" stroke-linecap="round" opacity="0.6"/>',
-            paper_shape('<polygon points="10,27 13,5 29,21" fill="#EFE6D8"/>', bevel=False),
+            paper_shape('<polygon points="10,27 13,4 29,21" fill="#EFE6D8"/>', bevel=False),
             '  <polygon points="14,23 16,11 25,21" fill="#E8A39B"/>',
         ])
     )
@@ -576,33 +748,34 @@ def generate_all_scraps():
         },
     }
 
-    # 5. ORANGUTAN (BIPEDAL — shaggy red crest, huge cheek flanges, soulful primate face & extra-long arms!)
+    # 5. ORANGUTAN (BIPEDAL — origami faceted shaggy torso, sculpted Laika cheek flanges & stitched felt belly!)
     sp = "orangutan"
     body = write_svg(
         f"scraps/{sp}/body.svg", 64, 68,
         "\n".join([
-            paper_shape('<path d="M16,12 Q32,4 48,12 L56,30 Q60,54 46,62 L18,62 Q4,54 8,30 Z" fill="#C45B2C"/>'),
+            paper_shape('<polygon points="18,9 32,4 46,9 57,30 53,54 44,62 20,62 11,54 7,30" fill="#C45B2C"/>'),
+            origami_facet("18,9 32,4 32,62 11,54 7,30", "light", 0.2),
+            origami_facet("32,4 46,9 57,30 53,54 32,62", "dark", 0.14),
+            origami_crease(32, 6, 32, 60, 0.45),
             '  <polygon points="8,24 3,34 11,36 5,45 14,48 13,22" fill="#A94920"/>',
             '  <polygon points="56,24 61,34 53,36 59,45 50,48 51,22" fill="#A94920"/>',
-            '  <ellipse cx="35" cy="41" rx="17" ry="16" fill="#DA7D4D"/>',
-            '  <line x1="34" y1="12" x2="34" y2="58" stroke="#FFFBF0" stroke-opacity="0.18" stroke-width="2"/>',
+            paper_shape('<ellipse cx="35" cy="41" rx="17" ry="16" fill="#E08758"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M21,36 Q35,23 49,36 Q48,54 35,55 Q22,54 21,36", "#FCE7CE", 0.56),
         ])
     )
     head = write_svg(
         f"scraps/{sp}/head.svg", 68, 60,
         "\n".join([
-            # Shaggy wispy rust-orange hair crest on crown
-            paper_shape('<path d="M18,14 Q24,2 32,7 Q39,1 45,10 Q52,6 50,16 Z" fill="#B54E24"/>', bevel=False),
+            paper_shape('<polygon points="18,15 24,3 32,8 39,2 46,10 52,7 50,17" fill="#B54E24"/>', bevel=False),
             paper_shape('<ellipse cx="34" cy="33" rx="29" ry="23" fill="#C45B2C"/>'),
-            # Iconic wide ridged orangutan cheek flanges!
             paper_shape('<ellipse cx="16" cy="36" rx="13" ry="17" fill="#9E421E"/>', bevel=False, sdx=1, sdy=1.5),
             paper_shape('<ellipse cx="51" cy="36" rx="11" ry="15" fill="#9E421E"/>', bevel=False, sdx=1, sdy=1.5),
-            '  <path d="M11,28 Q8,36 12,44 M55,28 Q58,36 54,44" fill="none" stroke="#7A3014" stroke-width="2" stroke-linecap="round" opacity="0.5"/>',
-            # Warm primate face disc + prominent lower muzzle
-            paper_shape('<ellipse cx="38" cy="32" rx="17" ry="16" fill="#E3B488"/>', bevel=False),
+            origami_crease(13, 23, 13, 47, 0.35),
+            origami_crease(53, 24, 53, 46, 0.32),
+            paper_shape('<ellipse cx="38" cy="32" rx="17.5" ry="16.5" fill="#E6BA90"/>', bevel=False),
             '  <ellipse cx="44" cy="39" rx="11" ry="8.5" fill="#D49E70"/>',
-            # Pronounced curved primate brow ridge
-            '  <path d="M23,22 Q38,17 51,23" fill="none" stroke="#9A3E1B" stroke-width="3.6" stroke-linecap="round"/>',
+            craft_stitch("M24,25 Q38,14 51,25", "#FFF4E2", 0.5),
+            '  <path d="M23,22 Q38,17 51,23" fill="none" stroke="#8C3717" stroke-width="3.6" stroke-linecap="round"/>',
         ])
     )
     faces = build_face_svgs(sp, {
@@ -652,25 +825,26 @@ def generate_all_scraps():
         },
     }
 
-    # 6. SLOTH (BIPEDAL — creamy heart face mask, sweeping dark teardrop eye bands, wide sloth smile & 3-clawed arms!)
+    # 6. SLOTH (BIPEDAL — cozy LBP stitched plush origami torso, sculpted cream heart mask & teardrop eye bands!)
     sp = "sloth"
     body = write_svg(
         f"scraps/{sp}/body.svg", 60, 64,
         "\n".join([
-            paper_shape('<path d="M18,8 Q30,4 42,8 Q54,22 52,46 Q50,60 30,60 Q10,60 8,46 Q6,22 18,8 Z" fill="#9A8F83"/>'),
-            '  <ellipse cx="33" cy="39" rx="16" ry="17" fill="#CFC6B9"/>',
-            '  <line x1="30" y1="12" x2="30" y2="56" stroke="#FFFBF0" stroke-opacity="0.2" stroke-width="2"/>',
+            paper_shape('<polygon points="18,8 30,4 42,8 53,24 51,48 41,60 19,60 9,48 7,24" fill="#9A8F83"/>'),
+            origami_facet("18,8 30,4 30,60 9,48 7,24", "light", 0.2),
+            origami_facet("30,4 42,8 53,24 51,48 30,60", "dark", 0.14),
+            origami_crease(30, 6, 30, 58, 0.45),
+            paper_shape('<ellipse cx="33" cy="39" rx="16.5" ry="17" fill="#D5CCC0"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M19,36 Q33,22 47,36 Q46,53 33,54 Q20,53 19,36", "#FAF4E8", 0.65),
         ])
     )
     head = write_svg(
         f"scraps/{sp}/head.svg", 62, 54,
         "\n".join([
-            # Fluffy shaggy sloth crown
-            paper_shape('<ellipse cx="30" cy="27" rx="26" ry="22" fill="#9A8F83"/>'),
-            '  <path d="M14,12 Q22,6 30,9 Q38,5 46,12" fill="none" stroke="#807569" stroke-width="3" stroke-linecap="round"/>',
-            # Unmistakable cream heart-shaped sloth face mask
-            paper_shape('<path d="M16,24 Q16,10 31,13 Q37,14 42,11 Q54,13 53,27 Q53,43 35,44 Q16,43 16,24 Z" fill="#F4EDE0"/>', bevel=False),
-            # Signature bold dark-brown curved teardrop sloth eye masks sweeping down!
+            paper_shape('<polygon points="8,26 16,9 30,5 46,9 55,26 48,44 30,49 12,44" fill="#9A8F83"/>'),
+            origami_facet("16,9 30,5 46,9 52,22 10,22", "light", 0.22),
+            paper_shape('<path d="M16,24 Q16,10 31,13 Q37,14 42,11 Q54,13 53,27 Q53,43 35,44 Q16,43 16,24 Z" fill="#F6EFE2"/>', bevel=False),
+            craft_stitch("M18,26 Q19,40 35,42 Q50,40 51,27", "#B8AB9B", 0.62),
             '  <path d="M21,21 Q30,17 38,24 Q37,33 27,31 Q19,29 21,21 Z" fill="#5E5247"/>',
             '  <path d="M44,21 Q51,18 54,25 Q52,32 45,30 Q41,28 44,21 Z" fill="#5E5247"/>',
         ])
@@ -723,35 +897,37 @@ def generate_all_scraps():
         },
     }
 
-    # 7. ZEBRA (QUADRUPED — converging forehead stripes, spiky forelock tuft, dark equine muzzle!)
+    # 7. ZEBRA (QUADRUPED — crisp angular origami stripes, spiky paper mane & sculpted dark muzzle!)
     sp = "zebra"
     body = write_svg(
         f"scraps/{sp}/body.svg", 68, 60,
         "\n".join([
             paper_shape('<polygon points="36,36 31,12 45,4 48,38" fill="#3F3B3B"/>', bevel=False),
             paper_shape('<polygon points="39,44 43,8 58,11 57,46" fill="#F5EFE3"/>'),
+            origami_crease(50, 10, 48, 43, 0.42),
             '  <polygon points="42,20 55,18 55,23 42,25" fill="#423E3E"/>',
-            paper_shape('<rect x="6" y="24" width="52" height="32" rx="14" fill="#F5EFE3"/>'),
+            paper_shape('<polygon points="8,33 15,24 52,24 58,34 55,50 47,56 16,56 6,47" fill="#F5EFE3"/>'),
+            origami_facet("15,24 52,24 58,34 8,33", "light", 0.3),
+            origami_crease(9, 34, 56, 34, 0.48),
             '  <polygon points="15,24 21,24 18,47 14,45" fill="#423E3E"/>',
             '  <polygon points="27,24 33,24 30,47 26,45" fill="#423E3E"/>',
             '  <polygon points="39,24 45,24 42,47 38,45" fill="#423E3E"/>',
+            craft_stitch("M15,52 L48,52", "#9A9185", 0.5),
         ])
     )
     head = write_svg(
         f"scraps/{sp}/head.svg", 62, 48,
         "\n".join([
-            # Spiky black-and-white forelock tuft + pointed striped ears
             paper_shape('<polygon points="16,17 19,3 28,15" fill="#3C3838"/>', bevel=False),
             paper_shape('<polygon points="10,20 6,5 20,16" fill="#F5EFE3"/>', bevel=False),
             '  <polygon points="10,17 9,9 16,16" fill="#3C3838"/>',
-            # Sculpted angular equine head
-            paper_shape('<path d="M10,19 Q23,10 40,17 L56,26 Q59,37 47,40 L15,36 Z" fill="#F6F0E4"/>'),
-            # Bold zebra facial stripes converging toward nose!
+            paper_shape('<polygon points="10,19 25,10 42,17 57,26 57,36 47,40 15,36" fill="#F6F0E4"/>'),
+            origami_facet("10,19 25,10 42,17 55,26 14,25", "light", 0.28),
+            origami_crease(13, 25, 53, 27, 0.46),
             '  <polygon points="14,19 20,16 24,25 18,27" fill="#3C3838"/>',
             '  <polygon points="25,14 31,15 32,26 27,26" fill="#3C3838"/>',
             '  <polygon points="35,16 40,18 39,27 35,27" fill="#3C3838"/>',
-            # Dark charcoal equine muzzle
-            '  <ellipse cx="49" cy="32" rx="9.5" ry="7.4" fill="#444040"/>',
+            paper_shape('<ellipse cx="49" cy="32" rx="9.5" ry="7.4" fill="#444040"/>', shadow=False, bevel=False, outline=False),
         ])
     )
     tail = write_svg(
@@ -802,30 +978,30 @@ def generate_all_scraps():
         },
     }
 
-    # 8. ARMADILLO (QUADRUPED — armored scale head-shield, extra-long pink-lined ears & long pointed snout!)
+    # 8. ARMADILLO (QUADRUPED — layered accordion-fold origami armor plates & stitched pink-lined ears!)
     sp = "armadillo"
     body = write_svg(
         f"scraps/{sp}/body.svg", 82, 50,
         "\n".join([
-            paper_shape('<path d="M5,38 A36,33 0 0,1 77,38 Q77,46 41,46 Q5,46 5,38 Z" fill="#B59E88"/>'),
+            paper_shape('<path d="M5,38 L13,18 L29,8 L53,8 L69,18 L77,38 L71,46 L11,46 Z" fill="#B59E88"/>'),
             paper_shape('<rect x="19" y="8" width="10" height="36" rx="4" fill="#9A8470"/>', sdx=1.2, sdy=1),
             paper_shape('<rect x="30" y="7" width="10" height="37" rx="4" fill="#C7B19B"/>', sdx=1.2, sdy=1),
             paper_shape('<rect x="41" y="7" width="10" height="37" rx="4" fill="#9A8470"/>', sdx=1.2, sdy=1),
             paper_shape('<rect x="52" y="9" width="10" height="35" rx="4" fill="#C7B19B"/>', sdx=1.2, sdy=1),
+            origami_crease(12, 24, 70, 24, 0.45),
+            craft_stitch("M12,42 L70,42", "#FAF0DE", 0.58),
         ])
     )
     head = write_svg(
         f"scraps/{sp}/head.svg", 64, 52,
         "\n".join([
-            # Extra-long iconic upright armadillo ears!
             paper_shape('<ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="#C4AB94"/>', bevel=False),
             paper_shape('<ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="#D6BE9F"/>', bevel=False),
             '  <ellipse cx="12" cy="17" rx="3.0" ry="7.5" transform="rotate(-22 12 17)" fill="#EAB8A8"/>',
-            # Long pointed tapered armadillo snout
-            paper_shape('<path d="M9,29 Q20,18 39,25 L59,36 Q57,46 37,46 L11,45 Z" fill="#E1CBB3"/>'),
-            # Layered armored head-shield plate over crown & bridge of nose!
-            paper_shape('<path d="M10,25 Q23,19 42,27 L39,33 Q24,28 10,32 Z" fill="#A58E79"/>', bevel=False, sdx=1, sdy=1.2),
-            '  <path d="M18,24 L17,30 M26,24 L25,30 M34,26 L32,31" stroke="#85705D" stroke-width="1.6" opacity="0.65"/>',
+            paper_shape('<polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="#E1CBB3"/>'),
+            origami_facet("9,29 22,19 41,25 57,36 12,35", "light", 0.25),
+            paper_shape('<polygon points="10,25 24,19 43,27 39,33 24,28 10,32" fill="#A58E79"/>', bevel=False, sdx=1, sdy=1.2),
+            '  <path d="M18,24 L17,30 M26,24 L25,30 M34,26 L32,31" stroke="#6E5A49" stroke-width="1.6" opacity="0.65"/>',
         ])
     )
     tail = write_svg(
@@ -869,25 +1045,29 @@ def generate_all_scraps():
         },
     }
 
-    # 9. FOX (QUADRUPED — sharp triangular snout, dark-tipped tall ears, zig-zag white cheek tufts & sly tilted eyes!)
+    # 9. FOX (QUADRUPED — razor-crisp geometric origami fox snout, dark-tipped ears & stitched cream ruff!)
     sp = "fox"
     body = write_svg(
         f"scraps/{sp}/body.svg", 66, 44,
         "\n".join([
-            paper_shape('<rect x="6" y="6" width="54" height="32" rx="15" fill="#DC713A"/>'),
-            '  <line x1="11" y1="20" x2="55" y2="20" stroke="#FFFBF0" stroke-opacity="0.22" stroke-width="2"/>',
-            '  <ellipse cx="47" cy="25" rx="15" ry="12" transform="rotate(-12 47 25)" fill="#FAF2E4"/>',
+            paper_shape('<polygon points="7,20 16,6 50,6 60,18 57,33 48,39 17,39 6,30" fill="#DC713A"/>'),
+            origami_facet("16,6 50,6 60,18 7,20", "light", 0.25),
+            origami_facet("6,30 17,39 48,39 57,33 7,20", "dark", 0.14),
+            origami_crease(9, 20, 57, 19, 0.5),
+            paper_shape('<ellipse cx="47" cy="25" rx="15" ry="12" transform="rotate(-12 47 25)" fill="#FAF2E4"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M35,19 Q33,27 40,34", "#C96A38", 0.55),
         ])
     )
     head = write_svg(
         f"scraps/{sp}/head.svg", 68, 58,
         "\n".join([
-            paper_shape('<polygon points="26,25 36,4 44,24" fill="#BA5528"/>', bevel=False),
-            '  <polygon points="32,12 36,4 40,12" fill="#3B302C"/>',
-            # Sharp sleek triangular fox face
+            paper_shape('<polygon points="26,25 36,3 45,24" fill="#BA5528"/>', bevel=False),
+            '  <polygon points="32,12 36,3 40,12" fill="#3B302C"/>',
             paper_shape('<polygon points="6,37 16,18 39,20 64,38 41,53 11,50" fill="#E1773E"/>'),
-            # Zig-zagging fluffy white fox cheek & lower jaw fur!
+            origami_facet("16,18 39,20 64,38 28,33 6,37", "light", 0.24),
+            origami_crease(12, 36, 61, 38, 0.52),
             '  <polygon points="7,41 15,36 22,40 31,35 62,39 41,53 12,50" fill="#FBF4E7"/>',
+            craft_stitch("M14,39 L30,36 L54,39", "#D18054", 0.5),
             paper_shape('<polygon points="9,26 14,3 28,22" fill="#DC713A"/>', bevel=False),
             '  <polygon points="12,11 14,3 20,11" fill="#3B302C"/>',
             '  <polygon points="13,23 15,13 23,22" fill="#F7E7D0"/>',
@@ -944,14 +1124,17 @@ def generate_all_scraps():
         },
     }
 
-    # 10. BEAR (BIPEDAL — big fuzzy round ears, tan eyebrow dots, broad bear muzzle, wide dark nose & inverted-Y smile!)
+    # 10. BEAR (BIPEDAL — plush LBP stitched teddy origami silhouette, sculpted broad snout & glossy button eyes!)
     sp = "bear"
     body = write_svg(
         f"scraps/{sp}/body.svg", 70, 68,
         "\n".join([
-            paper_shape('<rect x="7" y="5" width="56" height="58" rx="25" fill="#82563C"/>'),
-            '  <ellipse cx="38" cy="39" rx="19" ry="18" fill="#B58763"/>',
-            '  <line x1="35" y1="10" x2="35" y2="58" stroke="#FFFBF0" stroke-opacity="0.16" stroke-width="2"/>',
+            paper_shape('<polygon points="18,8 35,4 52,8 63,26 60,52 49,63 21,63 10,52 7,26" fill="#82563C"/>'),
+            origami_facet("18,8 35,4 35,63 10,52 7,26", "light", 0.2),
+            origami_facet("35,4 52,8 63,26 60,52 35,63", "dark", 0.14),
+            origami_crease(35, 6, 35, 61, 0.44),
+            paper_shape('<ellipse cx="38" cy="39" rx="19" ry="18" fill="#BD8F6B"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M22,36 Q38,21 54,36 Q53,54 38,55 Q23,54 22,36", "#F7E9D4", 0.62),
         ])
     )
     head = write_svg(
@@ -959,11 +1142,13 @@ def generate_all_scraps():
         "\n".join([
             paper_shape('<circle cx="42" cy="11" r="9" fill="#6B4631"/>', bevel=False),
             '  <circle cx="42" cy="12" r="4.5" fill="#A67A5A"/>',
-            paper_shape('<ellipse cx="31" cy="30" rx="25" ry="22" fill="#8C5F43"/>'),
+            paper_shape('<polygon points="8,30 15,13 32,7 49,13 56,30 49,47 31,52 14,47" fill="#8C5F43"/>'),
+            origami_facet("15,13 32,7 49,13 54,26 10,26", "light", 0.22),
+            origami_crease(32, 8, 31, 50, 0.36),
             paper_shape('<circle cx="15" cy="12" r="9.5" fill="#82563C"/>', bevel=False),
             '  <circle cx="15" cy="13" r="4.8" fill="#BA8E6D"/>',
-            # Broad sculpted bear snout muzzle
-            paper_shape('<ellipse cx="48" cy="36" rx="13" ry="10.2" fill="#CFA37C"/>', bevel=False, sdx=1, sdy=1.5),
+            paper_shape('<ellipse cx="48" cy="36" rx="13.2" ry="10.4" fill="#D5A982"/>', bevel=False, sdx=1, sdy=1.5),
+            craft_stitch("M37,32 Q36,41 44,45", "#F8ECDA", 0.56),
         ])
     )
     tail = write_svg(
@@ -1650,6 +1835,98 @@ def generate_field_elements():
                 '  <circle cx="12" cy="15" r="3" fill="#B5936B"/>',
                 '  <circle cx="35" cy="14" r="2.8" fill="#A68259"/>',
                 '  <circle cx="24" cy="12" r="3.2" fill="#C4A378"/>',
+            ])),
+        ],
+        # Illuminated landscape light fixtures (drive real-time WebGL shader lights & shadows!)
+        "light_streetlamp": [
+            write_svg("terrain/light_streetlamp_0.svg", 56, 108, "\n".join([
+                paper_shape('<rect x="17" y="96" width="22" height="9" rx="3" fill="#3E464E"/>', bevel=False, outline=True, origami_grad=True),
+                paper_shape('<rect x="24.5" y="28" width="7" height="70" rx="2.5" fill="#4A545E"/>', bevel=False, outline=True, origami_grad=True),
+                '  <path d="M20,36 Q28,28 36,36" fill="none" stroke="#4A545E" stroke-width="2.8" stroke-linecap="round"/>',
+                # Old-timey hexagonal glass lantern cage + warm glowing flame/bulb!
+                paper_shape('<polygon points="16,14 40,14 36,32 20,32" fill="#FFE79E"/>', bevel=False, outline=True, origami_grad=False),
+                '  <ellipse cx="28" cy="23" rx="6" ry="6.5" fill="#FFFBF0"/>',
+                '  <line x1="23" y1="14" x2="24" y2="32" stroke="#424A52" stroke-width="1.4"/>',
+                '  <line x1="33" y1="14" x2="32" y2="32" stroke="#424A52" stroke-width="1.4"/>',
+                paper_shape('<polygon points="12,15 28,3 44,15" fill="#3B434B"/>', bevel=False, outline=True, origami_grad=True),
+                '  <circle cx="28" cy="3" r="2.4" fill="#E6B862"/>',
+            ])),
+            write_svg("terrain/light_streetlamp_1.svg", 56, 108, "\n".join([
+                paper_shape('<rect x="17" y="96" width="22" height="9" rx="3" fill="#3E464E"/>', bevel=False, outline=True, origami_grad=True),
+                paper_shape('<rect x="24.5" y="28" width="7" height="70" rx="2.5" fill="#4A545E"/>', bevel=False, outline=True, origami_grad=True),
+                '  <path d="M20,36 Q28,28 36,36" fill="none" stroke="#4A545E" stroke-width="2.8" stroke-linecap="round"/>',
+                paper_shape('<polygon points="16,14 40,14 36,32 20,32" fill="#FFDE82"/>', bevel=False, outline=True, origami_grad=False),
+                '  <ellipse cx="28" cy="22.5" rx="7" ry="7.2" fill="#FFFDF4"/>',
+                '  <line x1="23" y1="14" x2="24" y2="32" stroke="#424A52" stroke-width="1.4"/>',
+                '  <line x1="33" y1="14" x2="32" y2="32" stroke="#424A52" stroke-width="1.4"/>',
+                paper_shape('<polygon points="12,15 28,3 44,15" fill="#3B434B"/>', bevel=False, outline=True, origami_grad=True),
+                '  <circle cx="28" cy="3" r="2.4" fill="#E6B862"/>',
+            ])),
+        ],
+        "light_tiki_torch": [
+            write_svg("terrain/light_tiki_torch_0.svg", 44, 88, "\n".join([
+                paper_shape('<rect x="19" y="34" width="6" height="52" rx="2.5" fill="#9E7344"/>', bevel=False, outline=True, origami_grad=True),
+                '  <line x1="19" y1="50" x2="25" y2="50" stroke="#6B4A28" stroke-width="2"/>',
+                '  <line x1="19" y1="68" x2="25" y2="68" stroke="#6B4A28" stroke-width="2"/>',
+                # Woven origami bamboo torch basket
+                paper_shape('<polygon points="13,26 31,26 27,42 17,42" fill="#C48F52"/>', bevel=False, outline=True, origami_grad=True),
+                '  <path d="M15,31 L29,31 M16,36 L28,36" stroke="#7A5229" stroke-width="1.5"/>',
+                # Layered origami paper flames (frame 0)
+                paper_shape('<polygon points="22,4 32,19 27,28 17,28 12,19" fill="#F27A38"/>', bevel=False, shadow=False, outline=False, origami_grad=False),
+                '  <polygon points="22,10 28,21 22,27 16,21" fill="#FFD25A"/>',
+                '  <polygon points="22,16 25,23 22,26 19,23" fill="#FFFBE8"/>',
+            ])),
+            write_svg("terrain/light_tiki_torch_1.svg", 44, 88, "\n".join([
+                paper_shape('<rect x="19" y="34" width="6" height="52" rx="2.5" fill="#9E7344"/>', bevel=False, outline=True, origami_grad=True),
+                '  <line x1="19" y1="50" x2="25" y2="50" stroke="#6B4A28" stroke-width="2"/>',
+                '  <line x1="19" y1="68" x2="25" y2="68" stroke="#6B4A28" stroke-width="2"/>',
+                paper_shape('<polygon points="13,26 31,26 27,42 17,42" fill="#C48F52"/>', bevel=False, outline=True, origami_grad=True),
+                '  <path d="M15,31 L29,31 M16,36 L28,36" stroke="#7A5229" stroke-width="1.5"/>',
+                # Flickering origami flame (frame 1)
+                paper_shape('<polygon points="24,3 33,18 28,28 16,28 13,17" fill="#ED6A2E"/>', bevel=False, shadow=False, outline=False, origami_grad=False),
+                '  <polygon points="23,9 29,20 22,27 17,19" fill="#FFDC6B"/>',
+                '  <polygon points="22,15 25,22 22,26 19,22" fill="#FFFDF0"/>',
+            ])),
+        ],
+        "light_lantern_post": [
+            write_svg("terrain/light_lantern_post_0.svg", 58, 96, "\n".join([
+                paper_shape('<rect x="14" y="20" width="7.5" height="74" rx="2.5" fill="#8C6240"/>', bevel=False, outline=True, origami_grad=True),
+                paper_shape('<polygon points="14,22 44,18 44,24 14,28" fill="#785234"/>', bevel=False, outline=True, origami_grad=True),
+                '  <line x1="38" y1="22" x2="38" y2="30" stroke="#4D3624" stroke-width="1.8"/>',
+                # Hanging origami paper lantern
+                paper_shape('<polygon points="31,30 45,30 48,43 44,54 32,54 28,43" fill="#FFCF70"/>', bevel=False, outline=True, origami_grad=False),
+                '  <ellipse cx="38" cy="42" rx="6" ry="8" fill="#FFF8DC"/>',
+                '  <line x1="30" y1="36" x2="46" y2="36" stroke="#C98A3A" stroke-width="1.1"/>',
+                '  <line x1="29" y1="43" x2="47" y2="43" stroke="#C98A3A" stroke-width="1.1"/>',
+                '  <line x1="31" y1="49" x2="45" y2="49" stroke="#C98A3A" stroke-width="1.1"/>',
+                '  <rect x="33" y="28" width="10" height="3.2" rx="1" fill="#593B25"/>',
+                '  <rect x="34" y="53" width="8" height="3" rx="1" fill="#593B25"/>',
+            ])),
+            write_svg("terrain/light_lantern_post_1.svg", 58, 96, "\n".join([
+                paper_shape('<rect x="14" y="20" width="7.5" height="74" rx="2.5" fill="#8C6240"/>', bevel=False, outline=True, origami_grad=True),
+                paper_shape('<polygon points="14,22 44,18 44,24 14,28" fill="#785234"/>', bevel=False, outline=True, origami_grad=True),
+                '  <line x1="38" y1="22" x2="39" y2="30" stroke="#4D3624" stroke-width="1.8"/>',
+                paper_shape('<polygon points="32,30 46,30 49,43 45,54 33,54 29,43" fill="#FFD980"/>', bevel=False, outline=True, origami_grad=False),
+                '  <ellipse cx="39" cy="42" rx="6.8" ry="8.5" fill="#FFFDF0"/>',
+                '  <line x1="31" y1="36" x2="47" y2="36" stroke="#C98A3A" stroke-width="1.1"/>',
+                '  <line x1="30" y1="43" x2="48" y2="43" stroke="#C98A3A" stroke-width="1.1"/>',
+                '  <line x1="32" y1="49" x2="46" y2="49" stroke="#C98A3A" stroke-width="1.1"/>',
+                '  <rect x="34" y="28" width="10" height="3.2" rx="1" fill="#593B25"/>',
+                '  <rect x="35" y="53" width="8" height="3" rx="1" fill="#593B25"/>',
+            ])),
+        ],
+        "light_crystal_beacon": [
+            write_svg("terrain/light_crystal_beacon_0.svg", 48, 86, "\n".join([
+                paper_shape('<polygon points="14,82 34,82 30,44 18,44" fill="#6E8291"/>', bevel=False, outline=True, origami_grad=True),
+                paper_shape('<rect x="11" y="76" width="26" height="8" rx="2" fill="#586A78"/>', bevel=False, outline=True, origami_grad=True),
+                paper_shape('<polygon points="24,8 37,26 30,46 18,46 11,26" fill="#9AEBF7"/>', bevel=False, outline=True, origami_grad=False),
+                '  <polygon points="24,13 31,26 24,42 17,26" fill="#ECFDFF"/>',
+            ])),
+            write_svg("terrain/light_crystal_beacon_1.svg", 48, 86, "\n".join([
+                paper_shape('<polygon points="14,82 34,82 30,44 18,44" fill="#6E8291"/>', bevel=False, outline=True, origami_grad=True),
+                paper_shape('<rect x="11" y="76" width="26" height="8" rx="2" fill="#586A78"/>', bevel=False, outline=True, origami_grad=True),
+                paper_shape('<polygon points="24,7 38,26 30,46 18,46 10,26" fill="#B6F4FC"/>', bevel=False, outline=True, origami_grad=False),
+                '  <polygon points="24,11 32,26 24,43 16,26" fill="#FFFFFF"/>',
             ])),
         ],
     }

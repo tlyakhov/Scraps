@@ -1,9 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40" width="52" height="40">
-  <ellipse cx="17.5" cy="23.5" rx="5.0" ry="3.0" fill="#E89C8A" opacity="0.72"/>
-  <ellipse cx="20" cy="15" rx="4.6" ry="4.8" fill="#F8F1E2"/>
-  <circle cx="20.8" cy="15.2" r="3.2" fill="#3A251A"/>
-  <circle cx="22.0" cy="13.7" r="1.4" fill="#FFFBF0"/>
-  <path d="M14.5,9.8 Q20,7.6 25.5,10.2" fill="none" stroke="#8A3516" stroke-width="2.4" stroke-linecap="round"/>
+  <ellipse cx="17.4" cy="24.0" rx="5.6" ry="3.3" fill="#EC8F82" opacity="0.68"/>
+  <ellipse cx="16.4" cy="23.1" rx="2.0" ry="1.0" fill="#FFF7EE" opacity="0.42"/>
+  <ellipse cx="20" cy="15.8" rx="6.6" ry="6.2" fill="#3B2316" opacity="0.12"/>
+  <ellipse cx="20" cy="15" rx="5.4" ry="5.5" fill="#FAF2E2" stroke="#6B3219" stroke-width="1.2"/>
+  <circle cx="20.8" cy="15.3" r="3.7" fill="#2A1910"/>
+  <circle cx="22.2" cy="13.5" r="1.7" fill="#FFFDF6"/>
+  <circle cx="19.2" cy="17.0" r="0.9" fill="#F2C89B" opacity="0.82"/>
+  <path d="M14.0,9.2 Q20,6.800000000000001 26.0,9.8" fill="none" stroke="#8A3516" stroke-width="2.5" stroke-linecap="round"/>
   <ellipse cx="33" cy="20" rx="4.4" ry="2.4" fill="#BA8258"/>
   <circle cx="31.5" cy="20" r="1.4" fill="#5A3420"/>
   <circle cx="35.2" cy="20" r="1.4" fill="#5A3420"/>

@@ -1,16 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 52" width="48" height="52">
+  <defs><linearGradient id="pg184" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#BBE2F0"/><stop offset="52%" stop-color="#A8DCF2"/><stop offset="100%" stop-color="#8AADBB"/></linearGradient></defs>
   <g transform="translate(1.2,1.8)" opacity="0.12">
-    <polygon points="15,49 8,24 16,18 22,49" fill="#2B1D13" fill-opacity="0.9"/>
+    <polygon points="15,49 8,24 16,18 22,49" fill="#26170E" fill-opacity="0.9"/>
   </g>
-  <polygon points="15,49 8,24 16,18 22,49" fill="#A8DCF2" fill-opacity="0.9"/>
+  <polygon points="15,49 8,24 16,18 22,49" fill="url(#pg184)" fill-opacity="0.9"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="15,49 8,24 16,18 22,49" fill="none" fill-opacity="0.9"/>
+  </g>
+  <defs><linearGradient id="pg185" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#D9F2F9"/><stop offset="52%" stop-color="#CEF0FD"/><stop offset="100%" stop-color="#A7BCC3"/></linearGradient></defs>
   <g transform="translate(1.2,1.8)" opacity="0.12">
-    <polygon points="29,49 24,10 32,4 39,14 36,49" fill="#2B1D13" fill-opacity="0.94"/>
+    <polygon points="29,49 24,10 32,4 39,14 36,49" fill="#26170E" fill-opacity="0.94"/>
   </g>
-  <polygon points="29,49 24,10 32,4 39,14 36,49" fill="#CEF0FD" fill-opacity="0.94"/>
+  <polygon points="29,49 24,10 32,4 39,14 36,49" fill="url(#pg185)" fill-opacity="0.94"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="29,49 24,10 32,4 39,14 36,49" fill="none" fill-opacity="0.94"/>
+  </g>
   <polygon points="32,4 32,49 36,49 39,14" fill="#96D2EC" fill-opacity="0.6"/>
+  <defs><linearGradient id="pg186" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#EEF9FB"/><stop offset="52%" stop-color="#E9F9FF"/><stop offset="100%" stop-color="#BBC3C5"/></linearGradient></defs>
   <g transform="translate(1.0,1.5)" opacity="0.1">
-    <polygon points="34,49 37,27 43,23 45,49" fill="#2B1D13" fill-opacity="0.92"/>
+    <polygon points="34,49 37,27 43,23 45,49" fill="#26170E" fill-opacity="0.92"/>
   </g>
-  <polygon points="34,49 37,27 43,23 45,49" fill="#E9F9FF" fill-opacity="0.92"/>
+  <polygon points="34,49 37,27 43,23 45,49" fill="url(#pg186)" fill-opacity="0.92"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="34,49 37,27 43,23 45,49" fill="none" fill-opacity="0.92"/>
+  </g>
   <circle cx="31" cy="14" r="2.2" fill="#FFFFFF"/>
 </svg>

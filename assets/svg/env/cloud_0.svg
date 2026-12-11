@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 96" width="180" height="96">
+  <defs><linearGradient id="pg148" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FBF7EC"/><stop offset="52%" stop-color="#FAF6EC"/><stop offset="100%" stop-color="#C8C0B6"/></linearGradient></defs>
   <g transform="translate(3,5)" opacity="0.18">
-    <path d="M28,74 Q14,74 16,56 Q18,36 42,38 Q54,14 88,16 Q120,16 130,38 Q162,36 164,58 Q164,74 144,74 Z" fill="#2B1D13"/>
+    <path d="M28,74 Q14,74 16,56 Q18,36 42,38 Q54,14 88,16 Q120,16 130,38 Q162,36 164,58 Q164,74 144,74 Z" fill="#26170E"/>
   </g>
-  <path d="M28,74 Q14,74 16,56 Q18,36 42,38 Q54,14 88,16 Q120,16 130,38 Q162,36 164,58 Q164,74 144,74 Z" fill="#FAF6EC"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <path d="M28,74 Q14,74 16,56 Q18,36 42,38 Q54,14 88,16 Q120,16 130,38 Q162,36 164,58 Q164,74 144,74 Z" fill="url(#pg148)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <path d="M28,74 Q14,74 16,56 Q18,36 42,38 Q54,14 88,16 Q120,16 130,38 Q162,36 164,58 Q164,74 144,74 Z" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <path d="M28,74 Q14,74 16,56 Q18,36 42,38 Q54,14 88,16 Q120,16 130,38 Q162,36 164,58 Q164,74 144,74 Z" fill="none"/>
   </g>
 </svg>

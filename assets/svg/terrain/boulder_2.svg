@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48" width="64" height="48">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="6,44 14,20 34,10 50,24 56,44" fill="#2B1D13"/>
+  <defs><linearGradient id="pg152" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#9AA0A4"/><stop offset="52%" stop-color="#7D8790"/><stop offset="100%" stop-color="#696C70"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="6,44 14,20 34,10 50,24 56,44" fill="#26170E"/>
   </g>
-  <polygon points="6,44 14,20 34,10 50,24 56,44" fill="#7D8790"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <polygon points="6,44 14,20 34,10 50,24 56,44" fill="url(#pg152)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <polygon points="6,44 14,20 34,10 50,24 56,44" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <polygon points="6,44 14,20 34,10 50,24 56,44" fill="none"/>
   </g>
   <polygon points="6,44 14,20 34,10 26,34" fill="#9BA5AE"/>

@@ -1069,6 +1069,22 @@
       ],
       "dry_shrub": [
         "assets/svg/terrain/dry_shrub.svg"
+      ],
+      "light_streetlamp": [
+        "assets/svg/terrain/light_streetlamp_0.svg",
+        "assets/svg/terrain/light_streetlamp_1.svg"
+      ],
+      "light_tiki_torch": [
+        "assets/svg/terrain/light_tiki_torch_0.svg",
+        "assets/svg/terrain/light_tiki_torch_1.svg"
+      ],
+      "light_lantern_post": [
+        "assets/svg/terrain/light_lantern_post_0.svg",
+        "assets/svg/terrain/light_lantern_post_1.svg"
+      ],
+      "light_crystal_beacon": [
+        "assets/svg/terrain/light_crystal_beacon_0.svg",
+        "assets/svg/terrain/light_crystal_beacon_1.svg"
       ]
     },
     "marine": {

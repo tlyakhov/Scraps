@@ -1,13 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 44" width="64" height="44">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="28,14 8,22 13,31 33,22" fill="#2B1D13"/>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="28,14 8,22 13,31 33,22" fill="#26170E"/>
   </g>
   <polygon points="28,14 8,22 13,31 33,22" fill="{{TEAM_DARK}}"/>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="23" y="10" width="26" height="10" rx="4.5" fill="#2B1D13"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="28,14 8,22 13,31 33,22" fill="none"/>
+  </g>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <rect x="23" y="10" width="26" height="10" rx="4.5" fill="#26170E"/>
   </g>
   <rect x="23" y="10" width="26" height="10" rx="4.5" fill="{{TEAM_COLOR}}"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <rect x="23" y="10" width="26" height="10" rx="4.5" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <rect x="23" y="10" width="26" height="10" rx="4.5" fill="none"/>
   </g>
   <rect x="31" y="10" width="3.5" height="10" rx="1" fill="#FAF4E6"/>

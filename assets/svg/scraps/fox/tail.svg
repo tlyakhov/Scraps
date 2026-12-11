@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 50" width="42" height="50">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="#2B1D13"/>
+  <defs><linearGradient id="pg91" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#E18D5F"/><stop offset="52%" stop-color="#D96E38"/><stop offset="100%" stop-color="#AF592D"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="#26170E"/>
   </g>
-  <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="#D96E38"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="url(#pg91)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="none"/>
   </g>
   <polygon points="6,12 15,3 25,13 14,23" fill="#FAF3E6"/>

@@ -24,6 +24,7 @@ import {
 import { modularAssets, ModularFrameAnimator } from '../art/modularAssetLoader.js';
 import { generateWeaponAndProjectileTextures } from '../art/weaponArt.js';
 import { TerrainArtRenderer } from '../art/terrainArt.js';
+import { LandscapeLightingSystem } from '../art/lightingShader.js';
 import { TerrainPhysics } from './terrainPhysics.js';
 import { Scrap } from './scrap.js';
 import { WeaponSystem } from './projectiles.js';
@@ -198,6 +199,7 @@ export class BattleScene extends Phaser.Scene {
     this.scraps = [];
     this.terrainPhysics = null;
     this.terrainArt = null;
+    this.landscapeLighting = null;
     this.weapons = null;
     this.ai = null;
     this.marineLife = null;
@@ -366,6 +368,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.terrainPhysics = new TerrainPhysics(this.terrainSeed, this.terrainSpec);
     this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
+    this.landscapeLighting = new LandscapeLightingSystem(this, this.terrainArt);
 
     this.waterLayers = buildPaperOceanWaves(this, this.theme);
     this.marineLife = new PaperMarineLife(this);
@@ -537,6 +540,10 @@ export class BattleScene extends Phaser.Scene {
     this.particles = [];
     for (const s of this.scraps) s.destroy();
     this.scraps = [];
+    if (this.landscapeLighting) {
+      this.landscapeLighting.destroy();
+      this.landscapeLighting = null;
+    }
     if (this.terrainArt) {
       this.terrainArt.destroy();
       this.terrainArt = null;
@@ -615,6 +622,7 @@ export class BattleScene extends Phaser.Scene {
     this.carvedCraters = [];
     this.terrainPhysics = new TerrainPhysics(seed, this.terrainSpec);
     this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
+    this.landscapeLighting = new LandscapeLightingSystem(this, this.terrainArt);
 
     this.waterLayers = buildPaperOceanWaves(this, this.theme);
     this.marineLife = new PaperMarineLife(this);
@@ -1379,8 +1387,10 @@ export class BattleScene extends Phaser.Scene {
       const meta = this.dayNight.applyPhase(this.dayPhase, t, {
         waterLayers: this.waterLayers,
         terrainArt: this.terrainArt,
-        activeScrap: this.activeScrap,
       });
+      if (this.landscapeLighting) {
+        this.landscapeLighting.update(dt, meta, this.scraps);
+      }
       if (meta && meta.label !== this._lastTodLabel) {
         this._lastTodLabel = meta.label;
         if (this.matchRunning) this.emitHudState();

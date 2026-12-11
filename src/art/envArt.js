@@ -235,35 +235,17 @@ export function buildDioramaBackdrop(scene, theme) {
     });
   }
 
-  // 9. Soft warm spotlight lantern glow behind the active Scrap during nighttime!
-  const lanternKey = 'fx_night_lantern';
-  makeCanvasTexture(scene, lanternKey, 160, 160, (ctx) => {
-    const grad = ctx.createRadialGradient(80, 80, 8, 80, 80, 76);
-    grad.addColorStop(0, 'rgba(255, 236, 178, 0.72)');
-    grad.addColorStop(0.45, 'rgba(255, 214, 138, 0.28)');
-    grad.addColorStop(1, 'rgba(255, 200, 120, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 160, 160);
-  });
-  const lanternHalo = scene.add
-    .image(W / 2, 600, lanternKey)
-    .setScale(1.05)
-    .setDepth(28)
-    .setAlpha(0);
-  bgObjects.push(lanternHalo);
-
-  // 10. Fullscreen theatrical ambient lighting veil (depth 38: tints diorama & Scraps gently,
-  //     stays cleanly UNDER HP tags at depth 42, aim reticles 44, and HUD!)
-  const ambientScrim = scene.add
-    .rectangle(0, 0, 4000, 2600, 0x162244, 0)
-    .setOrigin(0.5, 0.5)
-    .setScrollFactor(0)
-    .setDepth(38);
-  bgObjects.push(ambientScrim);
-
   // Smooth Day/Night Lighting & Celestial Arc Controller
+  // (Scraps emit ZERO light of their own; spatial night lighting & cast shadows
+  //  are driven by LandscapeLightingSystem using Sun direction & landscape fixtures!)
   const dayNight = {
-    lastMeta: getTimeOfDayMeta(0.06),
+    lastMeta: {
+      ...getTimeOfDayMeta(0.06),
+      nightWeight: 0,
+      goldenWeight: 0.5,
+      sunDirX: -0.75,
+      sunDirY: 0.65,
+    },
     applyPhase(rawPhase, timeSec, targets = {}) {
       const p = ((rawPhase % 1) + 1) % 1;
 
@@ -362,30 +344,19 @@ export function buildDioramaBackdrop(scene, theme) {
         targets.terrainArt.setLightingTint(terrainTint);
       }
 
-      // Theatrical ambient scrim over the stage (warm amber glow at sunset, cool indigo at night)
-      if (cam) {
-        ambientScrim.setPosition(cam.width * 0.5, cam.height * 0.5);
-        ambientScrim.setSize(cam.width + 600, cam.height + 600);
-      }
-      if (nightWeight > goldenWeight * 0.65) {
-        ambientScrim.setFillStyle(0x132046, nightWeight * 0.25);
-      } else {
-        ambientScrim.setFillStyle(0xf58e4c, goldenWeight * 0.11);
-      }
+      // Compute normalized Sun direction vector (pointing from Sun -> Terrain) for subtle daytime shadows!
+      const sunArcU = clamp01(p / 0.5);
+      const sunDirX = Math.cos(sunArcU * Math.PI) * -0.9;
+      const sunDirY = Math.max(0.32, Math.sin(sunArcU * Math.PI));
+      const sdLen = Math.hypot(sunDirX, sunDirY) || 1;
 
-      // Gentle stage lantern glow behind the active Scrap at night so they stay easy to spot!
-      const active = targets.activeScrap;
-      if (active && active.alive && nightWeight > 0.12) {
-        lanternHalo.setVisible(true);
-        lanternHalo.setPosition(active.centerX, active.centerY);
-        const pulse = 0.94 + 0.06 * Math.sin(timeSec * 3.2);
-        lanternHalo.setScale(1.02 * pulse);
-        lanternHalo.setAlpha(nightWeight * 0.42);
-      } else {
-        lanternHalo.setVisible(false);
-      }
-
-      this.lastMeta = getTimeOfDayMeta(p);
+      this.lastMeta = {
+        ...getTimeOfDayMeta(p),
+        nightWeight,
+        goldenWeight,
+        sunDirX: sunDirX / sdLen,
+        sunDirY: sunDirY / sdLen,
+      };
       return this.lastMeta;
     },
   };

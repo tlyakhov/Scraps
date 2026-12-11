@@ -1,22 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 34" width="42" height="34">
+  <defs><linearGradient id="pg166" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F3EADB"/><stop offset="52%" stop-color="#EFE6D6"/><stop offset="100%" stop-color="#C0B4A6"/></linearGradient></defs>
   <g transform="translate(1,1.5)" opacity="0.14">
-    <rect x="26" y="21" width="5" height="11" rx="2" fill="#2B1D13"/>
+    <rect x="26" y="21" width="5" height="11" rx="2" fill="#26170E"/>
   </g>
-  <rect x="26" y="21" width="5" height="11" rx="2" fill="#EFE6D6"/>
+  <rect x="26" y="21" width="5" height="11" rx="2" fill="url(#pg166)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="26" y="21" width="5" height="11" rx="2" fill="none"/>
+  </g>
+  <defs><linearGradient id="pg167" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#D58D7C"/><stop offset="52%" stop-color="#C96F5D"/><stop offset="100%" stop-color="#A35A4A"/></linearGradient></defs>
   <g transform="translate(1,1.5)" opacity="0.14">
-    <path d="M20,23 Q28.5,12 37,23 Z" fill="#2B1D13"/>
+    <path d="M20,23 Q28.5,12 37,23 Z" fill="#26170E"/>
   </g>
-  <path d="M20,23 Q28.5,12 37,23 Z" fill="#C96F5D"/>
+  <path d="M20,23 Q28.5,12 37,23 Z" fill="url(#pg167)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M20,23 Q28.5,12 37,23 Z" fill="none"/>
+  </g>
   <circle cx="27" cy="19" r="1.4" fill="#FAF4E6"/>
   <circle cx="32" cy="20.5" r="1.2" fill="#FAF4E6"/>
+  <defs><linearGradient id="pg168" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F6EFE2"/><stop offset="52%" stop-color="#F4ECE0"/><stop offset="100%" stop-color="#C4B9AD"/></linearGradient></defs>
   <g transform="translate(1.5,1.5)" opacity="0.14">
-    <rect x="13" y="16" width="6.5" height="16" rx="2.5" fill="#2B1D13"/>
+    <rect x="13" y="16" width="6.5" height="16" rx="2.5" fill="#26170E"/>
   </g>
-  <rect x="13" y="16" width="6.5" height="16" rx="2.5" fill="#F4ECE0"/>
+  <rect x="13" y="16" width="6.5" height="16" rx="2.5" fill="url(#pg168)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="13" y="16" width="6.5" height="16" rx="2.5" fill="none"/>
+  </g>
+  <defs><linearGradient id="pg169" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#DE8B7A"/><stop offset="52%" stop-color="#D56C5A"/><stop offset="100%" stop-color="#AC5847"/></linearGradient></defs>
   <g transform="translate(1.5,2)" opacity="0.14">
-    <path d="M4,18 Q16,3 28,18 Z" fill="#2B1D13"/>
+    <path d="M4,18 Q16,3 28,18 Z" fill="#26170E"/>
   </g>
-  <path d="M4,18 Q16,3 28,18 Z" fill="#D56C5A"/>
+  <path d="M4,18 Q16,3 28,18 Z" fill="url(#pg169)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M4,18 Q16,3 28,18 Z" fill="none"/>
+  </g>
   <circle cx="11" cy="12" r="2.2" fill="#FAF4E6"/>
   <circle cx="19" cy="11" r="1.9" fill="#FAF4E6"/>
   <circle cx="15" cy="15.5" r="1.5" fill="#FAF4E6"/>

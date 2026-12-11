@@ -1,8 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 32" width="44" height="32">
+  <defs><linearGradient id="pg176" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#B09378"/><stop offset="52%" stop-color="#9A7658"/><stop offset="100%" stop-color="#7F5F46"/></linearGradient></defs>
   <g transform="translate(1.5,2)" opacity="0.14">
-    <path d="M8,30 L11,12 L33,12 L36,30 Q22,32 8,30 Z" fill="#2B1D13"/>
+    <path d="M8,30 L11,12 L33,12 L36,30 Q22,32 8,30 Z" fill="#26170E"/>
   </g>
-  <path d="M8,30 L11,12 L33,12 L36,30 Q22,32 8,30 Z" fill="#9A7658"/>
+  <path d="M8,30 L11,12 L33,12 L36,30 Q22,32 8,30 Z" fill="url(#pg176)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M8,30 L11,12 L33,12 L36,30 Q22,32 8,30 Z" fill="none"/>
+  </g>
   <ellipse cx="22" cy="12" rx="11" ry="4" fill="#D6BA96"/>
   <ellipse cx="22" cy="12" rx="6.5" ry="2.2" fill="none" stroke="#A68262" stroke-width="1.2"/>
   <path d="M33,22 Q38,17 40,12" fill="none" stroke="#759E68" stroke-width="2" stroke-linecap="round"/>

@@ -1,18 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 40" width="56" height="40">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <path d="M15,34 A13,13 0 0,1 41,34 Z" fill="#2B1D13"/>
+  <defs><linearGradient id="pg121" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#E99875"/><stop offset="52%" stop-color="#E37C54"/><stop offset="100%" stop-color="#B76443"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <path d="M15,34 A13,13 0 0,1 41,34 Z" fill="#26170E"/>
   </g>
-  <path d="M15,34 A13,13 0 0,1 41,34 Z" fill="#E37C54"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <path d="M15,34 A13,13 0 0,1 41,34 Z" fill="url(#pg121)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
     <path d="M15,34 A13,13 0 0,1 41,34 Z" fill="none"/>
   </g>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="30" y="31" width="16" height="4.5" rx="2" fill="#2B1D13"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M15,34 A13,13 0 0,1 41,34 Z" fill="none"/>
   </g>
-  <rect x="30" y="31" width="16" height="4.5" rx="2" fill="#2E6F8E"/>
+  <defs><linearGradient id="pg122" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#5C8DA2"/><stop offset="52%" stop-color="#2E6F8E"/><stop offset="100%" stop-color="#2D5A6F"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <rect x="30" y="31" width="16" height="4.5" rx="2" fill="#26170E"/>
+  </g>
+  <rect x="30" y="31" width="16" height="4.5" rx="2" fill="url(#pg122)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="30" y="31" width="16" height="4.5" rx="2" fill="none"/>
+  </g>
   <rect x="26.5" y="17" width="3" height="5" rx="1" fill="#5C4A3D"/>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <ellipse cx="28" cy="16" rx="6" ry="3.4" fill="#2B1D13"/>
+  <defs><linearGradient id="pg123" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F5D174"/><stop offset="52%" stop-color="#F2C652"/><stop offset="100%" stop-color="#C29C41"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <ellipse cx="28" cy="16" rx="6" ry="3.4" fill="#26170E"/>
   </g>
-  <ellipse cx="28" cy="16" rx="6" ry="3.4" fill="#F2C652"/>
+  <ellipse cx="28" cy="16" rx="6" ry="3.4" fill="url(#pg123)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <ellipse cx="28" cy="16" rx="6" ry="3.4" fill="none"/>
+  </g>
 </svg>

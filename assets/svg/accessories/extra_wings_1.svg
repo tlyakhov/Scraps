@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 44" width="48" height="44">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="38,28 12,14 20,25 10,33 34,35" fill="#2B1D13"/>
+  <defs><linearGradient id="pg140" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FBF5E7"/><stop offset="52%" stop-color="#FAF4E6"/><stop offset="100%" stop-color="#C8BFB2"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="38,28 12,14 20,25 10,33 34,35" fill="#26170E"/>
   </g>
-  <polygon points="38,28 12,14 20,25 10,33 34,35" fill="#FAF4E6"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <polygon points="38,28 12,14 20,25 10,33 34,35" fill="url(#pg140)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <polygon points="38,28 12,14 20,25 10,33 34,35" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <polygon points="38,28 12,14 20,25 10,33 34,35" fill="none"/>
   </g>
   <polygon points="38,28 18,21 19,32 34,35" fill="#EBE1CE"/>

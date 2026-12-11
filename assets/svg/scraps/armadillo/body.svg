@@ -1,37 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 82 50" width="82" height="50">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <path d="M5,38 A36,33 0 0,1 77,38 Q77,46 41,46 Q5,46 5,38 Z" fill="#2B1D13"/>
+  <defs><linearGradient id="pg74" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#C5B29E"/><stop offset="52%" stop-color="#B59E88"/><stop offset="100%" stop-color="#947E6A"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <path d="M5,38 L13,18 L29,8 L53,8 L69,18 L77,38 L71,46 L11,46 Z" fill="#26170E"/>
   </g>
-  <path d="M5,38 A36,33 0 0,1 77,38 Q77,46 41,46 Q5,46 5,38 Z" fill="#B59E88"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <path d="M5,38 A36,33 0 0,1 77,38 Q77,46 41,46 Q5,46 5,38 Z" fill="none"/>
+  <path d="M5,38 L13,18 L29,8 L53,8 L69,18 L77,38 L71,46 L11,46 Z" fill="url(#pg74)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <path d="M5,38 L13,18 L29,8 L53,8 L69,18 L77,38 L71,46 L11,46 Z" fill="none"/>
   </g>
-  <g transform="translate(1.2,1)" opacity="0.2">
-    <rect x="19" y="8" width="10" height="36" rx="4" fill="#2B1D13"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M5,38 L13,18 L29,8 L53,8 L69,18 L77,38 L71,46 L11,46 Z" fill="none"/>
   </g>
-  <rect x="19" y="8" width="10" height="36" rx="4" fill="#9A8470"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <defs><linearGradient id="pg75" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#B09E8B"/><stop offset="52%" stop-color="#9A8470"/><stop offset="100%" stop-color="#7F6A58"/></linearGradient></defs>
+  <g transform="translate(1.2,1)" opacity="0.22">
+    <rect x="19" y="8" width="10" height="36" rx="4" fill="#26170E"/>
+  </g>
+  <rect x="19" y="8" width="10" height="36" rx="4" fill="url(#pg75)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
     <rect x="19" y="8" width="10" height="36" rx="4" fill="none"/>
   </g>
-  <g transform="translate(1.2,1)" opacity="0.2">
-    <rect x="30" y="7" width="10" height="37" rx="4" fill="#2B1D13"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="19" y="8" width="10" height="36" rx="4" fill="none"/>
   </g>
-  <rect x="30" y="7" width="10" height="37" rx="4" fill="#C7B19B"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <defs><linearGradient id="pg76" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#D3C1AD"/><stop offset="52%" stop-color="#C7B19B"/><stop offset="100%" stop-color="#A18C79"/></linearGradient></defs>
+  <g transform="translate(1.2,1)" opacity="0.22">
+    <rect x="30" y="7" width="10" height="37" rx="4" fill="#26170E"/>
+  </g>
+  <rect x="30" y="7" width="10" height="37" rx="4" fill="url(#pg76)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
     <rect x="30" y="7" width="10" height="37" rx="4" fill="none"/>
   </g>
-  <g transform="translate(1.2,1)" opacity="0.2">
-    <rect x="41" y="7" width="10" height="37" rx="4" fill="#2B1D13"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="30" y="7" width="10" height="37" rx="4" fill="none"/>
   </g>
-  <rect x="41" y="7" width="10" height="37" rx="4" fill="#9A8470"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <defs><linearGradient id="pg77" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#B09E8B"/><stop offset="52%" stop-color="#9A8470"/><stop offset="100%" stop-color="#7F6A58"/></linearGradient></defs>
+  <g transform="translate(1.2,1)" opacity="0.22">
+    <rect x="41" y="7" width="10" height="37" rx="4" fill="#26170E"/>
+  </g>
+  <rect x="41" y="7" width="10" height="37" rx="4" fill="url(#pg77)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
     <rect x="41" y="7" width="10" height="37" rx="4" fill="none"/>
   </g>
-  <g transform="translate(1.2,1)" opacity="0.2">
-    <rect x="52" y="9" width="10" height="35" rx="4" fill="#2B1D13"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="41" y="7" width="10" height="37" rx="4" fill="none"/>
   </g>
-  <rect x="52" y="9" width="10" height="35" rx="4" fill="#C7B19B"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <defs><linearGradient id="pg78" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#D3C1AD"/><stop offset="52%" stop-color="#C7B19B"/><stop offset="100%" stop-color="#A18C79"/></linearGradient></defs>
+  <g transform="translate(1.2,1)" opacity="0.22">
+    <rect x="52" y="9" width="10" height="35" rx="4" fill="#26170E"/>
+  </g>
+  <rect x="52" y="9" width="10" height="35" rx="4" fill="url(#pg78)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
     <rect x="52" y="9" width="10" height="35" rx="4" fill="none"/>
   </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="52" y="9" width="10" height="35" rx="4" fill="none"/>
+  </g>
+  <line x1="12" y1="24" x2="70" y2="24" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.45"/>
+  <line x1="12.8" y1="25.0" x2="70.8" y2="25.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.19"/>
+  <path d="M12,42 L70,42" fill="none" stroke="#FAF0DE" stroke-width="1.25" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.58"/>
 </svg>

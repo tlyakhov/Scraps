@@ -1,13 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 44" width="64" height="44">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="24" y="12" width="24" height="6" rx="3" fill="#2B1D13"/>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <rect x="24" y="12" width="24" height="6" rx="3" fill="#26170E"/>
   </g>
   <rect x="24" y="12" width="24" height="6" rx="3" fill="{{TEAM_COLOR}}"/>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <circle cx="40" cy="24" r="6.5" fill="#2B1D13"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="24" y="12" width="24" height="6" rx="3" fill="none"/>
   </g>
-  <circle cx="40" cy="24" r="6.5" fill="#F2C14E"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <defs><linearGradient id="pg136" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F5CD71"/><stop offset="52%" stop-color="#F2C14E"/><stop offset="100%" stop-color="#C2983E"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <circle cx="40" cy="24" r="6.5" fill="#26170E"/>
+  </g>
+  <circle cx="40" cy="24" r="6.5" fill="url(#pg136)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <circle cx="40" cy="24" r="6.5" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <circle cx="40" cy="24" r="6.5" fill="none"/>
   </g>
   <circle cx="40" cy="24" r="3.5" fill="#FBE396"/>

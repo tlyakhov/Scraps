@@ -1,9 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 31" width="25" height="31">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="7.0" y="3" width="11" height="19" rx="5.5" fill="#2B1D13"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 27 33" width="27" height="33">
+  <defs><linearGradient id="pg85" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#C8B19C"/><stop offset="52%" stop-color="#B89D86"/><stop offset="100%" stop-color="#967D69"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <path d="M7.8,6.0 Q13.5,3.0 19.2,6.0 L18.1,20.0 Q13.5,23.0 8.9,20.0 Z" fill="#26170E"/>
   </g>
-  <rect x="7.0" y="3" width="11" height="19" rx="5.5" fill="#B89D86"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <rect x="7.0" y="3" width="11" height="19" rx="5.5" fill="none"/>
+  <path d="M7.8,6.0 Q13.5,3.0 19.2,6.0 L18.1,20.0 Q13.5,23.0 8.9,20.0 Z" fill="url(#pg85)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <path d="M7.8,6.0 Q13.5,3.0 19.2,6.0 L18.1,20.0 Q13.5,23.0 8.9,20.0 Z" fill="none"/>
   </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M7.8,6.0 Q13.5,3.0 19.2,6.0 L18.1,20.0 Q13.5,23.0 8.9,20.0 Z" fill="none"/>
+  </g>
+  <polygon points="8.8,6.0 13.5,4.0 13.5,21.0 9.9,20.0" fill="#FFFDF6" opacity="0.22"/>
+  <polygon points="13.5,4.0 18.2,6.0 17.1,20.0 13.5,21.0" fill="#2C180C" opacity="0.14"/>
+  <line x1="13.5" y1="5.5" x2="13.5" y2="19.0" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.38"/>
+  <line x1="14.3" y1="6.5" x2="14.3" y2="20.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.16"/>
+  <circle cx="13.5" cy="7.5" r="1.8" fill="#E8C688" stroke="#5A3D22" stroke-width="0.9" opacity="0.82"/>
 </svg>

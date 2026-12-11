@@ -1,24 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 60" width="68" height="60">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="36,36 31,12 45,4 48,38" fill="#2B1D13"/>
+  <defs><linearGradient id="pg64" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#696562"/><stop offset="52%" stop-color="#3F3B3B"/><stop offset="100%" stop-color="#3A3230"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="36,36 31,12 45,4 48,38" fill="#26170E"/>
   </g>
-  <polygon points="36,36 31,12 45,4 48,38" fill="#3F3B3B"/>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="39,44 43,8 58,11 57,46" fill="#2B1D13"/>
+  <polygon points="36,36 31,12 45,4 48,38" fill="url(#pg64)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="36,36 31,12 45,4 48,38" fill="none"/>
   </g>
-  <polygon points="39,44 43,8 58,11 57,46" fill="#F5EFE3"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <defs><linearGradient id="pg65" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F7F1E5"/><stop offset="52%" stop-color="#F5EFE3"/><stop offset="100%" stop-color="#C4BBAF"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="39,44 43,8 58,11 57,46" fill="#26170E"/>
+  </g>
+  <polygon points="39,44 43,8 58,11 57,46" fill="url(#pg65)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
     <polygon points="39,44 43,8 58,11 57,46" fill="none"/>
   </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="39,44 43,8 58,11 57,46" fill="none"/>
+  </g>
+  <line x1="50" y1="10" x2="48" y2="43" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.42"/>
+  <line x1="50.8" y1="11.0" x2="48.8" y2="44.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.18"/>
   <polygon points="42,20 55,18 55,23 42,25" fill="#423E3E"/>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="6" y="24" width="52" height="32" rx="14" fill="#2B1D13"/>
+  <defs><linearGradient id="pg66" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F7F1E5"/><stop offset="52%" stop-color="#F5EFE3"/><stop offset="100%" stop-color="#C4BBAF"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="8,33 15,24 52,24 58,34 55,50 47,56 16,56 6,47" fill="#26170E"/>
   </g>
-  <rect x="6" y="24" width="52" height="32" rx="14" fill="#F5EFE3"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <rect x="6" y="24" width="52" height="32" rx="14" fill="none"/>
+  <polygon points="8,33 15,24 52,24 58,34 55,50 47,56 16,56 6,47" fill="url(#pg66)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <polygon points="8,33 15,24 52,24 58,34 55,50 47,56 16,56 6,47" fill="none"/>
   </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="8,33 15,24 52,24 58,34 55,50 47,56 16,56 6,47" fill="none"/>
+  </g>
+  <polygon points="15,24 52,24 58,34 8,33" fill="#FFFDF6" opacity="0.3"/>
+  <line x1="9" y1="34" x2="56" y2="34" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.48"/>
+  <line x1="9.8" y1="35.0" x2="56.8" y2="35.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.20"/>
   <polygon points="15,24 21,24 18,47 14,45" fill="#423E3E"/>
   <polygon points="27,24 33,24 30,47 26,45" fill="#423E3E"/>
   <polygon points="39,24 45,24 42,47 38,45" fill="#423E3E"/>
+  <path d="M15,52 L48,52" fill="none" stroke="#9A9185" stroke-width="1.25" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.5"/>
 </svg>

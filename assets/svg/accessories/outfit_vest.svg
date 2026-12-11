@@ -1,9 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 52" width="64" height="52">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <path d="M14,10 L26,10 L32,20 L38,10 L50,10 L53,42 Q32,46 11,42 Z" fill="#2B1D13"/>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <path d="M14,10 L26,10 L32,20 L38,10 L50,10 L53,42 Q32,46 11,42 Z" fill="#26170E"/>
   </g>
   <path d="M14,10 L26,10 L32,20 L38,10 L50,10 L53,42 Q32,46 11,42 Z" fill="{{TEAM_COLOR}}"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <path d="M14,10 L26,10 L32,20 L38,10 L50,10 L53,42 Q32,46 11,42 Z" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <path d="M14,10 L26,10 L32,20 L38,10 L50,10 L53,42 Q32,46 11,42 Z" fill="none"/>
   </g>
   <polygon points="24,10 32,20 26,24 20,14" fill="{{TEAM_DARK}}"/>

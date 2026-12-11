@@ -1,8 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 60" width="50" height="60">
+  <defs><linearGradient id="pg201" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#CBEEF7"/><stop offset="52%" stop-color="#BCEBFA"/><stop offset="100%" stop-color="#99B8C1"/></linearGradient></defs>
   <g transform="translate(1.2,1.8)" opacity="0.1">
-    <polygon points="25,4 40,26 34,56 16,56 10,26" fill="#2B1D13" fill-opacity="0.66"/>
+    <polygon points="25,4 40,26 34,56 16,56 10,26" fill="#26170E" fill-opacity="0.66"/>
   </g>
-  <polygon points="25,4 40,26 34,56 16,56 10,26" fill="#BCEBFA" fill-opacity="0.66"/>
+  <polygon points="25,4 40,26 34,56 16,56 10,26" fill="url(#pg201)" fill-opacity="0.66"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="25,4 40,26 34,56 16,56 10,26" fill="none" fill-opacity="0.66"/>
+  </g>
   <polygon points="25,4 40,26 25,56" fill="#7DD1EE" fill-opacity="0.34"/>
   <polygon points="25,4 17,28 25,56 33,28" fill="#FFF7D6" fill-opacity="0.36"/>
   <polygon points="10,26 25,4 40,26 34,56 16,56" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-opacity="0.92"/>

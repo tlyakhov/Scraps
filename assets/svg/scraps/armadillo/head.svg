@@ -1,23 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 52" width="64" height="52">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="#2B1D13"/>
+  <defs><linearGradient id="pg79" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#D1BCA7"/><stop offset="52%" stop-color="#C4AB94"/><stop offset="100%" stop-color="#9F8773"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="#26170E"/>
   </g>
-  <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="#C4AB94"/>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="#2B1D13"/>
+  <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="url(#pg79)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="none"/>
   </g>
-  <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="#D6BE9F"/>
+  <defs><linearGradient id="pg80" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#DFCBB0"/><stop offset="52%" stop-color="#D6BE9F"/><stop offset="100%" stop-color="#AD967C"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="#26170E"/>
+  </g>
+  <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="url(#pg80)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="none"/>
+  </g>
   <ellipse cx="12" cy="17" rx="3.0" ry="7.5" transform="rotate(-22 12 17)" fill="#EAB8A8"/>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <path d="M9,29 Q20,18 39,25 L59,36 Q57,46 37,46 L11,45 Z" fill="#2B1D13"/>
+  <defs><linearGradient id="pg81" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#E8D5BF"/><stop offset="52%" stop-color="#E1CBB3"/><stop offset="100%" stop-color="#B5A08B"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="#26170E"/>
   </g>
-  <path d="M9,29 Q20,18 39,25 L59,36 Q57,46 37,46 L11,45 Z" fill="#E1CBB3"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <path d="M9,29 Q20,18 39,25 L59,36 Q57,46 37,46 L11,45 Z" fill="none"/>
+  <polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="url(#pg81)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="none"/>
   </g>
-  <g transform="translate(1,1.2)" opacity="0.2">
-    <path d="M10,25 Q23,19 42,27 L39,33 Q24,28 10,32 Z" fill="#2B1D13"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="none"/>
   </g>
-  <path d="M10,25 Q23,19 42,27 L39,33 Q24,28 10,32 Z" fill="#A58E79"/>
-  <path d="M18,24 L17,30 M26,24 L25,30 M34,26 L32,31" stroke="#85705D" stroke-width="1.6" opacity="0.65"/>
+  <polygon points="9,29 22,19 41,25 57,36 12,35" fill="#FFFDF6" opacity="0.25"/>
+  <defs><linearGradient id="pg82" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#B9A692"/><stop offset="52%" stop-color="#A58E79"/><stop offset="100%" stop-color="#87715F"/></linearGradient></defs>
+  <g transform="translate(1,1.2)" opacity="0.22">
+    <polygon points="10,25 24,19 43,27 39,33 24,28 10,32" fill="#26170E"/>
+  </g>
+  <polygon points="10,25 24,19 43,27 39,33 24,28 10,32" fill="url(#pg82)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="10,25 24,19 43,27 39,33 24,28 10,32" fill="none"/>
+  </g>
+  <path d="M18,24 L17,30 M26,24 L25,30 M34,26 L32,31" stroke="#6E5A49" stroke-width="1.6" opacity="0.65"/>
 </svg>

@@ -1,14 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="8" y="8" width="20" height="24" rx="6" fill="#2B1D13"/>
+  <defs><linearGradient id="pg137" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#8FA582"/><stop offset="52%" stop-color="#6F8D65"/><stop offset="100%" stop-color="#5E7150"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <rect x="8" y="8" width="20" height="24" rx="6" fill="#26170E"/>
   </g>
-  <rect x="8" y="8" width="20" height="24" rx="6" fill="#6F8D65"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <rect x="8" y="8" width="20" height="24" rx="6" fill="url(#pg137)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
     <rect x="8" y="8" width="20" height="24" rx="6" fill="none"/>
   </g>
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="10" y="10" width="16" height="9" rx="4" fill="#2B1D13"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="8" y="8" width="20" height="24" rx="6" fill="none"/>
   </g>
-  <rect x="10" y="10" width="16" height="9" rx="4" fill="#87A87C"/>
+  <defs><linearGradient id="pg138" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#A1BA94"/><stop offset="52%" stop-color="#87A87C"/><stop offset="100%" stop-color="#718561"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <rect x="10" y="10" width="16" height="9" rx="4" fill="#26170E"/>
+  </g>
+  <rect x="10" y="10" width="16" height="9" rx="4" fill="url(#pg138)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="10" y="10" width="16" height="9" rx="4" fill="none"/>
+  </g>
   <rect x="15" y="18" width="6" height="4" rx="1.5" fill="#E7B453"/>
 </svg>

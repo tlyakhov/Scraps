@@ -1,15 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 52" width="64" height="52">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <path d="M12,13 Q32,7 52,13 L54,43 Q32,47 10,43 Z" fill="#2B1D13"/>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <path d="M12,13 Q32,7 52,13 L54,43 Q32,47 10,43 Z" fill="#26170E"/>
   </g>
   <path d="M12,13 Q32,7 52,13 L54,43 Q32,47 10,43 Z" fill="{{TEAM_COLOR}}"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <path d="M12,13 Q32,7 52,13 L54,43 Q32,47 10,43 Z" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <path d="M12,13 Q32,7 52,13 L54,43 Q32,47 10,43 Z" fill="none"/>
   </g>
   <path d="M22,12 Q32,19 42,12" fill="none" stroke="{{TEAM_DARK}}" stroke-width="3.2" stroke-linecap="round"/>
   <path d="M28,15 L27,25 M36,15 L37,25" stroke="#FAF4E6" stroke-width="2.0" stroke-linecap="round"/>
-  <g transform="translate(1,1.2)" opacity="0.2">
-    <path d="M20,30 L44,30 L46,41 Q32,43 18,41 Z" fill="#2B1D13"/>
+  <g transform="translate(1,1.2)" opacity="0.22">
+    <path d="M20,30 L44,30 L46,41 Q32,43 18,41 Z" fill="#26170E"/>
   </g>
   <path d="M20,30 L44,30 L46,41 Q32,43 18,41 Z" fill="{{TEAM_DARK}}"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M20,30 L44,30 L46,41 Q32,43 18,41 Z" fill="none"/>
+  </g>
 </svg>

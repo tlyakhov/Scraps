@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
-  <g transform="translate(1.5,2.5)" opacity="0.2">
-    <path d="M16,35 A10,10 0 1,1 14,18 A12,12 0 1,1 34,19 A10,10 0 1,1 32,35 Z" fill="#2B1D13"/>
+  <defs><linearGradient id="pg266" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F7F1E4"/><stop offset="52%" stop-color="#F5EFE2"/><stop offset="100%" stop-color="#C4BBAF"/></linearGradient></defs>
+  <g transform="translate(1.5,2.5)" opacity="0.22">
+    <path d="M16,35 A10,10 0 1,1 14,18 A12,12 0 1,1 34,19 A10,10 0 1,1 32,35 Z" fill="#26170E"/>
   </g>
-  <path d="M16,35 A10,10 0 1,1 14,18 A12,12 0 1,1 34,19 A10,10 0 1,1 32,35 Z" fill="#F5EFE2"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <path d="M16,35 A10,10 0 1,1 14,18 A12,12 0 1,1 34,19 A10,10 0 1,1 32,35 Z" fill="url(#pg266)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <path d="M16,35 A10,10 0 1,1 14,18 A12,12 0 1,1 34,19 A10,10 0 1,1 32,35 Z" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <path d="M16,35 A10,10 0 1,1 14,18 A12,12 0 1,1 34,19 A10,10 0 1,1 32,35 Z" fill="none"/>
   </g>
 </svg>

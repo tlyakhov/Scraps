@@ -1,11 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 132" width="132" height="132">
   <circle cx="66" cy="66" r="56" fill="#DCE8FA" opacity="0.16"/>
   <circle cx="66" cy="66" r="46" fill="#EBF2FC" opacity="0.22"/>
+  <defs><linearGradient id="pg146" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F6F1DF"/><stop offset="52%" stop-color="#F4EFDC"/><stop offset="100%" stop-color="#C4BBAA"/></linearGradient></defs>
   <g transform="translate(2.5,3.5)" opacity="0.22">
-    <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="#2B1D13"/>
+    <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="#26170E"/>
   </g>
-  <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="#F4EFDC"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
+  <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="url(#pg146)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
     <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="none"/>
   </g>
   <circle cx="52" cy="58" r="5.5" fill="#DFD8BE" opacity="0.72"/>

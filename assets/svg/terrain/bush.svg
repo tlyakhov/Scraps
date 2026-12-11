@@ -1,16 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 34" width="50" height="34">
+  <defs><linearGradient id="pg163" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#93B089"/><stop offset="52%" stop-color="#759B6D"/><stop offset="100%" stop-color="#637B56"/></linearGradient></defs>
   <g transform="translate(1.5,2)" opacity="0.14">
-    <circle cx="33" cy="21" r="11" fill="#2B1D13"/>
+    <circle cx="33" cy="21" r="11" fill="#26170E"/>
   </g>
-  <circle cx="33" cy="21" r="11" fill="#759B6D"/>
+  <circle cx="33" cy="21" r="11" fill="url(#pg163)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <circle cx="33" cy="21" r="11" fill="none"/>
+  </g>
+  <defs><linearGradient id="pg164" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#9EBA92"/><stop offset="52%" stop-color="#82A879"/><stop offset="100%" stop-color="#6D855F"/></linearGradient></defs>
   <g transform="translate(1.5,2)" opacity="0.14">
-    <circle cx="17" cy="22" r="10" fill="#2B1D13"/>
+    <circle cx="17" cy="22" r="10" fill="#26170E"/>
   </g>
-  <circle cx="17" cy="22" r="10" fill="#82A879"/>
+  <circle cx="17" cy="22" r="10" fill="url(#pg164)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <circle cx="17" cy="22" r="10" fill="none"/>
+  </g>
+  <defs><linearGradient id="pg165" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#AAC69E"/><stop offset="52%" stop-color="#92B788"/><stop offset="100%" stop-color="#79916A"/></linearGradient></defs>
   <g transform="translate(1.5,2)" opacity="0.14">
-    <circle cx="24" cy="17" r="12" fill="#2B1D13"/>
+    <circle cx="24" cy="17" r="12" fill="#26170E"/>
   </g>
-  <circle cx="24" cy="17" r="12" fill="#92B788"/>
+  <circle cx="24" cy="17" r="12" fill="url(#pg165)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <circle cx="24" cy="17" r="12" fill="none"/>
+  </g>
   <circle cx="18" cy="15" r="2.2" fill="#E38B7E"/>
   <circle cx="31" cy="20" r="2.2" fill="#EED07E"/>
   <circle cx="25" cy="12" r="2.0" fill="#E38B7E"/>

@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 24" width="28" height="24">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="6" y="8" width="16" height="7" rx="3" transform="rotate(-20 14 11)" fill="#2B1D13"/>
+  <defs><linearGradient id="pg141" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F3DCBD"/><stop offset="52%" stop-color="#F0D4B0"/><stop offset="100%" stop-color="#C0A789"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <rect x="6" y="8" width="16" height="7" rx="3" transform="rotate(-20 14 11)" fill="#26170E"/>
   </g>
-  <rect x="6" y="8" width="16" height="7" rx="3" transform="rotate(-20 14 11)" fill="#F0D4B0"/>
+  <rect x="6" y="8" width="16" height="7" rx="3" transform="rotate(-20 14 11)" fill="url(#pg141)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <rect x="6" y="8" width="16" height="7" rx="3" transform="rotate(-20 14 11)" fill="none"/>
+  </g>
   <rect x="11" y="8" width="6" height="7" rx="1" transform="rotate(-20 14 11)" fill="#FAF1E2"/>
 </svg>

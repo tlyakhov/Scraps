@@ -1,11 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 66 44" width="66" height="44">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <rect x="6" y="6" width="54" height="32" rx="15" fill="#2B1D13"/>
+  <defs><linearGradient id="pg86" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#E48F61"/><stop offset="52%" stop-color="#DC713A"/><stop offset="100%" stop-color="#B15B2F"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="7,20 16,6 50,6 60,18 57,33 48,39 17,39 6,30" fill="#26170E"/>
   </g>
-  <rect x="6" y="6" width="54" height="32" rx="15" fill="#DC713A"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <rect x="6" y="6" width="54" height="32" rx="15" fill="none"/>
+  <polygon points="7,20 16,6 50,6 60,18 57,33 48,39 17,39 6,30" fill="url(#pg86)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <polygon points="7,20 16,6 50,6 60,18 57,33 48,39 17,39 6,30" fill="none"/>
   </g>
-  <line x1="11" y1="20" x2="55" y2="20" stroke="#FFFBF0" stroke-opacity="0.22" stroke-width="2"/>
-  <ellipse cx="47" cy="25" rx="15" ry="12" transform="rotate(-12 47 25)" fill="#FAF2E4"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="7,20 16,6 50,6 60,18 57,33 48,39 17,39 6,30" fill="none"/>
+  </g>
+  <polygon points="16,6 50,6 60,18 7,20" fill="#FFFDF6" opacity="0.25"/>
+  <polygon points="6,30 17,39 48,39 57,33 7,20" fill="#2C180C" opacity="0.14"/>
+  <line x1="9" y1="20" x2="57" y2="19" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.5"/>
+  <line x1="9.8" y1="21.0" x2="57.8" y2="20.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.21"/>
+  <defs><linearGradient id="pg87" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FBF4E6"/><stop offset="52%" stop-color="#FAF2E4"/><stop offset="100%" stop-color="#C8BDB0"/></linearGradient></defs>
+  <ellipse cx="47" cy="25" rx="15" ry="12" transform="rotate(-12 47 25)" fill="url(#pg87)"/>
+  <path d="M35,19 Q33,27 40,34" fill="none" stroke="#C96A38" stroke-width="1.25" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.55"/>
 </svg>

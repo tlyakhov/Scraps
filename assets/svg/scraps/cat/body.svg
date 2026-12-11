@@ -1,11 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48" width="64" height="48">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <path d="M6,36 Q3,8 26,6 L44,6 Q60,10 58,34 Q56,44 31,44 Q8,44 6,36 Z" fill="#2B1D13"/>
+  <defs><linearGradient id="pg30" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F3EADC"/><stop offset="52%" stop-color="#EFE6D8"/><stop offset="100%" stop-color="#C0B4A7"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <path d="M6,35 L11,12 L26,6 L46,6 L58,18 L57,36 L47,44 L17,44 Z" fill="#26170E"/>
   </g>
-  <path d="M6,36 Q3,8 26,6 L44,6 Q60,10 58,34 Q56,44 31,44 Q8,44 6,36 Z" fill="#EFE6D8"/>
-  <g opacity="0.34" fill="none" stroke="#FFFBF0" stroke-width="1.4" transform="translate(0.7,0.7)">
-    <path d="M6,36 Q3,8 26,6 L44,6 Q60,10 58,34 Q56,44 31,44 Q8,44 6,36 Z" fill="none"/>
+  <path d="M6,35 L11,12 L26,6 L46,6 L58,18 L57,36 L47,44 L17,44 Z" fill="url(#pg30)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <path d="M6,35 L11,12 L26,6 L46,6 L58,18 L57,36 L47,44 L17,44 Z" fill="none"/>
   </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M6,35 L11,12 L26,6 L46,6 L58,18 L57,36 L47,44 L17,44 Z" fill="none"/>
+  </g>
+  <polygon points="11,12 26,6 46,6 58,18 10,22" fill="#FFFDF6" opacity="0.25"/>
+  <line x1="10" y1="22" x2="56" y2="20" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.45"/>
+  <line x1="10.8" y1="23.0" x2="56.8" y2="21.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.19"/>
   <polygon points="10,16 28,10 32,24 13,26" fill="#5C565B"/>
   <polygon points="22,25 38,22 36,34 20,34" fill="#DE9A6B"/>
+  <path d="M14,25 L31,24 L36,34" fill="none" stroke="#FAF2E4" stroke-width="1.25" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.58"/>
 </svg>

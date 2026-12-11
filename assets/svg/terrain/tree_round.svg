@@ -1,16 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 82" width="68" height="82">
   <rect x="30" y="46" width="8" height="34" rx="2" fill="#8C6C54"/>
   <path d="M34,54 L23,44 M34,50 L45,42" stroke="#8C6C54" stroke-width="3" stroke-linecap="round"/>
+  <defs><linearGradient id="pg156" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#95B28A"/><stop offset="52%" stop-color="#779E6E"/><stop offset="100%" stop-color="#657E56"/></linearGradient></defs>
   <g transform="translate(2,3)" opacity="0.14">
-    <circle cx="42" cy="36" r="18" fill="#2B1D13"/>
+    <circle cx="42" cy="36" r="18" fill="#26170E"/>
   </g>
-  <circle cx="42" cy="36" r="18" fill="#779E6E"/>
+  <circle cx="42" cy="36" r="18" fill="url(#pg156)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <circle cx="42" cy="36" r="18" fill="none"/>
+  </g>
+  <defs><linearGradient id="pg157" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#A1BE94"/><stop offset="52%" stop-color="#86AD7B"/><stop offset="100%" stop-color="#708960"/></linearGradient></defs>
   <g transform="translate(2,2.5)" opacity="0.14">
-    <circle cx="25" cy="37" r="16" fill="#2B1D13"/>
+    <circle cx="25" cy="37" r="16" fill="#26170E"/>
   </g>
-  <circle cx="25" cy="37" r="16" fill="#86AD7B"/>
+  <circle cx="25" cy="37" r="16" fill="url(#pg157)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <circle cx="25" cy="37" r="16" fill="none"/>
+  </g>
+  <defs><linearGradient id="pg158" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#ACC89F"/><stop offset="52%" stop-color="#95BA8A"/><stop offset="100%" stop-color="#7B936C"/></linearGradient></defs>
   <g transform="translate(1.5,2)" opacity="0.14">
-    <circle cx="33" cy="24" r="19" fill="#2B1D13"/>
+    <circle cx="33" cy="24" r="19" fill="#26170E"/>
   </g>
-  <circle cx="33" cy="24" r="19" fill="#95BA8A"/>
+  <circle cx="33" cy="24" r="19" fill="url(#pg158)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <circle cx="33" cy="24" r="19" fill="none"/>
+  </g>
 </svg>

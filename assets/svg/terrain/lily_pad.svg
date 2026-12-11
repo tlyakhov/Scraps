@@ -1,12 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 28" width="48" height="28">
+  <defs><linearGradient id="pg191" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#89B285"/><stop offset="52%" stop-color="#689E68"/><stop offset="100%" stop-color="#597E52"/></linearGradient></defs>
   <g transform="translate(1,1.5)" opacity="0.12">
-    <path d="M6,20 A18,7.5 0 1,1 38,16 L24,20 Z" fill="#2B1D13"/>
+    <path d="M6,20 A18,7.5 0 1,1 38,16 L24,20 Z" fill="#26170E"/>
   </g>
-  <path d="M6,20 A18,7.5 0 1,1 38,16 L24,20 Z" fill="#689E68"/>
+  <path d="M6,20 A18,7.5 0 1,1 38,16 L24,20 Z" fill="url(#pg191)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M6,20 A18,7.5 0 1,1 38,16 L24,20 Z" fill="none"/>
+  </g>
   <ellipse cx="22" cy="18" rx="10" ry="3.2" fill="#82B67C" fill-opacity="0.5"/>
+  <defs><linearGradient id="pg192" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F6BAC3"/><stop offset="52%" stop-color="#F4A8B8"/><stop offset="100%" stop-color="#C4858F"/></linearGradient></defs>
   <g transform="translate(1,1.2)" opacity="0.1">
-    <path d="M24,18 L18,10 L23,12 L26,6 L29,12 L34,10 L28,18 Z" fill="#2B1D13"/>
+    <path d="M24,18 L18,10 L23,12 L26,6 L29,12 L34,10 L28,18 Z" fill="#26170E"/>
   </g>
-  <path d="M24,18 L18,10 L23,12 L26,6 L29,12 L34,10 L28,18 Z" fill="#F4A8B8"/>
+  <path d="M24,18 L18,10 L23,12 L26,6 L29,12 L34,10 L28,18 Z" fill="url(#pg192)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <path d="M24,18 L18,10 L23,12 L26,6 L29,12 L34,10 L28,18 Z" fill="none"/>
+  </g>
   <circle cx="26" cy="14" r="2.2" fill="#F6D56A"/>
 </svg>

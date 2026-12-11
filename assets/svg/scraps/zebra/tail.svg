@@ -1,7 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 22" width="24" height="22">
-  <g transform="translate(2,2.8)" opacity="0.2">
-    <polygon points="20,4 6,13 9,18 22,9" fill="#2B1D13"/>
+  <defs><linearGradient id="pg71" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F5EFE2"/><stop offset="52%" stop-color="#F2ECE0"/><stop offset="100%" stop-color="#C2B9AD"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="20,4 6,13 9,18 22,9" fill="#26170E"/>
   </g>
-  <polygon points="20,4 6,13 9,18 22,9" fill="#F2ECE0"/>
+  <polygon points="20,4 6,13 9,18 22,9" fill="url(#pg71)"/>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="20,4 6,13 9,18 22,9" fill="none"/>
+  </g>
   <ellipse cx="6" cy="16" rx="5" ry="4" fill="#3E3B3B"/>
 </svg>
