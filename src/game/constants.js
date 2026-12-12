@@ -173,6 +173,30 @@ export const COMBAT_CONFIG = Object.freeze({
 });
 
 /**
+ * Live Scrap physics ragdoll trigger, settling, and recovery tuning constants.
+ */
+export const RAGDOLL_CONFIG = Object.freeze({
+  FALL_DIST_TRIGGER_PX: 64,
+  FALL_IMPACT_VY_TRIGGER: 395,
+  WALL_FALL_DIST_PX: 36,
+  WALL_IMPACT_SPEED_TRIGGER: 115,
+  WALL_FALL_MIN_VY: 95,
+  SCRAP_FALL_DIST_PX: 48,
+  MIN_RAGDOLL_SEC: 0.48,
+  SETTLE_HOLD_SEC: 0.42,
+  MAX_RAGDOLL_SEC: 5.5,
+  SETTLE_SPEED_EPS: 26,
+  SETTLE_OMEGA_EPS: 1.45,
+  IMPACT_SFX_SPEED: 105,
+  IMPACT_SFX_COOLDOWN_SEC: 0.22,
+  SECONDARY_FALL_THRESHOLD_PX: 165,
+  FALL_DMG_COOLDOWN_SEC: 0.45,
+  DOMINO_SPEED_TRIGGER: 135,
+  STRAIGHT_FALL_FLOP_VX: 48,
+  STRAIGHT_FALL_FLOP_OMEGA: 4.2,
+});
+
+/**
  * Canonical causes of damage for turn-end reporting and combat feedback.
  */
 export const DAMAGE_CAUSE = Object.freeze({

@@ -793,6 +793,191 @@ export class ScrapRig {
     return pieces;
   }
 
+  /**
+   * Exports a species-accurate articulated ragdoll blueprint from the Scrap's EXACT
+   * current world-space modular sprite transforms & anatomical joint pivots (neck,
+   * shoulders, hips, tail base), preserving all clothing/accessories and flip state!
+   */
+  exportRagdollBlueprint() {
+    const readSpriteWorld = (sprite) => {
+      if (!sprite || !sprite.visible || !sprite.texture) return null;
+      const texKey = sprite.texture.key;
+      if (!texKey || texKey === '__MISSING') return null;
+
+      const m = sprite.getWorldTransformMatrix();
+      const tw = sprite.width || 32;
+      const th = sprite.height || 32;
+      const clx = (0.5 - (sprite.originX ?? 0.5)) * tw;
+      const cly = (0.5 - (sprite.originY ?? 0.5)) * th;
+      const center = m.transformPoint(clx, cly);
+      const pivot = m.transformPoint(0, 0);
+
+      const sx = Math.hypot(m.a, m.b);
+      const sy = Math.hypot(m.c, m.d);
+      const det = m.a * m.d - m.b * m.c;
+      const flipped = det < 0;
+      const rotation = flipped ? Math.atan2(-m.b, -m.a) : Math.atan2(m.b, m.a);
+      const scaleX = flipped ? -sx : sx;
+      const scaleY = sy;
+
+      return {
+        texKey,
+        x: center.x,
+        y: center.y,
+        pivotX: pivot.x,
+        pivotY: pivot.y,
+        rotation,
+        scaleX,
+        scaleY,
+        worldW: tw * sx,
+        worldH: th * sy,
+      };
+    };
+
+    const toLocalOverlay = (childWorld, parentWorld, kind, zOffset = 0, extra = null) => {
+      if (!childWorld || !parentWorld) return null;
+      const dx = childWorld.x - parentWorld.x;
+      const dy = childWorld.y - parentWorld.y;
+      const cosP = Math.cos(-parentWorld.rotation);
+      const sinP = Math.sin(-parentWorld.rotation);
+      return {
+        kind,
+        texKey: childWorld.texKey,
+        localX: dx * cosP - dy * sinP,
+        localY: dx * sinP + dy * cosP,
+        localRot: childWorld.rotation - parentWorld.rotation,
+        scaleX: childWorld.scaleX,
+        scaleY: childWorld.scaleY,
+        worldW: childWorld.worldW,
+        worldH: childWorld.worldH,
+        zOffset,
+        ...(extra || {}),
+      };
+    };
+
+    const bodyW = readSpriteWorld(this.bodySprite);
+    if (!bodyW) return null;
+
+    const parts = [];
+    const joints = [];
+
+    // Back-layer body attachments (cape, backpack, wings) rendered behind torso/legs
+    const backOverlays = [];
+    for (let i = 0; i < this.backParts.length; i++) {
+      const bw = readSpriteWorld(this.backParts[i]);
+      const ov = toLocalOverlay(bw, bodyW, 'accessory', -2 + i * 0.1);
+      if (ov) backOverlays.push(ov);
+    }
+
+    // Front-layer body attachments (outfit, neckwear)
+    const bodyOverlays = [];
+    const outfitW = readSpriteWorld(this.outfitSprite);
+    if (outfitW) {
+      const ov = toLocalOverlay(outfitW, bodyW, 'outfit', 0.2);
+      if (ov) bodyOverlays.push(ov);
+    }
+    const neckW = readSpriteWorld(this.neckSprite);
+    if (neckW) {
+      const ov = toLocalOverlay(neckW, bodyW, 'neckwear', 0.4);
+      if (ov) bodyOverlays.push(ov);
+    }
+
+    // Root torso part
+    parts.push({
+      name: 'body',
+      kind: 'body',
+      mass: 2.4,
+      zOrder: 6,
+      ...bodyW,
+      backOverlays,
+      overlays: bodyOverlays,
+    });
+
+    // Helper for adding jointed articulated parts
+    const addJointedPart = (name, sprite, kind, mass, zOrder, jointKind, anchorOverride = null) => {
+      const pw = readSpriteWorld(sprite);
+      if (!pw) return null;
+      const partObj = {
+        name,
+        kind,
+        mass,
+        zOrder,
+        ...pw,
+        overlays: [],
+      };
+      parts.push(partObj);
+      joints.push({
+        bodyA: 'body',
+        bodyB: name,
+        kind: jointKind,
+        worldAnchor: anchorOverride || { x: pw.pivotX, y: pw.pivotY },
+      });
+      return partObj;
+    };
+
+    // Tail jointed at its exact rear body anchor
+    addJointedPart('tail', this.tailSprite, 'tail', 0.58, 1, 'tail');
+
+    // Bipedal or Quadruped limbs jointed at their exact shoulder/hip origins
+    if (this.locomotion === 'bipedal') {
+      addJointedPart('armBack', this.armBack, 'limb', 0.72, 2, 'limb');
+      addJointedPart('legBack', this.legBack, 'limb', 0.85, 3, 'limb');
+      addJointedPart('legFront', this.legFront, 'limb', 0.88, 7, 'limb');
+      addJointedPart('armFront', this.armFront, 'limb', 0.75, 11, 'limb');
+    } else {
+      addJointedPart('bBackLeg', this.bBackLeg, 'limb', 0.82, 2, 'limb');
+      addJointedPart('bFrontLeg', this.bFrontLeg, 'limb', 0.82, 3, 'limb');
+      addJointedPart('fBackLeg', this.fBackLeg, 'limb', 0.85, 7, 'limb');
+      addJointedPart('fFrontLeg', this.fFrontLeg, 'limb', 0.85, 8, 'limb');
+    }
+
+    // Head jointed at the exact neck anchor (with animated face + hat + head extra attached!)
+    const headW = readSpriteWorld(this.headSprite);
+    if (headW) {
+      const cm = this.container.getWorldTransformMatrix();
+      const na = this.rig.anchors?.neck;
+      let neckAnchorPt;
+      if (na) {
+        neckAnchorPt = cm.transformPoint(na[0] - this.pivotX, na[1] - this.pivotY);
+      } else {
+        neckAnchorPt = {
+          x: headW.x * 0.58 + bodyW.x * 0.42,
+          y: headW.y * 0.58 + bodyW.y * 0.42,
+        };
+      }
+
+      const headPart = addJointedPart('head', this.headSprite, 'head', 1.55, 9, 'neck', {
+        x: neckAnchorPt.x,
+        y: neckAnchorPt.y,
+      });
+
+      if (headPart) {
+        const faceW = readSpriteWorld(this.faceSprite);
+        if (faceW) {
+          const ov = toLocalOverlay(faceW, headW, 'face', 0.2, { isFace: true });
+          if (ov) headPart.overlays.push(ov);
+        }
+        const extraW = readSpriteWorld(this.headExtraSprite);
+        if (extraW) {
+          const ov = toLocalOverlay(extraW, headW, 'extra', 0.35);
+          if (ov) headPart.overlays.push(ov);
+        }
+        const hatW = readSpriteWorld(this.hatSprite);
+        if (hatW) {
+          const ov = toLocalOverlay(hatW, headW, 'hat', 0.5);
+          if (ov) headPart.overlays.push(ov);
+        }
+      }
+    }
+
+    return {
+      species: this.species,
+      locomotion: this.locomotion,
+      parts,
+      joints,
+    };
+  }
+
   setVisible(v) {
     this.container.setVisible(v);
   }

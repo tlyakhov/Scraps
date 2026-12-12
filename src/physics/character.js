@@ -332,9 +332,17 @@ export class CharacterController {
       drowned: false,
       bounced: false,
       landed: false,
+      hitWall: false,
+      hitCeiling: false,
+      hitScrap: null,
       sliding: false,
       startedTumble: false,
       fallDist: 0,
+      impactVx: 0,
+      impactVy: 0,
+      impactSpeed: 0,
+      impactNormalX: 0,
+      impactNormalY: -1,
       biome: null,
     };
 
@@ -378,11 +386,31 @@ export class CharacterController {
             // While ascending in a backflip, glide cleanly up the ledge face without bouncing away
             // so preserved backwards momentum carries the character up and onto the ledge!
             if (!risingBackflip) {
+              const wallSpeed = Math.abs(ch.vx);
+              if (wallSpeed > events.impactSpeed) {
+                events.hitWall = true;
+                events.impactVx = ch.vx;
+                events.impactVy = ch.vy;
+                events.impactSpeed = wallSpeed;
+                events.impactNormalX = -moveDir;
+                events.impactNormalY = 0;
+                events.fallDist = Math.max(events.fallDist, ch.y - (ch.fallStartY ?? ch.y));
+              }
               ch.vx *= CHARACTER_PHYSICS_CONFIG.WALL_BOUNCE_RESTITUTION;
             }
           } else if (!ch.isKnocked && this.findBlockingCharacter(nx, ch.y, ch, characters)) {
+            const sideHit = this.findBlockingCharacter(nx, ch.y, ch, characters);
             // While ascending in a backflip next to another character, hold X until feet clear their head!
             if (!risingBackflip) {
+              if (sideHit && (ch.isTumbling || ch.y - (ch.fallStartY ?? ch.y) >= 48)) {
+                events.hitScrap = sideHit;
+                events.impactVx = ch.vx;
+                events.impactVy = ch.vy;
+                events.impactSpeed = Math.hypot(ch.vx, ch.vy);
+                events.impactNormalX = ch.x < sideHit.x ? -1 : 1;
+                events.impactNormalY = -0.3;
+                events.fallDist = Math.max(events.fallDist, ch.y - (ch.fallStartY ?? ch.y));
+              }
               ch.vx = 0;
             }
           } else {
@@ -394,6 +422,16 @@ export class CharacterController {
         if (!ch.isKnocked && ch.vy >= 0) {
           const hitBelow = this.findBlockingCharacter(ch.x, ny, ch, characters);
           if (hitBelow) {
+            const dropDist = ch.y - (ch.fallStartY ?? ch.y);
+            if (ch.isTumbling || dropDist >= 48) {
+              events.hitScrap = hitBelow;
+              events.impactVx = ch.vx;
+              events.impactVy = ch.vy;
+              events.impactSpeed = Math.hypot(ch.vx, ch.vy);
+              events.impactNormalX = ch.x < hitBelow.x ? -0.45 : 0.45;
+              events.impactNormalY = -0.89;
+              events.fallDist = Math.max(events.fallDist, dropDist);
+            }
             let slideDir = ch.x < hitBelow.x ? -1 : ch.x > hitBelow.x ? 1 : -ch.facing;
             if (ch.isBackflipping && Math.abs(ch.x - hitBelow.x) < 12) {
               slideDir = Math.sign(ch.vx) || -ch.facing;
@@ -406,11 +444,22 @@ export class CharacterController {
 
         // Ceiling / overhang collision
         if (ch.vy < 0 && this.ceilingHitsTerrain(ch.x, ny, ch.hull, terrain)) {
+          const ceilSpeed = Math.abs(ch.vy);
+          if (ceilSpeed > events.impactSpeed) {
+            events.hitCeiling = true;
+            events.impactVx = ch.vx;
+            events.impactVy = ch.vy;
+            events.impactSpeed = ceilSpeed;
+            events.impactNormalX = 0;
+            events.impactNormalY = 1;
+          }
           ch.vy = Math.abs(ch.vy) * 0.3;
         }
 
         // Foot landing across full stance width
         if (ch.vy >= 0 && (ch.launchGraceTimer || 0) <= 0 && this.feetTouchSolid(ch.x, ny, ch.hull, terrain)) {
+          const preImpactVx = ch.vx;
+          const preImpactVy = ch.vy;
           let landY = ny;
           let guard = 0;
           while (landY > 0 && guard < 24 && this.feetTouchSolid(ch.x, landY - 1, ch.hull, terrain)) {
@@ -422,8 +471,14 @@ export class CharacterController {
 
           const fallDist = ch.y - (ch.fallStartY ?? ch.y);
           const landBiome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(ch.x, ch.y + 4) : null;
+          const landNormal = terrain.getSurfaceNormal(ch.x, ch.y);
           events.biome = landBiome;
           events.fallDist = fallDist;
+          events.impactVx = preImpactVx;
+          events.impactVy = preImpactVy;
+          events.impactSpeed = Math.hypot(preImpactVx, preImpactVy);
+          events.impactNormalX = landNormal.x;
+          events.impactNormalY = landNormal.y;
 
           const landSlope = this.measureTrueSlopeAngle(ch, terrain);
           const absLandSlope = Math.abs(landSlope);
@@ -705,11 +760,15 @@ export class CharacterController {
         const overlapY = minSepY - absDy;
         const dirX = dx >= 0 ? 1 : -1;
 
-        const aKnocked = !!a.isKnocked;
-        const bKnocked = !!b.isKnocked;
+        const aKnocked = !!(a.isKnocked || a.isTumbling || (a.isRagdoll && a.ragdollCanDomino));
+        const bKnocked = !!(b.isKnocked || b.isTumbling || (b.isRagdoll && b.ragdollCanDomino));
+
+        // Skip ragdoll-vs-ragdoll here: PhysicsWorld already solves their full articulated rigid bodies!
+        if (a.isRagdoll && b.isRagdoll) continue;
 
         if (!aKnocked && !bKnocked) {
-          // Neither is weapon-knocked: never push grounded characters!
+          // Neither is weapon-knocked or tumbling: never push grounded characters!
+          if (a.isRagdoll || b.isRagdoll) continue;
           if (!a.grounded && b.grounded) {
             const nx = a.x - dirX * (overlapX + 1);
             if (!terrain || !terrain.isSolid(nx, a.y - 12)) a.x = nx;
@@ -732,10 +791,10 @@ export class CharacterController {
         const pushX = dirX * (overlapX * 0.52 + 1);
         const aTargetX = clamp(a.x - pushX, 20, W - 20);
         const bTargetX = clamp(b.x + pushX, 20, W - 20);
-        if (!terrain || !terrain.isSolid(aTargetX, a.y - 14)) a.x = aTargetX;
-        if (!terrain || !terrain.isSolid(bTargetX, b.y - 14)) b.x = bTargetX;
+        if (!a.isRagdoll && (!terrain || !terrain.isSolid(aTargetX, a.y - 14))) a.x = aTargetX;
+        if (!b.isRagdoll && (!terrain || !terrain.isSolid(bTargetX, b.y - 14))) b.x = bTargetX;
 
-        if (overlapY < overlapX && a.grounded !== b.grounded) {
+        if (!a.isRagdoll && !b.isRagdoll && overlapY < overlapX && a.grounded !== b.grounded) {
           if (!a.grounded && a.y > b.y - b.hull.height) a.y -= Math.min(8, overlapY * 0.5);
           if (!b.grounded && b.y > a.y - a.hull.height) b.y -= Math.min(8, overlapY * 0.5);
         }
@@ -756,13 +815,21 @@ export class CharacterController {
           const striker = aKnocked && !bKnocked ? a : bKnocked && !aKnocked ? b : null;
           const victim = striker === a ? b : striker === b ? a : null;
 
-          a.vx -= impX;
-          a.vy -= impY;
-          b.vx += impX;
-          b.vy += impY;
+          if (a.isRagdoll && a.ragdoll) {
+            a.ragdoll.applyBlastVelocity(-impX * 0.55, -impY * 0.55, -dirX * 2.5);
+          } else {
+            a.vx -= impX;
+            a.vy -= impY;
+          }
+          if (b.isRagdoll && b.ragdoll) {
+            b.ragdoll.applyBlastVelocity(impX * 0.55, impY * 0.55, dirX * 2.5);
+          } else {
+            b.vx += impX;
+            b.vy += impY;
+          }
 
           const launchUp = Math.min(185, 95 + impactSpeed * 0.28);
-          if (victim) {
+          if (victim && !victim.isRagdoll) {
             if (victim.grounded) victim.y -= 5;
             victim.grounded = false;
             victim.isKnocked = true;
@@ -775,8 +842,8 @@ export class CharacterController {
                 : victim.vx;
             victim.fallStartY = victim.y;
           } else {
-            a.vy = Math.min(a.vy, -80);
-            b.vy = Math.min(b.vy, -80);
+            if (!a.isRagdoll) a.vy = Math.min(a.vy, -80);
+            if (!b.isRagdoll) b.vy = Math.min(b.vy, -80);
           }
 
           a.scrapCollisionCooldown = 0.16;

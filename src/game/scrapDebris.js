@@ -88,8 +88,10 @@ export class ScrapDebrisSystem {
    * inside `PhysicsWorld`, scattering them across terrain or into the translucent water!
    */
   shatterScrap(scrap, { fromWater = false } = {}) {
-    if (!scrap || !scrap.rig || !this.world) return;
-    const rawPieces = scrap.rig.exportBreakApartPieces();
+    if (!scrap || (!scrap.rig && !scrap.view) || !this.world) return;
+    const rawPieces = scrap.view?.exportBreakApartPieces
+      ? scrap.view.exportBreakApartPieces()
+      : scrap.rig.exportBreakApartPieces();
     if (!rawPieces.length) return;
 
     const wy = this.scene.waterY || WATER_Y;

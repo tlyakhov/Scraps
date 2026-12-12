@@ -7,6 +7,7 @@ import {
   UTILITY_CONFIG,
 } from '../game/constants.js';
 import { ScrapRig } from './scrapRig.js';
+import { ScrapRagdollView } from './scrapRagdollView.js';
 import { getHeldWeaponTextureKey } from './weaponArt.js';
 
 const POINTER_OFFSET_Y = -34;
@@ -93,6 +94,7 @@ export class ScrapView {
       .setVisible(false);
 
     this.aimGfx = scene.add.graphics().setDepth(RENDER_DEPTH.SCRAP_TAG);
+    this.ragdollView = null;
   }
 
   syncWeaponTexture(weapon) {
@@ -155,6 +157,43 @@ export class ScrapView {
 
   triggerHitFlash() {
     this.rig.triggerHitFlash(COMBAT_CONFIG.HIT_FLASH_DURATION_SEC);
+    if (this.ragdollView) {
+      this.ragdollView.triggerHitFlash(COMBAT_CONFIG.HIT_FLASH_DURATION_SEC);
+    }
+  }
+
+  enterRagdoll(ragdoll, blueprint) {
+    if (this.ragdollView) {
+      this.ragdollView.destroy();
+      this.ragdollView = null;
+    }
+    this.rig.setVisible(false);
+    this.weaponSprite.setVisible(false);
+    this.aimGfx.clear();
+    this.ragdollView = new ScrapRagdollView(this.scene, ragdoll, blueprint, {
+      species: this.scrap.species,
+    });
+    if (this.scrap.hurtTimer > 0) {
+      this.ragdollView.setFaceState('hurt');
+    }
+  }
+
+  exitRagdoll() {
+    if (this.ragdollView) {
+      this.ragdollView.destroy();
+      this.ragdollView = null;
+    }
+    if (this.scrap.alive) {
+      this.rig.setVisible(true);
+      this.playSquash(1.18, 0.82, 130, 'Back.easeOut');
+    }
+  }
+
+  exportBreakApartPieces() {
+    if (this.ragdollView) {
+      return this.ragdollView.exportBreakApartPieces();
+    }
+    return this.rig.exportBreakApartPieces();
   }
 
   setActiveState(active, timeNow = 0) {
@@ -195,6 +234,23 @@ export class ScrapView {
 
   syncVisuals(dt, time) {
     const s = this.scrap;
+
+    if (s.isRagdoll && this.ragdollView) {
+      this.ragdollView.update(dt, { hurtActive: s.hurtTimer > 0 });
+      this.weaponSprite.setVisible(false);
+      this.aimGfx.clear();
+      this.tagContainer.setPosition(s.x, s.y - this.headTagOffset);
+      if (s.isActive) {
+        this.pointer.setVisible(true);
+        this.pointer.setPosition(
+          s.x,
+          s.y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
+        );
+      } else {
+        this.pointer.setVisible(false);
+      }
+      return;
+    }
 
     // Resolve animation mode cleanly
     let mode = 'idle';
@@ -397,6 +453,10 @@ export class ScrapView {
   }
 
   hideForDefeat() {
+    if (this.ragdollView) {
+      this.ragdollView.destroy();
+      this.ragdollView = null;
+    }
     this.rig.setVisible(false);
     this.weaponSprite.setVisible(false);
     this.tagContainer.setVisible(false);
@@ -408,6 +468,10 @@ export class ScrapView {
     if (this._switchTween) {
       this._switchTween.stop();
       this._switchTween = null;
+    }
+    if (this.ragdollView) {
+      this.ragdollView.destroy();
+      this.ragdollView = null;
     }
     this.rig.destroy();
     this.weaponSprite.destroy();

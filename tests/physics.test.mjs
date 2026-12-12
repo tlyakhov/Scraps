@@ -10,7 +10,9 @@ import {
   RevoluteJoint,
   DistanceJoint,
   createHumanoidRagdoll,
+  createScrapRagdoll,
   CAT_DEBRIS,
+  CAT_RAGDOLL,
   CAT_PROJECTILE,
   CAT_ALL,
   resetBodyIdCounter,
@@ -21,6 +23,9 @@ import {
   SHARED_WEAPONS,
   SPECIES_CONFIG,
   COMBAT_CONFIG,
+  RAGDOLL_CONFIG,
+  SCRAP_JUMP_VX,
+  SCRAP_JUMP_VY,
   SCRAP_BACKFLIP_VX,
   SCRAP_BACKFLIP_VY,
   UTILITY_CONFIG,
@@ -1668,6 +1673,216 @@ test('CustomLevelStore saves/loads custom landscapes and TerrainPhysics replays 
   ]);
   assert(spawns.teamA.length === 2 && spawns.teamB.length === 2, 'Teams spawn cleanly on custom level');
   assert(store2.delete(saved.id) && !store2.getById(saved.id), 'Saved custom level deletes cleanly');
+});
+
+// -----------------------------------------------------------------------------
+// 20. Live Scrap Physics Ragdoll on Tumble / Fall Collisions
+// -----------------------------------------------------------------------------
+test('createScrapRagdoll simulates articulated terrain impacts, slope flops, explosion filtering, and clean settling', () => {
+  const flatGroundY = 560;
+  const terrain = makeAnalyticTerrain({ floorY: flatGroundY });
+  const world = new PhysicsWorld({ gravity: 520, waterY: 900, terrain });
+
+  const startX = 480;
+  const startY = 470;
+  const blueprint = {
+    species: 'capybara',
+    locomotion: 'quadruped',
+    parts: [
+      { name: 'body', kind: 'body', x: startX, y: startY, rotation: 0.2, worldW: 28, worldH: 20, mass: 2.4 },
+      { name: 'head', kind: 'head', x: startX + 16, y: startY - 12, rotation: 0.2, worldW: 20, worldH: 18, mass: 1.5 },
+      { name: 'tail', kind: 'tail', x: startX - 15, y: startY - 2, rotation: 0.1, worldW: 10, worldH: 8, mass: 0.5 },
+      { name: 'bBackLeg', kind: 'limb', x: startX - 9, y: startY + 13, rotation: 0, worldW: 8, worldH: 14, mass: 0.8 },
+      { name: 'fFrontLeg', kind: 'limb', x: startX + 9, y: startY + 13, rotation: 0, worldW: 8, worldH: 14, mass: 0.8 },
+    ],
+    joints: [
+      { bodyA: 'body', bodyB: 'head', kind: 'neck', worldAnchor: { x: startX + 10, y: startY - 6 } },
+      { bodyA: 'body', bodyB: 'tail', kind: 'tail', worldAnchor: { x: startX - 12, y: startY - 1 } },
+      { bodyA: 'body', bodyB: 'bBackLeg', kind: 'limb', worldAnchor: { x: startX - 9, y: startY + 8 } },
+      { bodyA: 'body', bodyB: 'fFrontLeg', kind: 'limb', worldAnchor: { x: startX + 9, y: startY + 8 } },
+    ],
+  };
+
+  let terrainImpacts = 0;
+  let maxImpactSpeed = 0;
+  const ragdoll = createScrapRagdoll(world, blueprint, {
+    vx: 165,
+    vy: 260,
+    omega: 4.5,
+    scrapId: 'test_scrap_1',
+    onTerrainImpact: (_name, _body, info) => {
+      terrainImpacts++;
+      if (info.impactSpeed > maxImpactSpeed) maxImpactSpeed = info.impactSpeed;
+    },
+  });
+
+  assert(ragdoll && ragdoll.parts.length === 5 && ragdoll.joints.length === 4, 'Scrap ragdoll created with all articulated parts & revolute joints');
+  const root = ragdoll.getRootBody();
+  assert(root && root.label === 'body' && root.userData?.isLiveScrapRagdoll, 'Root torso tagged as live Scrap ragdoll');
+
+  // Verify explosion filter skips live ragdoll bodies when requested while still blasting normal debris!
+  const debris = world.addBody(
+    new RigidBody({
+      x: startX + 12,
+      y: startY,
+      vx: 0,
+      vy: 0,
+      mass: 1.0,
+      shape: new CircleShape(6),
+      category: CAT_DEBRIS,
+    })
+  );
+  const rootVxBefore = root.vx;
+  world.applyExplosion(startX, startY + 10, 90, {
+    force: 220,
+    upwardBias: 80,
+    filter: (b) => !b.userData?.isLiveScrapRagdoll,
+  });
+  assert(Math.abs(root.vx - rootVxBefore) < 0.01, 'Explosion filter cleanly excludes live Scrap ragdoll from double impulse');
+  assert(Math.hypot(debris.vx, debris.vy) > 40, 'Non-ragdoll debris still receives explosion blast');
+  world.removeBody(debris);
+
+  // Simulate falling impact, tumbling across floor, and settling to rest
+  for (let i = 0; i < 360; i++) {
+    world.stepFixed(1 / 60);
+  }
+
+  assert(terrainImpacts > 0 && maxImpactSpeed > 80, `Ragdoll registered terrain impact(s) (count=${terrainImpacts}, maxSpeed=${maxImpactSpeed.toFixed(1)})`);
+  assert(ragdoll.getActiveJointCount() === 4, 'Live Scrap ragdoll joints stay intact without breaking');
+  assert(ragdoll.isRestingOnTerrain(terrain), 'Ragdoll comes to rest on terrain');
+  assert(root.y < flatGroundY && root.y > flatGroundY - 45, `Ragdoll torso rests cleanly above floor (y=${root.y.toFixed(1)})`);
+
+  // Verify head remains tightly anchored to body via neck joint (no drift/explosion)
+  const head = ragdoll.getPart('head');
+  const headBodyDist = Math.hypot(head.x - root.x, head.y - root.y);
+  assert(headBodyDist < 34, `Head stays cleanly connected to torso after tumble (dist=${headBodyDist.toFixed(1)})`);
+
+  const { linear } = ragdoll.getMaxPartSpeed();
+  assert(linear < RAGDOLL_CONFIG.SETTLE_SPEED_EPS, `Ragdoll settled below recovery threshold (linear=${linear.toFixed(1)})`);
+
+  // Blast velocity helper wakes ragdoll cleanly if struck again mid-ragdoll
+  ragdoll.applyBlastVelocity(180, -240, 4.0);
+  assert(!root.sleeping && root.vy < -180, 'applyBlastVelocity wakes and launches live ragdoll');
+  ragdoll.destroy();
+  assert(world.bodies.length === 0 && world.joints.length === 0, 'Ragdoll destroy cleanly removes all bodies and joints');
+});
+
+test('CharacterController emits wall, ceiling, and fall impact telemetry for ragdoll triggers without false-triggering normal jumps', () => {
+  const wallX = 520;
+  const floorY = 600;
+  const ceilY = 300;
+  const boxTerrain = {
+    width: 1200,
+    height: 900,
+    waterY: 850,
+    sampleField(x, y) {
+      const dFloor = y - floorY;
+      const dWall = x - wallX;
+      const dCeil = ceilY - y;
+      return Math.max(dFloor, dWall, dCeil);
+    },
+    isSolid(x, y) {
+      if (x < 0 || x >= this.width || y < 0 || y >= this.height) return false;
+      return y >= floorY || x >= wallX || y <= ceilY;
+    },
+    findGroundNear(x, y, maxStepUp = 12, maxDropDown = 16) {
+      if (x >= wallX) return null;
+      if (y - floorY <= maxStepUp && floorY - y <= maxDropDown) return floorY;
+      return null;
+    },
+    getSurfaceNormal(x, y) {
+      if (x >= wallX - 2) return { x: -1, y: 0 };
+      if (y <= ceilY + 2) return { x: 0, y: 1 };
+      return { x: 0, y: -1 };
+    },
+    getBiomeDefAt() {
+      return BIOME_DEFINITIONS.grass;
+    },
+  };
+
+  const world = new PhysicsWorld({ gravity: 520, waterY: 850, terrain: boxTerrain });
+  const ctrl = world.characterController;
+  const hull = {
+    halfW: 12,
+    stanceHalfW: 10,
+    height: 36,
+    centerYOffset: 18,
+    slices: [
+      { yFromFeet: 10, left: -10, right: 10 },
+      { yFromFeet: 24, left: -11, right: 11 },
+    ],
+  };
+
+  // 1. Tumbling Scrap flying horizontally into a vertical wall -> hitWall = true!
+  const wallCh = {
+    x: 470,
+    y: 520,
+    vx: 280,
+    vy: 20,
+    facing: 1,
+    alive: true,
+    grounded: false,
+    isKnocked: true,
+    isTumbling: false,
+    fallStartY: 520,
+    hull,
+  };
+  let wallEvent = null;
+  for (let i = 0; i < 30 && !wallEvent; i++) {
+    const ev = ctrl.stepCharacter(wallCh, 1 / 60, { characters: [wallCh] });
+    if (ev.hitWall) wallEvent = ev;
+  }
+  assert(wallEvent && wallEvent.impactSpeed > 180 && wallEvent.impactNormalX === -1, 'Tumbling wall collision emits hitWall telemetry');
+
+  // 2. Normal flat-ground jump lands below ragdoll fall threshold (no false ragdoll!)
+  const jumpCh = {
+    x: 300,
+    y: floorY - 3,
+    vx: SCRAP_JUMP_VX,
+    vy: SCRAP_JUMP_VY,
+    facing: 1,
+    alive: true,
+    grounded: false,
+    isKnocked: false,
+    isTumbling: false,
+    fallStartY: floorY,
+    hull,
+  };
+  let jumpLand = null;
+  for (let i = 0; i < 120 && !jumpLand; i++) {
+    const ev = ctrl.stepCharacter(jumpCh, 1 / 60, { characters: [jumpCh] });
+    if (ev.landed) jumpLand = ev;
+  }
+  assert(
+    jumpLand &&
+      jumpLand.fallDist < RAGDOLL_CONFIG.FALL_DIST_TRIGGER_PX &&
+      jumpLand.impactVy < RAGDOLL_CONFIG.FALL_IMPACT_VY_TRIGGER,
+    `Normal jump stays below ragdoll trigger (fallDist=${jumpLand?.fallDist?.toFixed(1)}, impactVy=${jumpLand?.impactVy?.toFixed(1)})`
+  );
+
+  // 3. Falling from a 120px high ledge triggers fallDist >= FALL_DIST_TRIGGER_PX!
+  const fallCh = {
+    x: 300,
+    y: floorY - 120,
+    vx: 40,
+    vy: 10,
+    facing: 1,
+    alive: true,
+    grounded: false,
+    isKnocked: false,
+    isTumbling: false,
+    fallStartY: floorY - 120,
+    hull,
+  };
+  let fallLand = null;
+  for (let i = 0; i < 120 && !fallLand; i++) {
+    const ev = ctrl.stepCharacter(fallCh, 1 / 60, { characters: [fallCh] });
+    if (ev.landed) fallLand = ev;
+  }
+  assert(
+    fallLand && fallLand.fallDist >= RAGDOLL_CONFIG.FALL_DIST_TRIGGER_PX && fallLand.impactVy > 300,
+    `Cliff fall triggers ragdoll impact criteria (fallDist=${fallLand?.fallDist?.toFixed(1)}, impactVy=${fallLand?.impactVy?.toFixed(1)})`
+  );
 });
 
 // -----------------------------------------------------------------------------

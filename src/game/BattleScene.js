@@ -1993,11 +1993,13 @@ export class BattleScene extends Phaser.Scene {
     const attackerSlot = hitSource?.attackerTeamId;
     const teamDmgScale = attackerSlot ? getTeamRule(this.rules, attackerSlot).damageScale : 1.0;
     const effectiveRadius = blastRadius + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
-    // Blast any previously fallen Scrap pieces, ragdolls, & mines via PhysicsWorld before shattering newly defeated Scraps
+    // Blast any previously fallen Scrap pieces, detached debris, & mines via PhysicsWorld before shattering newly defeated Scraps
+    // (Skip live Scrap ragdoll bodies here because `s.applyDamage` below applies calibrated combat knockback!)
     if (this.physicsWorld) {
       this.physicsWorld.applyExplosion(x, y, blastRadius + COMBAT_CONFIG.BLAST_DEBRIS_RADIUS_PAD_PX, {
         force: knockback * kbScale,
         upwardBias: upwardBias * kbScale,
+        filter: (b) => !b.userData?.isLiveScrapRagdoll,
       });
     }
     for (const s of this.scraps) {
@@ -2143,6 +2145,28 @@ export class BattleScene extends Phaser.Scene {
             });
           }
           this.emitHudState();
+        }
+
+        // Tumbling/falling Scraps colliding with another Scrap turn into live physics ragdolls!
+        const tryRagdollOnScrapHit = (sc, other) => {
+          if (!sc || !sc.alive || sc.isRagdoll) return;
+          const dx = sc.centerX - other.centerX;
+          const dy = sc.centerY - other.centerY;
+          const len = Math.hypot(dx, dy) || 1;
+          sc.enterRagdoll({
+            vx: sc.vx,
+            vy: sc.vy,
+            impactNormalX: dx / len,
+            impactNormalY: dy / len,
+            canDomino: true,
+          });
+        };
+
+        if (striker && striker.alive && !striker.isRagdoll) {
+          tryRagdollOnScrapHit(striker, victim || (striker === a ? b : a));
+        } else if (!striker) {
+          tryRagdollOnScrapHit(a, b);
+          tryRagdollOnScrapHit(b, a);
         }
       }
     );
@@ -2344,7 +2368,10 @@ export class BattleScene extends Phaser.Scene {
 
   _handleHumanControls(dt, allowWeapons) {
     const s = this.activeScrap;
-    if (!s || !s.alive) return;
+    if (!s || !s.alive || s.isRagdoll) {
+      if (s?.isRagdoll) this.fx?.clearAirstrikeReticle();
+      return;
+    }
 
     if (allowWeapons && !s.isCharging) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.one)) this.selectActiveWeapon(0);
@@ -2479,7 +2506,7 @@ export class BattleScene extends Phaser.Scene {
     let focusY = this.camTargetY;
     const proj = this.weapons?.getFocusObject();
     const flyingScrap = !proj
-      ? this.scraps.find((s) => s.alive && (s.isKnocked || s.isTumbling) && !s.grounded)
+      ? this.scraps.find((s) => s.alive && (s.isRagdoll || ((s.isKnocked || s.isTumbling) && !s.grounded)))
       : null;
     if (proj) {
       focusX = proj.x;

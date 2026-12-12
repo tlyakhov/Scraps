@@ -29,6 +29,12 @@ export {
 } from './narrowphase.js';
 export { SequentialImpulseSolver } from './solver.js';
 export { RevoluteJoint, DistanceJoint } from './joints.js';
-export { Ragdoll, createRagdoll, createHumanoidRagdoll } from './ragdoll.js';
+export {
+  Ragdoll,
+  RAGDOLL_PHYSICS_CONFIG,
+  createRagdoll,
+  createHumanoidRagdoll,
+  createScrapRagdoll,
+} from './ragdoll.js';
 export { CharacterController } from './character.js';
 export { PhysicsWorld } from './world.js';

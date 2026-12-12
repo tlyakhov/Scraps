@@ -580,6 +580,7 @@ export class PhysicsWorld {
     const upwardBias = opts.upwardBias ?? 125;
     const wakeMargin = opts.wakeMargin ?? 65;
     const mask = opts.mask ?? CAT_ALL;
+    const filter = opts.filter || null;
 
     this.broadphase.rebuild(this.bodies);
     const candidates = this.broadphase.queryRadius(x, y, radius + wakeMargin, mask);
@@ -588,6 +589,7 @@ export class PhysicsWorld {
     for (let i = 0; i < candidates.length; i++) {
       const b = candidates[i];
       if (b.isStatic || b.isKinematic) continue;
+      if (filter && !filter(b)) continue;
 
       const dx = b.x - x;
       const dy = b.y - y;

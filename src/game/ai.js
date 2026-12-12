@@ -77,6 +77,7 @@ export class AIController {
     }
 
     const s = this.scrap;
+    if (s.isRagdoll || s.isTumbling || s.isKnocked) return;
     const terrain = this.scene.terrainPhysics;
 
     if (this.state === 'THINK') {

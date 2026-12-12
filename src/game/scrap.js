@@ -1,4 +1,5 @@
 import {
+  WORLD_W,
   WATER_Y,
   SCRAP_WALK_SPEED,
   SCRAP_MAX_STEP,
@@ -10,10 +11,12 @@ import {
   TEAMS,
   SPECIES_CONFIG,
   COMBAT_CONFIG,
+  RAGDOLL_CONFIG,
   DAMAGE_CAUSE,
   FX_CONFIG,
   getWeaponsForSpecies,
 } from './constants.js';
+import { createScrapRagdoll } from '../physics/index.js';
 import { ScrapView } from '../art/scrapView.js';
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices } from '../audio/scrapVoices.js';
@@ -78,6 +81,14 @@ export class Scrap {
     this.isTumbling = false;
     this.isBackflipping = false;
     this.isGrappling = false;
+    this.isRagdoll = false;
+    this.ragdoll = null;
+    this.ragdollAge = 0;
+    this.ragdollSettleTimer = 0;
+    this.ragdollPeakY = opts.y;
+    this.ragdollImpactSfxCd = 0;
+    this.ragdollFallDmgCd = 0;
+    this.ragdollCanDomino = false;
     this.backflipAngle = 0;
     this.launchGraceTimer = 0;
     this.fallStartY = opts.y;
@@ -207,7 +218,7 @@ export class Scrap {
 
   walk(dir, dt, _terrain) {
     const ctrl = this.scene.physicsWorld?.characterController;
-    if (!ctrl || !this.alive || !this.grounded || this.isKnocked) return false;
+    if (!ctrl || !this.alive || !this.grounded || this.isKnocked || this.isRagdoll) return false;
 
     const res = ctrl.walkCharacter(this, dir, dt, {
       walkSpeed: SCRAP_WALK_SPEED,
@@ -241,7 +252,9 @@ export class Scrap {
   }
 
   jump(backflip = false) {
-    if (!this.alive || !this.grounded || this.isKnocked || this.isTumbling) return false;
+    if (!this.alive || !this.grounded || this.isKnocked || this.isTumbling || this.isRagdoll) {
+      return false;
+    }
     this.grounded = false;
     this.isSliding = false;
     this.isTumbling = false;
@@ -307,16 +320,24 @@ export class Scrap {
 
     const impMag = Math.hypot(impulseX, impulseY);
     if (impMag > 20) {
-      if (this.grounded) this.y -= 5;
-      this.grounded = false;
-      this.isKnocked = true;
-      this.isSliding = false;
-      this.isTumbling = false;
-      this.isBackflipping = false;
-      this.launchGraceTimer = KNOCK_LAUNCH_GRACE_SEC;
-      this.vx += impulseX;
-      this.vy = Math.min(this.vy + impulseY, impulseY);
-      this.fallStartY = this.y;
+      if (this.isRagdoll && this.ragdoll) {
+        const spin = (impulseX >= 0 ? 1 : -1) * Math.min(7.5, 2.5 + impMag * 0.012);
+        this.ragdoll.applyBlastVelocity(impulseX, impulseY, spin);
+        this.ragdollSettleTimer = 0;
+        this.ragdollCanDomino = true;
+        this.isKnocked = true;
+      } else {
+        if (this.grounded) this.y -= 5;
+        this.grounded = false;
+        this.isKnocked = true;
+        this.isSliding = false;
+        this.isTumbling = false;
+        this.isBackflipping = false;
+        this.launchGraceTimer = KNOCK_LAUNCH_GRACE_SEC;
+        this.vx += impulseX;
+        this.vy = Math.min(this.vy + impulseY, impulseY);
+        this.fallStartY = this.y;
+      }
     }
 
     if (this.hp <= 0) {
@@ -346,6 +367,12 @@ export class Scrap {
     if (this.scene.scrapDebris) {
       this.scene.scrapDebris.shatterScrap(this, { fromWater });
     }
+    if (this.ragdoll) {
+      this.ragdoll.destroy();
+      this.ragdoll = null;
+    }
+    this.isRagdoll = false;
+    this.ragdollCanDomino = false;
 
     if (fromWater) {
       sfx.playSplash();
@@ -368,6 +395,7 @@ export class Scrap {
     if (!this.alive) return true;
     return (
       this.grounded &&
+      !this.isRagdoll &&
       !this.isGrappling &&
       !this.isTumbling &&
       !this.isSliding &&
@@ -375,6 +403,253 @@ export class Scrap {
       Math.abs(this.vy) < COMBAT_CONFIG.SETTLED_VEL_EPS &&
       Math.abs(this.slideVx) < COMBAT_CONFIG.SETTLED_SLIDE_EPS
     );
+  }
+
+  /**
+   * Converts this live Scrap into a fully articulated multi-body physics ragdoll
+   * inside `PhysicsWorld` upon colliding with terrain or another Scrap while falling/tumbling!
+   */
+  enterRagdoll({
+    vx = this.vx,
+    vy = this.vy,
+    omega = null,
+    impactNormalX = 0,
+    impactNormalY = -1,
+    canDomino = false,
+  } = {}) {
+    if (!this.alive || this.isRagdoll || !this.scene.physicsWorld) return false;
+
+    // Ensure rig container sits at the exact collision pose before sampling world transforms!
+    this.view.syncVisuals(0, this.scene.time?.now || 0);
+    const blueprint = this.rig.exportRagdollBlueprint();
+    if (!blueprint) return false;
+
+    let initVx = vx;
+    let initVy = vy;
+    let initOmega = omega;
+
+    // Straight vertical falls get a natural sideways sprawl kick so the ragdoll flops expressively
+    if (Math.abs(initVx) < 28 && initVy > 160) {
+      const flopDir = this.facing >= 0 ? 1 : -1;
+      initVx += flopDir * RAGDOLL_CONFIG.STRAIGHT_FALL_FLOP_VX;
+      if (initOmega === null) {
+        initOmega = flopDir * RAGDOLL_CONFIG.STRAIGHT_FALL_FLOP_OMEGA;
+      }
+    }
+
+    if (initOmega === null) {
+      const tangVel = initVx * -impactNormalY + initVy * impactNormalX;
+      initOmega = Math.max(-8.5, Math.min(8.5, tangVel * 0.022 + Math.sign(initVx || this.facing) * 2.2));
+    }
+
+    const ragdoll = createScrapRagdoll(this.scene.physicsWorld, blueprint, {
+      vx: initVx,
+      vy: initVy,
+      omega: initOmega,
+      impactNormalX,
+      impactNormalY,
+      scrapId: this.id,
+      onTerrainImpact: (partName, body, info) => this._handleRagdollTerrainImpact(partName, body, info),
+    });
+    if (!ragdoll) return false;
+
+    this.isRagdoll = true;
+    this.ragdoll = ragdoll;
+    this.ragdollAge = 0;
+    this.ragdollSettleTimer = 0;
+    this.ragdollImpactSfxCd = RAGDOLL_CONFIG.IMPACT_SFX_COOLDOWN_SEC;
+    this.ragdollFallDmgCd = RAGDOLL_CONFIG.FALL_DMG_COOLDOWN_SEC;
+    this.ragdollCanDomino = canDomino || this.isKnocked || this.isTumbling;
+    const root = ragdoll.getRootBody();
+    this.ragdollPeakY = root ? root.y : this.centerY;
+
+    this.grounded = false;
+    this.isSliding = false;
+    this.isBackflipping = false;
+    this.isCharging = false;
+    this.chargeRatio = 0;
+    this.slideVx = 0;
+
+    this.view.enterRagdoll(ragdoll, blueprint);
+    if (this.tumbleVoiceCd <= 0) {
+      this.tumbleVoiceCd = COMBAT_CONFIG.TUMBLE_VOICE_COOLDOWN_SEC;
+      scrapVoices.play(this.species, 'knockback', { entityId: this.id });
+    }
+    return true;
+  }
+
+  _handleRagdollTerrainImpact(partName, body, info) {
+    if (!this.alive || !this.isRagdoll) return;
+    if (info.biome) this.currentBiomeId = info.biome.id;
+
+    if (info.impactSpeed >= RAGDOLL_CONFIG.IMPACT_SFX_SPEED && this.ragdollImpactSfxCd <= 0) {
+      this.ragdollImpactSfxCd = RAGDOLL_CONFIG.IMPACT_SFX_COOLDOWN_SEC;
+      sfx.playBounce(Math.min(0.85, 0.35 + info.impactSpeed / 520));
+      this.scene.spawnSmokePuff(info.x, info.y, 0.28, getBiomePuffTint(this.currentBiomeId));
+    }
+
+    // Secondary cliff-drop fall damage if the ragdoll tumbles off a high ledge onto lower ground
+    if (
+      partName === 'body' &&
+      this.ragdollFallDmgCd <= 0 &&
+      info.normalY < -0.35
+    ) {
+      const dropDist = body.y - this.ragdollPeakY;
+      const fallDmgScale = this.scene.rules?.fallDamageScale ?? 1.0;
+      if (dropDist >= RAGDOLL_CONFIG.SECONDARY_FALL_THRESHOLD_PX && fallDmgScale > 0) {
+        const rawFall = Math.floor(
+          (dropDist - COMBAT_CONFIG.FALL_BOUNCE_OFFSET_PX) * COMBAT_CONFIG.FALL_BOUNCE_SCALE
+        );
+        const fallDmg = Math.round(Math.min(COMBAT_CONFIG.FALL_BOUNCE_MAX_DMG, rawFall) * fallDmgScale);
+        if (fallDmg > 0) {
+          this.ragdollFallDmgCd = RAGDOLL_CONFIG.FALL_DMG_COOLDOWN_SEC;
+          this.ragdollPeakY = body.y;
+          this.applyDamage(fallDmg, 0, 0, { cause: DAMAGE_CAUSE.FALL });
+        }
+      }
+    }
+  }
+
+  _updateRagdoll(dt, time) {
+    const ragdoll = this.ragdoll;
+    const root = ragdoll?.getRootBody();
+    if (!ragdoll || !root) {
+      this.exitRagdoll();
+      return;
+    }
+
+    const terrain = this.scene.terrainPhysics;
+    const ctrl = this.scene.physicsWorld?.characterController;
+    const wy = this.scene.waterY || WATER_Y;
+    const W = this.scene.worldW || WORLD_W;
+
+    this.ragdollAge += dt;
+    if (this.ragdollImpactSfxCd > 0) this.ragdollImpactSfxCd = Math.max(0, this.ragdollImpactSfxCd - dt);
+    if (this.ragdollFallDmgCd > 0) this.ragdollFallDmgCd = Math.max(0, this.ragdollFallDmgCd - dt);
+
+    // Sync gameplay coordinates continuously to torso RigidBody
+    this.x = root.x;
+    this.y = root.y + this.hull.centerYOffset;
+    this.vx = root.vx;
+    this.vy = root.vy;
+    this.currentRotation = root.angle;
+    const rootSpeed = Math.hypot(root.vx, root.vy);
+    this.ragdollCanDomino = rootSpeed >= RAGDOLL_CONFIG.DOMINO_SPEED_TRIGGER;
+
+    if (root.groundBiome) this.currentBiomeId = root.groundBiome.id;
+
+    // Drowning / world-bounds exit check
+    if (root.y >= wy + 12 || root.x < -60 || root.x > W + 60) {
+      this.die(true);
+      return;
+    }
+
+    // Track highest point reached while airborne for secondary cliff-drop fall damage
+    const resting = ragdoll.isRestingOnTerrain(terrain);
+    if (resting) {
+      this.ragdollPeakY = root.y;
+    } else if (root.y < this.ragdollPeakY) {
+      this.ragdollPeakY = root.y;
+    }
+
+    // Faint paper dust trail while flying fast as a ragdoll
+    if (!resting && rootSpeed > 150) {
+      this.knockTrailTimer += dt;
+      if (this.knockTrailTimer > FX_CONFIG.KNOCK_TRAIL_INTERVAL_SEC * 1.25) {
+        this.knockTrailTimer = 0;
+        this.scene.spawnSmokePuff(root.x, root.y, 0.24, 0xf7f1e3);
+      }
+    }
+
+    // Check settling across all limbs & torso
+    const { linear, angular } = ragdoll.getMaxPartSpeed();
+    if (resting && linear < RAGDOLL_CONFIG.SETTLE_SPEED_EPS && angular < RAGDOLL_CONFIG.SETTLE_OMEGA_EPS) {
+      this.ragdollSettleTimer += dt;
+    } else {
+      this.ragdollSettleTimer = Math.max(0, this.ragdollSettleTimer - dt * 2.0);
+    }
+
+    const readyBySettle =
+      this.ragdollAge >= RAGDOLL_CONFIG.MIN_RAGDOLL_SEC &&
+      this.ragdollSettleTimer >= RAGDOLL_CONFIG.SETTLE_HOLD_SEC;
+    const readyByTimeout =
+      this.ragdollAge >= RAGDOLL_CONFIG.MAX_RAGDOLL_SEC && (resting || linear < 48);
+
+    if (readyBySettle || readyByTimeout) {
+      // If resting on an extremely sheer cliff wall before safety timeout, nudge outward to keep tumbling!
+      if (!readyByTimeout && terrain && ctrl) {
+        const slopeProbe = { x: root.x, y: root.y + this.hull.centerYOffset, hull: this.hull };
+        const trueSlope = ctrl.measureTrueSlopeAngle(slopeProbe, terrain);
+        const biome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(root.x, root.y + 8) : null;
+        const { tumbleAngle } = ctrl.getSlopeThresholds(biome);
+        if (Math.abs(trueSlope) > tumbleAngle) {
+          const downDir = trueSlope >= 0 ? 1 : -1;
+          ragdoll.applyBlastVelocity(downDir * 72, -25, downDir * 3.0);
+          this.ragdollSettleTimer = 0;
+          this.view.syncVisuals(dt, time);
+          return;
+        }
+      }
+      this.exitRagdoll();
+      if (!this.alive) return;
+    }
+
+    this.view.syncVisuals(dt, time);
+    this.isWalkingNow = false;
+  }
+
+  /**
+   * Cleanly stands the Scrap back up from ragdoll mode onto the nearest solid ground,
+   * preserving exact terrain clearance and playing a bouncy recovery pop!
+   */
+  exitRagdoll() {
+    const ragdoll = this.ragdoll;
+    const root = ragdoll?.getRootBody();
+    const terrain = this.scene.terrainPhysics;
+    const ctrl = this.scene.physicsWorld?.characterController;
+    const W = this.scene.worldW || WORLD_W;
+    const margin = Math.max(24, Math.ceil(this.hull.halfW + 4));
+
+    if (root) {
+      const targetX = Math.max(margin, Math.min(W - margin, root.x));
+      const estFootY = root.y + this.hull.centerYOffset;
+      let groundY = null;
+      if (ctrl && terrain) {
+        groundY = ctrl.findSupportGroundY(targetX, estFootY, this.hull, terrain, 38, 54);
+        if (groundY === null) {
+          groundY = terrain.findGroundNear(targetX, estFootY, 54, 60);
+        }
+      }
+      this.x = targetX;
+      this.y = groundY !== null ? groundY : estFootY;
+      if (ctrl && terrain) {
+        ctrl.resolvePenetration(this, terrain);
+        this.groundAngle = ctrl.computeGroundSlopeAngle(this, terrain);
+      }
+      this.grounded = groundY !== null;
+    }
+
+    if (ragdoll) {
+      ragdoll.destroy();
+      this.ragdoll = null;
+    }
+
+    this.isRagdoll = false;
+    this.isKnocked = false;
+    this.isTumbling = false;
+    this.isSliding = false;
+    this.isBackflipping = false;
+    this.ragdollCanDomino = false;
+    this.vx = 0;
+    this.vy = 0;
+    this.slideVx = 0;
+    this.fallStartY = this.y;
+    this.currentRotation = this.groundAngle || 0;
+
+    this.view.exitRagdoll();
+    if (this.alive) {
+      this.scene.spawnSmokePuff(this.x, this.y, 0.28, getBiomePuffTint(this.currentBiomeId));
+    }
   }
 
   update(dt, time) {
@@ -389,10 +664,16 @@ export class Scrap {
       this.scrapCollisionCooldown = Math.max(0, this.scrapCollisionCooldown - dt);
     }
 
+    if (this.isRagdoll) {
+      this._updateRagdoll(dt, time);
+      return;
+    }
+
     const fallDmgScale = this.scene.rules?.fallDamageScale ?? 1.0;
     const ctrl = this.scene.physicsWorld?.characterController;
 
     if (ctrl && !this.isGrappling) {
+      const wasTumblingOrKnocked = this.isKnocked || this.isTumbling;
       const ev = ctrl.stepCharacter(this, dt, {
         maxStep: SCRAP_MAX_STEP,
         characters: this.scene.scraps,
@@ -418,7 +699,6 @@ export class Scrap {
           const fallDmg = Math.round(Math.min(COMBAT_CONFIG.FALL_LAND_MAX_DMG, rawFall) * fallDmgScale);
           if (fallDmg > 0) this.applyDamage(fallDmg, 0, 0, { cause: DAMAGE_CAUSE.FALL });
         }
-        this.view.playSquash(1.12, 0.88, 90, 'Quad.easeOut');
       }
 
       if (!this.alive) return;
@@ -426,6 +706,41 @@ export class Scrap {
       if (ev.drowned) {
         this.die(true);
         return;
+      }
+
+      // Turn tumbling or falling Scraps into live physics ragdolls when they collide with something!
+      const hitAnything = !!(ev.bounced || ev.landed || ev.hitWall || ev.hitCeiling || ev.hitScrap);
+      const tumbleCollision = (wasTumblingOrKnocked || this.isTumbling) && hitAnything;
+      const fallGroundCollision =
+        (ev.landed || ev.bounced) &&
+        (ev.fallDist >= RAGDOLL_CONFIG.FALL_DIST_TRIGGER_PX ||
+          ev.impactVy >= RAGDOLL_CONFIG.FALL_IMPACT_VY_TRIGGER);
+      const fallWallCollision =
+        ev.hitWall &&
+        (ev.fallDist >= RAGDOLL_CONFIG.WALL_FALL_DIST_PX ||
+          (ev.impactSpeed >= RAGDOLL_CONFIG.WALL_IMPACT_SPEED_TRIGGER &&
+            ev.impactVy >= RAGDOLL_CONFIG.WALL_FALL_MIN_VY));
+      const fallScrapCollision = ev.hitScrap && ev.fallDist >= RAGDOLL_CONFIG.SCRAP_FALL_DIST_PX;
+
+      if (tumbleCollision || fallGroundCollision || fallWallCollision || fallScrapCollision) {
+        if (ev.hitWall || ev.hitCeiling || ev.hitScrap || ev.landed) {
+          sfx.playBounce(Math.min(0.85, 0.4 + (ev.impactSpeed || 140) / 500));
+          this.scene.spawnSmokePuff(this.x, this.centerY, 0.3, getBiomePuffTint(this.currentBiomeId));
+        }
+        const ragdollStarted = this.enterRagdoll({
+          vx: ev.impactVx || this.vx,
+          vy: ev.impactVy || this.vy,
+          impactNormalX: ev.impactNormalX,
+          impactNormalY: ev.impactNormalY,
+          canDomino: wasTumblingOrKnocked || this.isTumbling,
+        });
+        if (ragdollStarted) {
+          this.view.syncVisuals(dt, time);
+          this.isWalkingNow = false;
+          return;
+        }
+      } else if (ev.landed) {
+        this.view.playSquash(1.12, 0.88, 90, 'Quad.easeOut');
       }
 
       if (ev.startedTumble && this.tumbleVoiceCd <= 0) {
@@ -453,6 +768,11 @@ export class Scrap {
   }
 
   destroy() {
+    if (this.ragdoll) {
+      this.ragdoll.destroy();
+      this.ragdoll = null;
+    }
+    this.isRagdoll = false;
     if (this.scene.physicsWorld) {
       this.scene.physicsWorld.unregisterCharacter(this);
     }
