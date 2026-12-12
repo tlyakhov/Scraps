@@ -7,6 +7,7 @@ import { collideBodies, collideBodyWithTerrain } from './narrowphase.js';
 import { SequentialImpulseSolver } from './solver.js';
 import { CharacterController } from './character.js';
 import { clamp, EPSILON } from './math2d.js';
+import { FIXED_TIMESTEP_DT, MAX_FRAME_TIME_SEC, MAX_SUBSTEPS_PER_FRAME } from './timestep.js';
 
 /**
  * Custom 2D Physics Simulation Engine for Scraps.
@@ -31,9 +32,11 @@ export class PhysicsWorld {
     this.waterY = opts.waterY ?? 1132;
     this.terrain = opts.terrain || null;
 
-    this.fixedDt = opts.fixedDt ?? 1 / 60;
-    this.maxSubSteps = opts.maxSubSteps ?? 4;
+    this.fixedDt = opts.fixedDt ?? FIXED_TIMESTEP_DT;
+    this.maxFrameTime = opts.maxFrameTime ?? MAX_FRAME_TIME_SEC;
+    this.maxSubSteps = opts.maxSubSteps ?? MAX_SUBSTEPS_PER_FRAME;
     this.accumulator = 0;
+    this.alpha = 0;
     this.simTime = 0;
 
     // Sleeping thresholds tuned for rock-solid jitter-free stacking
@@ -127,22 +130,23 @@ export class PhysicsWorld {
   }
 
   /**
-   * Advances the physics simulation using a frame-rate-independent fixed-timestep accumulator.
+   * Advances the physics simulation using Glenn Fiedler's fixed-timestep accumulator
+   * and updates `this.alpha = accumulator / fixedDt` for smooth render interpolation.
    */
   step(dt) {
-    const clampedDt = Math.min(0.05, Math.max(0, dt));
+    const clampedDt = Math.min(this.maxFrameTime, Math.max(0, dt));
     this.accumulator += clampedDt;
 
     let steps = 0;
-    while (this.accumulator >= this.fixedDt - 1e-6 && steps < this.maxSubSteps) {
+    while (this.accumulator >= this.fixedDt - 1e-9 && steps < this.maxSubSteps) {
       this.stepFixed(this.fixedDt);
-      this.accumulator -= this.fixedDt;
+      this.accumulator = Math.max(0, this.accumulator - this.fixedDt);
       steps++;
     }
-    // Keep remainder bounded if frame hit a hitch
-    if (this.accumulator > this.fixedDt * 2) {
-      this.accumulator = 0;
+    if (steps >= this.maxSubSteps && this.accumulator > this.fixedDt) {
+      this.accumulator = this.accumulator % this.fixedDt;
     }
+    this.alpha = clamp(this.accumulator / this.fixedDt, 0, 1);
     return steps;
   }
 
@@ -153,6 +157,11 @@ export class PhysicsWorld {
     this.simTime += dt;
     const terrain = this.terrain;
     const wy = this.waterY;
+
+    // Capture previous transforms for every rigid body before integration (Fix Your Timestep!)
+    for (let i = 0; i < this.bodies.length; i++) {
+      this.bodies[i].capturePreviousState();
+    }
 
     // 0. Propagate wakeup across active joints & check crater-carved ground beneath sleeping bodies
     if (terrain) {

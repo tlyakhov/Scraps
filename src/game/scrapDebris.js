@@ -261,10 +261,9 @@ export class ScrapDebrisSystem {
   }
 
   /**
-   * Syncs Phaser sprites with their PhysicsWorld RigidBodies and drives the smooth
-   * 30-second color -> lifeless greyscale desaturation!
+   * Fixed-step simulation housekeeping for shattered paper body pieces (age, water re-exit, OOB cleanup).
    */
-  update(dt) {
+  stepSimulation(dt) {
     if (this.pieces.length === 0) return;
 
     const W = this.scene.worldW || WORLD_W;
@@ -275,7 +274,33 @@ export class ScrapDebrisSystem {
       const b = p.body;
       p.age += dt;
 
-      // Smooth 30-second desaturation into lifeless monochrome greyscale shading
+      // Track if a piece left water (e.g. blasted back out by a geyser!)
+      if (!b.inWater && p.inWater) {
+        p.inWater = false;
+        p.container.setDepth(p.baseDepth);
+        this._applyTintToPiece(p, this.lightingTint);
+      }
+
+      if (b.x < -140 || b.x > W + 140 || b.y > H + 80) {
+        this.world.removeBody(b);
+        p.container.destroy(true);
+        this.pieces.splice(i, 1);
+      }
+    }
+  }
+
+  /**
+   * Render pass: syncs shattered paper pieces to their interpolated RigidBody transforms
+   * and updates the smooth 30-second color -> greyscale desaturation!
+   */
+  render(_renderDt, alpha = 1) {
+    if (this.pieces.length === 0) return;
+
+    for (let i = 0; i < this.pieces.length; i++) {
+      const p = this.pieces[i];
+      const b = p.body;
+      if (!b) continue;
+
       if (!p.desatDone) {
         const u = Math.min(1, p.age / DESATURATION_DURATION);
         const desat = u * u * (3 - 2 * u);
@@ -288,22 +313,15 @@ export class ScrapDebrisSystem {
         }
       }
 
-      // Track if a piece left water (e.g. blasted back out by a geyser!)
-      if (!b.inWater && p.inWater) {
-        p.inWater = false;
-        p.container.setDepth(p.baseDepth);
-        this._applyTintToPiece(p, this.lightingTint);
-      }
-
-      p.container.setPosition(b.x, b.y);
-      p.container.setRotation(b.angle);
-
-      if (b.x < -140 || b.x > W + 140 || b.y > H + 80) {
-        this.world.removeBody(b);
-        p.container.destroy(true);
-        this.pieces.splice(i, 1);
-      }
+      const pose = b.getInterpolatedTransform ? b.getInterpolatedTransform(alpha) : { x: b.x, y: b.y, angle: b.angle };
+      p.container.setPosition(pose.x, pose.y);
+      p.container.setRotation(pose.angle);
     }
+  }
+
+  update(dt) {
+    this.stepSimulation(dt);
+    this.render(dt, 1);
   }
 
   clear() {

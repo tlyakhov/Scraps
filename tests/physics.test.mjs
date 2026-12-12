@@ -18,7 +18,12 @@ import {
   CAT_PROJECTILE,
   CAT_ALL,
   resetBodyIdCounter,
+  FixedTimestepLoop,
+  FIXED_TIMESTEP_DT,
+  lerp,
+  lerpAngle,
 } from '../src/physics/index.js';
+import { ActionReplayRecorder, sampleReplayClip, REPLAY_CONFIG } from '../src/game/actionReplay.js';
 import { TerrainPhysics } from '../src/game/terrainPhysics.js';
 import {
   ALL_SPECIES_IDS,
@@ -2483,6 +2488,117 @@ test('Sky bird perch measurement locates solid prop tops, ignores shadows/tips, 
   const expectedDy = (0.1 - 0.94) * 90;
   assertNear(tilted.x, 500 - expectedDy * Math.sin(0.25), 1e-6, 'Positive tilt shifts elevated perch right');
   assertNear(tilted.y, 700 + expectedDy * Math.cos(0.25), 1e-6, 'Positive tilt adjusts elevated perch Y');
+});
+
+// -----------------------------------------------------------------------------
+// 28. Fix Your Timestep: Spiral-of-Death Clamp, Frame-Rate Independence & Interpolation
+// -----------------------------------------------------------------------------
+test('FixedTimestepLoop decouples 60 Hz physics from variable FPS and smoothly interpolates RigidBody state', () => {
+  // 1. Spiral-of-death cap: a 2.0s hitch must clamp to 0.25s (15 fixed ticks @ 60 Hz)
+  const hitchLoop = new FixedTimestepLoop({ fixedDt: FIXED_TIMESTEP_DT });
+  const hitchRes = hitchLoop.advance(2.0, () => {});
+  assert(
+    hitchRes.steps === 15,
+    `2.0s stall clamps to 0.25s = 15 fixed ticks (got ${hitchRes.steps})`
+  );
+
+  // 2. Identical simulation state across 30 FPS, 60 FPS, 144 FPS, and jittery frame timings over 1.0s
+  const runAtSchedule = (frameDts) => {
+    resetBodyIdCounter();
+    const w = new PhysicsWorld({ gravity: 520, wind: 40, fixedDt: FIXED_TIMESTEP_DT });
+    const body = w.addBody(
+      new RigidBody({
+        shape: new CircleShape(10),
+        x: 100,
+        y: 200,
+        vx: 140,
+        vy: -220,
+        omega: 4.5,
+        windScale: 0.5,
+        collideTerrain: false,
+        respondToWater: false,
+      })
+    );
+    const loop = new FixedTimestepLoop({ fixedDt: FIXED_TIMESTEP_DT });
+    let lastAlpha = 0;
+    for (const dt of frameDts) {
+      const r = loop.advance(dt, (fixedDt) => w.stepFixed(fixedDt));
+      lastAlpha = r.alpha;
+    }
+    return { x: body.x, y: body.y, angle: body.angle, ticks: loop.tickCount, alpha: lastAlpha, body };
+  };
+
+  const r30 = runAtSchedule(Array(30).fill(1 / 30));
+  const r60 = runAtSchedule(Array(60).fill(1 / 60));
+  const r144 = runAtSchedule(Array(144).fill(1 / 144));
+  const jitter = [0.008, 0.029, 0.011, 0.037, 0.015]; // sums to 0.100s -> repeat 10x = 1.0s
+  const rJitter = runAtSchedule(Array.from({ length: 50 }, (_, i) => jitter[i % jitter.length]));
+
+  assert(r30.ticks === 60 && r60.ticks === 60 && r144.ticks === 60 && rJitter.ticks === 60, 'All frame rates execute exactly 60 simulation ticks per second');
+  assertNear(r30.x, r60.x, 1e-6, '30 FPS and 60 FPS produce identical X');
+  assertNear(r144.y, r60.y, 1e-6, '144 FPS and 60 FPS produce identical Y');
+  assertNear(rJitter.angle, r60.angle, 1e-6, 'Jittery frame schedule produces identical angle');
+
+  // 3. Fractional remainder alpha & shortest-arc interpolation between prevState and currState
+  const mid = r60.body.getInterpolatedTransform(0.5);
+  assertNear(mid.x, lerp(r60.body.prevX, r60.body.x, 0.5), 1e-6, 'Interpolated X matches alpha=0.5 blend');
+  assertNear(mid.y, lerp(r60.body.prevY, r60.body.y, 0.5), 1e-6, 'Interpolated Y matches alpha=0.5 blend');
+  const wrapped = lerpAngle(Math.PI - 0.1, -Math.PI + 0.1, 0.5);
+  assertNear(Math.abs(wrapped), Math.PI, 1e-5, 'lerpAngle interpolates shortest arc across +/-PI seam');
+});
+
+// -----------------------------------------------------------------------------
+// 29. Action Replay: 10-Second Rolling Window, Terrain Keyframes & Slow-Mo Sampling
+// -----------------------------------------------------------------------------
+test('ActionReplayRecorder keeps the last ~10 seconds of the winning turn with lossless terrain history', () => {
+  const rec = new ActionReplayRecorder({ windowSec: 10.0, fixedDt: FIXED_TIMESTEP_DT });
+  const initialTerrain = new Float32Array([1, 1, 1, 1]);
+  rec.beginTurn(initialTerrain);
+
+  // Simulate a 15-second winning turn (900 ticks @ 60 Hz)
+  // Crater #1 happens at tick 120 (2s -> outside the final 10s window, must fold into initialField!)
+  // Crater #2 happens at tick 720 (12s -> inside the final 10s window, must stay as replay event!)
+  const afterCrater1 = new Float32Array([1, -1, 1, 1]);
+  const afterCrater2 = new Float32Array([1, -1, -1, 1]);
+
+  for (let tick = 0; tick < 900; tick++) {
+    if (tick === 120) {
+      rec.recordEvent({ tick, type: 'terrain', fieldAfter: new Float32Array(afterCrater1) });
+      rec.recordEvent({ tick, type: 'explosion', x: 300, y: 500, blastRadius: 48 });
+    }
+    if (tick === 720) {
+      rec.recordEvent({ tick, type: 'terrain', fieldAfter: new Float32Array(afterCrater2) });
+      rec.recordEvent({ tick, type: 'explosion', x: 900, y: 600, blastRadius: 64 });
+    }
+    rec.recordFrame({
+      tick,
+      simTime: tick * FIXED_TIMESTEP_DT,
+      scraps: [{ id: 's1', x: 100 + tick * 0.5, y: 400 }],
+    });
+  }
+
+  const clip = rec.finalizeClip(afterCrater2, { winnerSlot: 'teamA', winnerName: 'Paper Tigers' });
+  assert(clip !== null, 'Finalized winning clip is playable');
+  assert(clip.frames.length === 600, `Clip trims cleanly to 10s = 600 frames (got ${clip.frames.length})`);
+  assert(clip.startTick === 300 && clip.endTick === 899, `Clip spans ticks 300..899 (got ${clip.startTick}..${clip.endTick})`);
+  assertNear(clip.durationSec, 599 * FIXED_TIMESTEP_DT, 1e-4, 'Clip duration matches ~10.0s window');
+  assert(
+    clip.initialField[1] === -1 && clip.initialField[2] === 1,
+    'Pre-window Crater #1 folded into initialField while in-window Crater #2 stays intact before replay'
+  );
+  assert(
+    clip.events.length === 2 && clip.events[0].tick === 720 && clip.events[1].type === 'explosion',
+    'Only in-window terrain & explosion events are retained for replay dispatch'
+  );
+
+  // Smooth slow-mo sampling at halfway through the 10-second highlight
+  const midSample = sampleReplayClip(clip, clip.durationSec * 0.5);
+  assert(!midSample.finished, 'Mid-clip sample is still playing');
+  assertNear(midSample.progress, 0.5, 1e-4, 'Mid-clip progress equals 0.5');
+  assert(midSample.alpha >= 0 && midSample.alpha <= 1, 'Sampled interpolation alpha is bounded in [0, 1]');
+
+  const endSample = sampleReplayClip(clip, clip.durationSec + REPLAY_CONFIG.END_HOLD_SEC + 0.05);
+  assert(endSample.finished, 'Replay finishes cleanly after end-hold freeze beat');
 });
 
 // -----------------------------------------------------------------------------

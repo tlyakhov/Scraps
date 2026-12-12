@@ -40,3 +40,12 @@ export {
 } from './ragdoll.js';
 export { CharacterController } from './character.js';
 export { PhysicsWorld } from './world.js';
+export {
+  FIXED_TIMESTEP_HZ,
+  FIXED_TIMESTEP_DT,
+  MAX_FRAME_TIME_SEC,
+  MAX_SUBSTEPS_PER_FRAME,
+  lerp,
+  lerpAngle,
+  FixedTimestepLoop,
+} from './timestep.js';

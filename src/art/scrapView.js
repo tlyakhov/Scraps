@@ -12,6 +12,7 @@ import {
 import { ScrapRig } from './scrapRig.js';
 import { ScrapRagdollView } from './scrapRagdollView.js';
 import { getHeldWeaponTextureKey } from './weaponArt.js';
+import { lerp, lerpAngle } from '../physics/timestep.js';
 
 const POINTER_OFFSET_Y = -34;
 const POINTER_BOB_SPEED = 0.007;
@@ -278,19 +279,25 @@ export class ScrapView {
     this.hpText.setText(`${Math.ceil(s.hp)}`);
   }
 
-  syncVisuals(dt, time) {
+  syncVisuals(dt, time, alpha = 1) {
     const s = this.scrap;
+    const renderX = lerp(s.prevX ?? s.x, s.x, alpha);
+    const renderY = lerp(s.prevY ?? s.y, s.y, alpha);
+    const renderGroundAngle = lerpAngle(s.prevGroundAngle ?? s.groundAngle, s.groundAngle, alpha);
+    const renderAimAngle = lerpAngle(s.prevAimAngle ?? s.aimAngle, s.aimAngle, alpha);
+    const renderWalkPhase = lerp(s.prevWalkAnimTimer ?? s.walkAnimTimer, s.walkAnimTimer, alpha);
+    const renderTumblePhase = lerp(s.prevTumbleAnimTimer ?? s.tumbleAnimTimer, s.tumbleAnimTimer, alpha);
 
     if (s.isRagdoll && this.ragdollView) {
-      this.ragdollView.update(dt, { hurtActive: s.hurtTimer > 0 });
+      this.ragdollView.update(dt, { hurtActive: s.hurtTimer > 0, alpha });
       this.weaponSprite.setVisible(false);
       this.aimGfx.clear();
-      this.tagContainer.setPosition(s.x, s.y - this.headTagOffset);
+      this.tagContainer.setPosition(renderX, renderY - this.headTagOffset);
       if (s.isActive) {
         this.pointer.setVisible(true);
         this.pointer.setPosition(
-          s.x,
-          s.y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
+          renderX,
+          renderY - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
         );
       } else {
         this.pointer.setVisible(false);
@@ -308,12 +315,12 @@ export class ScrapView {
         const done = this.ragdollView.updateRecovery(dt, { hurtActive: s.hurtTimer > 0 });
         this.weaponSprite.setVisible(false);
         this.aimGfx.clear();
-        this.tagContainer.setPosition(s.x, s.y - this.headTagOffset);
+        this.tagContainer.setPosition(renderX, renderY - this.headTagOffset);
         if (s.isActive) {
           this.pointer.setVisible(true);
           this.pointer.setPosition(
-            s.x,
-            s.y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
+            renderX,
+            renderY - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
           );
         } else {
           this.pointer.setVisible(false);
@@ -330,77 +337,54 @@ export class ScrapView {
     } else if (!s.grounded) {
       if (s.isKnocked || s.isTumbling || s.isBackflipping) {
         mode = 'tumble';
-        s.tumbleAnimTimer += dt * (s.isKnocked || s.isTumbling ? 6.5 : 5.0);
       } else {
         mode = 'jump';
       }
     } else if (s.isSliding) {
       mode = 'jump';
-    } else if (s.isWalkingNow) {
+    } else if (s.wasWalkingLastTick || s.isWalkingNow) {
       mode = 'walk';
     }
 
     let yVisualOffset = 0;
-    let rot = 0;
-    if (!s.grounded) {
-      if (s.isKnocked || s.isTumbling) {
-        const spinRate = s.isKnocked ? FX_CONFIG.KNOCK_SPIN_RATE : FX_CONFIG.TUMBLE_SPIN_RATE;
-        s.currentRotation += dt * spinRate * Math.sign(s.vx || s.facing);
-        rot = s.currentRotation;
-      } else if (s.isBackflipping) {
-        s.backflipAngle += dt * FX_CONFIG.BACKFLIP_SPIN_RATE * -s.facing;
-        rot = s.backflipAngle;
-        s.currentRotation = rot;
-      } else {
-        rot = Phaser.Math.Clamp(s.vy * 0.00085 * s.facing, -0.28, 0.28);
-        s.currentRotation = rot;
-      }
-    } else if (s.isSliding) {
+    const rot = lerpAngle(s.prevRotation ?? s.currentRotation, s.currentRotation, alpha);
+    if (s.grounded && s.isSliding) {
       yVisualOffset = FX_CONFIG.SLIDE_CROUCH_OFFSET_PX;
-      rot = s.groundAngle * 1.15 - Math.sign(s.slideVx || 1) * FX_CONFIG.SLIDE_LEAN_ANGLE;
-      s.currentRotation = rot;
-    } else if (s.isWalkingNow) {
+    } else if (s.grounded && (s.wasWalkingLastTick || s.isWalkingNow)) {
       const bounceAmp =
         this.rig.locomotion === 'bipedal'
           ? FX_CONFIG.WALK_BIPED_BOUNCE_PX
           : FX_CONFIG.WALK_QUAD_BOUNCE_PX;
-      yVisualOffset = -Math.abs(Math.sin(s.walkAnimTimer * Math.PI * 0.5)) * bounceAmp;
-      rot = s.groundAngle + Math.sin(s.walkAnimTimer * Math.PI) * 0.055;
-      s.currentRotation = rot;
-    } else {
-      // Planted feet during idle: ZERO container vertical bob or tilt so feet stay glued to landscape
-      yVisualOffset = 0;
-      rot = s.groundAngle;
-      s.currentRotation = rot;
+      yVisualOffset = -Math.abs(Math.sin(renderWalkPhase * Math.PI * 0.5)) * bounceAmp;
     }
 
     const weaponAimActive = s.isActive && this.weaponVisible && !s.isKnocked && !s.isTumbling;
     const terrainSitLift = this._computeQuadrupedTerrainSitLift(weaponAimActive);
     this.rig.updateVisuals(dt, {
-      x: s.x,
-      y: s.y + yVisualOffset,
+      x: renderX,
+      y: renderY + yVisualOffset,
       facing: s.facing,
       rot,
       mode,
-      walkPhase: s.walkAnimTimer,
-      tumblePhase: s.tumbleAnimTimer,
+      walkPhase: renderWalkPhase,
+      tumblePhase: renderTumblePhase,
       hurtActive: s.hurtTimer > 0,
       grounded: s.grounded,
-      groundAngle: s.groundAngle,
+      groundAngle: renderGroundAngle,
       time,
       weaponAimActive,
-      aimAngle: s.aimAngle,
+      aimAngle: renderAimAngle,
       terrainSitLift,
     });
 
     this.updateHeldWeapon(time);
-    this.tagContainer.setPosition(s.x, s.y - this.headTagOffset);
+    this.tagContainer.setPosition(renderX, renderY - this.headTagOffset);
 
     if (s.isActive) {
       this.pointer.setVisible(true);
       this.pointer.setPosition(
-        s.x,
-        s.y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
+        renderX,
+        renderY - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
       );
       this.drawAimVisuals();
     } else {
@@ -571,6 +555,154 @@ export class ScrapView {
     this.tagContainer.setVisible(false);
     this.pointer.setVisible(false);
     this.aimGfx.clear();
+  }
+
+  /**
+   * Hides this Scrap cleanly during Action Replay frames where it has already been eliminated.
+   */
+  applyReplayHidden() {
+    this.rig.setVisible(false);
+    this.weaponSprite.setVisible(false);
+    this.tagContainer.setVisible(false);
+    this.pointer.setVisible(false);
+    this.aimGfx.clear();
+  }
+
+  /**
+   * Shows only the nameplate & pointer while ActionReplayController renders articulated ragdoll limbs.
+   */
+  applyReplayRagdollTag({ x, y, hp, maxHp, isActive, timeMs }) {
+    this.rig.setVisible(false);
+    this.weaponSprite.setVisible(false);
+    this.aimGfx.clear();
+    this.tagContainer.setVisible(true);
+    this.tagContainer.setPosition(x, y - this.headTagOffset);
+    this._drawReplayHpTag(hp, maxHp);
+    if (isActive) {
+      this.pointer.setVisible(true);
+      this.pointer.setPosition(
+        x,
+        y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(timeMs * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
+      );
+    } else {
+      this.pointer.setVisible(false);
+    }
+  }
+
+  /**
+   * Drives the Scrap's full modular rig, nameplate, held weapon, and charge bar directly from
+   * an interpolated Action Replay pose without mutating live Scrap simulation state!
+   */
+  applyReplayPose(pose, renderDt, timeMs) {
+    this.rig.setVisible(true);
+    this.tagContainer.setVisible(true);
+
+    let mode = 'idle';
+    if (pose.shootPose) mode = 'shoot';
+    else if (!pose.grounded) {
+      mode = pose.isKnocked || pose.isTumbling || pose.isBackflipping ? 'tumble' : 'jump';
+    } else if (pose.isSliding) mode = 'jump';
+    else if (pose.isWalking) mode = 'walk';
+
+    let yVisualOffset = 0;
+    if (pose.grounded && pose.isSliding) {
+      yVisualOffset = FX_CONFIG.SLIDE_CROUCH_OFFSET_PX;
+    } else if (pose.grounded && pose.isWalking) {
+      const bounceAmp =
+        this.rig.locomotion === 'bipedal'
+          ? FX_CONFIG.WALK_BIPED_BOUNCE_PX
+          : FX_CONFIG.WALK_QUAD_BOUNCE_PX;
+      yVisualOffset = -Math.abs(Math.sin(pose.walkPhase * Math.PI * 0.5)) * bounceAmp;
+    }
+
+    const weaponAimActive = pose.isActive && pose.weaponVisible && !pose.isKnocked && !pose.isTumbling;
+    this.rig.updateVisuals(renderDt, {
+      x: pose.x,
+      y: pose.y + yVisualOffset,
+      facing: pose.facing,
+      rot: pose.rot,
+      mode,
+      walkPhase: pose.walkPhase,
+      tumblePhase: pose.tumblePhase,
+      hurtActive: pose.hurtActive,
+      grounded: pose.grounded,
+      groundAngle: pose.groundAngle,
+      time: timeMs,
+      weaponAimActive,
+      aimAngle: pose.aimAngle,
+      terrainSitLift: 0,
+    });
+
+    if (weaponAimActive && pose.weaponId) {
+      const texKey = getHeldWeaponTextureKey(pose.weaponId);
+      if (this.scene.textures.exists(texKey)) {
+        if (this.weaponSprite.texture?.key !== texKey) {
+          this.weaponSprite.setTexture(texKey);
+        }
+        const hand = this.rig.getHandWorldPos();
+        this.weaponSprite.setVisible(true);
+        this.weaponSprite.setPosition(hand.x, hand.y);
+        this.weaponSprite.setFlipY(pose.facing < 0);
+        const worldAim = pose.facing === 1 ? pose.aimAngle : Math.PI - pose.aimAngle;
+        this.weaponSprite.setRotation(worldAim);
+      } else {
+        this.weaponSprite.setVisible(false);
+      }
+    } else {
+      this.weaponSprite.setVisible(false);
+    }
+
+    this._drawReplayHpTag(pose.hp, pose.maxHp);
+    this.tagContainer.setPosition(pose.x, pose.y - this.headTagOffset);
+
+    if (pose.isActive) {
+      this.pointer.setVisible(true);
+      this.pointer.setPosition(
+        pose.x,
+        pose.y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(timeMs * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
+      );
+    } else {
+      this.pointer.setVisible(false);
+    }
+
+    this.aimGfx.clear();
+    if (pose.isActive && pose.isCharging && pose.chargeRatio > 0) {
+      const barW = 42;
+      const barH = 6;
+      const bx = pose.x - barW * 0.5;
+      const by = pose.y - this.headTagOffset + 18;
+      this.aimGfx.fillStyle(0x2a1b12, 0.72);
+      this.aimGfx.fillRoundedRect(bx - 1, by - 1, barW + 2, barH + 2, 3);
+      this.aimGfx.fillStyle(0xe85a47, 0.95);
+      this.aimGfx.fillRoundedRect(bx, by, barW * Math.min(1, pose.chargeRatio), barH, 2.5);
+    }
+  }
+
+  _drawReplayHpTag(hp, maxHp) {
+    const s = this.scrap;
+    const prevHp = s.hp;
+    const prevMaxHp = s.maxHp;
+    s.hp = hp;
+    s.maxHp = maxHp || prevMaxHp;
+    this.drawTagBg();
+    s.hp = prevHp;
+    s.maxHp = prevMaxHp;
+  }
+
+  /**
+   * Restores visuals cleanly to the Scrap's true live post-match state after Action Replay exits.
+   */
+  restoreFromLiveScrap(timeMs) {
+    const s = this.scrap;
+    this.aimGfx.clear();
+    if (!s.alive) {
+      this.hideForDefeat();
+      return;
+    }
+    this.rig.setVisible(true);
+    this.tagContainer.setVisible(true);
+    this.drawTagBg();
+    this.syncVisuals(0.016, timeMs, 1);
   }
 
   destroy() {

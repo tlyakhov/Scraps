@@ -2,6 +2,7 @@
 
 import { CircleShape } from './shapes.js';
 import { EPSILON, crossVV } from './math2d.js';
+import { lerp, lerpAngle } from './timestep.js';
 
 export const CAT_TERRAIN = 1 << 0;
 export const CAT_SCRAP = 1 << 1;
@@ -27,10 +28,13 @@ export class RigidBody {
 
     this.shape = opts.shape || new CircleShape(opts.radius || 10);
 
-    // Transform
+    // Transform (current & previous fixed-step state for render interpolation)
     this.x = opts.x ?? 0;
     this.y = opts.y ?? 0;
     this.angle = opts.angle ?? 0;
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.prevAngle = this.angle;
     this.cos = Math.cos(this.angle);
     this.sin = Math.sin(this.angle);
 
@@ -117,14 +121,42 @@ export class RigidBody {
     this.updateAABB();
   }
 
-  setPosition(x, y) {
+  /**
+   * Snapshots current transform as the previous fixed-step state prior to integration.
+   */
+  capturePreviousState() {
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.prevAngle = this.angle;
+  }
+
+  /**
+   * Returns the render-interpolated transform between the previous and current fixed ticks.
+   */
+  getInterpolatedTransform(alpha = 1) {
+    const a = alpha <= 0 ? 0 : alpha >= 1 ? 1 : alpha;
+    return {
+      x: lerp(this.prevX, this.x, a),
+      y: lerp(this.prevY, this.y, a),
+      angle: lerpAngle(this.prevAngle, this.angle, a),
+    };
+  }
+
+  setPosition(x, y, syncPrevious = false) {
     this.x = x;
     this.y = y;
+    if (syncPrevious) {
+      this.prevX = x;
+      this.prevY = y;
+    }
     this.updateAABB();
   }
 
-  setAngle(angle) {
+  setAngle(angle, syncPrevious = false) {
     this.angle = angle;
+    if (syncPrevious) {
+      this.prevAngle = angle;
+    }
     this.cos = Math.cos(angle);
     this.sin = Math.sin(angle);
     this.updateAABB();

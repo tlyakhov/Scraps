@@ -97,8 +97,19 @@ export class BattleInputController {
 
     kb.on('keydown-ESC', () => {
       const sc = this.scene;
+      if (sc.actionReplay?.isPlaying) {
+        sc.skipActionReplay();
+        return;
+      }
       if (sc.matchRunning && sc.phase !== BATTLE_PHASE.TITLE && sc.phase !== BATTLE_PHASE.GAME_OVER) {
         sc.togglePause();
+      }
+    });
+
+    kb.on('keydown-SPACE', () => {
+      const sc = this.scene;
+      if (sc.actionReplay?.isPlaying) {
+        sc.skipActionReplay();
       }
     });
   }

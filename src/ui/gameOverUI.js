@@ -29,6 +29,7 @@ export class GameOverUI {
       highlights: document.getElementById('gameover-highlights'),
       trophies: document.getElementById('gameover-trophies'),
       btnPlayAgain: document.getElementById('btn-play-again'),
+      btnWatchReplay: document.getElementById('btn-watch-replay'),
       btnTitle: document.getElementById('btn-gameover-title'),
     };
 
@@ -41,6 +42,12 @@ export class GameOverUI {
       this.hideModal();
       this.nav.enterBattleView();
       this.nav.restartCurrentMode();
+    });
+
+    this.els.btnWatchReplay?.addEventListener('click', () => {
+      this.els.btnWatchReplay.blur();
+      this.hideModal();
+      this.nav.watchWinningReplay();
     });
 
     this.els.btnTitle?.addEventListener('click', () => {
@@ -65,6 +72,7 @@ export class GameOverUI {
     stats,
     matchSummary = null,
     matchTrophies = [],
+    hasReplay = false,
   }) {
     this.nav.hideAirstrikeHint();
     this.nav.refreshMatchupSelectors();
@@ -116,6 +124,9 @@ export class GameOverUI {
 
     if (this.els.btnPlayAgain) {
       this.els.btnPlayAgain.textContent = summary.replayLabel || 'Replay Same Setup';
+    }
+    if (this.els.btnWatchReplay) {
+      this.els.btnWatchReplay.classList.toggle('hidden', !hasReplay);
     }
 
     this.showModal();

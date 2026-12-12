@@ -100,6 +100,7 @@ export class Scrap {
     this.walkAnimTimer = 0;
     this.tumbleAnimTimer = 0;
     this.isWalkingNow = false;
+    this.wasWalkingLastTick = false;
     this.shootPoseTimer = 0;
     this.hurtTimer = 0;
     this.scrapCollisionCooldown = 0;
@@ -108,6 +109,15 @@ export class Scrap {
     this.slideVx = 0;
     this.currentBiomeId = 'grass';
     this.surfaceSplashCd = 0;
+
+    // Previous fixed-step state for Glenn Fiedler render interpolation
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.prevGroundAngle = this.groundAngle || 0;
+    this.prevRotation = 0;
+    this.prevAimAngle = this.aimAngle || 0;
+    this.prevWalkAnimTimer = 0;
+    this.prevTumbleAnimTimer = 0;
 
     this.isActive = false;
     this.chargeRatio = 0;
@@ -597,7 +607,7 @@ export class Scrap {
           const downDir = trueSlope >= 0 ? 1 : -1;
           ragdoll.applyBlastVelocity(downDir * 72, -25, downDir * 3.0);
           this.ragdollSettleTimer = 0;
-          this.view.syncVisuals(dt, time);
+          this.isWalkingNow = false;
           return;
         }
       }
@@ -605,7 +615,6 @@ export class Scrap {
       if (!this.alive) return;
     }
 
-    this.view.syncVisuals(dt, time);
     this.isWalkingNow = false;
   }
 
@@ -659,13 +668,62 @@ export class Scrap {
 
     const startedRecovery = this.view.exitRagdoll(this.scene.time?.now || 0);
     this.ragdollRecoveryTimer = startedRecovery ? RAGDOLL_CONFIG.RECOVERY_DURATION_SEC : 0;
+    this.syncPreviousState();
     if (this.alive) {
       this.scene.spawnSmokePuff(this.x, this.y, 0.28, getBiomePuffTint(this.currentBiomeId));
     }
   }
 
-  update(dt, time) {
+  /**
+   * Snapshots current kinematic state prior to a fixed physics step (Fix Your Timestep!).
+   */
+  capturePreviousState() {
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.prevGroundAngle = this.groundAngle || 0;
+    this.prevRotation = this.currentRotation || 0;
+    this.prevAimAngle = this.aimAngle || 0;
+    this.prevWalkAnimTimer = this.walkAnimTimer || 0;
+    this.prevTumbleAnimTimer = this.tumbleAnimTimer || 0;
+  }
+
+  /**
+   * Synchronizes previous and current state immediately after spawns or teleports.
+   */
+  syncPreviousState() {
+    this.capturePreviousState();
+  }
+
+  _stepRotationState(dt) {
+    if (!this.grounded) {
+      if (this.isKnocked || this.isTumbling) {
+        const spinRate = this.isKnocked ? FX_CONFIG.KNOCK_SPIN_RATE : FX_CONFIG.TUMBLE_SPIN_RATE;
+        this.currentRotation += dt * spinRate * Math.sign(this.vx || this.facing);
+        this.tumbleAnimTimer += dt * 6.5;
+      } else if (this.isBackflipping) {
+        this.backflipAngle += dt * FX_CONFIG.BACKFLIP_SPIN_RATE * -this.facing;
+        this.currentRotation = this.backflipAngle;
+        this.tumbleAnimTimer += dt * 5.0;
+      } else {
+        this.currentRotation = Math.max(-0.28, Math.min(0.28, this.vy * 0.00085 * this.facing));
+      }
+    } else if (this.isSliding) {
+      this.currentRotation =
+        this.groundAngle * 1.15 - Math.sign(this.slideVx || 1) * FX_CONFIG.SLIDE_LEAN_ANGLE;
+    } else if (this.isWalkingNow) {
+      this.currentRotation = this.groundAngle + Math.sin(this.walkAnimTimer * Math.PI) * 0.055;
+    } else {
+      this.currentRotation = this.groundAngle;
+    }
+  }
+
+  /**
+   * Fixed-timestep simulation step (physics, timers, fall/drown damage, ragdoll settling).
+   * Completely decoupled from frame-rate rendering!
+   */
+  stepSimulation(dt) {
     if (!this.alive) return;
+    this.wasWalkingLastTick = this.isWalkingNow;
 
     if (this.launchGraceTimer > 0) this.launchGraceTimer = Math.max(0, this.launchGraceTimer - dt);
     if (this.shootPoseTimer > 0) this.shootPoseTimer = Math.max(0, this.shootPoseTimer - dt);
@@ -680,7 +738,7 @@ export class Scrap {
     }
 
     if (this.isRagdoll) {
-      this._updateRagdoll(dt, time);
+      this._updateRagdoll(dt);
       return;
     }
 
@@ -750,7 +808,6 @@ export class Scrap {
           canDomino: wasTumblingOrKnocked || this.isTumbling,
         });
         if (ragdollStarted) {
-          this.view.syncVisuals(dt, time);
           this.isWalkingNow = false;
           return;
         }
@@ -778,8 +835,22 @@ export class Scrap {
       }
     }
 
-    this.view.syncVisuals(dt, time);
+    this._stepRotationState(dt);
     this.isWalkingNow = false;
+  }
+
+  /**
+   * Render pass: draws the Scrap at its smoothly interpolated pose `alpha` in [0, 1].
+   */
+  render(renderDt, alpha, time) {
+    if (!this.alive) return;
+    this.view.syncVisuals(renderDt, time, alpha);
+  }
+
+  update(dt, time) {
+    this.capturePreviousState();
+    this.stepSimulation(dt);
+    this.render(dt, 1, time);
   }
 
   destroy() {

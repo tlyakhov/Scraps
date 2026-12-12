@@ -27,6 +27,28 @@
     Click anywhere on the battlefield (or press Space) to call Paper Airplane Airstrike!
   </div>
 
+  <!-- Action Replay Broadcast Overlay -->
+  <div id="replay-overlay" class="replay-overlay hidden" aria-live="polite">
+    <div class="paper-card replay-badge-card">
+      <span class="replay-rec-dot" aria-hidden="true"></span>
+      <span class="replay-kicker">ACTION REPLAY</span>
+      <span id="replay-winner-label" class="replay-winner-label">Winning Turn Highlight</span>
+    </div>
+    <div class="paper-card replay-controls-card">
+      <div class="replay-progress-track">
+        <div id="replay-progress-fill" class="replay-progress-fill"></div>
+      </div>
+      <div class="replay-controls-row">
+        <span id="replay-time-label" class="replay-time-label">0.0s / 10.0s</span>
+        <div class="replay-btns">
+          <button id="btn-replay-speed" type="button" class="mini-btn replay-btn">Speed: 1.0×</button>
+          <button id="btn-replay-restart" type="button" class="mini-btn replay-btn">↻ Replay</button>
+          <button id="btn-replay-skip" type="button" class="mini-btn replay-btn replay-skip-btn">Skip (Space)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Live Trophy / Encore Feat Celebration Toast -->
   <div id="trophy-toast" class="paper-card trophy-toast" aria-live="polite">
     <div id="trophy-toast-medal" class="trophy-toast-medal"></div>
@@ -1181,7 +1203,10 @@
       <div id="gameover-trophies" class="gameover-trophies hidden"></div>
 
       <div class="gameover-actions">
-        <button id="btn-play-again" class="primary-btn">Replay Same Setup</button>
+        <div class="gameover-actions-row">
+          <button id="btn-play-again" class="primary-btn">Replay Same Setup</button>
+          <button id="btn-watch-replay" class="secondary-btn hidden">▶ Watch Action Replay</button>
+        </div>
         <div class="gameover-actions-row">
           <button id="btn-gameover-title" class="secondary-btn">Return to Title Menu</button>
           <button id="btn-gameover-teams" class="secondary-btn">Teams &amp; Career Stats</button>

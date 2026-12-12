@@ -14,6 +14,7 @@ import { LevelEditorUI } from './levelEditorUI.js';
 import { DebugShowcaseUI } from './debugShowcaseUI.js';
 import { TestCasesUI } from './testCasesUI.js';
 import { GameOverUI } from './gameOverUI.js';
+import { ActionReplayUI } from './actionReplayUI.js';
 
 const PINWHEEL_SPIN_SCALE = 0.045;
 const WIND_CALM_THRESHOLD = 10;
@@ -117,6 +118,7 @@ export class PaperHUD {
     this.debugShowcaseUI = new DebugShowcaseUI(this.nav);
     this.testCasesUI = new TestCasesUI(scene, this.nav);
     this.gameOverUI = new GameOverUI(this.nav);
+    this.actionReplayUI = new ActionReplayUI(scene, this.nav);
 
     this._bindBattleControls();
     this._animatePinwheel();
@@ -162,6 +164,15 @@ export class PaperHUD {
       refreshCustomLevels: () => this.customModeUI.refreshCustomLevelDropdown(),
       refreshMatchupSelectors: () => this.teamManagerUI.renderMatchupSelectors(),
       syncTitleTrophyBadge: () => this.trophiesUI.syncTitleBadge(),
+      hideHudForReplay: () => {
+        this.els.hudLayer?.classList.add('hidden');
+        this.els.airstrikeHint?.classList.add('hidden');
+        this.gameOverUI.hideModal();
+      },
+      watchWinningReplay: () => {
+        this.els.hudLayer?.classList.add('hidden');
+        this.scene.playWinningReplay();
+      },
       restartCurrentMode: () => this._restartCurrentMode(),
       returnToTitleMenu: () => this._returnToTitleMenu(),
     };
@@ -239,6 +250,7 @@ export class PaperHUD {
     this.customModeUI.hideModal();
     this.debugShowcaseUI.hideModal();
     this.testCasesUI.hideModal();
+    this.actionReplayUI.hide();
     this.levelEditorUI.els.layer?.classList.add('hidden');
     this.teamManagerUI.renderMatchupSelectors();
     this.trophiesUI.syncTitleBadge();
@@ -268,7 +280,12 @@ export class PaperHUD {
     this.levelEditorUI.updateState(info);
   }
 
+  updateReplayState(info) {
+    this.actionReplayUI.updateState(info);
+  }
+
   showGameOver(info) {
+    this.actionReplayUI.hide();
     this.gameOverUI.show(info);
   }
 

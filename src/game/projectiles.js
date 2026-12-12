@@ -11,6 +11,8 @@ import {
   CAT_WALKER,
   CAT_DEBRIS,
   CAT_TERRAIN,
+  lerp,
+  lerpAngle,
 } from '../physics/index.js';
 import { sfx } from '../audio/sfx.js';
 
@@ -378,6 +380,7 @@ export class WeaponSystem {
         this.scene.carvedCraters.push({ cx: Math.round(cx), cy: Math.round(cy), r: radius });
       }
       if (terrainArt) terrainArt.paintCrater(craterPoly);
+      this.scene.recordTerrainMutationForReplay?.();
       lastDigX = cx;
       lastDigY = cy;
     }
@@ -666,6 +669,7 @@ export class WeaponSystem {
     const barrier = this.scene.terrainPhysics.addWoodenBarrier(cx, cy, angle, length, thickness);
     if (this.scene.terrainArt) {
       this.scene.terrainArt.paintWoodenBarrier(barrier);
+      this.scene.recordTerrainMutationForReplay?.();
     }
 
     sfx.playWoodBuild();
@@ -988,11 +992,15 @@ export class WeaponSystem {
     return p;
   }
 
-  update(dt, terrain, wind) {
+  /**
+   * Fixed-timestep simulation pass for airplanes, ballistic projectiles, walkers, mines, and grapple.
+   */
+  stepSimulation(dt, terrain, wind) {
     for (let i = this.airplanes.length - 1; i >= 0; i--) {
       const plane = this.airplanes[i];
+      plane.prevX = plane.x;
+      plane.prevY = plane.y;
       plane.x += plane.vx * dt;
-      plane.sprite.setPosition(plane.x, plane.y + Math.sin(plane.x * 0.02) * 3);
 
       while (
         plane.nextDropIdx < plane.dropXs.length &&
@@ -1037,6 +1045,7 @@ export class WeaponSystem {
         continue;
       }
 
+      p.prevRot = p.simRot ?? (p.sprite?.rotation || 0);
       p.age += dt;
       if (p.kind === 'walker') {
         this._updateWalker(p, dt, terrain);
@@ -1052,6 +1061,69 @@ export class WeaponSystem {
 
     this._updateMines(dt, terrain);
     this._updateActiveGrapple(dt, terrain);
+  }
+
+  /**
+   * Render pass: positions airplanes, projectiles, walkers, and mines at their
+   * interpolated poses `alpha` in [0, 1].
+   */
+  render(_renderDt, alpha = 1) {
+    for (let i = 0; i < this.airplanes.length; i++) {
+      const plane = this.airplanes[i];
+      const rx = lerp(plane.prevX ?? plane.x, plane.x, alpha);
+      const ry = lerp(plane.prevY ?? plane.y, plane.y, alpha);
+      plane.sprite.setPosition(rx, ry + Math.sin(rx * 0.02) * 3);
+    }
+
+    for (let i = 0; i < this.projectiles.length; i++) {
+      const p = this.projectiles[i];
+      if (!p.alive || !p.sprite) continue;
+      const pose = p.body?.getInterpolatedTransform
+        ? p.body.getInterpolatedTransform(alpha)
+        : { x: p.x, y: p.y, angle: p.simRot || 0 };
+      p.sprite.setPosition(pose.x, pose.y);
+      if (p.kind === 'walker') {
+        p.sprite.setRotation(Math.sin(p.age * 16) * 0.18);
+        if (p.fuseText) {
+          p.fuseText.setText(`${Math.max(1, Math.ceil(p.fuse))}`);
+          p.fuseText.setPosition(pose.x, pose.y - 24);
+        }
+      } else {
+        const r = lerpAngle(p.prevRot ?? (p.simRot || 0), p.simRot ?? pose.angle, alpha);
+        p.sprite.setRotation(r);
+        if (p.fuseText && p.fuse !== null && p.fuse !== undefined) {
+          p.fuseText.setText(`${Math.max(1, Math.ceil(p.fuse))}`);
+          p.fuseText.setPosition(pose.x, pose.y - 20);
+        }
+      }
+    }
+
+    for (let i = 0; i < this.mines.length; i++) {
+      const m = this.mines[i];
+      if (!m.alive || !m.sprite) continue;
+      const pose = m.body?.getInterpolatedTransform
+        ? m.body.getInterpolatedTransform(alpha)
+        : { x: m.x, y: m.y, angle: 0 };
+      m.sprite.setPosition(pose.x, pose.y);
+      m.sprite.setRotation(pose.angle);
+      if (m.indicator) {
+        m.indicator.clear();
+        if (m.triggered) {
+          if (Math.floor(m.triggerFuse * 12) % 2 === 0) {
+            m.indicator.fillStyle(0xe85a47, 1);
+            m.indicator.fillCircle(pose.x, pose.y - 9, 4.5);
+          }
+        } else if (m.armed && Math.floor(performance.now() / 550) % 2 === 0) {
+          m.indicator.fillStyle(0xd95d4b, 0.9);
+          m.indicator.fillCircle(pose.x, pose.y - 8, 3);
+        }
+      }
+    }
+  }
+
+  update(dt, terrain, wind) {
+    this.stepSimulation(dt, terrain, wind);
+    this.render(dt, 1);
   }
 
   _updateWalker(p, dt) {
@@ -1158,11 +1230,12 @@ export class WeaponSystem {
       }
     }
 
-    p.sprite.setPosition(p.x, p.y);
     if (p.orientToVelocity) {
-      p.sprite.setRotation(Math.atan2(p.vy, p.vx));
+      p.simRot = Math.atan2(p.vy, p.vx);
     } else if (p.spinSpeed) {
-      p.sprite.rotation += p.spinSpeed * dt * (p.vx >= 0 ? 1 : -1);
+      p.simRot = (p.simRot ?? (p.sprite?.rotation || 0)) + p.spinSpeed * dt * (p.vx >= 0 ? 1 : -1);
+    } else if (b) {
+      p.simRot = b.angle;
     }
 
     p.trailTimer += dt;

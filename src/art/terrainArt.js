@@ -2570,6 +2570,13 @@ export class TerrainArtRenderer {
     this._redrawFromContours();
   }
 
+  /**
+   * Re-renders the Marching Squares terrain contours & masks from the current `physics.field`.
+   */
+  refreshContours() {
+    this._redrawFromContours();
+  }
+
   paintCrater({ cx, cy, r }) {
     this._redrawFromContours();
 

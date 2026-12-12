@@ -234,7 +234,7 @@ export class ScrapRagdollView {
     return progress >= 1;
   }
 
-  update(dt, { hurtActive = false } = {}) {
+  update(dt, { hurtActive = false, alpha = 1 } = {}) {
     if (this.hitFlashTimer > 0) {
       this.hitFlashTimer -= dt;
       if (this.hitFlashTimer <= 0) {
@@ -251,11 +251,12 @@ export class ScrapRagdollView {
     for (let i = 0; i < this.partViews.length; i++) {
       const pv = this.partViews[i];
       const b = pv.body;
-      pv.container.setPosition(b.x, b.y);
-      pv.container.setRotation(b.angle);
+      const pose = b.getInterpolatedTransform ? b.getInterpolatedTransform(alpha) : { x: b.x, y: b.y, angle: b.angle };
+      pv.container.setPosition(pose.x, pose.y);
+      pv.container.setRotation(pose.angle);
       if (pv.backContainer) {
-        pv.backContainer.setPosition(b.x, b.y);
-        pv.backContainer.setRotation(b.angle);
+        pv.backContainer.setPosition(pose.x, pose.y);
+        pv.backContainer.setRotation(pose.angle);
       }
     }
   }

@@ -27,6 +27,7 @@ battleScene.setHudCallbacks({
   onTurnBanner: (info) => hud.showTurnBanner(info),
   onTurnEndNotice: (info) => hud.showTurnEndNotice(info),
   onEditorUpdate: (info) => hud.updateEditorState(info),
+  onReplayState: (info) => hud.updateReplayState(info),
   onGameOver: (info) => hud.showGameOver(info),
   onPauseChange: (isPaused) => hud.setPaused(isPaused),
 });
