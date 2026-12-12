@@ -28,6 +28,33 @@ const DEFAULT_MAX_TEAM_HP = 400;
 const MIN_TEAM_PIPS = 1;
 const MAX_TEAM_PIPS = 8;
 
+const TITLE_ONE_LINER_JOKES = Object.freeze([
+  'Rock beats scissors, rocket beats paper, ocean beats everyone.',
+  'Because nothing says tactical warfare like a capybara with a melon mortar.',
+  'Keep your Scraps dry — cardboard does not float.',
+  'Aim carefully. The wind holds a personal grudge.',
+  '100% recycled cardstock, 0% OSHA compliance.',
+  'If your grenade bounces back, pretend it was part of a 3-turn plan.',
+  'Scientifically proven: sloths are terrifying when handed heavy artillery.',
+  'Please do not fold, spindle, or blow up your own teammates.',
+  'Now with extra bouncy grappling hooks for dignified cliff faceplants.',
+  'Glass hills: gorgeous in the sunlight, terrible for hiding behind.',
+  'A gentle reminder that minimum-charge rockets explode right at your feet.',
+  'Paper cuts hurt. Cardboard bazookas hurt slightly more.',
+  'Built for chill lo-fi beats and catastrophic cratering.',
+  'Digging a tunnel with a paper shovel: somehow still safer than standing near water.',
+  'Every giraffe here is strictly certified in unlicensed air-support.',
+  'No real animals were harmed — just several reams of heavy cardstock.',
+  'When in doubt, build a wooden barrier and hope nobody brought a mortar.',
+  'The fox brought a boomerang. The boomerang had other plans.',
+  'Caution: steep slopes may convert dignified combatants into floppy ragdolls.',
+  'Slingshots ignore the wind. Gravity, unfortunately, does not ignore you.',
+  'Where tactical genius meets accidentally tapping Spacebar too early.',
+  'Tear along the dotted line — or just use a giant pinecone.',
+  'Warning: may contain traces of explosive origami and questionable physics.',
+  'Why did the kangaroo cross the island? Backflip plus questionable wind.',
+]);
+
 /**
  * PaperHUD: live Battle HUD overlay (team health bars, turn timer, wind pinwheel,
  * time-of-day badge, surface biome badge, weapon dock, banners, pause modal) and
@@ -109,7 +136,11 @@ export class PaperHUD {
       btnPauseTitle: document.getElementById('btn-pause-title'),
       btnSkip: document.getElementById('btn-skip'),
       btnNewMap: document.getElementById('btn-newmap'),
+      titleJoke: document.getElementById('title-joke'),
     };
+
+    this._lastTitleJokeIdx = -1;
+    this._refreshTitleJoke();
 
     this.nav = this._createNavigationBridge();
 
@@ -130,9 +161,23 @@ export class PaperHUD {
     this._animatePinwheel();
   }
 
+  _refreshTitleJoke() {
+    const el = this.els.titleJoke;
+    if (!el || !TITLE_ONE_LINER_JOKES.length) return;
+    let idx = Math.floor(Math.random() * TITLE_ONE_LINER_JOKES.length);
+    if (TITLE_ONE_LINER_JOKES.length > 1 && idx === this._lastTitleJokeIdx) {
+      idx = (idx + 1) % TITLE_ONE_LINER_JOKES.length;
+    }
+    this._lastTitleJokeIdx = idx;
+    el.textContent = TITLE_ONE_LINER_JOKES[idx];
+  }
+
   _createNavigationBridge() {
     return {
-      showTitleModal: () => this.els.titleModal?.classList.remove('hidden'),
+      showTitleModal: () => {
+        this._refreshTitleJoke();
+        this.els.titleModal?.classList.remove('hidden');
+      },
       hideTitleModal: () => this.els.titleModal?.classList.add('hidden'),
       showPauseModal: () => this.els.pauseModal?.classList.remove('hidden'),
       hidePauseModal: () => this.els.pauseModal?.classList.add('hidden'),
@@ -274,6 +319,7 @@ export class PaperHUD {
     this.levelEditorUI.els.layer?.classList.add('hidden');
     this.teamManagerUI.renderMatchupSelectors();
     this.trophiesUI.syncTitleBadge();
+    this._refreshTitleJoke();
     this.els.titleModal?.classList.remove('hidden');
     this.scene.returnToTitle();
   }

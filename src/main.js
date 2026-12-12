@@ -95,10 +95,6 @@ window.__SCRAPS__ = {
   },
 };
 
-const badge = document.getElementById('phaser-version-badge');
-if (badge) {
-  badge.textContent = `Phaser ${Phaser.VERSION} • Paper-Cutout Artillery`;
-}
 console.log(
   `Scraps booted with Phaser ${Phaser.VERSION} (${graphicsSettings.getPreset().label} GPU mode: ${initialBuf.width}x${initialBuf.height})`
 );
