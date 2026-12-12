@@ -184,6 +184,15 @@
           <span id="tod-icon" class="tod-icon">🌅</span>
           <span id="tod-label" class="tod-label">Sunrise</span>
         </div>
+
+        <div id="ai-demo-card" class="paper-card ai-demo-card hidden" title="AI vs AI Spectator Speed">
+          <span class="ai-demo-badge">AI DEMO</span>
+          <div class="ai-demo-speeds" id="ai-demo-speeds">
+            <button type="button" class="ai-speed-btn active" data-demo-speed="1">1×</button>
+            <button type="button" class="ai-speed-btn" data-demo-speed="2">2×</button>
+            <button type="button" class="ai-speed-btn" data-demo-speed="4">4×</button>
+          </div>
+        </div>
       </div>
 
       <!-- Right Teams Stack (Team 2 Teal + Team 4 Plum) + Utility Buttons -->
@@ -355,15 +364,17 @@
         <button id="btn-close-deathmatch" class="secondary-btn">Back to Title</button>
       </div>
 
-      <!-- Number of Participating Teams (2, 3, or 4) -->
+      <!-- Number of Participating Teams (2, 3, or 4) + Quick AI vs AI Demo Toggle -->
       <div class="team-count-bar" id="team-count-picker">
         <span class="theme-picker-label">Teams in Match:</span>
         <button type="button" class="theme-pill active" data-team-count="2">2 Teams</button>
         <button type="button" class="theme-pill" data-team-count="3">3 Teams</button>
         <button type="button" class="theme-pill" data-team-count="4">4 Teams</button>
+        <span class="bar-divider" aria-hidden="true"></span>
+        <button type="button" id="btn-dm-ai-demo" class="theme-pill ai-demo-toggle" title="Switch all participating teams to CPU to watch an AI vs AI mechanics demonstration">AI vs AI Demo</button>
       </div>
 
-      <!-- Matchup Selector: Pick 2 to 4 Saved Teams + Participating Scrap Count per Team -->
+      <!-- Matchup Selector: Pick 2 to 4 Saved Teams + Controller + Participating Scrap Count per Team -->
       <div id="matchup-grid" class="matchup-grid">
         <div id="setup-box-teamA" class="setup-box teama-box">
           <div class="setup-box-head">
@@ -371,6 +382,10 @@
             <span id="teama-record" class="record-pill">0W – 0L</span>
           </div>
           <select id="select-team-a" class="paper-select"></select>
+          <div class="squad-count-row">
+            <label for="select-teama-control" class="squad-count-lbl">Controller:</label>
+            <select id="select-teama-control" class="paper-select-sm squad-count-select"></select>
+          </div>
           <div class="squad-count-row">
             <label for="select-teama-count" class="squad-count-lbl">Participating Scraps:</label>
             <select id="select-teama-count" class="paper-select-sm squad-count-select"></select>
@@ -387,6 +402,10 @@
           </div>
           <select id="select-team-b" class="paper-select"></select>
           <div class="squad-count-row">
+            <label for="select-teamb-control" class="squad-count-lbl">Controller:</label>
+            <select id="select-teamb-control" class="paper-select-sm squad-count-select"></select>
+          </div>
+          <div class="squad-count-row">
             <label for="select-teamb-count" class="squad-count-lbl">Participating Scraps:</label>
             <select id="select-teamb-count" class="paper-select-sm squad-count-select"></select>
           </div>
@@ -400,6 +419,10 @@
           </div>
           <select id="select-team-c" class="paper-select"></select>
           <div class="squad-count-row">
+            <label for="select-teamc-control" class="squad-count-lbl">Controller:</label>
+            <select id="select-teamc-control" class="paper-select-sm squad-count-select"></select>
+          </div>
+          <div class="squad-count-row">
             <label for="select-teamc-count" class="squad-count-lbl">Participating Scraps:</label>
             <select id="select-teamc-count" class="paper-select-sm squad-count-select"></select>
           </div>
@@ -412,6 +435,10 @@
             <span id="teamd-record" class="record-pill">0W – 0L</span>
           </div>
           <select id="select-team-d" class="paper-select"></select>
+          <div class="squad-count-row">
+            <label for="select-teamd-control" class="squad-count-lbl">Controller:</label>
+            <select id="select-teamd-control" class="paper-select-sm squad-count-select"></select>
+          </div>
           <div class="squad-count-row">
             <label for="select-teamd-count" class="squad-count-lbl">Participating Scraps:</label>
             <select id="select-teamd-count" class="paper-select-sm squad-count-select"></select>
@@ -815,8 +842,11 @@
 
         <!-- Section 2: Teams, Starting Health, Damage Scaling & Map Spread -->
         <div class="custom-section">
-          <h3>Teams, Health, Damage Scaling &amp; Map Spread</h3>
-          <div class="custom-grid-2" style="margin-bottom: 10px;">
+          <div class="tm-section-head">
+            <h3 style="margin:0;">Teams, Controllers, Health, Damage Scaling &amp; Map Spread</h3>
+            <button type="button" id="btn-cm-ai-demo" class="mini-craft-btn ai-demo-toggle" title="Switch all participating teams to CPU for an AI vs AI showcase">AI vs AI Demo (All CPU)</button>
+          </div>
+          <div class="custom-grid-2" style="margin-bottom: 10px; margin-top: 8px;">
             <div class="tm-field">
               <label for="cm-team-count">Number of Teams</label>
               <select id="cm-team-count" class="paper-select-sm">
@@ -837,6 +867,10 @@
           <div class="custom-grid-2">
             <div id="cm-sub-teamA" class="custom-team-subbox teama-sub">
               <div class="custom-sub-title teamA">Team 1 (Coral)</div>
+              <div class="cm-slot-ctrl-row">
+                <select id="cm-teama-team" class="paper-select-sm" title="Saved Team Squad"></select>
+                <select id="cm-teama-control" class="paper-select-sm" title="Human or CPU Controller"></select>
+              </div>
               <div class="tm-field">
                 <label for="cm-teama-count">Participating Scraps: <span id="cm-teama-count-val">4</span></label>
                 <input id="cm-teama-count" type="range" min="1" max="8" step="1" value="4" />
@@ -857,6 +891,10 @@
 
             <div id="cm-sub-teamB" class="custom-team-subbox teamb-sub">
               <div class="custom-sub-title teamB">Team 2 (Teal)</div>
+              <div class="cm-slot-ctrl-row">
+                <select id="cm-teamb-team" class="paper-select-sm" title="Saved Team Squad"></select>
+                <select id="cm-teamb-control" class="paper-select-sm" title="Human or CPU Controller"></select>
+              </div>
               <div class="tm-field">
                 <label for="cm-teamb-count">Participating Scraps: <span id="cm-teamb-count-val">4</span></label>
                 <input id="cm-teamb-count" type="range" min="1" max="8" step="1" value="4" />
@@ -877,6 +915,10 @@
 
             <div id="cm-sub-teamC" class="custom-team-subbox teamc-sub hidden">
               <div class="custom-sub-title teamC">Team 3 (Emerald)</div>
+              <div class="cm-slot-ctrl-row">
+                <select id="cm-teamc-team" class="paper-select-sm" title="Saved Team Squad"></select>
+                <select id="cm-teamc-control" class="paper-select-sm" title="Human or CPU Controller"></select>
+              </div>
               <div class="tm-field">
                 <label for="cm-teamc-count">Participating Scraps: <span id="cm-teamc-count-val">4</span></label>
                 <input id="cm-teamc-count" type="range" min="1" max="8" step="1" value="4" />
@@ -897,6 +939,10 @@
 
             <div id="cm-sub-teamD" class="custom-team-subbox teamd-sub hidden">
               <div class="custom-sub-title teamD">Team 4 (Plum)</div>
+              <div class="cm-slot-ctrl-row">
+                <select id="cm-teamd-team" class="paper-select-sm" title="Saved Team Squad"></select>
+                <select id="cm-teamd-control" class="paper-select-sm" title="Human or CPU Controller"></select>
+              </div>
               <div class="tm-field">
                 <label for="cm-teamd-count">Participating Scraps: <span id="cm-teamd-count-val">4</span></label>
                 <input id="cm-teamd-count" type="range" min="1" max="8" step="1" value="4" />
@@ -997,13 +1043,18 @@
       <div class="tape tape-tr"></div>
       <div class="tm-header">
         <div>
-          <div class="title-kicker">Physics, Collision &amp; Weapon Debug Lab</div>
-          <h2>Test Cases &amp; Saved States</h2>
+          <div class="title-kicker">Physics, Collision, Weapon &amp; Headless AI Debug Lab</div>
+          <h2>Test Cases &amp; AI Fast Sim</h2>
         </div>
         <button id="btn-close-testcases" class="secondary-btn">Close</button>
       </div>
 
-      <div class="tm-body tc-body">
+      <div class="tc-mode-tabs" id="tc-mode-tabs">
+        <button type="button" class="tc-mode-tab active" data-tc-tab="cases">Saved Test Cases</button>
+        <button type="button" class="tc-mode-tab" data-tc-tab="aisim">Headless AI vs AI Sim (No Render)</button>
+      </div>
+
+      <div id="tc-panel-cases" class="tm-body tc-body">
         <!-- Sidebar: Built-in Presets + Saved Custom Test Cases -->
         <div class="tm-sidebar">
           <button id="btn-tc-new" class="primary-btn tm-create-btn">+ New Test Case</button>
@@ -1074,6 +1125,133 @@
               <span id="tc-status" class="tm-save-status"></span>
               <button id="btn-tc-delete" class="danger-btn">Delete</button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Max-Speed Headless AI-vs-AI Self-Play Workflow (Zero Rendering) -->
+      <div id="tc-panel-aisim" class="aisim-panel hidden">
+        <div class="aisim-grid">
+          <div class="tm-editor-card aisim-config-card">
+            <div class="tm-section-head">
+              <h3>Headless Simulation Setup</h3>
+              <span class="aisim-norender-pill">ZERO RENDERING • MAX SPEED</span>
+            </div>
+
+            <div class="tm-field-row">
+              <div class="tm-field grow">
+                <label for="aisim-matches">Matches to Simulate</label>
+                <select id="aisim-matches" class="paper-select-sm">
+                  <option value="1">1 Match (Single Trace)</option>
+                  <option value="4" selected>4 Matches (Quick Sweep)</option>
+                  <option value="8">8 Matches (Calibration)</option>
+                  <option value="16">16 Matches (Stress Sweep)</option>
+                </select>
+              </div>
+              <div class="tm-field grow">
+                <label for="aisim-teams">Teams</label>
+                <select id="aisim-teams" class="paper-select-sm">
+                  <option value="2" selected>2 Teams</option>
+                  <option value="3">3 Teams</option>
+                  <option value="4">4 Teams</option>
+                </select>
+              </div>
+              <div class="tm-field grow">
+                <label for="aisim-scraps">Scraps / Team</label>
+                <select id="aisim-scraps" class="paper-select-sm">
+                  <option value="2">2 Scraps</option>
+                  <option value="3" selected>3 Scraps</option>
+                  <option value="4">4 Scraps</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="tm-field-row">
+              <div class="tm-field grow">
+                <label for="aisim-skill-a">Team 1 AI</label>
+                <select id="aisim-skill-a" class="paper-select-sm">
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard" selected>Hard</option>
+                </select>
+              </div>
+              <div class="tm-field grow">
+                <label for="aisim-skill-b">Team 2 AI</label>
+                <select id="aisim-skill-b" class="paper-select-sm">
+                  <option value="easy">Easy</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+              <div id="aisim-skill-c-wrap" class="tm-field grow hidden">
+                <label for="aisim-skill-c">Team 3 AI</label>
+                <select id="aisim-skill-c" class="paper-select-sm">
+                  <option value="easy">Easy</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+              <div id="aisim-skill-d-wrap" class="tm-field grow hidden">
+                <label for="aisim-skill-d">Team 4 AI</label>
+                <select id="aisim-skill-d" class="paper-select-sm">
+                  <option value="easy" selected>Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="tm-field-row">
+              <div class="tm-field grow">
+                <label for="aisim-archetype">Landscape Archetype</label>
+                <select id="aisim-archetype" class="paper-select-sm"></select>
+              </div>
+              <div class="tm-field grow">
+                <label for="aisim-mapsize">Map Size</label>
+                <select id="aisim-mapsize" class="paper-select-sm">
+                  <option value="compact" selected>Compact (Fastest)</option>
+                  <option value="standard">Standard (2880×1340)</option>
+                </select>
+              </div>
+              <div class="tm-field" style="width: 108px;">
+                <label for="aisim-seed">Base Seed</label>
+                <input id="aisim-seed" class="paper-input-sm" type="number" min="1" max="999999" value="5101" />
+              </div>
+            </div>
+
+            <div class="aisim-progress-wrap">
+              <div class="aisim-progress-track">
+                <div id="aisim-progress-fill" class="aisim-progress-fill" style="width: 0%"></div>
+              </div>
+              <div class="aisim-progress-meta">
+                <span id="aisim-status">Ready to simulate full matches headless at maximum CPU speed.</span>
+                <strong id="aisim-speed-badge" class="aisim-speed-badge">—</strong>
+              </div>
+            </div>
+
+            <div class="tm-editor-actions aisim-actions">
+              <button type="button" id="btn-aisim-run" class="primary-btn tm-save-btn">Run Max-Speed Sim</button>
+              <button type="button" id="btn-aisim-stop" class="danger-btn hidden">Stop</button>
+              <button type="button" id="btn-aisim-watch" class="secondary-btn">Watch Live AI Demo</button>
+            </div>
+          </div>
+
+          <div class="tm-editor-card aisim-results-card">
+            <div class="tm-section-head">
+              <h3>AI Behavior &amp; Simulation Telemetry</h3>
+              <span id="aisim-health-pill" class="aisim-health-pill">Idle</span>
+            </div>
+            <div id="aisim-metrics-grid" class="aisim-metrics-grid">
+              <div class="aisim-stat-box"><span>Matches</span><strong>—</strong></div>
+              <div class="aisim-stat-box"><span>Avg Turns</span><strong>—</strong></div>
+              <div class="aisim-stat-box"><span>Enemy Dmg</span><strong>—</strong></div>
+              <div class="aisim-stat-box"><span>Self-Dmg %</span><strong>—</strong></div>
+            </div>
+            <div id="aisim-wins-line" class="aisim-detail-line">Run a simulation to inspect win distribution, weapon variety, and anomaly checks.</div>
+            <div id="aisim-weapons-line" class="aisim-detail-line"></div>
+            <div id="aisim-anomalies-box" class="aisim-anomalies-box"></div>
+            <div class="aisim-log-head">Recent Turn Trace</div>
+            <pre id="aisim-log-pre" class="aisim-log-pre">No headless run yet.</pre>
           </div>
         </div>
       </div>

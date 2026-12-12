@@ -5,7 +5,12 @@ import { modularAssets } from '../art/modularAssetLoader.js';
 import { renderScrapPreviewCanvas } from '../art/scrapRenderer.js';
 import { ALL_SPECIES_IDS, SPECIES_CONFIG, TEAM_SLOT_IDS } from '../game/constants.js';
 import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
-import { matchConfigStore } from '../game/matchConfig.js';
+import {
+  matchConfigStore,
+  SLOT_CONTROL_OPTIONS,
+  resolveSlotControl,
+  isAllAiMatchup,
+} from '../game/matchConfig.js';
 import { scrapVoices } from '../audio/scrapVoices.js';
 import {
   DIFFICULTY_LABELS,
@@ -55,11 +60,13 @@ export class TeamManagerUI {
       deathmatchModal: document.getElementById('deathmatch-modal'),
       teamsModal: document.getElementById('teams-modal'),
       teamCountPicker: document.getElementById('team-count-picker'),
+      btnDmAiDemo: document.getElementById('btn-dm-ai-demo'),
       matchupGrid: document.getElementById('matchup-grid'),
       matchupSlots: {
         teamA: {
           box: document.getElementById('setup-box-teamA'),
           select: document.getElementById('select-team-a'),
+          control: document.getElementById('select-teama-control'),
           count: document.getElementById('select-teama-count'),
           record: document.getElementById('teama-record'),
           summary: document.getElementById('teama-summary'),
@@ -67,6 +74,7 @@ export class TeamManagerUI {
         teamB: {
           box: document.getElementById('setup-box-teamB'),
           select: document.getElementById('select-team-b'),
+          control: document.getElementById('select-teamb-control'),
           count: document.getElementById('select-teamb-count'),
           record: document.getElementById('teamb-record'),
           summary: document.getElementById('teamb-summary'),
@@ -74,6 +82,7 @@ export class TeamManagerUI {
         teamC: {
           box: document.getElementById('setup-box-teamC'),
           select: document.getElementById('select-team-c'),
+          control: document.getElementById('select-teamc-control'),
           count: document.getElementById('select-teamc-count'),
           record: document.getElementById('teamc-record'),
           summary: document.getElementById('teamc-summary'),
@@ -81,6 +90,7 @@ export class TeamManagerUI {
         teamD: {
           box: document.getElementById('setup-box-teamD'),
           select: document.getElementById('select-team-d'),
+          control: document.getElementById('select-teamd-control'),
           count: document.getElementById('select-teamd-count'),
           record: document.getElementById('teamd-record'),
           summary: document.getElementById('teamd-summary'),
@@ -132,9 +142,14 @@ export class TeamManagerUI {
       const n = i + 1;
       return `<option value="${n}">${n} ${n === 1 ? 'Scrap' : 'Scraps'}</option>`;
     }).join('');
+    const ctrlOpts = SLOT_CONTROL_OPTIONS.map(
+      (o) => `<option value="${o.id}">${o.label}</option>`
+    ).join('');
     for (const slotId of TEAM_SLOT_IDS) {
       const sel = this.els.matchupSlots[slotId]?.count;
       if (sel) sel.innerHTML = countOpts;
+      const ctrlSel = this.els.matchupSlots[slotId]?.control;
+      if (ctrlSel) ctrlSel.innerHTML = ctrlOpts;
     }
 
     if (this.els.tmScrapSpecies) {
@@ -158,10 +173,35 @@ export class TeamManagerUI {
       this.renderMatchupSelectors();
     });
 
+    this.els.btnDmAiDemo?.addEventListener('click', () => {
+      const matchup = teamStore.getMatchup();
+      const rules = matchConfigStore.getRules();
+      const currentlyAllAi = isAllAiMatchup({ ...rules, teamCount: matchup.teamCount }, matchup.slotTeams);
+      const patch = {};
+      if (currentlyAllAi) {
+        for (const slotId of TEAM_SLOT_IDS) {
+          patch[`${slotId}Control`] = 'team';
+        }
+      } else {
+        const defaultCpuSkills = ['cpu_hard', 'cpu_medium', 'cpu_hard', 'cpu_easy'];
+        TEAM_SLOT_IDS.forEach((slotId, idx) => {
+          const team = matchup.slotTeams[slotId];
+          const isAlreadyCpu = team?.type === 'cpu';
+          patch[`${slotId}Control`] = isAlreadyCpu ? 'team' : defaultCpuSkills[idx];
+        });
+      }
+      matchConfigStore.updateRules(patch);
+      this.renderMatchupSelectors();
+    });
+
     for (const slotId of TEAM_SLOT_IDS) {
       const ui = this.els.matchupSlots[slotId];
       ui?.select?.addEventListener('change', () => {
         teamStore.setSlotTeam(slotId, ui.select.value);
+        this.renderMatchupSelectors();
+      });
+      ui?.control?.addEventListener('change', () => {
+        matchConfigStore.updateRules({ [`${slotId}Control`]: ui.control.value });
         this.renderMatchupSelectors();
       });
       ui?.count?.addEventListener('change', () => {
@@ -195,6 +235,10 @@ export class TeamManagerUI {
       this.scene.startMatch({
         themeId: this.selectedTheme,
         teamCount: matchup.teamCount,
+        teamAControl: rules.teamAControl,
+        teamBControl: rules.teamBControl,
+        teamCControl: rules.teamCControl,
+        teamDControl: rules.teamDControl,
         teamAScrapCount: rules.teamAScrapCount,
         teamBScrapCount: rules.teamBScrapCount,
         teamCScrapCount: rules.teamCScrapCount,
@@ -406,12 +450,13 @@ export class TeamManagerUI {
       }
     };
 
-    const fmtSquad = (t, count) => {
+    const fmtSquad = (t, count, controlMode) => {
+      const resolved = resolveSlotControl(t, controlMode);
       const baseNames = t.scraps
         .slice(0, Math.min(4, count))
         .map((s) => SPECIES_CONFIG[s.species]?.label || s.species);
       const extra = count > 4 ? ` +${count - 4} recruits` : '';
-      return `${formatTeamRole(t)} • ${baseNames.join(', ')}${extra}`;
+      return `${formatTeamRole(resolved)} • ${baseNames.join(', ')}${extra}`;
     };
 
     TEAM_SLOT_IDS.forEach((slotId, idx) => {
@@ -421,11 +466,19 @@ export class TeamManagerUI {
       const team = matchup.slotTeams[slotId];
       if (!team) return;
       const countVal = rules[`${slotId}ScrapCount`] ?? 4;
+      const ctrlVal = rules[`${slotId}Control`] || 'team';
       fillSelect(ui.select, team.id);
+      if (ui.control) ui.control.value = ctrlVal;
       if (ui.count) ui.count.value = String(countVal);
       if (ui.record) ui.record.textContent = `${team.stats.wins}W – ${team.stats.losses}L`;
-      if (ui.summary) ui.summary.textContent = fmtSquad(team, countVal);
+      if (ui.summary) ui.summary.textContent = fmtSquad(team, countVal, ctrlVal);
     });
+
+    const allAi = isAllAiMatchup({ ...rules, teamCount }, matchup.slotTeams);
+    this.els.btnDmAiDemo?.classList.toggle('active', allAi);
+    if (this.els.btnStart) {
+      this.els.btnStart.textContent = allAi ? 'Watch AI vs AI Match' : 'Start Deathmatch';
+    }
   }
 
   _loadDraftForTeam(teamId) {

@@ -4064,3 +4064,271 @@ body {
   font-size: 12px;
   color: var(--ink-soft);
 }
+
+
+/* ===== AI vs AI Demo Controls, HUD Speed Pill & Headless Fast Sim Lab ===== */
+.bar-divider {
+  display: inline-block;
+  width: 1px;
+  height: 20px;
+  background: rgba(90, 66, 46, 0.28);
+  margin: 0 4px;
+}
+
+.ai-demo-toggle.active {
+  background: #2f6c78 !important;
+  color: #faf4e6 !important;
+  border-color: #1f4c55 !important;
+  box-shadow: 0 2px 0 rgba(31, 76, 85, 0.35);
+}
+
+.cm-slot-ctrl-row {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ai-demo-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #eef6f7;
+  border-color: #2f6c78;
+}
+
+.ai-demo-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #1f4c55;
+  text-transform: uppercase;
+}
+
+.ai-demo-speeds {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ai-speed-btn {
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1.5px solid #2f6c78;
+  background: #faf4e6;
+  color: #264d55;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ai-speed-btn.active {
+  background: #2f6c78;
+  color: #faf4e6;
+}
+
+.tc-mode-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  border-bottom: 2px dashed rgba(90, 66, 46, 0.2);
+  padding-bottom: 10px;
+}
+
+.tc-mode-tab {
+  padding: 7px 14px;
+  border-radius: 9px;
+  border: 2px solid #b59e7d;
+  background: #f5ecdc;
+  color: #5a422e;
+  font-weight: 800;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.tc-mode-tab.active {
+  background: #3d6f79;
+  border-color: #274f57;
+  color: #faf4e6;
+}
+
+.aisim-panel {
+  margin-top: 4px;
+}
+
+.aisim-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.aisim-norender-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e2f1ec;
+  color: #225e49;
+  border: 1.5px solid #6ba68f;
+}
+
+.aisim-progress-wrap {
+  margin: 12px 0 8px;
+}
+
+.aisim-progress-track {
+  width: 100%;
+  height: 11px;
+  border-radius: 999px;
+  background: rgba(90, 66, 46, 0.14);
+  overflow: hidden;
+  border: 1px solid rgba(90, 66, 46, 0.25);
+}
+
+.aisim-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3d7a80, #5b9a68);
+  transition: width 120ms ease-out;
+}
+
+.aisim-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: #5a422e;
+}
+
+.aisim-speed-badge {
+  color: #215c54;
+  white-space: nowrap;
+}
+
+.aisim-actions {
+  margin-top: 10px;
+}
+
+.aisim-health-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ede3cf;
+  color: #5a422e;
+}
+
+.aisim-health-pill.running {
+  background: #e1eff7;
+  color: #225875;
+}
+
+.aisim-health-pill.ok {
+  background: #e1f2e0;
+  color: #2d6632;
+}
+
+.aisim-health-pill.warn {
+  background: #fcf0d4;
+  color: #8a5b0c;
+}
+
+.aisim-health-pill.bad {
+  background: #fbe3df;
+  color: #9e2d20;
+}
+
+.aisim-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.aisim-stat-box {
+  background: #f7f1e3;
+  border: 1.5px solid rgba(90, 66, 46, 0.2);
+  border-radius: 8px;
+  padding: 7px 6px;
+  text-align: center;
+}
+
+.aisim-stat-box span {
+  display: block;
+  font-size: 0.68rem;
+  color: #775d45;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.aisim-stat-box strong {
+  display: block;
+  font-size: 1rem;
+  color: #3a2a20;
+  margin-top: 2px;
+}
+
+.aisim-detail-line {
+  font-size: 0.8rem;
+  color: #4f3a29;
+  margin-bottom: 5px;
+  line-height: 1.35;
+}
+
+.aisim-anomalies-box {
+  margin: 8px 0;
+}
+
+.aisim-anom-ok {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2d6632;
+  background: #e6f4e4;
+  border: 1px solid #96c792;
+  border-radius: 7px;
+  padding: 6px 9px;
+}
+
+.aisim-anom-item {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #8a4b0f;
+  background: #fcf0d4;
+  border: 1px solid #d9b066;
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+}
+
+.aisim-log-head {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #775d45;
+  margin-top: 8px;
+  margin-bottom: 4px;
+}
+
+.aisim-log-pre {
+  margin: 0;
+  padding: 8px;
+  max-height: 170px;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: #2f251e;
+  color: #f4ebd8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 900px) {
+  .aisim-grid {
+    grid-template-columns: 1fr;
+  }
+}

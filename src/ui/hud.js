@@ -90,6 +90,8 @@ export class PaperHUD {
       todCard: document.getElementById('tod-card'),
       todIcon: document.getElementById('tod-icon'),
       todLabel: document.getElementById('tod-label'),
+      aiDemoCard: document.getElementById('ai-demo-card'),
+      aiDemoSpeeds: document.getElementById('ai-demo-speeds'),
       activeSpecies: document.getElementById('active-species'),
       activeName: document.getElementById('active-name'),
       weaponSlots: document.getElementById('weapon-slots'),
@@ -220,6 +222,16 @@ export class PaperHUD {
       this.els.btnPauseTitle.blur();
       this._returnToTitleMenu();
     });
+
+    this.els.aiDemoSpeeds?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-demo-speed]');
+      if (!btn) return;
+      btn.blur();
+      const speed = Number(btn.dataset.demoSpeed) || 1;
+      if (typeof this.scene.setDemoSpeed === 'function') {
+        this.scene.setDemoSpeed(speed);
+      }
+    });
   }
 
   _restartCurrentMode() {
@@ -342,15 +354,27 @@ export class PaperHUD {
     this._updateWindMeter(state);
     this._updateTimeOfDayBadge(state.timeOfDay);
 
+    if (this.els.aiDemoCard) {
+      const showDemo = !!state.isAllAIMatch;
+      this.els.aiDemoCard.classList.toggle('hidden', !showDemo);
+      if (showDemo && this.els.aiDemoSpeeds) {
+        const curSpd = Number(state.demoSpeed) || 1;
+        for (const btn of this.els.aiDemoSpeeds.querySelectorAll('[data-demo-speed]')) {
+          btn.classList.toggle('active', Number(btn.dataset.demoSpeed) === curSpd);
+        }
+      }
+    }
+
     const isHumanControl =
       !state.isTrainingMode &&
+      !state.isAllAIMatch &&
       state.activeScrap &&
       !state.activeScrap.isAI &&
       (state.phase === 'PLAYING' || state.phase === 'RETREAT');
     if (this.els.btnSkip) {
       this.els.btnSkip.disabled = !isHumanControl;
       this.els.btnSkip.style.opacity = isHumanControl ? '1' : '0.45';
-      this.els.btnSkip.classList.toggle('hidden', !!state.isTrainingMode);
+      this.els.btnSkip.classList.toggle('hidden', !!state.isTrainingMode || !!state.isAllAIMatch);
     }
 
     if (state.activeScrap) {

@@ -1,0 +1,352 @@
+'use strict';
+
+/**
+ * AI Self-Play & End-to-End Integration Test Suite
+ *
+ * Uses the zero-rendering max-speed `HeadlessBattleSimulator` to validate real full-match
+ * AI behaviors, AI-vs-AI match configuration rules, self-preservation, retreat safety,
+ * weapon diversity, swiss-cheese cavern robustness, wind compensation, and skill calibration.
+ */
+
+import {
+  createSuite,
+  assert,
+  assertEqual,
+  makeAnalyticTerrain,
+  makeHeadlessScrap,
+  makeHeadlessScene,
+} from './testHarness.mjs';
+import {
+  HeadlessBattleSimulator,
+  runHeadlessMatch,
+  runHeadlessBatch,
+} from '../src/game/headlessBattleSim.js';
+import {
+  CUSTOM_MODE_PRESETS,
+  normalizeMatchRules,
+  resolveSlotControl,
+  isAllAiMatchup,
+} from '../src/game/matchConfig.js';
+import { AIController } from '../src/game/ai.js';
+import { UTILITY_WEAPONS } from '../src/game/constants.js';
+
+export const suite = createSuite('AI Self-Play Integration');
+const { test } = suite;
+
+const UTILITY_IDS = new Set(UTILITY_WEAPONS.map((w) => w.id));
+
+// =========================================================================
+// 1. AI-vs-AI MATCH CONFIGURATION & PRESET RULES
+// =========================================================================
+
+test('resolveSlotControl and isAllAiMatchup enable AI-vs-AI in Regular and Custom setups', () => {
+  const humanTeam = { id: 'tA', type: 'human', aiSkill: 'medium' };
+  const cpuTeam = { id: 'tB', type: 'cpu', aiSkill: 'medium' };
+
+  const defaultA = resolveSlotControl(humanTeam, 'team');
+  assertEqual(defaultA.isAI, false, 'team default preserves human');
+
+  const overrideA = resolveSlotControl(humanTeam, 'cpu_hard');
+  assertEqual(overrideA.isAI, true, 'cpu_hard override switches human slot to AI');
+  assertEqual(overrideA.aiSkill, 'hard', 'cpu_hard override sets skill to hard');
+
+  const rules = normalizeMatchRules({
+    teamCount: 2,
+    teamAControl: 'cpu_hard',
+    teamBControl: 'team',
+  });
+  assertEqual(
+    isAllAiMatchup(rules, { teamA: humanTeam, teamB: cpuTeam }),
+    true,
+    'overriding Team A to CPU turns Human vs CPU into an All-AI matchup'
+  );
+
+  const showcase = CUSTOM_MODE_PRESETS.find((p) => p.id === 'ai_showcase');
+  assert(Boolean(showcase), 'AI vs AI Showcase preset exists in CUSTOM_MODE_PRESETS');
+  assertEqual(
+    isAllAiMatchup(showcase.rules, { teamA: humanTeam, teamB: humanTeam }),
+    true,
+    'AI vs AI Showcase preset resolves to all-AI even with human saved teams'
+  );
+});
+
+// =========================================================================
+// 2. FULL-MATCH HEADLESS SELF-PLAY VERIFICATION
+// =========================================================================
+
+test('Standard 2-team headless AI-vs-AI match completes cleanly with zero NaN, stalls, or timeouts', () => {
+  const report = runHeadlessMatch({
+    seed: 5101,
+    teamCount: 2,
+    teamSkills: { teamA: 'medium', teamB: 'medium' },
+    rules: {
+      mapSize: 'compact',
+      teamAScrapCount: 3,
+      teamBScrapCount: 3,
+      terrainArchetype: 'classic_hills',
+      suddenDeathTurn: 18,
+    },
+  });
+
+  assert(report.outcome === 'win' || report.outcome === 'draw', `Match finished cleanly (outcome=${report.outcome})`);
+  assert(report.turns >= 2, `Match played multiple turns (turns=${report.turns})`);
+  assertEqual(report.telemetry.nanErrors, 0, 'Zero NaN coordinate errors');
+  assertEqual(report.telemetry.phaseStalls, 0, 'Zero turn-phase deadlocks');
+  assertEqual(report.telemetry.turnsTimedOut, 0, 'Zero AI turn timeouts');
+  assert(report.telemetry.totalShots >= 2, 'AI actively fired weapons');
+  assert(report.telemetry.totalEnemyDamage > 0, 'AI dealt enemy damage');
+});
+
+test('Headless AI-vs-AI simulation runs well above real-time speed (> 10x) without rendering', () => {
+  const report = runHeadlessMatch({
+    seed: 5202,
+    teamCount: 2,
+    teamSkills: { teamA: 'hard', teamB: 'hard' },
+    rules: {
+      mapSize: 'compact',
+      teamAScrapCount: 2,
+      teamBScrapCount: 2,
+      terrainArchetype: 'flat_cliff',
+      suddenDeathTurn: 14,
+    },
+  });
+
+  assert(
+    report.speedupFactor > 10,
+    `Expected > 10x real-time simulation speed (got ${report.speedupFactor}x in ${report.wallTimeMs}ms)`
+  );
+});
+
+test('4-team AI-vs-AI free-for-all cycles turns across all participating teams and finishes cleanly', () => {
+  const report = runHeadlessMatch({
+    seed: 8401,
+    teamCount: 4,
+    teamSkills: { teamA: 'hard', teamB: 'medium', teamC: 'medium', teamD: 'easy' },
+    rules: {
+      mapSize: 'compact',
+      teamAScrapCount: 2,
+      teamBScrapCount: 2,
+      teamCScrapCount: 2,
+      teamDScrapCount: 2,
+      terrainArchetype: 'classic_hills',
+      suddenDeathTurn: 18,
+    },
+  });
+
+  assertEqual(report.teams.length, 4, 'All 4 teams tracked');
+  assert(
+    report.teams.every((t) => t.turnsTaken >= 1),
+    'Every participating team received at least one AI turn'
+  );
+  assertEqual(report.telemetry.nanErrors, 0, 'Zero NaN errors in 4-team battle');
+  assertEqual(report.telemetry.phaseStalls, 0, 'Zero phase stalls in 4-team battle');
+  assertEqual(report.telemetry.turnsTimedOut, 0, 'Zero turn timeouts in 4-team battle');
+  assert(report.outcome === 'win' || report.outcome === 'draw', `4-team FFA completed (${report.outcome})`);
+});
+
+test('Hard AI decisively outperforms Easy AI across seeded matches in wins and enemy damage', () => {
+  const agg = runHeadlessBatch({
+    matchCount: 5,
+    baseSeed: 6201,
+    seedStep: 137,
+    teamCount: 2,
+    teamSkills: { teamA: 'hard', teamB: 'easy' },
+    rules: {
+      mapSize: 'compact',
+      teamAScrapCount: 2,
+      teamBScrapCount: 2,
+      terrainArchetype: 'classic_hills',
+      suddenDeathTurn: 18,
+    },
+  });
+
+  const hardWins = agg.winsBySlot.teamA || 0;
+  const easyWins = agg.winsBySlot.teamB || 0;
+  let hardEnemyDmg = 0;
+  let easyEnemyDmg = 0;
+  for (const r of agg.reports) {
+    const tA = r.teams.find((t) => t.slotId === 'teamA');
+    const tB = r.teams.find((t) => t.slotId === 'teamB');
+    hardEnemyDmg += tA?.enemyDamage || 0;
+    easyEnemyDmg += tB?.enemyDamage || 0;
+  }
+
+  assertEqual(agg.totalNanErrors, 0, 'Zero NaN errors across calibration batch');
+  assertEqual(agg.totalTimeouts, 0, 'Zero turn timeouts across calibration batch');
+  assert(
+    hardWins >= easyWins && hardEnemyDmg > easyEnemyDmg,
+    `Hard AI should outperform Easy AI (wins ${hardWins}-${easyWins}, enemyDmg ${hardEnemyDmg} vs ${easyEnemyDmg})`
+  );
+});
+
+test('Hard AI maintains safe self-preservation and zero timeouts inside Swiss-Cheese Caverns', () => {
+  const agg = runHeadlessBatch({
+    matchCount: 3,
+    baseSeed: 7301,
+    seedStep: 137,
+    teamCount: 2,
+    teamSkills: { teamA: 'hard', teamB: 'hard' },
+    rules: {
+      mapSize: 'compact',
+      teamAScrapCount: 2,
+      teamBScrapCount: 2,
+      terrainArchetype: 'swiss_cheese',
+      suddenDeathTurn: 16,
+    },
+  });
+
+  assertEqual(agg.totalTimeouts, 0, 'Zero turn timeouts inside swiss-cheese caverns');
+  assertEqual(agg.totalPhaseStalls, 0, 'Zero phase stalls inside swiss-cheese caverns');
+  assert(agg.totalEnemyDamage > agg.totalSelfDamage, `Enemy damage (${agg.totalEnemyDamage}) must exceed self damage (${agg.totalSelfDamage})`);
+  assert(agg.selfDamagePct < 42, `Hard AI self-damage in caverns stays controlled (${agg.selfDamagePct}%)`);
+});
+
+test('AI compensates for strong fixed wind and deals solid enemy damage without timing out', () => {
+  const report = runHeadlessMatch({
+    seed: 9105,
+    fixedWind: 165,
+    teamCount: 2,
+    teamSkills: { teamA: 'hard', teamB: 'hard' },
+    rules: {
+      mapSize: 'compact',
+      teamAScrapCount: 2,
+      teamBScrapCount: 2,
+      terrainArchetype: 'flat_cliff',
+      maxWind: 185,
+      suddenDeathTurn: 16,
+    },
+  });
+
+  assertEqual(report.telemetry.turnsTimedOut, 0, 'Zero timeouts under 165 wind');
+  assert(report.telemetry.totalEnemyDamage >= 60, `Expected strong enemy damage under high wind (got ${report.telemetry.totalEnemyDamage})`);
+});
+
+test('AI deploys a diverse mix of shared and species-unique weapons while never using utility tools', () => {
+  const agg = runHeadlessBatch({
+    matchCount: 3,
+    baseSeed: 5501,
+    seedStep: 173,
+    teamCount: 2,
+    teamSkills: { teamA: 'hard', teamB: 'medium' },
+    rules: {
+      mapSize: 'compact',
+      teamAScrapCount: 4,
+      teamBScrapCount: 4,
+      terrainArchetype: 'classic_hills',
+      suddenDeathTurn: 18,
+    },
+  });
+
+  const usedIds = Object.keys(agg.weaponsUsed);
+  assert(usedIds.length >= 4, `Expected >= 4 distinct weapon IDs across matches (got ${usedIds.join(', ')})`);
+  for (const wId of usedIds) {
+    assert(!UTILITY_IDS.has(wId), `AI must not select utility tool "${wId}" during combat`);
+  }
+});
+
+// =========================================================================
+// 3. SPECIFIC AI SAFETY & RETREAT BEHAVIORS VERIFIED IN INTEGRATION
+// =========================================================================
+
+test('AI actively retreats away from a freshly dropped proximity mine during RETREAT', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 500 });
+  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'dog', x: 600, y: 500, isAI: true });
+  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 650, y: 500 });
+  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, enemy] });
+  scene.weapons = { mines: [{ alive: true, x: 622, y: 494 }] };
+
+  const ai = new AIController(scene, 'hard');
+  ai.startRetreat(aiScrap);
+  const startX = aiScrap.x;
+  for (let i = 0; i < 60; i++) {
+    ai.updateRetreat(1 / 60);
+  }
+  assert(aiScrap.x < startX - 45, `AI should retreat left away from mine at x=622 (moved ${startX} -> ${aiScrap.x.toFixed(1)})`);
+});
+
+test('AI skips airstrike when a teammate stands inside the strike corridor', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 500 });
+  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'giraffe', x: 400, y: 500, isAI: true });
+  const ally = makeHeadlessScrap({ id: 'ally', teamId: 'teamB', species: 'dog', x: 960, y: 500, isAI: true });
+  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
+  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, ally, enemy] });
+  const ai = new AIController(scene, 'hard');
+
+  for (let i = 0; i < 15; i++) {
+    const plan = ai._buildPlan(aiScrap);
+    assert(
+      aiScrap.weapons[plan.weaponIdx].kind !== 'airstrike',
+      'AI must not call airstrike onto an enemy with a teammate 40px away'
+    );
+  }
+});
+
+test('AI rejects obstructed close-wall rocket shots and picks a non-suicidal arc', () => {
+  // Close vertical wall at x=518 directly in front of Scrap at x=500
+  const terrain = makeAnalyticTerrain({ floorY: 500, wallX: 518, wallWidth: 12 });
+  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
+  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 760, y: 500 });
+  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, enemy] });
+  const ai = new AIController(scene, 'hard');
+
+  const rocketIdx = 0;
+  const blocked = ai._simulateShot(aiScrap, aiScrap.weapons[rocketIdx], 1, 0, 0.5, 0, enemy);
+  assertEqual(blocked.earlyBlocked, true, 'Flat rocket shot into 18px wall is flagged earlyBlocked');
+});
+
+test('Sudden Death rising water guarantees timely resolution of custom AI-vs-AI matches', () => {
+  const report = runHeadlessMatch({
+    seed: 9402,
+    maxTurns: 45,
+    teamCount: 2,
+    teamSkills: { teamA: 'easy', teamB: 'easy' },
+    rules: {
+      mapSize: 'compact',
+      teamAScrapCount: 2,
+      teamBScrapCount: 2,
+      teamAStartHp: 250,
+      teamBStartHp: 250,
+      terrainArchetype: 'classic_hills',
+      suddenDeathTurn: 6,
+    },
+  });
+
+  assert(report.outcome !== 'timeout', `Sudden Death should prevent timeout (outcome=${report.outcome}, turns=${report.turns})`);
+  assert(report.telemetry.drownings > 0, 'Rising Sudden Death tide eliminated Scraps');
+});
+
+test('HeadlessBattleSimulator.stepBatch advances incrementally for chunked non-blocking debug UI', () => {
+  const sim = new HeadlessBattleSimulator({
+    seed: 5901,
+    teamCount: 2,
+    teamSkills: { teamA: 'hard', teamB: 'hard' },
+    rules: {
+      mapSize: 'compact',
+      teamAScrapCount: 1,
+      teamBScrapCount: 1,
+      terrainArchetype: 'flat_cliff',
+      suddenDeathTurn: 10,
+    },
+  });
+
+  const slice1 = sim.stepBatch(180);
+  assertEqual(slice1.executed, 180, 'First chunk executes exact requested tick budget');
+  assert(slice1.simTimeSec >= 2.9, 'Sim time advanced by ~3 seconds in 180 ticks');
+
+  let safety = 0;
+  while (!sim.finished && safety < 400) {
+    sim.stepBatch(360);
+    safety++;
+  }
+  assertEqual(sim.finished, true, 'Incremental chunked simulator completes match cleanly');
+  const report = sim.getReport();
+  assertEqual(report.telemetry.nanErrors, 0, 'Chunked run finishes with zero NaN errors');
+});
+
+// Standalone execution when invoked directly via `jsc -m tests/aiSelfPlay.integration.test.mjs`
+if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
+  const res = suite.run();
+  if (res.failed > 0) {
+    throw new Error(`${res.suiteName}: ${res.failed} test(s) failed`);
+  }
+}

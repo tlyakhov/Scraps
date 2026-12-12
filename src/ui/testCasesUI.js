@@ -3,6 +3,7 @@
 import { getDefaultAccessories } from '../art/accessories.js';
 import { ALL_SPECIES_IDS, SPECIES_CONFIG, TEAM_SLOT_IDS } from '../game/constants.js';
 import { LANDSCAPE_PRESETS, testCaseStore } from '../game/testCaseStore.js';
+import { AiSimUI } from './aiSimUI.js';
 import { escapeHtml } from './uiUtils.js';
 
 const MAX_TESTCASE_SCRAPS = 12;
@@ -48,6 +49,9 @@ export class TestCasesUI {
 
     this.els = {
       modal: document.getElementById('testcase-modal'),
+      modeTabs: document.getElementById('tc-mode-tabs'),
+      panelCases: document.getElementById('tc-panel-cases'),
+      panelAiSim: document.getElementById('tc-panel-aisim'),
       btnOpen: document.getElementById('btn-open-testcases'),
       btnClose: document.getElementById('btn-close-testcases'),
       btnPauseOpen: document.getElementById('btn-pause-testcases'),
@@ -77,6 +81,19 @@ export class TestCasesUI {
 
     this._populateDropdowns();
     this._bindEvents();
+    this.aiSimUI = new AiSimUI(scene, nav, () => this.hideModal());
+  }
+
+  _switchTab(tabId) {
+    const showSim = tabId === 'aisim';
+    if (this.els.modeTabs) {
+      for (const btn of this.els.modeTabs.querySelectorAll('[data-tc-tab]')) {
+        btn.classList.toggle('active', btn.dataset.tcTab === (showSim ? 'aisim' : 'cases'));
+      }
+    }
+    this.els.panelCases?.classList.toggle('hidden', showSim);
+    this.els.panelAiSim?.classList.toggle('hidden', !showSim);
+    if (!showSim) this.aiSimUI?.stop();
   }
 
   _populateDropdowns() {
@@ -90,6 +107,11 @@ export class TestCasesUI {
   _bindEvents() {
     this.els.btnOpen?.addEventListener('click', () => this.open('title'));
     this.els.btnClose?.addEventListener('click', () => this.close());
+    this.els.modeTabs?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tc-tab]');
+      if (!btn) return;
+      this._switchTab(btn.dataset.tcTab);
+    });
     this.els.btnPauseOpen?.addEventListener('click', () => this.open('pause'));
     this.els.btnPauseReload?.addEventListener('click', () => {
       this.els.btnPauseReload.blur();
@@ -230,6 +252,7 @@ export class TestCasesUI {
   }
 
   hideModal() {
+    this.aiSimUI?.stop();
     this.els.modal?.classList.add('hidden');
   }
 
@@ -250,6 +273,7 @@ export class TestCasesUI {
   }
 
   close() {
+    this.aiSimUI?.stop();
     this.els.modal?.classList.add('hidden');
     switch (this.returnTarget) {
       case 'pause':

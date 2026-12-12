@@ -7,12 +7,14 @@ import {
   TERRAIN_ARCHETYPE_OPTIONS,
   START_TIME_OPTIONS,
   CUSTOM_MODE_PRESETS,
+  SLOT_CONTROL_OPTIONS,
   normalizeMatchRules,
+  isAllAiMatchup,
   matchConfigStore,
 } from '../game/matchConfig.js';
 import { customLevelStore } from '../game/customLevelStore.js';
 import { BIOME_MIX_OPTIONS } from '../game/biomes.js';
-import { escapeHtml } from './uiUtils.js';
+import { escapeHtml, formatTeamRole } from './uiUtils.js';
 
 /**
  * Full-Custom Game Mode Configurator Modal UI.
@@ -45,9 +47,12 @@ export class CustomModeUI {
       cmBarWater: document.getElementById('cm-bar-water'),
       cmBarEmpty: document.getElementById('cm-bar-empty'),
       cmTeamCount: document.getElementById('cm-team-count'),
+      btnCmAiDemo: document.getElementById('btn-cm-ai-demo'),
       cmTeamSlots: {
         teamA: {
           box: document.getElementById('cm-sub-teamA'),
+          team: document.getElementById('cm-teama-team'),
+          control: document.getElementById('cm-teama-control'),
           count: document.getElementById('cm-teama-count'),
           countVal: document.getElementById('cm-teama-count-val'),
           hp: document.getElementById('cm-teama-hp'),
@@ -59,6 +64,8 @@ export class CustomModeUI {
         },
         teamB: {
           box: document.getElementById('cm-sub-teamB'),
+          team: document.getElementById('cm-teamb-team'),
+          control: document.getElementById('cm-teamb-control'),
           count: document.getElementById('cm-teamb-count'),
           countVal: document.getElementById('cm-teamb-count-val'),
           hp: document.getElementById('cm-teamb-hp'),
@@ -70,6 +77,8 @@ export class CustomModeUI {
         },
         teamC: {
           box: document.getElementById('cm-sub-teamC'),
+          team: document.getElementById('cm-teamc-team'),
+          control: document.getElementById('cm-teamc-control'),
           count: document.getElementById('cm-teamc-count'),
           countVal: document.getElementById('cm-teamc-count-val'),
           hp: document.getElementById('cm-teamc-hp'),
@@ -81,6 +90,8 @@ export class CustomModeUI {
         },
         teamD: {
           box: document.getElementById('cm-sub-teamD'),
+          team: document.getElementById('cm-teamd-team'),
+          control: document.getElementById('cm-teamd-control'),
           count: document.getElementById('cm-teamd-count'),
           countVal: document.getElementById('cm-teamd-count-val'),
           hp: document.getElementById('cm-teamd-hp'),
@@ -151,6 +162,13 @@ export class CustomModeUI {
           (p) => `<button type="button" class="theme-pill" data-preset="${p.id}">${p.label}</button>`
         ).join('');
     }
+    const ctrlOpts = SLOT_CONTROL_OPTIONS.map(
+      (o) => `<option value="${o.id}">${o.label}</option>`
+    ).join('');
+    for (const slotId of TEAM_SLOT_IDS) {
+      const sel = this.els.cmTeamSlots[slotId]?.control;
+      if (sel) sel.innerHTML = ctrlOpts;
+    }
   }
 
   _bindEvents() {
@@ -200,9 +218,33 @@ export class CustomModeUI {
       this.syncUI();
     });
 
+    this.els.btnCmAiDemo?.addEventListener('click', () => {
+      const matchup = teamStore.getMatchup();
+      const currentlyAllAi = isAllAiMatchup(this.draft, matchup.slotTeams);
+      const patch = {};
+      if (currentlyAllAi) {
+        for (const slotId of TEAM_SLOT_IDS) {
+          patch[`${slotId}Control`] = 'team';
+        }
+      } else {
+        const defaultCpuSkills = ['cpu_hard', 'cpu_medium', 'cpu_hard', 'cpu_easy'];
+        TEAM_SLOT_IDS.forEach((slotId, idx) => {
+          const team = matchup.slotTeams[slotId];
+          patch[`${slotId}Control`] = team?.type === 'cpu' ? 'team' : defaultCpuSkills[idx];
+        });
+      }
+      this.draft = normalizeMatchRules({ ...this.draft, ...patch });
+      this.syncUI();
+    });
+
     for (const slotId of TEAM_SLOT_IDS) {
       const ui = this.els.cmTeamSlots[slotId];
       if (!ui) continue;
+      ui.team?.addEventListener('change', () => {
+        teamStore.setSlotTeam(slotId, ui.team.value);
+        this.syncUI();
+      });
+      bindVal(ui.control, `${slotId}Control`);
       bindVal(ui.count, `${slotId}ScrapCount`, Number);
       bindVal(ui.hp, `${slotId}StartHp`, Number);
       bindVal(ui.dmg, `${slotId}DamageScale`, (v) => Number(v) / 100);
@@ -308,11 +350,25 @@ export class CustomModeUI {
     this.els.cmBarEmpty.style.width = `${r.emptySpacePct}%`;
 
     const teamCount = r.teamCount || 2;
+    const allTeams = teamStore.getAllTeams();
+    const matchup = teamStore.getMatchup();
     if (this.els.cmTeamCount) this.els.cmTeamCount.value = String(teamCount);
     TEAM_SLOT_IDS.forEach((slotId, idx) => {
       const ui = this.els.cmTeamSlots[slotId];
       if (!ui) return;
       ui.box?.classList.toggle('hidden', idx >= teamCount);
+      if (ui.team) {
+        const curTeam = matchup.slotTeams[slotId];
+        ui.team.innerHTML = allTeams
+          .map(
+            (t) =>
+              `<option value="${t.id}" ${t.id === curTeam?.id ? 'selected' : ''}>${escapeHtml(t.name)} (${formatTeamRole(t)})</option>`
+          )
+          .join('');
+      }
+      if (ui.control) {
+        ui.control.value = r[`${slotId}Control`] || 'team';
+      }
       const cnt = r[`${slotId}ScrapCount`] ?? 4;
       const hp = r[`${slotId}StartHp`] ?? 100;
       const dmgPct = Math.round((r[`${slotId}DamageScale`] ?? 1.0) * 100);
@@ -326,6 +382,12 @@ export class CustomModeUI {
       ui.spread.value = String(spreadPct);
       ui.spreadVal.textContent = `${spreadPct}%`;
     });
+
+    const allAi = isAllAiMatchup(r, matchup.slotTeams);
+    this.els.btnCmAiDemo?.classList.toggle('active', allAi);
+    if (this.els.btnLaunch) {
+      this.els.btnLaunch.textContent = allAi ? 'Watch Custom AI vs AI' : 'Launch Custom Match';
+    }
     this.els.cmSpawnLayout.value = r.spawnLayout;
 
     this.els.cmTurnTime.value = String(r.turnDuration);

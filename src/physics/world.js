@@ -687,6 +687,8 @@ export class PhysicsWorld {
 
     let minDist = Infinity;
     let hitTerrain = false;
+    let hitWater = false;
+    let directHit = false;
 
     for (let t = 0; t < maxTime; t += dt) {
       vx += (wind * windFactor + accelX) * dt;
@@ -697,13 +699,21 @@ export class PhysicsWorld {
       if (targetX !== null && targetY !== null) {
         const d = Math.hypot(x - targetX, y - targetY);
         if (d < minDist) minDist = d;
+        if (!bounces && !opts.fuse && d <= 22) {
+          directHit = true;
+          hitTerrain = true;
+          break;
+        }
       }
 
-      if (t < 0.25 && terrain && terrain.isSolid(x, y) && !bounces) {
-        return { x, y, vx, vy, minDist: 9999, hitTerrain: true, earlyBlocked: true };
+      if (t < 0.22 && terrain && terrain.isSolid(x, y) && !bounces) {
+        return { x, y, vx, vy, minDist: 9999, endDist: 9999, hitTerrain: true, hitWater: false, directHit: false, earlyBlocked: true };
       }
 
-      if (x < 0 || x > this.worldW || y > this.waterY) break;
+      if (x < 0 || x > this.worldW || y > this.waterY) {
+        hitWater = true;
+        break;
+      }
 
       if (y > 0 && terrain && terrain.isSolid(x, y)) {
         if (bounces) {
@@ -726,14 +736,22 @@ export class PhysicsWorld {
 
     const endDist =
       targetX !== null && targetY !== null ? Math.hypot(x - targetX, y - targetY) : minDist;
+    const effectiveDist = directHit
+      ? minDist
+      : opts.fuse
+        ? (hitWater ? endDist + 450 : endDist)
+        : (hitTerrain ? endDist : endDist + 450);
     return {
       x,
       y,
       vx,
       vy,
       minDist: opts.fuse ? endDist : Math.min(minDist, endDist),
+      impactDist: effectiveDist,
       endDist,
       hitTerrain,
+      hitWater,
+      directHit,
       earlyBlocked: false,
     };
   }

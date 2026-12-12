@@ -22,6 +22,7 @@ const SUITE_MODULES = [
   './aiBehaviors.test.mjs',
   './fieldNavigation.test.mjs',
   './gameplaySystems.test.mjs',
+  './aiSelfPlay.integration.test.mjs',
 ];
 
 async function runAllSuites() {

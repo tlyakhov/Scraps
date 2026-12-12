@@ -43,9 +43,23 @@ export const START_TIME_OPTIONS = [
   { id: 'midnight', label: 'Starry Midnight', phase: 0.74 },
 ];
 
+export const SLOT_CONTROL_OPTIONS = Object.freeze([
+  { id: 'team', label: 'Team Default' },
+  { id: 'human', label: 'Human Player' },
+  { id: 'cpu_easy', label: 'CPU (Easy)' },
+  { id: 'cpu_medium', label: 'CPU (Medium)' },
+  { id: 'cpu_hard', label: 'CPU (Hard)' },
+]);
+
+const VALID_SLOT_CONTROLS = new Set(SLOT_CONTROL_OPTIONS.map((o) => o.id));
+
 export const DEFAULT_MATCH_RULES = {
   // Teams & Squads
   teamCount: 2, // 2..4 participating teams
+  teamAControl: 'team', // 'team' | 'human' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard'
+  teamBControl: 'team',
+  teamCControl: 'team',
+  teamDControl: 'team',
   teamAScrapCount: 4,
   teamBScrapCount: 4,
   teamCScrapCount: 4,
@@ -199,6 +213,23 @@ export const CUSTOM_MODE_PRESETS = [
       suddenDeathTurn: 16,
     },
   },
+  {
+    id: 'ai_showcase',
+    label: 'AI vs AI Showcase',
+    rules: {
+      ...DEFAULT_MATCH_RULES,
+      teamCount: 2,
+      teamAControl: 'cpu_hard',
+      teamBControl: 'cpu_medium',
+      teamAScrapCount: 3,
+      teamBScrapCount: 3,
+      biomeMix: 'wild_mix',
+      turnDuration: 30,
+      retreatDuration: 3.0,
+      ammoMode: 'double',
+      suddenDeathTurn: 16,
+    },
+  },
 ];
 
 function clamp(v, min, max, fallback) {
@@ -242,8 +273,14 @@ export function normalizeMatchRules(raw = {}) {
   const rawSd = Math.round(clamp(src.suddenDeathTurn, 0, 30, DEFAULT_MATCH_RULES.suddenDeathTurn));
   const suddenDeathTurn = rawSd > 0 && rawSd < 4 ? 4 : rawSd;
 
+  const normControl = (val) => (VALID_SLOT_CONTROLS.has(val) ? val : 'team');
+
   return {
     teamCount: Math.round(clamp(src.teamCount, 2, 4, DEFAULT_MATCH_RULES.teamCount)),
+    teamAControl: normControl(src.teamAControl),
+    teamBControl: normControl(src.teamBControl),
+    teamCControl: normControl(src.teamCControl),
+    teamDControl: normControl(src.teamDControl),
     teamAScrapCount: Math.round(clamp(src.teamAScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamAScrapCount)),
     teamBScrapCount: Math.round(clamp(src.teamBScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamBScrapCount)),
     teamCScrapCount: Math.round(clamp(src.teamCScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamCScrapCount)),
@@ -290,11 +327,49 @@ export function getTeamRule(rules, slotId) {
   const r = rules || DEFAULT_MATCH_RULES;
   const key = ['teamA', 'teamB', 'teamC', 'teamD'].includes(slotId) ? slotId : 'teamA';
   return {
+    control: VALID_SLOT_CONTROLS.has(r[`${key}Control`]) ? r[`${key}Control`] : 'team',
     count: r[`${key}ScrapCount`] ?? DEFAULT_MATCH_RULES.teamAScrapCount,
     startHp: r[`${key}StartHp`] ?? SCRAP_MAX_HP,
     damageScale: r[`${key}DamageScale`] ?? 1.0,
     spread: r[`${key}Spread`] ?? 0.85,
   };
+}
+
+/**
+ * Resolves effective `{ type, isAI, aiSkill }` for a team slot given the saved team
+ * and optional per-match control override (`'team' | 'human' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard'`).
+ */
+export function resolveSlotControl(teamCfg, controlMode = 'team') {
+  const baseType = teamCfg?.type === 'human' ? 'human' : 'cpu';
+  const baseSkill = ['easy', 'medium', 'hard'].includes(teamCfg?.aiSkill)
+    ? teamCfg.aiSkill
+    : 'medium';
+
+  switch (controlMode) {
+    case 'human':
+      return { type: 'human', isAI: false, aiSkill: baseSkill };
+    case 'cpu_easy':
+      return { type: 'cpu', isAI: true, aiSkill: 'easy' };
+    case 'cpu_medium':
+      return { type: 'cpu', isAI: true, aiSkill: 'medium' };
+    case 'cpu_hard':
+      return { type: 'cpu', isAI: true, aiSkill: 'hard' };
+    default:
+      return { type: baseType, isAI: baseType === 'cpu', aiSkill: baseSkill };
+  }
+}
+
+/**
+ * Returns true when every participating team slot in `rules` + `slotTeams` resolves to CPU.
+ */
+export function isAllAiMatchup(rules, slotTeams = {}) {
+  const r = rules || DEFAULT_MATCH_RULES;
+  const count = Math.max(2, Math.min(4, r.teamCount || 2));
+  const slots = ['teamA', 'teamB', 'teamC', 'teamD'].slice(0, count);
+  return slots.every((slotId) => {
+    const mode = r[`${slotId}Control`] || 'team';
+    return resolveSlotControl(slotTeams[slotId], mode).isAI;
+  });
 }
 
 export function resolveWorldMetrics(rules) {

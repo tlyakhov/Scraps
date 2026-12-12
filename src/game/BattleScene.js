@@ -27,6 +27,7 @@ import {
   normalizeMatchRules,
   resolveWorldMetrics,
   getTeamRule,
+  resolveSlotControl,
 } from './matchConfig.js';
 import {
   TRAINING_CONFIG,
@@ -258,8 +259,25 @@ export class BattleScene extends Phaser.Scene {
     this.inputController?.resetDragAndPaint();
     this.isCustomMode = false;
     this._testCaseFixedWind = null;
+    this.demoSpeed = 1.0;
+    this.simLoop?.setTimeScale(1.0);
     if (!this.assetsReady) return;
     this._setupMatch(this.selectedThemeId, false, DEFAULT_MATCH_RULES);
+  }
+
+  isAllAIMatch() {
+    if (!this.matchRunning || this.isTrainingMode || this.isEditorMode) return false;
+    const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
+    return slots.length >= 2 && slots.every((id) => !!this.slotConfigs?.[id]?.isAI);
+  }
+
+  setDemoSpeed(scale) {
+    const allowed = [1, 2, 4];
+    const next = allowed.includes(Number(scale)) ? Number(scale) : 1;
+    this.demoSpeed = this.isAllAIMatch() ? next : 1;
+    this.simLoop?.setTimeScale(this.demoSpeed);
+    this.emitHudState();
+    return this.demoSpeed;
   }
 
   startMatch(options = {}) {
@@ -285,6 +303,10 @@ export class BattleScene extends Phaser.Scene {
           ...DEFAULT_MATCH_RULES,
           teamCount: options.teamCount ?? matchup.teamCount ?? 2,
           themeId: typeof options === 'string' ? options : options.themeId || this.selectedThemeId,
+          teamAControl: options.teamAControl ?? DEFAULT_MATCH_RULES.teamAControl,
+          teamBControl: options.teamBControl ?? DEFAULT_MATCH_RULES.teamBControl,
+          teamCControl: options.teamCControl ?? DEFAULT_MATCH_RULES.teamCControl,
+          teamDControl: options.teamDControl ?? DEFAULT_MATCH_RULES.teamDControl,
           teamAScrapCount: options.teamAScrapCount ?? DEFAULT_MATCH_RULES.teamAScrapCount,
           teamBScrapCount: options.teamBScrapCount ?? DEFAULT_MATCH_RULES.teamBScrapCount,
           teamCScrapCount: options.teamCScrapCount ?? DEFAULT_MATCH_RULES.teamCScrapCount,
@@ -315,18 +337,31 @@ export class BattleScene extends Phaser.Scene {
           : [],
       };
       slotTeamsSnapshot[slotId] = cloned;
-      this.slotConfigs[slotId] = { ...cloned, slotId, isAI: cloned.type === 'cpu' };
+      const controlMode = baseRules[`${slotId}Control`] || 'team';
+      const resolvedCtrl = resolveSlotControl(cloned, controlMode);
+      this.slotConfigs[slotId] = {
+        ...cloned,
+        slotId,
+        type: resolvedCtrl.type,
+        isAI: resolvedCtrl.isAI,
+        aiSkill: resolvedCtrl.aiSkill,
+      };
     }
+
+    const allAi = this.activeSlotIds.every((id) => this.slotConfigs[id]?.isAI);
+    this.demoSpeed = allAi && Number(options.demoSpeed) > 1 ? Number(options.demoSpeed) : 1.0;
+    this.simLoop?.setTimeScale(this.demoSpeed);
 
     const customLevelName =
       this.isCustomMode && baseRules.customLevelId
         ? customLevelStore.getById(baseRules.customLevelId)?.name || null
         : null;
-    const modeLabel = customLevelName
+    const baseModeLabel = customLevelName
       ? `Custom Level • ${customLevelName}`
       : this.isCustomMode
         ? 'Full-Custom Match'
         : 'Standard Deathmatch';
+    const modeLabel = allAi ? `${baseModeLabel} (AI vs AI Demo)` : baseModeLabel;
 
     this.lastMatchSetup = {
       kind: 'match',
@@ -1952,6 +1987,8 @@ export class BattleScene extends Phaser.Scene {
   _triggerGameOver(winnerSlot) {
     this.matchRunning = false;
     this.phase = 'GAME_OVER';
+    this.demoSpeed = 1.0;
+    this.simLoop?.setTimeScale(1.0);
     if (this.activeScrap) this.activeScrap.setActive(false);
     this.ai.cancel();
 
@@ -2871,6 +2908,9 @@ export class BattleScene extends Phaser.Scene {
           ) {
             this.phase = BATTLE_PHASE.RETREAT;
             this.retreatTimer = this.retreatDuration;
+            if (this.activeScrap.isAI) {
+              this.ai.startRetreat(this.activeScrap);
+            }
             this.emitHudState();
           } else {
             this.phase = BATTLE_PHASE.SETTLING;
@@ -2882,8 +2922,12 @@ export class BattleScene extends Phaser.Scene {
 
       case BATTLE_PHASE.RETREAT:
         this.retreatTimer -= dt;
-        if (this.activeScrap?.alive && !this.activeScrap.isAI) {
-          this.inputController.handleHumanControls(dt, false);
+        if (this.activeScrap?.alive) {
+          if (!this.activeScrap.isAI) {
+            this.inputController.handleHumanControls(dt, false);
+          } else {
+            this.ai.updateRetreat(dt);
+          }
         }
         if (this.retreatTimer <= 0 || !this.activeScrap?.alive) {
           this.phase = BATTLE_PHASE.SETTLING;
@@ -3014,6 +3058,8 @@ export class BattleScene extends Phaser.Scene {
       teamBAlive: bySlot.teamB?.alive ?? 0,
       activeTestCaseName: this.activeTestCase?.name || null,
       isTrainingMode: !!this.isTrainingMode,
+      isAllAIMatch: this.isAllAIMatch(),
+      demoSpeed: this.demoSpeed || 1,
       trainingScenario: this.isTrainingMode ? this.activeTrainingScenario : null,
       slotConfigs: slotConfigsSnap,
       activeScrap: this.activeScrap
