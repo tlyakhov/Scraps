@@ -36,6 +36,56 @@ export const SCRAP_HULL_CONFIG = Object.freeze({
 });
 
 /**
+ * Quadruped sitting-to-aim posture & exact ground-alignment constants.
+ * Shared across pixel silhouette measurement, live Phaser rig, and canvas preview.
+ */
+export const QUADRUPED_SIT_CONFIG = Object.freeze({
+  TILT_RAD: -0.32,
+  HIND_BACK_ROT_RAD: -0.04,
+  HIND_FRONT_ROT_RAD: 0.06,
+  TAIL_LIFT_ROT_RAD: 0.34,
+  TAIL_WAG_DAMP_FACTOR: 0.5,
+  HEAD_COUNTER_TILT_RAD: 0.26,
+  HEAD_AIM_FOLLOW_SCALE: 0.24,
+  FRONT_PAW_SUPPORT_OFFSET_RAD: 0.18,
+  SHOOT_RECOIL_PAW_RAD: -0.14,
+  BLEND_IN_RATE: 10,
+  BLEND_OUT_RATE: 12,
+  MIN_COS_SLOPE: 0.65,
+  SIT_GROUND_CLEARANCE_PX: 0.6,
+  TERRAIN_HIND_PROBE_X_OFFSETS: Object.freeze([-6, -10, -14]),
+  TERRAIN_HIND_PROBE_UP_PX: 9,
+  TERRAIN_HIND_PROBE_DOWN_PX: 8,
+  TERRAIN_HIND_MAX_EXTRA_LIFT_PX: 7,
+});
+
+/**
+ * Computes the exact container center Y for a grounded Scrap so its lowest active
+ * silhouette point (standing `footY` or sitting `sitFootY` blended by `sitBlend`)
+ * rests cleanly ON the local terrain slope without overlapping the landscape.
+ */
+export function computeGroundedRigCenterY({
+  y,
+  pivotY,
+  footY,
+  sitFootY = footY,
+  effScaleY,
+  groundAngle = 0,
+  sitBlend = 0,
+  terrainSitLift = 0,
+}) {
+  const sit = Math.max(0, Math.min(1, sitBlend));
+  // Concave arc ease matches the circular arc of the rotating hind foot during 0 -> 1 sit blend
+  const sitEase = Math.sin(sit * Math.PI * 0.5);
+  const activeFootY = footY + (Math.max(footY, sitFootY) - footY) * sitEase;
+  const cosSlope = Math.max(QUADRUPED_SIT_CONFIG.MIN_COS_SLOPE, Math.cos(groundAngle));
+  const slopeAlignedOffset = ((activeFootY - pivotY) * effScaleY) / cosSlope;
+  const sitClearance =
+    (QUADRUPED_SIT_CONFIG.SIT_GROUND_CLEARANCE_PX / cosSlope + Math.max(0, terrainSitLift)) * sit;
+  return y - slopeAlignedOffset - sitClearance;
+}
+
+/**
  * Canonical battle state-machine phases.
  */
 export const BATTLE_PHASE = Object.freeze({

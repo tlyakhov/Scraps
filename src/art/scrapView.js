@@ -5,6 +5,7 @@ import {
   FX_CONFIG,
   COMBAT_CONFIG,
   UTILITY_CONFIG,
+  QUADRUPED_SIT_CONFIG,
 } from '../game/constants.js';
 import { ScrapRig } from './scrapRig.js';
 import { ScrapRagdollView } from './scrapRagdollView.js';
@@ -304,6 +305,7 @@ export class ScrapView {
     }
 
     const weaponAimActive = s.isActive && this.weaponVisible && !s.isKnocked && !s.isTumbling;
+    const terrainSitLift = this._computeQuadrupedTerrainSitLift(weaponAimActive);
     this.rig.updateVisuals(dt, {
       x: s.x,
       y: s.y + yVisualOffset,
@@ -318,6 +320,7 @@ export class ScrapView {
       time,
       weaponAimActive,
       aimAngle: s.aimAngle,
+      terrainSitLift,
     });
 
     this.updateHeldWeapon(time);
@@ -334,6 +337,42 @@ export class ScrapView {
       this.pointer.setVisible(false);
       this.aimGfx.clear();
     }
+  }
+
+  /**
+   * Samples the terrain surface behind a grounded sitting quadruped to detect gentle
+   * concave curvature (e.g. crater bowls or bumps under the hind feet) so the rear paws
+   * stay cleanly on top of uneven terrain without lifting awkwardly next to sheer walls.
+   */
+  _computeQuadrupedTerrainSitLift(weaponAimActive) {
+    const s = this.scrap;
+    if (
+      this.rig.locomotion === 'bipedal' ||
+      !s.grounded ||
+      (!weaponAimActive && this.rig.sitBlend <= 0.005)
+    ) {
+      return 0;
+    }
+    const terrain = this.scene.terrainPhysics;
+    if (!terrain || typeof terrain.findGroundNear !== 'function') return 0;
+
+    const slopeTan = Math.tan(Math.max(-0.72, Math.min(0.72, s.groundAngle || 0)));
+    let maxRise = 0;
+    for (const relX of QUADRUPED_SIT_CONFIG.TERRAIN_HIND_PROBE_X_OFFSETS) {
+      const dx = relX * s.facing;
+      const expectedY = s.y + dx * slopeTan;
+      const gy = terrain.findGroundNear(
+        s.x + dx,
+        expectedY,
+        QUADRUPED_SIT_CONFIG.TERRAIN_HIND_PROBE_UP_PX,
+        QUADRUPED_SIT_CONFIG.TERRAIN_HIND_PROBE_DOWN_PX
+      );
+      if (gy !== null) {
+        const rise = expectedY - gy;
+        if (rise > maxRise) maxRise = rise;
+      }
+    }
+    return Math.min(QUADRUPED_SIT_CONFIG.TERRAIN_HIND_MAX_EXTRA_LIFT_PX, maxRise);
   }
 
   updateHeldWeapon() {

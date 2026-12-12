@@ -1,5 +1,6 @@
 import { modularAssets } from './modularAssetLoader.js';
 import { getDefaultAccessories } from './accessories.js';
+import { QUADRUPED_SIT_CONFIG } from '../game/constants.js';
 
 /**
  * Renders a customized modular Scrap into an HTML5 <canvas> using the exact same
@@ -167,14 +168,17 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
       }
       case 'shoot': {
         const aimSweep = -0.35 + Math.sin(t * 2.2) * 0.55;
-        const sitTilt = -0.36;
+        const sitTilt = QUADRUPED_SIT_CONFIG.TILT_RAD;
         bodyTilt = sitTilt;
-        bodyBobY = 4;
-        bBack = 0.46;
-        fBack = 0.54;
+        bodyBobY = hull && hull.sitFootY ? -(hull.sitFootY - hull.footY) : -6;
+        bBack = QUADRUPED_SIT_CONFIG.HIND_BACK_ROT_RAD;
+        fBack = QUADRUPED_SIT_CONFIG.HIND_FRONT_ROT_RAD;
+        tailRot = QUADRUPED_SIT_CONFIG.TAIL_LIFT_ROT_RAD;
         fFront = aimSweep - Math.PI * 0.5 - sitTilt;
-        bFront = fFront + 0.18;
-        headRot = 0.28 + aimSweep * 0.24;
+        bFront = fFront + QUADRUPED_SIT_CONFIG.FRONT_PAW_SUPPORT_OFFSET_RAD;
+        headRot =
+          QUADRUPED_SIT_CONFIG.HEAD_COUNTER_TILT_RAD +
+          aimSweep * QUADRUPED_SIT_CONFIG.HEAD_AIM_FOLLOW_SCALE;
         hatBounce = -1.5;
         break;
       }

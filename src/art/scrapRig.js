@@ -1,6 +1,10 @@
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 import { getDefaultAccessories } from './accessories.js';
-import { SCRAP_HULL_CONFIG } from '../game/constants.js';
+import {
+  SCRAP_HULL_CONFIG,
+  QUADRUPED_SIT_CONFIG,
+  computeGroundedRigCenterY,
+} from '../game/constants.js';
 
 /**
  * Modular multi-component Paper-Cutout Scrap Rig.
@@ -31,6 +35,7 @@ export class ScrapRig {
     this.pivotX = this.artHull ? this.artHull.pivotX : 64;
     this.pivotY = this.artHull ? this.artHull.pivotY : 68;
     this.footY = this.artHull ? this.artHull.footY : 114;
+    this.sitFootY = this.artHull?.sitFootY ?? this.footY;
     this.visualCenterOffset = (this.footY - this.pivotY) * this.baseScale;
 
     this.container = scene.add.container(0, 0).setDepth(30).setScale(this.baseScale);
@@ -402,6 +407,7 @@ export class ScrapRig {
       time,
       weaponAimActive = false,
       aimAngle = -0.35,
+      terrainSitLift = 0,
     }
   ) {
     // 0. White damage flash decay (2-3 frames crisp white silhouette!)
@@ -451,7 +457,6 @@ export class ScrapRig {
     let tailRot = 0;
     let hatBounce = 0;
     let extraBodyTilt = 0;
-    let sitSinkY = 0;
     const idleBreath = mode === 'idle' ? Math.sin(time * 0.004 + x * 0.02) : 0;
     const idleTailWave = mode === 'idle' ? Math.sin(time * 0.0056 + x * 0.03) : 0;
 
@@ -552,7 +557,10 @@ export class ScrapRig {
       // QUADRUPED gait + SITTING WEAPON AIMING posture!
       const shouldSit = canAimPosture && mode !== 'walk';
       const targetSit = shouldSit ? 1 : 0;
-      this.sitBlend += (targetSit - this.sitBlend) * Math.min(1, dt * (shouldSit ? 10 : 12));
+      const sitBlendRate = shouldSit
+        ? QUADRUPED_SIT_CONFIG.BLEND_IN_RATE
+        : QUADRUPED_SIT_CONFIG.BLEND_OUT_RATE;
+      this.sitBlend += (targetSit - this.sitBlend) * Math.min(1, dt * sitBlendRate);
       const sit = this.sitBlend;
 
       let bBack = 0, bFront = 0, fBack = 0, fFront = 0;
@@ -609,25 +617,35 @@ export class ScrapRig {
           break;
       }
 
-      // Blend smoothly into SITTING posture on back legs while front legs hold & aim the weapon!
+      // Blend smoothly into SITTING posture on hind legs while front legs hold & aim the weapon!
       if (sit > 0.005) {
-        const sitTilt = -0.36 * sit; // Lean chest back & up onto hind legs
+        const sitTilt = QUADRUPED_SIT_CONFIG.TILT_RAD * sit;
         extraBodyTilt += sitTilt;
-        sitSinkY = 3.2 * sit; // Keep hind feet planted cleanly on the ground!
 
-        // Plant hind legs forward beneath the sitting rump
-        const sitHindB = 0.46;
-        const sitHindF = 0.54;
+        // Tuck hind legs cleanly beneath the sitting rump so feet stay inside the stance footprint
+        const sitHindB = QUADRUPED_SIT_CONFIG.HIND_BACK_ROT_RAD;
+        const sitHindF = QUADRUPED_SIT_CONFIG.HIND_FRONT_ROT_RAD;
         bBack = bBack + (sitHindB - bBack) * sit;
         fBack = fBack + (sitHindF - fBack) * sit;
 
+        // Gently lift tail upward while damping wag so it clears the terrain cleanly
+        tailRot =
+          tailRot * (1 - sit * QUADRUPED_SIT_CONFIG.TAIL_WAG_DAMP_FACTOR) +
+          QUADRUPED_SIT_CONFIG.TAIL_LIFT_ROT_RAD * sit;
+
         // Lift BOTH front legs up to hold and aim the weapon toward `aimAngle`!
-        const pawAimRot = aimAngle - Math.PI * 0.5 - sitTilt + (mode === 'shoot' ? -0.14 : 0);
+        const recoilAdj = mode === 'shoot' ? QUADRUPED_SIT_CONFIG.SHOOT_RECOIL_PAW_RAD : 0;
+        const pawAimRot = aimAngle - Math.PI * 0.5 - sitTilt + recoilAdj;
         fFront = fFront + (pawAimRot - fFront) * sit;
-        bFront = bFront + (pawAimRot + 0.18 - bFront) * sit;
+        bFront =
+          bFront +
+          (pawAimRot + QUADRUPED_SIT_CONFIG.FRONT_PAW_SUPPORT_OFFSET_RAD - bFront) * sit;
 
         // Counter-tilt head forward so the sitting quadruped looks down the weapon sights!
-        headRot += (0.28 + aimAngle * 0.24) * sit;
+        headRot +=
+          (QUADRUPED_SIT_CONFIG.HEAD_COUNTER_TILT_RAD +
+            aimAngle * QUADRUPED_SIT_CONFIG.HEAD_AIM_FOLLOW_SCALE) *
+          sit;
       }
 
       if (hurtActive && grounded) {
@@ -684,11 +702,17 @@ export class ScrapRig {
     // 4. Position & orient the rig around its exact art-derived center of mass!
     const effScaleY = this.baseScale * this.squashY;
     const effScaleX = this.baseScale * this.squashX * (facing < 0 ? -1 : 1);
-    const currentOffset = (this.footY - this.pivotY) * effScaleY;
-    // Slight lift on steep slopes prevents rotated outer feet/belly from clipping into solid ground!
-    const slopeClearance = grounded ? Math.abs(Math.sin(groundAngle)) * 1.6 : 0;
     const centerY = grounded
-      ? y - currentOffset - slopeClearance + sitSinkY
+      ? computeGroundedRigCenterY({
+          y,
+          pivotY: this.pivotY,
+          footY: this.footY,
+          sitFootY: this.sitFootY,
+          effScaleY,
+          groundAngle,
+          sitBlend: this.sitBlend,
+          terrainSitLift,
+        })
       : y - this.visualCenterOffset;
 
     this.container.setPosition(x, centerY);

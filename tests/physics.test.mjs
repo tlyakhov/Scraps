@@ -25,6 +25,8 @@ import {
   COMBAT_CONFIG,
   RAGDOLL_CONFIG,
   SCRAP_HULL_CONFIG,
+  QUADRUPED_SIT_CONFIG,
+  computeGroundedRigCenterY,
   RETREAT_DURATION,
   TURN_CONFIG,
   GRAVITY,
@@ -2102,6 +2104,91 @@ test('All charged offensive weapons exceed standard deathmatch map width (WORLD_
     }
   }
   assert(checked >= 19, `Verified all ${checked} charged offensive weapons cover full map end-to-end`);
+});
+
+// -----------------------------------------------------------------------------
+// 24. Quadruped Sitting Aim Pose Ground Alignment (Flat & Sloped Terrain)
+// -----------------------------------------------------------------------------
+test('Sitting aiming quadrupeds never overlap flat or sloped terrain for either facing direction', () => {
+  const pivotX = 70;
+  const pivotY = 64;
+  const footY = 112;
+  const effScaleY = 0.48;
+  const groundY0 = 400;
+  const scrapX = 500;
+
+  // Representative hind foot (rear-most lowest point in local art coords relative to pivot)
+  const hindLocalX = -32;
+  const hindLocalY = footY - pivotY; // +48 art px below pivot
+  const sitTilt = QUADRUPED_SIT_CONFIG.TILT_RAD;
+  const rotatedHindY =
+    hindLocalX * Math.sin(sitTilt) + hindLocalY * Math.cos(sitTilt);
+  const sitFootY = Math.max(footY, pivotY + rotatedHindY);
+  assert(
+    sitFootY > footY,
+    `Tilting back onto hind legs lowers rear foot below standing footY (${sitFootY.toFixed(1)} > ${footY})`
+  );
+
+  for (const groundAngle of [-0.45, -0.2, 0, 0.2, 0.45]) {
+    const slopeTan = Math.tan(groundAngle);
+    for (const facing of [-1, 1]) {
+      for (const sitBlend of [0, 0.5, 1]) {
+        const centerY = computeGroundedRigCenterY({
+          y: groundY0,
+          pivotY,
+          footY,
+          sitFootY,
+          effScaleY,
+          groundAngle,
+          sitBlend,
+          terrainSitLift: 0,
+        });
+
+        const totalRot = groundAngle + sitTilt * sitBlend * facing;
+        const c = Math.cos(totalRot);
+        const s = Math.sin(totalRot);
+        const sx = hindLocalX * effScaleY * facing;
+        const sy = hindLocalY * effScaleY;
+        const wx = scrapX + sx * c - sy * s;
+        const wy = centerY + sx * s + sy * c;
+        const terrainLineY = groundY0 + (wx - scrapX) * slopeTan;
+
+        assert(
+          wy <= terrainLineY + 0.05,
+          `No terrain overlap at angle=${groundAngle}, facing=${facing}, sit=${sitBlend} (footY=${wy.toFixed(2)} vs ground=${terrainLineY.toFixed(2)})`
+        );
+        if (sitBlend === 1) {
+          assert(
+            terrainLineY - wy <= 1.6,
+            `Sitting hind foot stays planted cleanly on surface without floating (gap=${(terrainLineY - wy).toFixed(2)}px)`
+          );
+        }
+      }
+    }
+  }
+
+  // Concave crater lift shifts sitting centerY upward by exact terrainSitLift at sitBlend=1
+  const flatCenterY = computeGroundedRigCenterY({
+    y: groundY0,
+    pivotY,
+    footY,
+    sitFootY,
+    effScaleY,
+    groundAngle: 0,
+    sitBlend: 1,
+    terrainSitLift: 0,
+  });
+  const craterCenterY = computeGroundedRigCenterY({
+    y: groundY0,
+    pivotY,
+    footY,
+    sitFootY,
+    effScaleY,
+    groundAngle: 0,
+    sitBlend: 1,
+    terrainSitLift: 4.5,
+  });
+  assertNear(flatCenterY - craterCenterY, 4.5, 1e-6, 'Concave terrain lift raises sitting rig cleanly');
 });
 
 // -----------------------------------------------------------------------------

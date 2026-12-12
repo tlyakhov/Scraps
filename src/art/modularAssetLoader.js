@@ -1,4 +1,4 @@
-import { TEAMS } from '../game/constants.js';
+import { TEAMS, QUADRUPED_SIT_CONFIG } from '../game/constants.js';
 import { getPaperGrainCanvas } from './paperPrimitives.js';
 
 /**
@@ -237,7 +237,7 @@ class ModularAssetRegistry {
     if (maxX <= minX || maxY <= minY) {
       return {
         minX: 30, maxX: 98, minY: 20, maxY: 114,
-        pivotX: 64, pivotY: 67, footY: 114,
+        pivotX: 64, pivotY: 67, footY: 114, sitFootY: 114,
         width: 68, height: 94, stanceHalfW: 22,
         slices: [
           { yFromFeet: 12, left: -24, right: 24 },
@@ -295,6 +295,84 @@ class ModularAssetRegistry {
       }
     }
 
+    // For quadrupeds, render the exact sitting aiming posture (tilted back on hind legs with lifted tail)
+    // and measure its lowest solid pixel Y (`sitFootY`) so aiming never overlaps the terrain!
+    let sitFootY = footY;
+    if (spec.locomotion !== 'bipedal') {
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      const drawRotatedPart = (texKey, lx, ly, ox = 0.5, oy = 0.5, rot = 0, extraScale = 1) => {
+        const src = this.canvasCache.get(texKey);
+        if (!src) return;
+        const dw = (src.width / 2) * extraScale;
+        const dh = (src.height / 2) * extraScale;
+        ctx.save();
+        ctx.translate(lx, ly);
+        if (rot) ctx.rotate(rot);
+        ctx.drawImage(src, -dw * ox, -dh * oy, dw, dh);
+        ctx.restore();
+      };
+
+      ctx.save();
+      ctx.translate(PAD + pivotX, PAD + pivotY);
+      ctx.rotate(QUADRUPED_SIT_CONFIG.TILT_RAD);
+      ctx.translate(-pivotX, -pivotY);
+      if (spec.parts.tail && rig.tailPos) {
+        const to = rig.tailOrigin || [0.85, 0.82];
+        drawRotatedPart(
+          `mod_scrap_${species}_tail`,
+          rig.tailPos[0],
+          rig.tailPos[1],
+          to[0],
+          to[1],
+          QUADRUPED_SIT_CONFIG.TAIL_LIFT_ROT_RAD
+        );
+      }
+      drawRotatedPart(
+        `mod_scrap_${species}_legBack`,
+        rig.legs.bBack[0],
+        rig.legs.bBack[1],
+        0.5,
+        0.14,
+        QUADRUPED_SIT_CONFIG.HIND_BACK_ROT_RAD
+      );
+      drawRotatedPart(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5, 0);
+      drawRotatedPart(
+        `mod_scrap_${species}_legFront`,
+        rig.legs.fBack[0],
+        rig.legs.fBack[1],
+        0.5,
+        0.14,
+        QUADRUPED_SIT_CONFIG.HIND_FRONT_ROT_RAD
+      );
+      drawRotatedPart(
+        `mod_scrap_${species}_head`,
+        rig.headPos[0],
+        rig.headPos[1] + headLift,
+        0.5,
+        0.5,
+        QUADRUPED_SIT_CONFIG.HEAD_COUNTER_TILT_RAD,
+        headScale
+      );
+      ctx.restore();
+
+      const sitData = ctx.getImageData(0, 0, SIZE, SIZE).data;
+      let sitMaxY = 0;
+      for (let y = SIZE - 1; y >= 0; y--) {
+        let found = false;
+        for (let x = 0; x < SIZE; x++) {
+          if (sitData[(y * SIZE + x) * 4 + 3] >= 140) {
+            sitMaxY = y;
+            found = true;
+            break;
+          }
+        }
+        if (found) break;
+      }
+      if (sitMaxY > 0) {
+        sitFootY = Math.max(footY, sitMaxY - PAD);
+      }
+    }
+
     return {
       minX: rigMinX,
       maxX: rigMaxX,
@@ -303,6 +381,7 @@ class ModularAssetRegistry {
       pivotX,
       pivotY,
       footY,
+      sitFootY,
       width: rigMaxX - rigMinX,
       height,
       stanceHalfW,
