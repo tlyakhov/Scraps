@@ -16,6 +16,7 @@ import { TestCasesUI } from './testCasesUI.js';
 import { GameOverUI } from './gameOverUI.js';
 import { ActionReplayUI } from './actionReplayUI.js';
 import { LoadingUI } from './loadingUI.js';
+import { PerfOverlayUI } from './perfOverlayUI.js';
 
 const PINWHEEL_SPIN_SCALE = 0.045;
 const WIND_CALM_THRESHOLD = 10;
@@ -121,6 +122,7 @@ export class PaperHUD {
     this.gameOverUI = new GameOverUI(this.nav);
     this.actionReplayUI = new ActionReplayUI(scene, this.nav);
     this.loadingUI = new LoadingUI();
+    this.perfUI = new PerfOverlayUI(scene);
 
     this._bindBattleControls();
     this._animatePinwheel();

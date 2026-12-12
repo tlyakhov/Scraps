@@ -38,6 +38,18 @@ window.__SCRAPS__ = {
   game,
   scene: battleScene,
   hud,
+  perf: {
+    toggle: () => hud.perfUI.toggle(),
+    show: () => hud.perfUI.show(),
+    hide: () => hud.perfUI.hide(),
+    reset: () => battleScene.perf?.reset(),
+    snapshot: () => battleScene.perf?.getSnapshot() || null,
+    report: () => {
+      const txt = battleScene.perf?.formatTextReport() || 'Profiler unavailable';
+      console.log(txt);
+      return txt;
+    },
+  },
 };
 
 const badge = document.getElementById('phaser-version-badge');

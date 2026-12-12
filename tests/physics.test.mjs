@@ -24,6 +24,7 @@ import {
   lerpAngle,
 } from '../src/physics/index.js';
 import { ActionReplayRecorder, sampleReplayClip, REPLAY_CONFIG } from '../src/game/actionReplay.js';
+import { PerfProfiler } from '../src/game/perfProfiler.js';
 import { TerrainPhysics } from '../src/game/terrainPhysics.js';
 import {
   ALL_SPECIES_IDS,
@@ -2691,6 +2692,42 @@ test('Scraps stow held weapons in 3 crisp frames when walking and draw them back
     drawSteps.size >= WEAPON_STOW_CONFIG.STEP_COUNT + 1,
     `Draw animation steps through 3 frames (saw ${drawSteps.size} states: ${[...drawSteps].join(', ')})`
   );
+});
+
+// -----------------------------------------------------------------------------
+// 32. Game-Loop Performance Profiler Rolling Ring-Buffer & Report Accuracy
+// -----------------------------------------------------------------------------
+test('PerfProfiler tracks rolling frame metrics, subsystem rankings, and discrete spikes', () => {
+  const perf = new PerfProfiler({ windowSize: 16, spikeWindow: 8 });
+  for (let f = 0; f < 20; f++) {
+    perf.beginFrame(16.67);
+    perf.begin('sim.physics');
+    let acc = 0;
+    for (let k = 0; k < 200; k++) acc += Math.sqrt(k + f);
+    if (acc < 0) throw new Error('unreachable');
+    perf.end('sim.physics');
+
+    perf.begin('atmo.dayNight');
+    perf.end('atmo.dayNight');
+
+    perf.recordSimSteps(1, 0.5);
+    perf.endFrame();
+  }
+  perf.recordSpike('explosion.paintCrater', 18.4);
+  perf.recordSpike('explosion.paintCrater', 24.2);
+  perf.setCounts({ renderer: 'WebGL', dpr: 2, canvasW: 1440, canvasH: 900, shaderCount: 3, shaderNames: ['TerrainLightShadow'] });
+
+  const snap = perf.getSnapshot();
+  assert(snap.windowFrames === 16, `Ring buffer capped at windowSize 16 (got ${snap.windowFrames})`);
+  assert(snap.totalFrames === 20, `Tracked 20 total frames (got ${snap.totalFrames})`);
+  assert(snap.sections.length === 2, `Tracked 2 sections (got ${snap.sections.length})`);
+  assert(snap.spikes.length === 1 && snap.spikes[0].count === 2, 'Recorded 2 explosion spike samples');
+  assertNear(snap.spikes[0].maxMs, 24.2, 0.01, 'Spike max preserved');
+  const text = perf.formatTextReport();
+  assert(text.includes('SCRAPS PERFORMANCE REPORT') && text.includes('explosion.paintCrater'), 'Formatted text report includes header & spikes');
+
+  perf.reset();
+  assert(perf.getSnapshot().totalFrames === 0, 'reset() clears counters cleanly');
 });
 
 // -----------------------------------------------------------------------------

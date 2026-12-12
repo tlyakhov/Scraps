@@ -35,6 +35,47 @@
     </div>
   </div>
 
+  <!-- Live Performance Profiler Overlay (toggle with F3 or Perf button) -->
+  <aside id="perf-overlay" class="perf-overlay hidden" aria-label="Performance Profiler">
+    <div class="perf-header">
+      <div class="perf-title-row">
+        <span class="perf-badge">PERF</span>
+        <span class="perf-title">Game Loop Profiler</span>
+        <span class="perf-hint">F3</span>
+      </div>
+      <div class="perf-actions">
+        <button type="button" id="btn-perf-reset" class="perf-btn" title="Reset rolling statistics">Reset</button>
+        <button type="button" id="btn-perf-copy" class="perf-btn" title="Copy & log text report">Copy Report</button>
+        <button type="button" id="btn-perf-close" class="perf-btn perf-btn-close" title="Close profiler (F3)">✕</button>
+      </div>
+    </div>
+    <div class="perf-summary-grid">
+      <div class="perf-metric">
+        <span class="perf-metric-label">FPS</span>
+        <span id="perf-fps" class="perf-metric-val perf-good">--</span>
+      </div>
+      <div class="perf-metric">
+        <span class="perf-metric-label">Frame</span>
+        <span id="perf-frame-ms" class="perf-metric-val">--</span>
+      </div>
+      <div class="perf-metric">
+        <span class="perf-metric-label">JS Update</span>
+        <span id="perf-js-ms" class="perf-metric-val">--</span>
+      </div>
+      <div class="perf-metric">
+        <span class="perf-metric-label">GPU / Gap</span>
+        <span id="perf-gap-ms" class="perf-metric-val">--</span>
+      </div>
+    </div>
+    <div id="perf-meta-line" class="perf-subline">--</div>
+    <div id="perf-shader-line" class="perf-subline perf-shader-line">--</div>
+    <div class="perf-section-heading">Per-Frame JS Subsystems (avg ms / % JS)</div>
+    <div id="perf-sections-body" class="perf-sections-body"></div>
+    <div class="perf-section-heading">Discrete Event Spikes</div>
+    <div id="perf-spikes-body" class="perf-spikes-body"></div>
+    <div id="perf-counts-line" class="perf-counts-line">--</div>
+  </aside>
+
   <!-- Turn Banner -->
   <div id="turn-banner" class="paper-card">
     <div id="banner-team" class="banner-team">TURN</div>
@@ -171,6 +212,7 @@
           <button id="btn-music-toggle" class="icon-btn" title="Toggle procedural lo-fi music">Music: On</button>
           <button id="btn-mute" class="icon-btn" title="Toggle all game audio">Sound: On</button>
           <button id="btn-newmap" class="icon-btn" title="Start a fresh match on a new random map">New Map</button>
+          <button id="btn-perf-toggle" class="icon-btn" title="Toggle live game-loop performance profiler (F3)">Perf</button>
         </div>
       </div>
     </div>

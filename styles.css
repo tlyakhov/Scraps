@@ -3537,3 +3537,241 @@ body {
   color: #b53f2f;
   flex-shrink: 0;
 }
+
+/* ============================================================
+   Live Game-Loop Performance Profiler Overlay (F3)
+   ============================================================ */
+.perf-overlay {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 9998;
+  width: 392px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  background: rgba(24, 21, 20, 0.92);
+  color: #f4efe6;
+  border: 1px solid rgba(242, 180, 78, 0.38);
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  pointer-events: auto;
+  backdrop-filter: blur(4px);
+}
+
+.perf-overlay.hidden {
+  display: none;
+}
+
+.perf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.perf-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.perf-badge {
+  background: #d65a47;
+  color: #fff;
+  font-weight: 800;
+  font-size: 9px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.06em;
+}
+
+.perf-title {
+  font-weight: 700;
+  font-size: 12px;
+  color: #fff9ee;
+}
+
+.perf-hint {
+  font-size: 9px;
+  color: #cbbba6;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+.perf-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.perf-btn {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.09);
+  color: #f6f0e4;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.perf-btn:hover {
+  background: rgba(242, 180, 78, 0.28);
+  border-color: rgba(242, 180, 78, 0.6);
+}
+
+.perf-btn-close {
+  padding: 3px 6px;
+}
+
+.perf-summary-grid {
+  display: grid;
+  grid-template-columns: 62px 1fr 1fr 78px;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.perf-metric {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.perf-metric-label {
+  font-size: 9px;
+  text-transform: uppercase;
+  color: #b7a896;
+  letter-spacing: 0.05em;
+}
+
+.perf-metric-val {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff7e8;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-good {
+  color: #7ee081;
+}
+
+.perf-warn {
+  color: #f5c25b;
+}
+
+.perf-bad {
+  color: #ff7a6b;
+}
+
+.perf-subline {
+  font-size: 10px;
+  color: #c9beb0;
+  margin-bottom: 3px;
+  word-break: break-word;
+}
+
+.perf-shader-line {
+  color: #f3c877;
+  margin-bottom: 7px;
+}
+
+.perf-section-heading {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #a89a89;
+  margin: 6px 0 4px;
+}
+
+.perf-sections-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.perf-row {
+  display: grid;
+  grid-template-columns: 132px 1fr 56px 34px;
+  align-items: center;
+  gap: 6px;
+}
+
+.perf-sec-name {
+  color: #efe7da;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perf-bar-track {
+  height: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.perf-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6bb87b, #f2b44e 65%, #e3634f);
+  border-radius: 4px;
+}
+
+.perf-sec-ms,
+.perf-sec-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #f8f2e6;
+}
+
+.perf-sec-pct {
+  color: #b7a896;
+}
+
+.perf-spikes-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.perf-spike-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.perf-spike-meta {
+  color: #f3c26b;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-empty {
+  color: #8f8477;
+  font-style: italic;
+}
+
+.perf-counts-line {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 10px;
+  color: #b9afa2;
+}
+
+.icon-btn.perf-active {
+  background: #f5d8b2;
+  color: #6b2919;
+}

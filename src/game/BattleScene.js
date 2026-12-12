@@ -51,6 +51,7 @@ import { PaperMarineLife } from './marineLife.js';
 import { PaperSkyBirds } from './skyBirds.js';
 import { ScrapDebrisSystem } from './scrapDebris.js';
 import { ActionReplayController } from './actionReplay.js';
+import { PerfProfiler } from './perfProfiler.js';
 import { PhysicsWorld, FixedTimestepLoop, FIXED_TIMESTEP_DT } from '../physics/index.js';
 import { teamStore } from './teamStore.js';
 import { achievementStore } from './achievements.js';
@@ -121,6 +122,8 @@ export class BattleScene extends Phaser.Scene {
     this.inputController = new BattleInputController(this);
     this.simLoop = new FixedTimestepLoop({ fixedDt: FIXED_TIMESTEP_DT });
     this.actionReplay = new ActionReplayController(this);
+    this.perf = new PerfProfiler();
+    this._perfCountTick = 0;
     this._lastGameOverPayload = null;
     this.events.once('shutdown', () => this.inputController?.destroy());
     this.events.once('destroy', () => this.inputController?.destroy());
@@ -828,6 +831,7 @@ export class BattleScene extends Phaser.Scene {
       fresh.setActive(true);
     }
     this.emitHudState();
+    this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
 
   reloadActiveTrainingScenario() {
@@ -1582,6 +1586,7 @@ export class BattleScene extends Phaser.Scene {
       });
     }
     this.emitHudState();
+    this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
 
   selectActiveWeapon(index) {
@@ -1671,6 +1676,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.emitHudState();
+    this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
 
   recordTeamDamage(attackerSlot, amount) {
@@ -1837,6 +1843,7 @@ export class BattleScene extends Phaser.Scene {
       this.hudCallbacks.onTurnEndNotice(notice);
     }
     this.emitHudState();
+    this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
 
   recordScrapElimination(victim, fromWater) {
@@ -2174,6 +2181,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   createExplosion(x, y, opts) {
+    const _perfExpStart = this.perf?.markStart() || 0;
     const {
       damage = 40,
       blastRadius = 46,
@@ -2189,15 +2197,21 @@ export class BattleScene extends Phaser.Scene {
     const craterScale = (this.rules?.craterScale ?? 1.0) * (impactBiome?.craterMult ?? 1.0);
     const kbScale = this.rules?.knockbackScale ?? 1.0;
     const scaledCraterRadius = Math.max(10, Math.round(craterRadius * craterScale));
+    const _perfCarveStart = this.perf?.markStart() || 0;
     const craterPoly = this.terrainPhysics.carveCraterMask(x, y, scaledCraterRadius);
+    this.perf?.markEndSpike('explosion.carveMask', _perfCarveStart);
     this.carvedCraters.push({
       cx: Math.round(x),
       cy: Math.round(y),
       r: scaledCraterRadius,
     });
+    const _perfPaintStart = this.perf?.markStart() || 0;
     this.terrainArt.paintCrater(craterPoly);
+    this.perf?.markEndSpike('explosion.paintCrater', _perfPaintStart);
     const replayTick = this.simLoop?.tickCount ?? 0;
+    const _perfReplayFieldStart = this.perf?.markStart() || 0;
     this.actionReplay?.recordTerrainMutation(replayTick);
+    this.perf?.markEndSpike('explosion.replayFieldCopy', _perfReplayFieldStart);
     if (this.skyBirds) {
       this.skyBirds.notifyExplosion(x, y, blastRadius);
     }
@@ -2282,6 +2296,7 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     this.emitHudState();
+    this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
 
   spawnPaperConfetti(x, y, count = 14, hexColors = ['#D65A47', '#F2B44E', '#F7F1E3']) {
@@ -2362,37 +2377,121 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  _updatePerfCounts() {
+    if (!this.perf) return;
+    const rendererType = this.sys?.renderer?.type === Phaser.WEBGL ? 'WebGL' : 'Canvas';
+    const shaderNames = [];
+    if (this.landscapeLighting?.terrainShader) shaderNames.push('TerrainLightShadow');
+    if (this.landscapeLighting?.atmosphereShader) shaderNames.push('AtmosphericNightBloom');
+    if (this.terrainArt?.glassIsShader && this.terrainArt?.glassDisplay) shaderNames.push('GlassTerrain');
+
+    const bodies = this.physicsWorld?.bodies || [];
+    let awakeBodies = 0;
+    for (let i = 0; i < bodies.length; i++) {
+      if (!bodies[i].sleeping && !bodies[i].isStatic) awakeBodies++;
+    }
+
+    const activeLights = this.terrainArt?.lightsExtinguished
+      ? 0
+      : (this.terrainArt?.lights?.filter((l) => !l.destroyed).length || 0);
+
+    this.perf.setCounts({
+      renderer: rendererType,
+      dpr: typeof window !== 'undefined' ? Number((window.devicePixelRatio || 1).toFixed(2)) : 1,
+      canvasW: this.scale?.width || 0,
+      canvasH: this.scale?.height || 0,
+      worldW: this.worldW || WORLD_W,
+      worldH: this.worldH || WORLD_H,
+      shaderCount: shaderNames.length,
+      shaderNames,
+      scraps: this.scraps?.length || 0,
+      bodies: bodies.length,
+      awakeBodies,
+      joints: this.physicsWorld?.joints?.length || 0,
+      projectiles:
+        (this.weapons?.projectiles?.length || 0) +
+        (this.weapons?.mines?.length || 0) +
+        (this.weapons?.airplanes?.length || 0),
+      debris: this.scrapDebris?.pieces?.length || 0,
+      decorations: this.terrainArt?.decorations?.length || 0,
+      lights: this.terrainArt?.lights?.length || 0,
+      activeLights,
+      clouds: this.hangingClouds?.length || 0,
+      birds: this.skyBirds?.birds?.length || 0,
+      fish: this.marineLife?.fish?.length || 0,
+      replayFrames: this.actionReplay?.recorder?.frames?.length || 0,
+    });
+  }
+
   update(time, deltaMs) {
     if (!this.assetsReady) return;
+    const perf = this.perf;
+    perf?.beginFrame(deltaMs);
+
     const rawDt = Math.min(TURN_CONFIG.MAX_CLOCK_DT_SEC, Math.max(0, deltaMs / 1000));
+    perf?.begin('music');
     this._updateProceduralMusic(rawDt);
-    if (this.isPaused) return;
+    perf?.end('music');
+    if (this.isPaused) {
+      perf?.endFrame();
+      return;
+    }
 
     const renderDt = Math.min(TURN_CONFIG.MAX_FRAME_DT_SEC, rawDt);
     this.atmosphereTimeSec += rawDt;
 
     // Ambient diorama presentation always updates at native display refresh rate
     this._updateAtmosphere(rawDt);
+
+    perf?.begin('fieldAnim');
     for (const a of this.fieldAnimators) a.update(renderDt);
-    if (this.terrainArt) this.terrainArt.update(renderDt);
-    if (this.marineLife) this.marineLife.update(renderDt, time);
-    if (this.skyBirds) this.skyBirds.update(renderDt);
-    if (this.fx) this.fx.update(renderDt);
+    perf?.end('fieldAnim');
+
+    if (this.terrainArt) {
+      perf?.begin('terrainArt');
+      this.terrainArt.update(renderDt);
+      perf?.end('terrainArt');
+    }
+    if (this.marineLife) {
+      perf?.begin('marineLife');
+      this.marineLife.update(renderDt, time);
+      perf?.end('marineLife');
+    }
+    if (this.skyBirds) {
+      perf?.begin('skyBirds');
+      this.skyBirds.update(renderDt);
+      perf?.end('skyBirds');
+    }
+    if (this.fx) {
+      perf?.begin('fx');
+      this.fx.update(renderDt);
+      perf?.end('fx');
+    }
 
     // During Action Replay, live simulation is paused while interpolated replay playback drives visuals
     if (this.actionReplay?.isPlaying) {
+      perf?.begin('replay.play');
       this.actionReplay.update(rawDt, time);
+      perf?.end('replay.play');
+      perf?.endFrame();
       return;
     }
 
     // Glenn Fiedler's "Fix Your Timestep!":
     // Advance ALL physics & gameplay simulation in exact deterministic 60 Hz fixed steps,
     // then render once per display frame using the fractional accumulator remainder `alpha`.
-    const { alpha } = this.simLoop.advance(rawDt, (fixedDt, simTime, tick) => {
+    const { steps, alpha } = this.simLoop.advance(rawDt, (fixedDt, simTime, tick) => {
       this._stepSimulation(fixedDt, simTime, tick);
     });
+    perf?.recordSimSteps(steps, alpha);
 
     this._renderFrame(renderDt, alpha, time);
+
+    this._perfCountTick = (this._perfCountTick + 1) % 15;
+    if (this._perfCountTick === 0) {
+      this._updatePerfCounts();
+    }
+    perf?.endFrame();
   }
 
   /**
@@ -2400,8 +2499,10 @@ export class BattleScene extends Phaser.Scene {
    * completely decoupled from display frame rate.
    */
   _stepSimulation(fixedDt, simTime, tick) {
+    const perf = this.perf;
     if (this.terrainPhysics && this.physicsWorld) {
       // Snapshot previous kinematic poses before integrating this fixed step
+      perf?.begin('sim.physics');
       for (let i = 0; i < this.scraps.length; i++) {
         this.scraps[i].capturePreviousState();
       }
@@ -2410,24 +2511,35 @@ export class BattleScene extends Phaser.Scene {
       this.physicsWorld.setWind(this.wind);
       this.physicsWorld.setWaterY(this.waterY);
       this.physicsWorld.stepFixed(fixedDt);
+      perf?.end('sim.physics');
 
+      perf?.begin('sim.scraps');
       for (let i = 0; i < this.scraps.length; i++) {
         this.scraps[i].stepSimulation(fixedDt);
       }
       this._resolveScrapCollisions();
+      perf?.end('sim.scraps');
 
       if (this.scrapDebris) {
+        perf?.begin('sim.debris');
         this.scrapDebris.stepSimulation(fixedDt);
+        perf?.end('sim.debris');
       }
       if (this.weapons) {
+        perf?.begin('sim.weapons');
         this.weapons.stepSimulation(fixedDt, this.terrainPhysics, this.wind);
+        perf?.end('sim.weapons');
       }
     }
 
     if (this.matchRunning) {
+      perf?.begin('sim.turn');
       this._updateTurnStateMachine(fixedDt);
+      perf?.end('sim.turn');
       // Record the post-tick decoupled simulation frame into the rolling ~10s Action Replay buffer
+      perf?.begin('sim.replayRec');
       this.actionReplay?.captureTick(tick, simTime);
+      perf?.end('sim.replayRec');
     }
   }
 
@@ -2435,19 +2547,28 @@ export class BattleScene extends Phaser.Scene {
    * Executes one display-rate presentation pass using state interpolation factor `alpha` in [0, 1].
    */
   _renderFrame(renderDt, alpha, time) {
+    const perf = this.perf;
     if (this.terrainPhysics && this.physicsWorld) {
+      perf?.begin('render.scraps');
       for (let i = 0; i < this.scraps.length; i++) {
         this.scraps[i].render(renderDt, alpha, time);
       }
+      perf?.end('render.scraps');
       if (this.scrapDebris) {
+        perf?.begin('render.debris');
         this.scrapDebris.render(renderDt, alpha);
+        perf?.end('render.debris');
       }
       if (this.weapons) {
+        perf?.begin('render.weapons');
         this.weapons.render(renderDt, alpha);
+        perf?.end('render.weapons');
       }
     }
 
+    perf?.begin('render.camera');
     this._updateCamera(renderDt);
+    perf?.end('render.camera');
   }
 
   /**
@@ -2517,10 +2638,12 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _updateAtmosphere(rawDt) {
+    const perf = this.perf;
     const t = this.atmosphereTimeSec;
 
     // Frame-rate-independent, constant-velocity Day/Night Cycle progression (0 = frozen time)
     if (this.dayNight) {
+      perf?.begin('atmo.dayNight');
       const cycleTurns = this.rules?.dayCycleTurns ?? 4;
       const stepped = stepDayNightPhase({
         dayPhase: this.dayPhase,
@@ -2540,8 +2663,12 @@ export class BattleScene extends Phaser.Scene {
         scrapDebris: this.scrapDebris,
         skyBirds: this.skyBirds,
       });
+      perf?.end('atmo.dayNight');
+
       if (this.landscapeLighting) {
+        perf?.begin('atmo.lighting');
         this.landscapeLighting.update(rawDt, meta, this.scraps);
+        perf?.end('atmo.lighting');
       }
       if (meta && meta.label !== this._lastTodLabel) {
         this._lastTodLabel = meta.label;
@@ -2549,6 +2676,7 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
+    perf?.begin('atmo.cloudsWater');
     // Smooth frame-rate-independent Sudden Death rising tide!
     if (Math.abs(this.targetWaterY - this.waterY) > 0.25) {
       const waterBlend = 1 - Math.exp(-TURN_CONFIG.WATER_RISE_LERP_RATE * rawDt);
@@ -2577,6 +2705,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.fx) {
       this.fx.updateWindLeaves(rawDt, t, this.wind, this.worldW || WORLD_W);
     }
+    perf?.end('atmo.cloudsWater');
   }
 
   _updateTurnStateMachine(dt) {
@@ -2754,6 +2883,7 @@ export class BattleScene extends Phaser.Scene {
 
   emitHudState() {
     if (!this.hudCallbacks?.onStateUpdate) return;
+    const _perfHudStart = this.perf?.markStart() || 0;
     const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
     const teams = slots.map((slotId) => {
       const list = this.scraps.filter((s) => s.teamId === slotId);
@@ -2817,5 +2947,6 @@ export class BattleScene extends Phaser.Scene {
       themeName: this.theme?.name || 'Meadow Diorama',
       timeOfDay: this.dayNight?.lastMeta || { label: 'Daytime', icon: '☀️', tone: 'day' },
     });
+    this.perf?.markEndSpike('hud.emitState', _perfHudStart);
   }
 }
