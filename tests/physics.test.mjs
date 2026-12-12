@@ -1908,6 +1908,100 @@ test('SCRAP_HULL_CONFIG defines a uniform roughly-square collision envelope acro
   );
 });
 
+test('Walking ignores small sharp terrain bumps and only blocks sustained hull-width steep slopes', () => {
+  const uniformHull = {
+    halfW: SCRAP_HULL_CONFIG.HALF_W,
+    stanceHalfW: SCRAP_HULL_CONFIG.STANCE_HALF_W,
+    height: SCRAP_HULL_CONFIG.HEIGHT,
+    centerYOffset: SCRAP_HULL_CONFIG.CENTER_Y_OFFSET,
+    slices: SCRAP_HULL_CONFIG.SLICE_SPECS.map((s) => ({
+      yFromFeet: s.yFromFeet,
+      left: -s.halfW,
+      right: s.halfW,
+    })),
+  };
+
+  // Terrain with:
+  //  - Flat ground y = 520 from x=0..460 with a sharp 10px tall, 14px wide bump at x=340 (local edge > 65°!)
+  //  - A sustained 54° steep cliff ramp starting at x=470 and climbing for 90px horizontally
+  const surfaceYAt = (x) => {
+    // Sharp narrow bump at x = 340
+    const distBump = Math.abs(x - 340);
+    const bump = distBump < 8 ? 10 * (1 - distBump / 8) : 0;
+    // Sustained 54° ramp (slope = 1.38) starting at x = 470
+    const ramp = x > 470 ? Math.min(130, (x - 470) * 1.38) : 0;
+    return 520 - bump - ramp;
+  };
+
+  const bumpyTerrain = {
+    width: 1200,
+    height: 900,
+    waterY: 850,
+    sampleField(x, y) {
+      return y - surfaceYAt(x);
+    },
+    isSolid(x, y) {
+      if (x < 0 || x >= this.width || y < 0 || y >= this.height) return false;
+      return y >= surfaceYAt(x);
+    },
+    findGroundNear(x, y, maxStepUp = 13, maxDropDown = 16) {
+      const sy = surfaceYAt(x);
+      if (y - sy <= maxStepUp && sy - y <= maxDropDown) return sy;
+      return null;
+    },
+    getSurfaceNormal(x) {
+      const dy = surfaceYAt(x + 1) - surfaceYAt(x - 1);
+      const len = Math.hypot(dy, 2) || 1;
+      return { x: dy / len, y: -2 / len };
+    },
+    getBiomeDefAt() {
+      return BIOME_DEFINITIONS.grass;
+    },
+  };
+
+  const world = new PhysicsWorld({ gravity: 520, waterY: 850, terrain: bumpyTerrain });
+  const ctrl = world.characterController;
+
+  const ch = {
+    x: 280,
+    y: surfaceYAt(280),
+    vx: 0,
+    vy: 0,
+    slideVx: 0,
+    facing: 1,
+    alive: true,
+    grounded: true,
+    isKnocked: false,
+    isTumbling: false,
+    isSliding: false,
+    isWalkingNow: false,
+    fallStartY: surfaceYAt(280),
+    hull: uniformHull,
+  };
+
+  // Walk right for 1.8s — must clear the sharp 10px bump at x=340 cleanly without getting stuck!
+  for (let i = 0; i < 108; i++) {
+    const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: 86, maxStep: 12, characters: [ch] });
+    ch.isWalkingNow = res.moved;
+    ctrl.stepCharacter(ch, 1 / 60, { maxStep: 12, characters: [ch] });
+  }
+  assert(
+    ch.x > 395,
+    `Character walked smoothly past sharp 10px terrain bump at x=340 (reached x=${ch.x.toFixed(1)})`
+  );
+
+  // Keep walking right into the sustained 54° ramp starting at x=470 — must stop / slip rather than climb it!
+  for (let i = 0; i < 120; i++) {
+    const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: 86, maxStep: 12, characters: [ch] });
+    ch.isWalkingNow = res.moved;
+    ctrl.stepCharacter(ch, 1 / 60, { maxStep: 12, characters: [ch] });
+  }
+  assert(
+    ch.x < 495,
+    `Character is cleanly blocked by sustained hull-width 54° slope starting at x=470 (stopped at x=${ch.x.toFixed(1)})`
+  );
+});
+
 // -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------

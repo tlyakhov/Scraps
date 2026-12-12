@@ -10,10 +10,13 @@ export const CHARACTER_PHYSICS_CONFIG = Object.freeze({
   WORLD_DROWN_MARGIN_X: 60,
   TERRAIN_PENETRATION_MAX_X: 16,
   TERRAIN_PENETRATION_MAX_Y: 14,
-  SLOPE_PROBE_SPAN_MIN: 8,
-  SLOPE_PROBE_SPAN_MAX: 13,
-  SLOPE_PROBE_RANGE_Y: 44,
-  TROUGH_RISE_THRESHOLD_PX: 3,
+  WALK_FOOT_CLEARANCE_PX: 15,
+  SLOPE_PROBE_SPAN_MIN: 16,
+  SLOPE_PROBE_SPAN_MAX: 26,
+  SLOPE_PROBE_RANGE_Y: 88,
+  FORWARD_SLOPE_SAMPLES: 4,
+  SMALL_BUMP_MAX_HEIGHT_PX: 12,
+  TROUGH_RISE_THRESHOLD_PX: 4,
   TRUE_SLOPE_MAX_RAD: 1.42,
   VISUAL_SLOPE_MAX_RAD: 0.58,
   SLIDE_ANGLE_BASE_RAD: 0.18,
@@ -131,22 +134,22 @@ export class CharacterController {
     );
   }
 
-  resolvePenetration(ch, terrain) {
+  resolvePenetration(ch, terrain, minFootClearance = CHARACTER_PHYSICS_CONFIG.WALK_FOOT_CLEARANCE_PX) {
     if (!terrain) return;
-    if (!this.bodyOverlapsTerrain(ch.x, ch.y, ch.hull, ch.facing, terrain, 6)) return;
+    if (!this.bodyOverlapsTerrain(ch.x, ch.y, ch.hull, ch.facing, terrain, minFootClearance)) return;
     const W = this.world.worldW;
     for (let dist = 1; dist <= CHARACTER_PHYSICS_CONFIG.TERRAIN_PENETRATION_MAX_X; dist++) {
-      if (!this.bodyOverlapsTerrain(ch.x - dist, ch.y, ch.hull, ch.facing, terrain, 6)) {
+      if (!this.bodyOverlapsTerrain(ch.x - dist, ch.y, ch.hull, ch.facing, terrain, minFootClearance)) {
         ch.x = Math.max(14, ch.x - dist);
         return;
       }
-      if (!this.bodyOverlapsTerrain(ch.x + dist, ch.y, ch.hull, ch.facing, terrain, 6)) {
+      if (!this.bodyOverlapsTerrain(ch.x + dist, ch.y, ch.hull, ch.facing, terrain, minFootClearance)) {
         ch.x = Math.min(W - 14, ch.x + dist);
         return;
       }
     }
     for (let dy = 1; dy <= CHARACTER_PHYSICS_CONFIG.TERRAIN_PENETRATION_MAX_Y; dy++) {
-      if (!this.bodyOverlapsTerrain(ch.x, ch.y - dy, ch.hull, ch.facing, terrain, 6)) {
+      if (!this.bodyOverlapsTerrain(ch.x, ch.y - dy, ch.hull, ch.facing, terrain, minFootClearance)) {
         ch.y -= dy;
         return;
       }
@@ -172,29 +175,40 @@ export class CharacterController {
   }
 
   /**
-   * Measures the true local ground slope angle (up to ±81° / ±1.42 rad) without clamping to walking tilt.
-   * Returns 0 when resting inside a stable V-trough/basin so characters settle cleanly in narrow craters.
+   * Measures the sustained macro ground slope angle across the full width of the character's
+   * collision hull (`2 * halfW`), ignoring tiny local bumps/pebbles while accurately capturing
+   * sustained hills, steep slopes, and sheer cliffs (up to ±81° / ±1.42 rad).
+   * Returns 0 when resting inside a stable V-trough/basin so characters settle cleanly in craters.
    */
   measureTrueSlopeAngle(ch, terrain) {
     if (!terrain) return 0;
-    const span = clamp(
-      Math.round(ch.hull?.stanceHalfW ?? 10),
+    const halfSpan = clamp(
+      Math.round(ch.hull?.halfW ?? 20),
       CHARACTER_PHYSICS_CONFIG.SLOPE_PROBE_SPAN_MIN,
       CHARACTER_PHYSICS_CONFIG.SLOPE_PROBE_SPAN_MAX
     );
     const rangeY = CHARACTER_PHYSICS_CONFIG.SLOPE_PROBE_RANGE_Y;
-    const yL = terrain.findGroundNear(ch.x - span, ch.y, rangeY, rangeY);
-    const yR = terrain.findGroundNear(ch.x + span, ch.y, rangeY, rangeY);
+    const yL = terrain.findGroundNear(ch.x - halfSpan, ch.y, rangeY, rangeY);
+    const yR = terrain.findGroundNear(ch.x + halfSpan, ch.y, rangeY, rangeY);
 
     if (yL !== null && yR !== null) {
-      // Narrow trough / crater bottom: both sides rise sharply above feet -> stable basin!
+      // Narrow trough / crater bottom: both sides rise above feet -> stable basin!
       if (
         yL < ch.y - CHARACTER_PHYSICS_CONFIG.TROUGH_RISE_THRESHOLD_PX &&
         yR < ch.y - CHARACTER_PHYSICS_CONFIG.TROUGH_RISE_THRESHOLD_PX
       ) {
         return 0;
       }
-      const chordAngle = Math.atan2(yR - yL, span * 2);
+      // Small local hump right under the character (both outer hull edges sit lower/level):
+      // ignore it so characters don't slip off tiny bumps!
+      if (
+        yL > ch.y + 1 &&
+        yR > ch.y + 1 &&
+        Math.abs(yR - yL) <= CHARACTER_PHYSICS_CONFIG.SMALL_BUMP_MAX_HEIGHT_PX
+      ) {
+        return 0;
+      }
+      const chordAngle = Math.atan2(yR - yL, halfSpan * 2);
       return clamp(
         chordAngle,
         -CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD,
@@ -202,11 +216,94 @@ export class CharacterController {
       );
     }
 
+    // Fallback when near a sheer cliff drop-off: try one-sided full-hull-width chord first
+    const fullSpan = halfSpan * 2;
+    if (yL !== null) {
+      const yL2 = terrain.findGroundNear(ch.x - fullSpan, yL, rangeY, rangeY);
+      if (yL2 !== null) {
+        return clamp(
+          Math.atan2(ch.y - yL2, fullSpan),
+          -CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD,
+          CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD
+        );
+      }
+    } else if (yR !== null) {
+      const yR2 = terrain.findGroundNear(ch.x + fullSpan, yR, rangeY, rangeY);
+      if (yR2 !== null) {
+        return clamp(
+          Math.atan2(yR2 - ch.y, fullSpan),
+          -CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD,
+          CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD
+        );
+      }
+    }
+
     const n = terrain.getSurfaceNormal(ch.x, ch.y + 2);
     const normalAngle = Math.atan2(n.x, -n.y);
     return clamp(
       normalAngle,
       -CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD,
+      CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD
+    );
+  }
+
+  /**
+   * Measures the sustained uphill slope angle ahead of the character across a full
+   * collision-hull width (`2 * halfW`), ignoring small bumps that rise briefly and level off.
+   * Returns a positive angle (in radians) when the terrain ahead climbs steeply for a sustained
+   * distance, or 0 when flat, downhill, or merely bumpy.
+   */
+  measureForwardSustainedUphillAngle(ch, dir, terrain) {
+    if (!terrain) return 0;
+    const hullWidth = clamp(
+      Math.round((ch.hull?.halfW ?? 20) * 2),
+      CHARACTER_PHYSICS_CONFIG.SLOPE_PROBE_SPAN_MIN * 2,
+      CHARACTER_PHYSICS_CONFIG.SLOPE_PROBE_SPAN_MAX * 2
+    );
+    const samples = CHARACTER_PHYSICS_CONFIG.FORWARD_SLOPE_SAMPLES;
+    const stepDx = hullWidth / samples;
+    const searchUp = Math.ceil(stepDx * 2.8) + 12;
+    const searchDown = Math.ceil(stepDx * 2.2) + 14;
+
+    let prevY = ch.y;
+    let lastValidY = ch.y;
+    let lastValidDist = 0;
+    let blockedBySheerWall = false;
+
+    for (let i = 1; i <= samples; i++) {
+      const dist = stepDx * i;
+      const px = ch.x + dir * dist;
+      const gy = terrain.findGroundNear(px, prevY, searchUp, searchDown);
+      if (gy === null) {
+        // Check if terrain ahead is solid all the way up past the search window (sheer wall!)
+        if (terrain.isSolid(px, prevY - searchUp * 0.5)) {
+          blockedBySheerWall = true;
+        }
+        break;
+      }
+      prevY = gy;
+      lastValidY = gy;
+      lastValidDist = dist;
+    }
+
+    if (blockedBySheerWall) {
+      return CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD;
+    }
+
+    // Require terrain to have been sampled across a meaningful distance; if a short ledge drops off
+    // ahead (`lastValidDist < hullWidth`), it is not an uphill wall!
+    if (lastValidDist < hullWidth * 0.75) {
+      return 0;
+    }
+
+    const totalRise = ch.y - lastValidY; // positive = uphill
+    if (totalRise <= CHARACTER_PHYSICS_CONFIG.SMALL_BUMP_MAX_HEIGHT_PX) {
+      return 0;
+    }
+
+    return clamp(
+      Math.atan2(totalRise, lastValidDist),
+      0,
       CHARACTER_PHYSICS_CONFIG.TRUE_SLOPE_MAX_RAD
     );
   }
@@ -283,18 +380,22 @@ export class CharacterController {
     }
 
     const groundY = this.findSupportGroundY(nextX, ch.y, ch.hull, terrain, maxStep, 14);
+    const walkClearance = Math.max(CHARACTER_PHYSICS_CONFIG.WALK_FOOT_CLEARANCE_PX, maxStep + 2);
     if (groundY !== null) {
       if (this.findBlockingCharacter(nextX, groundY, ch, characters)) {
         return { moved: false, biome };
       }
-      // Prevent walking directly up onto an un-climbably steep slope lip
-      const stepSlope = Math.atan2(groundY - ch.y, Math.max(0.5, Math.abs(nextX - ch.x)));
-      if (groundY < ch.y - 1 && Math.abs(stepSlope) > slideAngle + 0.14) {
-        ch.isSliding = true;
-        ch.slideVx = -dir * Math.max(Math.abs(ch.slideVx || 0), 34);
-        return { moved: false, biome, slipped: true };
+      // Only block uphill movement when terrain remains steep over a full collision-hull width
+      // (ignoring small local bumps/pebbles so walking feels smooth and predictable!)
+      if (groundY < ch.y - 0.5) {
+        const sustainedUphill = this.measureForwardSustainedUphillAngle(ch, dir, terrain);
+        if (sustainedUphill > slideAngle + 0.14) {
+          ch.isSliding = true;
+          ch.slideVx = -dir * Math.max(Math.abs(ch.slideVx || 0), 34);
+          return { moved: false, biome, slipped: true };
+        }
       }
-      if (!this.bodyOverlapsTerrain(nextX, groundY, ch.hull, ch.facing, terrain, 6)) {
+      if (!this.bodyOverlapsTerrain(nextX, groundY, ch.hull, ch.facing, terrain, walkClearance)) {
         ch.x = nextX;
         ch.y = groundY;
         ch.fallStartY = ch.y;
@@ -304,7 +405,7 @@ export class CharacterController {
       if (this.findBlockingCharacter(nextX, ch.y, ch, characters)) {
         return { moved: false, biome };
       }
-      if (!this.bodyOverlapsTerrain(nextX, ch.y, ch.hull, ch.facing, terrain, 6)) {
+      if (!this.bodyOverlapsTerrain(nextX, ch.y, ch.hull, ch.facing, terrain, walkClearance)) {
         ch.x = nextX;
         ch.grounded = false;
         ch.vx = dir * walkSpeed * 0.75;
@@ -652,10 +753,11 @@ export class CharacterController {
           const sx = clamp(ch.x + ch.slideVx * dt, margin, W - margin);
           const dropTrack = Math.max(16, Math.ceil(Math.abs(ch.slideVx * dt) * 2.6) + 14);
           const gy = this.findSupportGroundY(sx, ch.y, ch.hull, terrain, maxStep, dropTrack);
+          const slideClearance = Math.max(CHARACTER_PHYSICS_CONFIG.WALK_FOOT_CLEARANCE_PX, maxStep + 2);
           if (
             gy !== null &&
             !this.findBlockingCharacter(sx, gy, ch, characters) &&
-            !this.bodyOverlapsTerrain(sx, gy, ch.hull, ch.facing, terrain, 6)
+            !this.bodyOverlapsTerrain(sx, gy, ch.hull, ch.facing, terrain, slideClearance)
           ) {
             ch.x = sx;
             ch.y = gy;
@@ -665,7 +767,7 @@ export class CharacterController {
           } else if (
             gy === null &&
             !this.findBlockingCharacter(sx, ch.y, ch, characters) &&
-            !this.bodyOverlapsTerrain(sx, ch.y, ch.hull, ch.facing, terrain, 6)
+            !this.bodyOverlapsTerrain(sx, ch.y, ch.hull, ch.facing, terrain, slideClearance)
           ) {
             // Slid right off a cliff edge -> launch airborne (and tumble if sliding fast!)
             ch.x = sx;
