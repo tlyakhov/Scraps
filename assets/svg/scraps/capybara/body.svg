@@ -1,24 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 98 56" width="98" height="56">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 82 58" width="82" height="58">
   <defs><linearGradient id="pg1" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#C59974"/><stop offset="52%" stop-color="#B57E52"/><stop offset="100%" stop-color="#946541"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
-    <path d="M6,30 L12,11 L32,5 L71,7 L91,17 L92,34 L82,49 L22,50 L8,43 Z" fill="#26170E"/>
+    <path d="M5,31 L11,11 L28,5 L59,7 L76,17 L77,35 L68,51 L19,52 L7,44 Z" fill="#26170E"/>
   </g>
-  <path d="M6,30 L12,11 L32,5 L71,7 L91,17 L92,34 L82,49 L22,50 L8,43 Z" fill="url(#pg1)"/>
+  <path d="M5,31 L11,11 L28,5 L59,7 L76,17 L77,35 L68,51 L19,52 L7,44 Z" fill="url(#pg1)"/>
   <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
-    <path d="M6,30 L12,11 L32,5 L71,7 L91,17 L92,34 L82,49 L22,50 L8,43 Z" fill="none"/>
+    <path d="M5,31 L11,11 L28,5 L59,7 L76,17 L77,35 L68,51 L19,52 L7,44 Z" fill="none"/>
   </g>
   <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <path d="M6,30 L12,11 L32,5 L71,7 L91,17 L92,34 L82,49 L22,50 L8,43 Z" fill="none"/>
+    <path d="M5,31 L11,11 L28,5 L59,7 L76,17 L77,35 L68,51 L19,52 L7,44 Z" fill="none"/>
   </g>
-  <polygon points="12,11 32,5 71,7 64,23 26,21" fill="#FFFDF6" opacity="0.24"/>
-  <polygon points="8,43 22,50 82,49 92,34 64,23 26,21" fill="#2C180C" opacity="0.14"/>
-  <line x1="18" y1="22" x2="82" y2="23" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.52"/>
-  <line x1="18.8" y1="23.0" x2="82.8" y2="24.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.22"/>
-  <line x1="32" y1="5" x2="26" y2="21" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.36"/>
-  <line x1="32.8" y1="6.0" x2="26.8" y2="22.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.15"/>
-  <line x1="71" y1="7" x2="64" y2="23" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.36"/>
-  <line x1="71.8" y1="8.0" x2="64.8" y2="24.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.15"/>
+  <polygon points="11,11 28,5 59,7 53,23 22,22" fill="#FFFDF6" opacity="0.24"/>
+  <polygon points="7,44 19,52 68,51 77,35 53,23 22,22" fill="#2C180C" opacity="0.14"/>
+  <line x1="15" y1="22" x2="69" y2="23" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.52"/>
+  <line x1="15.8" y1="23.0" x2="69.8" y2="24.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.22"/>
+  <line x1="28" y1="5" x2="22" y2="22" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.36"/>
+  <line x1="28.8" y1="6.0" x2="22.8" y2="23.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.15"/>
+  <line x1="59" y1="7" x2="53" y2="23" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.36"/>
+  <line x1="59.8" y1="8.0" x2="53.8" y2="24.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.15"/>
   <defs><linearGradient id="pg2" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#DEBA98"/><stop offset="52%" stop-color="#D5A880"/><stop offset="100%" stop-color="#AC8564"/></linearGradient></defs>
-  <ellipse cx="49" cy="40" rx="30" ry="9.5" fill="url(#pg2)"/>
-  <path d="M22,39 Q49,33 76,39" fill="none" stroke="#FAF1DF" stroke-width="1.25" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.65"/>
+  <ellipse cx="41" cy="41" rx="25" ry="10" fill="url(#pg2)"/>
+  <path d="M19,40 Q41,34 63,40" fill="none" stroke="#FAF1DF" stroke-width="1.25" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.65"/>
 </svg>

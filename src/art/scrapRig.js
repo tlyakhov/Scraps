@@ -1,5 +1,6 @@
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 import { getDefaultAccessories } from './accessories.js';
+import { SCRAP_HULL_CONFIG } from '../game/constants.js';
 
 /**
  * Modular multi-component Paper-Cutout Scrap Rig.
@@ -186,8 +187,8 @@ export class ScrapRig {
       const outfitAnchor = this.rig.anchors.outfit || this.rig.bodyPos;
       const outfit = addAnimatedAcc('outfit', this.acc.outfit, outfitAnchor[0], outfitAnchor[1], 0.5, 0.5, 0);
       if (outfit) {
-        const sx = this.locomotion === 'bipedal' ? 0.54 : species === 'capybara' ? 0.62 : 0.48;
-        const sy = this.locomotion === 'bipedal' ? 0.58 : 0.44;
+        const sx = this.locomotion === 'bipedal' ? 0.64 : 0.56;
+        const sy = this.locomotion === 'bipedal' ? 0.48 : 0.44;
         outfit.img.setScale(sx, sy);
         this.outfitSprite = outfit.img;
         this.outfitBaseY = outfit.img.y;
@@ -334,35 +335,19 @@ export class ScrapRig {
   }
 
   /**
-   * Returns world-pixel collision geometry derived directly from the actual loaded SVG/PNG art assets!
+   * Returns the uniform, roughly-square world-pixel collision hull matched 1:1 to all
+   * reshaped Scrap species silhouettes for consistent, predictable locomotion across species!
    */
   getWorldCollisionHull() {
-    const s = this.baseScale;
-    const h = this.artHull;
-    if (!h) {
-      return {
-        halfW: 15,
-        stanceHalfW: 10,
-        height: 40,
-        centerYOffset: 20,
-        slices: [
-          { yFromFeet: 7, left: -12, right: 12 },
-          { yFromFeet: 18, left: -14, right: 14 },
-          { yFromFeet: 30, left: -13, right: 13 },
-          { yFromFeet: 38, left: -10, right: 10 },
-        ],
-      };
-    }
-
     return {
-      halfW: Math.max(10, (h.width * 0.5) * s),
-      stanceHalfW: Math.max(7, h.stanceHalfW * s),
-      height: Math.max(24, h.height * s),
-      centerYOffset: this.visualCenterOffset,
-      slices: h.slices.map((sl) => ({
-        yFromFeet: sl.yFromFeet * s,
-        left: sl.left * s,
-        right: sl.right * s,
+      halfW: SCRAP_HULL_CONFIG.HALF_W,
+      stanceHalfW: SCRAP_HULL_CONFIG.STANCE_HALF_W,
+      height: SCRAP_HULL_CONFIG.HEIGHT,
+      centerYOffset: SCRAP_HULL_CONFIG.CENTER_Y_OFFSET,
+      slices: SCRAP_HULL_CONFIG.SLICE_SPECS.map((sl) => ({
+        yFromFeet: sl.yFromFeet,
+        left: -sl.halfW,
+        right: sl.halfW,
       })),
     };
   }

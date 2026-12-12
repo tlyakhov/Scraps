@@ -33,12 +33,12 @@
       },
       "rig": {
         "bodyPos": [
-          54,
-          80
+          56,
+          76
         ],
         "headPos": [
-          92,
-          59
+          76,
+          48
         ],
         "faceOffset": [
           0,
@@ -47,48 +47,48 @@
         "faceScale": 1.0,
         "legs": {
           "bBack": [
-            27,
-            94
+            34,
+            92
           ],
           "bFront": [
-            76,
-            94
+            72,
+            92
           ],
           "fBack": [
-            37,
-            96
+            42,
+            94
           ],
           "fFront": [
-            84,
-            96
+            79,
+            94
           ]
         },
         "anchors": {
           "back": [
-            34,
-            68
+            38,
+            64
           ],
           "neck": [
-            78,
-            73
+            71,
+            66
           ],
           "outfit": [
-            54,
-            80
+            56,
+            76
           ],
           "hat": [
             -2,
             -18
           ]
         },
-        "headScale": 1.24,
+        "headScale": 1.22,
         "headLift": -4
       }
     },
     "giraffe": {
       "locomotion": "quadruped",
       "gait": "stride",
-      "rigScale": 0.5,
+      "rigScale": 0.48,
       "parts": {
         "body": "assets/svg/scraps/giraffe/body.svg",
         "head": "assets/svg/scraps/giraffe/head.svg",
@@ -117,12 +117,12 @@
       },
       "rig": {
         "bodyPos": [
-          60,
-          48
+          55,
+          66
         ],
         "headPos": [
-          85,
-          10
+          84,
+          41
         ],
         "faceOffset": [
           0,
@@ -130,8 +130,8 @@
         ],
         "faceScale": 1.0,
         "tailPos": [
-          42,
-          66
+          33,
+          77
         ],
         "tailOrigin": [
           0.88,
@@ -139,48 +139,48 @@
         ],
         "legs": {
           "bBack": [
-            43,
-            76
+            34,
+            88
           ],
           "bFront": [
             72,
-            76
+            88
           ],
           "fBack": [
-            49,
-            76
+            42,
+            88
           ],
           "fFront": [
-            77,
-            76
+            78,
+            88
           ]
         },
         "anchors": {
           "back": [
-            40,
-            68
+            34,
+            74
           ],
           "neck": [
-            75,
-            42
+            74,
+            57
           ],
           "outfit": [
-            52,
-            61
+            51,
+            75
           ],
           "hat": [
             -3,
             -12
           ]
         },
-        "headScale": 1.34,
-        "headLift": -6
+        "headScale": 1.22,
+        "headLift": -4
       }
     },
     "dog": {
       "locomotion": "quadruped",
       "gait": "trot",
-      "rigScale": 0.46,
+      "rigScale": 0.48,
       "parts": {
         "body": "assets/svg/scraps/dog/body.svg",
         "head": "assets/svg/scraps/dog/head.svg",
@@ -209,12 +209,12 @@
       },
       "rig": {
         "bodyPos": [
-          60,
-          75
+          56,
+          78
         ],
         "headPos": [
           82,
-          37
+          47
         ],
         "faceOffset": [
           0,
@@ -222,8 +222,8 @@
         ],
         "faceScale": 1.0,
         "tailPos": [
-          40,
-          76
+          33,
+          79
         ],
         "tailOrigin": [
           0.79,
@@ -231,48 +231,48 @@
         ],
         "legs": {
           "bBack": [
-            43,
-            88
+            37,
+            92
           ],
           "bFront": [
-            77,
-            88
+            75,
+            92
           ],
           "fBack": [
-            50,
-            90
+            45,
+            93
           ],
           "fFront": [
-            83,
-            90
+            82,
+            93
           ]
         },
         "anchors": {
           "back": [
-            42,
-            66
+            37,
+            68
           ],
           "neck": [
-            77,
-            61
+            76,
+            66
           ],
           "outfit": [
-            60,
-            75
+            56,
+            78
           ],
           "hat": [
             -2,
             -16
           ]
         },
-        "headScale": 1.28,
-        "headLift": -5
+        "headScale": 1.24,
+        "headLift": -4
       }
     },
     "cat": {
       "locomotion": "quadruped",
       "gait": "prance",
-      "rigScale": 0.44,
+      "rigScale": 0.49,
       "parts": {
         "body": "assets/svg/scraps/cat/body.svg",
         "head": "assets/svg/scraps/cat/head.svg",
@@ -301,12 +301,12 @@
       },
       "rig": {
         "bodyPos": [
-          62,
-          74
+          53,
+          79
         ],
         "headPos": [
-          80,
-          38
+          84,
+          52
         ],
         "faceOffset": [
           0,
@@ -314,8 +314,8 @@
         ],
         "faceScale": 1.0,
         "tailPos": [
-          43,
-          81
+          32,
+          84
         ],
         "tailOrigin": [
           0.79,
@@ -323,48 +323,48 @@
         ],
         "legs": {
           "bBack": [
-            44,
-            89
+            34,
+            92
           ],
           "bFront": [
-            75,
-            89
+            70,
+            92
           ],
           "fBack": [
-            50,
-            90
+            42,
+            93
           ],
           "fFront": [
-            80,
-            90
+            77,
+            93
           ]
         },
         "anchors": {
           "back": [
-            46,
-            66
+            36,
+            70
           ],
           "neck": [
-            81,
-            61
+            76,
+            69
           ],
           "outfit": [
-            62,
-            74
+            53,
+            79
           ],
           "hat": [
             0,
             -15
           ]
         },
-        "headScale": 1.3,
-        "headLift": -5
+        "headScale": 1.22,
+        "headLift": -3
       }
     },
     "orangutan": {
       "locomotion": "bipedal",
       "gait": "knuckle_swing",
-      "rigScale": 0.48,
+      "rigScale": 0.49,
       "parts": {
         "body": "assets/svg/scraps/orangutan/body.svg",
         "head": "assets/svg/scraps/orangutan/head.svg",
@@ -396,11 +396,11 @@
       "rig": {
         "bodyPos": [
           62,
-          68
+          78
         ],
         "headPos": [
-          66,
-          26
+          64,
+          49
         ],
         "faceOffset": [
           0,
@@ -409,50 +409,50 @@
         "faceScale": 1.0,
         "legs": {
           "back": [
-            53,
-            92
+            45,
+            95
           ],
           "front": [
-            72,
-            92
+            79,
+            95
           ]
         },
         "arms": {
           "back": [
-            76,
-            52
+            98,
+            65
           ],
           "front": [
-            50,
-            52
+            26,
+            65
           ]
         },
         "anchors": {
           "back": [
-            40,
-            62
+            28,
+            72
           ],
           "neck": [
-            66,
-            48
+            64,
+            62
           ],
           "outfit": [
             62,
-            69
+            78
           ],
           "hat": [
             -2,
             -23
           ]
         },
-        "headScale": 1.28,
-        "headLift": -7
+        "headScale": 1.18,
+        "headLift": -3
       }
     },
     "sloth": {
       "locomotion": "bipedal",
       "gait": "slow_waddle",
-      "rigScale": 0.46,
+      "rigScale": 0.51,
       "parts": {
         "body": "assets/svg/scraps/sloth/body.svg",
         "head": "assets/svg/scraps/sloth/head.svg",
@@ -484,11 +484,11 @@
       "rig": {
         "bodyPos": [
           62,
-          70
+          78
         ],
         "headPos": [
-          66,
-          28
+          64,
+          51
         ],
         "faceOffset": [
           0,
@@ -497,50 +497,50 @@
         "faceScale": 1.0,
         "legs": {
           "back": [
-            53,
-            92
+            45,
+            95
           ],
           "front": [
-            71,
-            92
+            79,
+            95
           ]
         },
         "arms": {
           "back": [
-            74,
-            54
+            95,
+            65
           ],
           "front": [
-            50,
-            54
+            29,
+            65
           ]
         },
         "anchors": {
           "back": [
-            42,
-            64
+            30,
+            72
           ],
           "neck": [
-            66,
-            50
+            64,
+            63
           ],
           "outfit": [
             62,
-            71
+            78
           ],
           "hat": [
             -2,
             -21
           ]
         },
-        "headScale": 1.3,
-        "headLift": -6
+        "headScale": 1.2,
+        "headLift": -3
       }
     },
     "zebra": {
       "locomotion": "quadruped",
       "gait": "trot",
-      "rigScale": 0.47,
+      "rigScale": 0.48,
       "parts": {
         "body": "assets/svg/scraps/zebra/body.svg",
         "head": "assets/svg/scraps/zebra/head.svg",
@@ -569,12 +569,12 @@
       },
       "rig": {
         "bodyPos": [
-          61,
-          62
+          57,
+          68
         ],
         "headPos": [
-          86,
-          30
+          84,
+          41
         ],
         "faceOffset": [
           0,
@@ -582,8 +582,8 @@
         ],
         "faceScale": 1.0,
         "tailPos": [
-          41,
-          64
+          35,
+          70
         ],
         "tailOrigin": [
           0.88,
@@ -591,48 +591,48 @@
         ],
         "legs": {
           "bBack": [
-            42,
-            84
+            36,
+            88
           ],
           "bFront": [
-            74,
-            84
+            73,
+            88
           ],
           "fBack": [
-            49,
-            84
+            44,
+            88
           ],
           "fFront": [
             80,
-            84
+            88
           ]
         },
         "anchors": {
           "back": [
-            40,
-            65
+            35,
+            71
           ],
           "neck": [
-            76,
-            54
+            74,
+            59
           ],
           "outfit": [
-            58,
-            70
+            54,
+            75
           ],
           "hat": [
             -5,
             -10
           ]
         },
-        "headScale": 1.32,
-        "headLift": -5
+        "headScale": 1.24,
+        "headLift": -4
       }
     },
     "armadillo": {
       "locomotion": "quadruped",
       "gait": "scurry",
-      "rigScale": 0.45,
+      "rigScale": 0.49,
       "parts": {
         "body": "assets/svg/scraps/armadillo/body.svg",
         "head": "assets/svg/scraps/armadillo/head.svg",
@@ -661,12 +661,12 @@
       },
       "rig": {
         "bodyPos": [
-          57,
-          76
+          56,
+          73
         ],
         "headPos": [
-          93,
-          66
+          80,
+          55
         ],
         "faceOffset": [
           0,
@@ -674,8 +674,8 @@
         ],
         "faceScale": 1.0,
         "tailPos": [
-          30,
-          88
+          33,
+          89
         ],
         "tailOrigin": [
           0.9,
@@ -687,7 +687,7 @@
             92
           ],
           "bFront": [
-            74,
+            70,
             92
           ],
           "fBack": [
@@ -695,36 +695,36 @@
             93
           ],
           "fFront": [
-            80,
+            76,
             93
           ]
         },
         "anchors": {
           "back": [
             46,
-            60
+            56
           ],
           "neck": [
-            84,
-            78
+            74,
+            72
           ],
           "outfit": [
-            57,
-            76
+            56,
+            73
           ],
           "hat": [
             -6,
             -6
           ]
         },
-        "headScale": 1.3,
+        "headScale": 1.24,
         "headLift": -4
       }
     },
     "fox": {
       "locomotion": "quadruped",
       "gait": "nimble",
-      "rigScale": 0.45,
+      "rigScale": 0.48,
       "parts": {
         "body": "assets/svg/scraps/fox/body.svg",
         "head": "assets/svg/scraps/fox/head.svg",
@@ -753,12 +753,12 @@
       },
       "rig": {
         "bodyPos": [
-          60,
-          75
+          56,
+          78
         ],
         "headPos": [
-          84,
-          36
+          82,
+          49
         ],
         "faceOffset": [
           0,
@@ -766,8 +766,8 @@
         ],
         "faceScale": 1.0,
         "tailPos": [
-          41,
-          82
+          34,
+          83
         ],
         "tailOrigin": [
           0.83,
@@ -775,48 +775,48 @@
         ],
         "legs": {
           "bBack": [
-            43,
-            87
+            37,
+            91
           ],
           "bFront": [
-            76,
-            87
+            74,
+            91
           ],
           "fBack": [
-            49,
-            88
+            44,
+            92
           ],
           "fFront": [
-            81,
-            88
+            80,
+            92
           ]
         },
         "anchors": {
           "back": [
-            42,
-            66
+            37,
+            68
           ],
           "neck": [
-            77,
-            61
+            76,
+            66
           ],
           "outfit": [
-            60,
-            75
+            56,
+            78
           ],
           "hat": [
             -6,
             -12
           ]
         },
-        "headScale": 1.28,
-        "headLift": -5
+        "headScale": 1.22,
+        "headLift": -3
       }
     },
     "bear": {
       "locomotion": "bipedal",
       "gait": "stomp",
-      "rigScale": 0.5,
+      "rigScale": 0.49,
       "parts": {
         "body": "assets/svg/scraps/bear/body.svg",
         "head": "assets/svg/scraps/bear/head.svg",
@@ -848,11 +848,11 @@
       "rig": {
         "bodyPos": [
           62,
-          68
+          78
         ],
         "headPos": [
-          67,
-          25
+          65,
+          50
         ],
         "faceOffset": [
           0,
@@ -860,8 +860,8 @@
         ],
         "faceScale": 1.0,
         "tailPos": [
-          42,
-          85
+          29,
+          89
         ],
         "tailOrigin": [
           0.75,
@@ -869,44 +869,44 @@
         ],
         "legs": {
           "back": [
-            51,
-            92
+            44,
+            95
           ],
           "front": [
-            72,
-            92
+            80,
+            95
           ]
         },
         "arms": {
           "back": [
-            79,
-            54
+            99,
+            65
           ],
           "front": [
-            46,
-            54
+            25,
+            65
           ]
         },
         "anchors": {
           "back": [
-            38,
-            60
+            26,
+            70
           ],
           "neck": [
-            68,
-            46
+            66,
+            62
           ],
           "outfit": [
             62,
-            69
+            78
           ],
           "hat": [
             -2,
             -20
           ]
         },
-        "headScale": 1.26,
-        "headLift": -6
+        "headScale": 1.18,
+        "headLift": -3
       }
     }
   },

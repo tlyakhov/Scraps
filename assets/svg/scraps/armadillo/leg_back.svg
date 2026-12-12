@@ -1,18 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 27 34" width="27" height="34">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 27 38" width="27" height="38">
   <defs><linearGradient id="pg84" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#B29D8A"/><stop offset="52%" stop-color="#9C836E"/><stop offset="100%" stop-color="#816956"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
-    <path d="M7.8,6.0 Q13.5,3.0 19.2,6.0 L18.1,21.0 Q13.5,24.0 8.9,21.0 Z" fill="#26170E"/>
+    <path d="M7.5,6.0 Q13.5,3.0 19.5,6.0 L18.3,25.0 Q13.5,28.0 8.7,25.0 Z" fill="#26170E"/>
   </g>
-  <path d="M7.8,6.0 Q13.5,3.0 19.2,6.0 L18.1,21.0 Q13.5,24.0 8.9,21.0 Z" fill="url(#pg84)"/>
+  <path d="M7.5,6.0 Q13.5,3.0 19.5,6.0 L18.3,25.0 Q13.5,28.0 8.7,25.0 Z" fill="url(#pg84)"/>
   <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
-    <path d="M7.8,6.0 Q13.5,3.0 19.2,6.0 L18.1,21.0 Q13.5,24.0 8.9,21.0 Z" fill="none"/>
+    <path d="M7.5,6.0 Q13.5,3.0 19.5,6.0 L18.3,25.0 Q13.5,28.0 8.7,25.0 Z" fill="none"/>
   </g>
   <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <path d="M7.8,6.0 Q13.5,3.0 19.2,6.0 L18.1,21.0 Q13.5,24.0 8.9,21.0 Z" fill="none"/>
+    <path d="M7.5,6.0 Q13.5,3.0 19.5,6.0 L18.3,25.0 Q13.5,28.0 8.7,25.0 Z" fill="none"/>
   </g>
-  <polygon points="8.8,6.0 13.5,4.0 13.5,22.0 9.9,21.0" fill="#FFFDF6" opacity="0.22"/>
-  <polygon points="13.5,4.0 18.2,6.0 17.1,21.0 13.5,22.0" fill="#2C180C" opacity="0.14"/>
-  <line x1="13.5" y1="5.5" x2="13.5" y2="20.0" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.38"/>
-  <line x1="14.3" y1="6.5" x2="14.3" y2="21.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.16"/>
+  <polygon points="8.5,6.0 13.5,4.0 13.5,26.0 9.7,25.0" fill="#FFFDF6" opacity="0.22"/>
+  <polygon points="13.5,4.0 18.5,6.0 17.3,25.0 13.5,26.0" fill="#2C180C" opacity="0.14"/>
+  <line x1="13.5" y1="5.5" x2="13.5" y2="24.0" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.38"/>
+  <line x1="14.3" y1="6.5" x2="14.3" y2="25.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.16"/>
   <circle cx="13.5" cy="7.5" r="1.8" fill="#E8C688" stroke="#5A3D22" stroke-width="0.9" opacity="0.82"/>
 </svg>

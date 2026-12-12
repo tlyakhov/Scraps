@@ -451,20 +451,20 @@ def build_arm_svg(species, slot, w, h, color, hand_color=None, claws=False):
 def generate_all_scraps():
     scraps_manifest = {}
 
-    # 1. CAPYBARA (QUADRUPED — origami folded loaf barrel + sculpted flat-top snout & LBP craft stitching!)
+    # 1. CAPYBARA (QUADRUPED — chunky origami loaf barrel + sculpted flat-top snout & LBP craft stitching!)
     sp = "capybara"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 98, 56,
+        f"scraps/{sp}/body.svg", 82, 58,
         "\n".join([
-            paper_shape('<path d="M6,30 L12,11 L32,5 L71,7 L91,17 L92,34 L82,49 L22,50 L8,43 Z" fill="#B57E52"/>'),
+            paper_shape('<path d="M5,31 L11,11 L28,5 L59,7 L76,17 L77,35 L68,51 L19,52 L7,44 Z" fill="#B57E52"/>'),
             # Crisp origami planar fold facets across the back & flanks
-            origami_facet("12,11 32,5 71,7 64,23 26,21", "light", 0.24),
-            origami_facet("8,43 22,50 82,49 92,34 64,23 26,21", "dark", 0.14),
-            origami_crease(18, 22, 82, 23, 0.52),
-            origami_crease(32, 5, 26, 21, 0.36),
-            origami_crease(71, 7, 64, 23, 0.36),
-            paper_shape('<ellipse cx="49" cy="40" rx="30" ry="9.5" fill="#D5A880"/>', shadow=False, bevel=False, outline=False),
-            craft_stitch("M22,39 Q49,33 76,39", "#FAF1DF", 0.65),
+            origami_facet("11,11 28,5 59,7 53,23 22,22", "light", 0.24),
+            origami_facet("7,44 19,52 68,51 77,35 53,23 22,22", "dark", 0.14),
+            origami_crease(15, 22, 69, 23, 0.52),
+            origami_crease(28, 5, 22, 22, 0.36),
+            origami_crease(59, 7, 53, 23, 0.36),
+            paper_shape('<ellipse cx="41" cy="41" rx="25" ry="10" fill="#D5A880"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M19,40 Q41,34 63,40", "#FAF1DF", 0.65),
         ])
     )
     head = write_svg(
@@ -502,47 +502,47 @@ def generate_all_scraps():
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 15, 19, "#7D5236", "#5E3D28"),
-            "legFront": build_leg_svg(sp, "leg_front", 15, 18, "#9A6944", "#6B462E"),
+            "legBack": build_leg_svg(sp, "leg_back", 15, 25, "#7D5236", "#5E3D28"),
+            "legFront": build_leg_svg(sp, "leg_front", 15, 24, "#9A6944", "#6B462E"),
             "tail": None,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [54, 80],
-            "headPos": [92, 59],
+            "bodyPos": [56, 76],
+            "headPos": [76, 48],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
             "legs": {
-                "bBack": [27, 94], "bFront": [76, 94],
-                "fBack": [37, 96], "fFront": [84, 96],
+                "bBack": [34, 92], "bFront": [72, 92],
+                "fBack": [42, 94], "fFront": [79, 94],
             },
             "anchors": {
-                "back": [34, 68],
-                "neck": [78, 73],
-                "outfit": [54, 80],
+                "back": [38, 64],
+                "neck": [71, 66],
+                "outfit": [56, 76],
                 "hat": [-2, -18],
             },
         },
     }
 
-    # 2. GIRAFFE (QUADRUPED — origami folded tall neck, ossicones, patchwork spots & stitched muzzle!)
+    # 2. GIRAFFE (QUADRUPED — chibi origami neck, ossicones, patchwork spots & stitched muzzle!)
     sp = "giraffe"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 68, 86,
+        f"scraps/{sp}/body.svg", 78, 64,
         "\n".join([
-            paper_shape('<polygon points="36,56 44,2 58,4 56,60" fill="#E8BB5E"/>'),
-            origami_facet("44,2 51,3 48,58 36,56", "light", 0.22),
-            origami_crease(49, 4, 46, 56, 0.45),
-            '  <polygon points="36,52 33,44 38,38 35,30 40,22 39,12 44,4 46,12 42,54" fill="#9A6237"/>',
-            '  <polygon points="44,36 53,34 54,42 44,43" fill="#9A6237"/>',
-            '  <polygon points="45,18 53,17 54,25 45,26" fill="#9A6237"/>',
-            paper_shape('<path d="M9,62 L16,52 L50,52 L57,62 L55,76 L45,80 L16,80 L7,74 Z" fill="#E8BB5E"/>'),
-            origami_facet("16,52 50,52 57,62 9,62", "light", 0.24),
-            origami_crease(11, 63, 55, 63, 0.46),
-            '  <polygon points="16,58 25,56 27,64 17,66" fill="#9A6237"/>',
-            '  <polygon points="31,63 40,61 42,69 32,71" fill="#9A6237"/>',
-            '  <polygon points="13,69 21,69 20,76 12,75" fill="#9A6237"/>',
-            craft_stitch("M14,76 Q32,79 50,76", "#FFF5DF", 0.55),
+            paper_shape('<polygon points="44,37 50,4 64,6 63,40" fill="#E8BB5E"/>'),
+            origami_facet("50,4 57,5 55,39 44,37", "light", 0.22),
+            origami_crease(56, 6, 53, 38, 0.45),
+            '  <polygon points="44,34 41,28 46,22 43,16 48,10 47,5 52,4 53,10 49,36" fill="#9A6237"/>',
+            '  <polygon points="51,21 60,20 61,27 51,28" fill="#9A6237"/>',
+            '  <polygon points="52,10 60,9 61,15 52,16" fill="#9A6237"/>',
+            paper_shape('<path d="M7,41 L16,32 L60,32 L68,41 L66,55 L56,59 L16,59 L5,53 Z" fill="#E8BB5E"/>'),
+            origami_facet("16,32 60,32 68,41 7,41", "light", 0.24),
+            origami_crease(9, 42, 66, 42, 0.46),
+            '  <polygon points="16,38 27,36 29,44 17,46" fill="#9A6237"/>',
+            '  <polygon points="36,43 47,41 49,49 37,51" fill="#9A6237"/>',
+            '  <polygon points="13,48 23,48 22,55 12,54" fill="#9A6237"/>',
+            craft_stitch("M14,55 Q37,58 60,55", "#FFF5DF", 0.55),
         ])
     )
     head = write_svg(
@@ -582,30 +582,30 @@ def generate_all_scraps():
     scraps_manifest[sp] = {
         "locomotion": "quadruped",
         "gait": "stride",
-        "rigScale": 0.50,
+        "rigScale": 0.48,
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 8.5, 38, "#C3943E", "#6D452A"),
-            "legFront": build_leg_svg(sp, "leg_front", 8.5, 38, "#E1B254", "#6D452A"),
+            "legBack": build_leg_svg(sp, "leg_back", 9.5, 21, "#C3943E", "#6D452A"),
+            "legFront": build_leg_svg(sp, "leg_front", 9.5, 21, "#E1B254", "#6D452A"),
             "tail": tail,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [60, 48],
-            "headPos": [85, 10],
+            "bodyPos": [55, 66],
+            "headPos": [84, 41],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [42, 66],
+            "tailPos": [33, 77],
             "tailOrigin": [0.88, 0.28],
             "legs": {
-                "bBack": [43, 76], "bFront": [72, 76],
-                "fBack": [49, 76], "fFront": [77, 76],
+                "bBack": [34, 88], "bFront": [72, 88],
+                "fBack": [42, 88], "fFront": [78, 88],
             },
             "anchors": {
-                "back": [40, 68],
-                "neck": [75, 42],
-                "outfit": [52, 61],
+                "back": [34, 74],
+                "neck": [74, 57],
+                "outfit": [51, 75],
                 "hat": [-3, -12],
             },
         },
@@ -614,14 +614,14 @@ def generate_all_scraps():
     # 3. DOG (QUADRUPED — folded origami puppy charm, stitched cream chest & floppy origami ear!)
     sp = "dog"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 70, 50,
+        f"scraps/{sp}/body.svg", 78, 48,
         "\n".join([
-            paper_shape('<path d="M8,22 L17,7 L53,7 L63,20 L61,37 L51,44 L18,44 L7,35 Z" fill="#DC9B5B"/>'),
-            origami_facet("17,7 53,7 63,20 8,22", "light", 0.24),
-            origami_facet("7,35 18,44 51,44 61,37 8,22", "dark", 0.13),
-            origami_crease(10, 22, 60, 21, 0.48),
-            paper_shape('<ellipse cx="49" cy="28" rx="17" ry="15" transform="rotate(-12 49 28)" fill="#F5E8D3"/>', shadow=False, bevel=False, outline=False),
-            craft_stitch("M35,19 Q32,29 39,39", "#C28A54", 0.6),
+            paper_shape('<path d="M7,21 L17,7 L60,7 L71,19 L69,36 L58,43 L19,43 L6,34 Z" fill="#DC9B5B"/>'),
+            origami_facet("17,7 60,7 71,19 7,21", "light", 0.24),
+            origami_facet("6,34 19,43 58,43 69,36 7,21", "dark", 0.13),
+            origami_crease(9, 21, 68, 20, 0.48),
+            paper_shape('<ellipse cx="56" cy="27" rx="18" ry="14.5" transform="rotate(-12 56 27)" fill="#F5E8D3"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M41,18 Q38,28 45,38", "#C28A54", 0.6),
         ])
     )
     head = write_svg(
@@ -663,30 +663,30 @@ def generate_all_scraps():
     scraps_manifest[sp] = {
         "locomotion": "quadruped",
         "gait": "trot",
-        "rigScale": 0.46,
+        "rigScale": 0.48,
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 12, 26, "#B8783E", "#F7EFE1"),
-            "legFront": build_leg_svg(sp, "leg_front", 12, 24, "#D49252", "#F7EFE1"),
+            "legBack": build_leg_svg(sp, "leg_back", 12, 20, "#B8783E", "#F7EFE1"),
+            "legFront": build_leg_svg(sp, "leg_front", 12, 19, "#D49252", "#F7EFE1"),
             "tail": tail,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [60, 75],
-            "headPos": [82, 37],
+            "bodyPos": [56, 78],
+            "headPos": [82, 47],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [40, 76],
+            "tailPos": [33, 79],
             "tailOrigin": [0.79, 0.81],
             "legs": {
-                "bBack": [43, 88], "bFront": [77, 88],
-                "fBack": [50, 90], "fFront": [83, 90],
+                "bBack": [37, 92], "bFront": [75, 92],
+                "fBack": [45, 93], "fFront": [82, 93],
             },
             "anchors": {
-                "back": [42, 66],
-                "neck": [77, 61],
-                "outfit": [60, 75],
+                "back": [37, 68],
+                "neck": [76, 66],
+                "outfit": [56, 78],
                 "hat": [-2, -16],
             },
         },
@@ -695,14 +695,14 @@ def generate_all_scraps():
     # 4. CAT (QUADRUPED — crisp origami calico facets, tall folded ears, button emerald eyes & stitched patches!)
     sp = "cat"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 64, 48,
+        f"scraps/{sp}/body.svg", 74, 46,
         "\n".join([
-            paper_shape('<path d="M6,35 L11,12 L26,6 L46,6 L58,18 L57,36 L47,44 L17,44 Z" fill="#EFE6D8"/>'),
-            origami_facet("11,12 26,6 46,6 58,18 10,22", "light", 0.25),
-            origami_crease(10, 22, 56, 20, 0.45),
-            '  <polygon points="10,16 28,10 32,24 13,26" fill="#5C565B"/>',
-            '  <polygon points="22,25 38,22 36,34 20,34" fill="#DE9A6B"/>',
-            craft_stitch("M14,25 L31,24 L36,34", "#FAF2E4", 0.58),
+            paper_shape('<path d="M6,33 L12,11 L29,6 L53,6 L68,18 L66,35 L55,42 L18,42 Z" fill="#EFE6D8"/>'),
+            origami_facet("12,11 29,6 53,6 68,18 10,21", "light", 0.25),
+            origami_crease(10, 21, 66, 20, 0.45),
+            '  <polygon points="10,15 31,10 36,23 14,25" fill="#5C565B"/>',
+            '  <polygon points="25,24 44,21 42,33 23,33" fill="#DE9A6B"/>',
+            craft_stitch("M15,24 L35,23 L41,33", "#FAF2E4", 0.58),
         ])
     )
     head = write_svg(
@@ -742,48 +742,48 @@ def generate_all_scraps():
     scraps_manifest[sp] = {
         "locomotion": "quadruped",
         "gait": "prance",
-        "rigScale": 0.44,
+        "rigScale": 0.49,
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 10, 25, "#CFC5B6"),
-            "legFront": build_leg_svg(sp, "leg_front", 10, 24, "#F3ECE0"),
+            "legBack": build_leg_svg(sp, "leg_back", 10.5, 18, "#CFC5B6"),
+            "legFront": build_leg_svg(sp, "leg_front", 10.5, 18, "#F3ECE0"),
             "tail": tail,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [62, 74],
-            "headPos": [80, 38],
+            "bodyPos": [53, 79],
+            "headPos": [84, 52],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [43, 81],
+            "tailPos": [32, 84],
             "tailOrigin": [0.79, 0.85],
             "legs": {
-                "bBack": [44, 89], "bFront": [75, 89],
-                "fBack": [50, 90], "fFront": [80, 90],
+                "bBack": [34, 92], "bFront": [70, 92],
+                "fBack": [42, 93], "fFront": [77, 93],
             },
             "anchors": {
-                "back": [46, 66],
-                "neck": [81, 61],
-                "outfit": [62, 74],
+                "back": [36, 70],
+                "neck": [76, 69],
+                "outfit": [53, 79],
                 "hat": [0, -15],
             },
         },
     }
 
-    # 5. ORANGUTAN (BIPEDAL — origami faceted shaggy torso, sculpted Laika cheek flanges & stitched felt belly!)
+    # 5. ORANGUTAN (BIPEDAL — broad chunky origami torso, sculpted Laika cheek flanges & stitched felt belly!)
     sp = "orangutan"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 64, 68,
+        f"scraps/{sp}/body.svg", 86, 48,
         "\n".join([
-            paper_shape('<polygon points="18,9 32,4 46,9 57,30 53,54 44,62 20,62 11,54 7,30" fill="#C45B2C"/>'),
-            origami_facet("18,9 32,4 32,62 11,54 7,30", "light", 0.2),
-            origami_facet("32,4 46,9 57,30 53,54 32,62", "dark", 0.14),
-            origami_crease(32, 6, 32, 60, 0.45),
-            '  <polygon points="8,24 3,34 11,36 5,45 14,48 13,22" fill="#A94920"/>',
-            '  <polygon points="56,24 61,34 53,36 59,45 50,48 51,22" fill="#A94920"/>',
-            paper_shape('<ellipse cx="35" cy="41" rx="17" ry="16" fill="#E08758"/>', shadow=False, bevel=False, outline=False),
-            craft_stitch("M21,36 Q35,23 49,36 Q48,54 35,55 Q22,54 21,36", "#FCE7CE", 0.56),
+            paper_shape('<polygon points="22,6 43,3 64,6 79,20 74,38 60,44 26,44 12,38 7,20" fill="#C45B2C"/>'),
+            origami_facet("22,6 43,3 43,44 12,38 7,20", "light", 0.2),
+            origami_facet("43,3 64,6 79,20 74,38 43,44", "dark", 0.14),
+            origami_crease(43, 4, 43, 43, 0.45),
+            '  <polygon points="9,16 3,24 12,26 6,33 16,35 15,14" fill="#A94920"/>',
+            '  <polygon points="77,16 83,24 74,26 80,33 70,35 71,14" fill="#A94920"/>',
+            paper_shape('<ellipse cx="46" cy="29" rx="23" ry="11.5" fill="#E08758"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M26,26 Q46,16 66,26 Q65,38 46,39 Q27,38 26,26", "#FCE7CE", 0.56),
         ])
     )
     head = write_svg(
@@ -816,50 +816,50 @@ def generate_all_scraps():
     scraps_manifest[sp] = {
         "locomotion": "bipedal",
         "gait": "knuckle_swing",
-        "rigScale": 0.48,
+        "rigScale": 0.49,
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 14, 24, "#9A4522", "#783418", foot_flare=True),
-            "legFront": build_leg_svg(sp, "leg_front", 14, 24, "#B55228", "#883B1C", foot_flare=True),
-            "armBack": build_arm_svg(sp, "arm_back", 12, 46, "#9E4622", "#C9966E"),
-            "armFront": build_arm_svg(sp, "arm_front", 12, 46, "#C45B2C", "#DFAD82"),
+            "legBack": build_leg_svg(sp, "leg_back", 16, 15, "#9A4522", "#783418", foot_flare=True),
+            "legFront": build_leg_svg(sp, "leg_front", 16, 15, "#B55228", "#883B1C", foot_flare=True),
+            "armBack": build_arm_svg(sp, "arm_back", 15, 30, "#9E4622", "#C9966E"),
+            "armFront": build_arm_svg(sp, "arm_front", 15, 30, "#C45B2C", "#DFAD82"),
             "tail": None,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [62, 68],
-            "headPos": [66, 26],
+            "bodyPos": [62, 78],
+            "headPos": [64, 49],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
             "legs": {
-                "back": [53, 92],
-                "front": [72, 92],
+                "back": [45, 95],
+                "front": [79, 95],
             },
             "arms": {
-                "back": [76, 52],
-                "front": [50, 52],
+                "back": [98, 65],
+                "front": [26, 65],
             },
             "anchors": {
-                "back": [40, 62],
-                "neck": [66, 48],
-                "outfit": [62, 69],
+                "back": [28, 72],
+                "neck": [64, 62],
+                "outfit": [62, 78],
                 "hat": [-2, -23],
             },
         },
     }
 
-    # 6. SLOTH (BIPEDAL — cozy LBP stitched plush origami torso, sculpted cream heart mask & teardrop eye bands!)
+    # 6. SLOTH (BIPEDAL — cozy chunky LBP stitched plush torso, sculpted cream heart mask & teardrop eye bands!)
     sp = "sloth"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 60, 64,
+        f"scraps/{sp}/body.svg", 84, 46,
         "\n".join([
-            paper_shape('<polygon points="18,8 30,4 42,8 53,24 51,48 41,60 19,60 9,48 7,24" fill="#9A8F83"/>'),
-            origami_facet("18,8 30,4 30,60 9,48 7,24", "light", 0.2),
-            origami_facet("30,4 42,8 53,24 51,48 30,60", "dark", 0.14),
-            origami_crease(30, 6, 30, 58, 0.45),
-            paper_shape('<ellipse cx="33" cy="39" rx="16.5" ry="17" fill="#D5CCC0"/>', shadow=False, bevel=False, outline=False),
-            craft_stitch("M19,36 Q33,22 47,36 Q46,53 33,54 Q20,53 19,36", "#FAF4E8", 0.65),
+            paper_shape('<polygon points="22,6 42,3 62,6 77,19 73,36 59,43 25,43 11,36 7,19" fill="#9A8F83"/>'),
+            origami_facet("22,6 42,3 42,43 11,36 7,19", "light", 0.2),
+            origami_facet("42,3 62,6 77,19 73,36 42,43", "dark", 0.14),
+            origami_crease(42, 4, 42, 42, 0.45),
+            paper_shape('<ellipse cx="45" cy="28" rx="23" ry="12" fill="#D5CCC0"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M25,25 Q45,15 65,25 Q64,37 45,38 Q26,37 25,25", "#FAF4E8", 0.65),
         ])
     )
     head = write_svg(
@@ -888,34 +888,34 @@ def generate_all_scraps():
     scraps_manifest[sp] = {
         "locomotion": "bipedal",
         "gait": "slow_waddle",
-        "rigScale": 0.46,
+        "rigScale": 0.51,
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 13, 22, "#7C7268", "#EFE6D6", foot_flare=True),
-            "legFront": build_leg_svg(sp, "leg_front", 13, 22, "#8F8479", "#EFE6D6", foot_flare=True),
-            "armBack": build_arm_svg(sp, "arm_back", 11, 38, "#7D7369", "#8E8378", claws=True),
-            "armFront": build_arm_svg(sp, "arm_front", 11, 38, "#9A8F83", "#A79C90", claws=True),
+            "legBack": build_leg_svg(sp, "leg_back", 15, 15, "#7C7268", "#EFE6D6", foot_flare=True),
+            "legFront": build_leg_svg(sp, "leg_front", 15, 15, "#8F8479", "#EFE6D6", foot_flare=True),
+            "armBack": build_arm_svg(sp, "arm_back", 14, 26, "#7D7369", "#8E8378", claws=True),
+            "armFront": build_arm_svg(sp, "arm_front", 14, 26, "#9A8F83", "#A79C90", claws=True),
             "tail": None,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [62, 70],
-            "headPos": [66, 28],
+            "bodyPos": [62, 78],
+            "headPos": [64, 51],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
             "legs": {
-                "back": [53, 92],
-                "front": [71, 92],
+                "back": [45, 95],
+                "front": [79, 95],
             },
             "arms": {
-                "back": [74, 54],
-                "front": [50, 54],
+                "back": [95, 65],
+                "front": [29, 65],
             },
             "anchors": {
-                "back": [42, 64],
-                "neck": [66, 50],
-                "outfit": [62, 71],
+                "back": [30, 72],
+                "neck": [64, 63],
+                "outfit": [62, 78],
                 "hat": [-2, -21],
             },
         },
@@ -924,19 +924,19 @@ def generate_all_scraps():
     # 7. ZEBRA (QUADRUPED — crisp angular origami stripes, spiky paper mane & sculpted dark muzzle!)
     sp = "zebra"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 68, 60,
+        f"scraps/{sp}/body.svg", 76, 56,
         "\n".join([
-            paper_shape('<polygon points="36,36 31,12 45,4 48,38" fill="#3F3B3B"/>', bevel=False),
-            paper_shape('<polygon points="39,44 43,8 58,11 57,46" fill="#F5EFE3"/>'),
-            origami_crease(50, 10, 48, 43, 0.42),
-            '  <polygon points="42,20 55,18 55,23 42,25" fill="#423E3E"/>',
-            paper_shape('<polygon points="8,33 15,24 52,24 58,34 55,50 47,56 16,56 6,47" fill="#F5EFE3"/>'),
-            origami_facet("15,24 52,24 58,34 8,33", "light", 0.3),
-            origami_crease(9, 34, 56, 34, 0.48),
-            '  <polygon points="15,24 21,24 18,47 14,45" fill="#423E3E"/>',
-            '  <polygon points="27,24 33,24 30,47 26,45" fill="#423E3E"/>',
-            '  <polygon points="39,24 45,24 42,47 38,45" fill="#423E3E"/>',
-            craft_stitch("M15,52 L48,52", "#9A9185", 0.5),
+            paper_shape('<polygon points="41,32 36,10 51,4 54,34" fill="#3F3B3B"/>', bevel=False),
+            paper_shape('<polygon points="44,39 48,7 64,10 63,41" fill="#F5EFE3"/>'),
+            origami_crease(56, 9, 54, 38, 0.42),
+            '  <polygon points="47,18 61,16 61,21 47,23" fill="#423E3E"/>',
+            paper_shape('<polygon points="7,30 15,21 59,21 66,31 63,47 54,53 16,53 6,44" fill="#F5EFE3"/>'),
+            origami_facet("15,21 59,21 66,31 7,30", "light", 0.3),
+            origami_crease(9, 31, 64, 31, 0.48),
+            '  <polygon points="15,21 22,21 19,44 14,42" fill="#423E3E"/>',
+            '  <polygon points="29,21 36,21 33,44 28,42" fill="#423E3E"/>',
+            '  <polygon points="43,21 50,21 47,44 42,42" fill="#423E3E"/>',
+            craft_stitch("M15,49 L55,49", "#9A9185", 0.5),
         ])
     )
     head = write_svg(
@@ -976,47 +976,47 @@ def generate_all_scraps():
     scraps_manifest[sp] = {
         "locomotion": "quadruped",
         "gait": "trot",
-        "rigScale": 0.47,
+        "rigScale": 0.48,
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 10, 30, "#DCD6CA", "#3E3B3B"),
-            "legFront": build_leg_svg(sp, "leg_front", 10, 30, "#F5EFE3", "#3E3B3B"),
+            "legBack": build_leg_svg(sp, "leg_back", 10.5, 22, "#DCD6CA", "#3E3B3B"),
+            "legFront": build_leg_svg(sp, "leg_front", 10.5, 22, "#F5EFE3", "#3E3B3B"),
             "tail": tail,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [61, 62],
-            "headPos": [86, 30],
+            "bodyPos": [57, 68],
+            "headPos": [84, 41],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [41, 64],
+            "tailPos": [35, 70],
             "tailOrigin": [0.88, 0.30],
             "legs": {
-                "bBack": [42, 84], "bFront": [74, 84],
-                "fBack": [49, 84], "fFront": [80, 84],
+                "bBack": [36, 88], "bFront": [73, 88],
+                "fBack": [44, 88], "fFront": [80, 88],
             },
             "anchors": {
-                "back": [40, 65],
-                "neck": [76, 54],
-                "outfit": [58, 70],
+                "back": [35, 71],
+                "neck": [74, 59],
+                "outfit": [54, 75],
                 "hat": [-5, -10],
             },
         },
     }
 
-    # 8. ARMADILLO (QUADRUPED — layered accordion-fold origami armor plates & stitched pink-lined ears!)
+    # 8. ARMADILLO (QUADRUPED — plump domed accordion-fold origami armor plates & stitched pink-lined ears!)
     sp = "armadillo"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 82, 50,
+        f"scraps/{sp}/body.svg", 72, 58,
         "\n".join([
-            paper_shape('<path d="M5,38 L13,18 L29,8 L53,8 L69,18 L77,38 L71,46 L11,46 Z" fill="#B59E88"/>'),
-            paper_shape('<rect x="19" y="8" width="10" height="36" rx="4" fill="#9A8470"/>', sdx=1.2, sdy=1),
-            paper_shape('<rect x="30" y="7" width="10" height="37" rx="4" fill="#C7B19B"/>', sdx=1.2, sdy=1),
-            paper_shape('<rect x="41" y="7" width="10" height="37" rx="4" fill="#9A8470"/>', sdx=1.2, sdy=1),
-            paper_shape('<rect x="52" y="9" width="10" height="35" rx="4" fill="#C7B19B"/>', sdx=1.2, sdy=1),
-            origami_crease(12, 24, 70, 24, 0.45),
-            craft_stitch("M12,42 L70,42", "#FAF0DE", 0.58),
+            paper_shape('<path d="M5,44 L12,20 L25,7 L47,7 L60,20 L67,44 L61,53 L11,53 Z" fill="#B59E88"/>'),
+            paper_shape('<rect x="16" y="8" width="9.5" height="42" rx="4" fill="#9A8470"/>', sdx=1.2, sdy=1),
+            paper_shape('<rect x="26" y="7" width="9.5" height="43" rx="4" fill="#C7B19B"/>', sdx=1.2, sdy=1),
+            paper_shape('<rect x="36" y="7" width="9.5" height="43" rx="4" fill="#9A8470"/>', sdx=1.2, sdy=1),
+            paper_shape('<rect x="46" y="9" width="9.5" height="41" rx="4" fill="#C7B19B"/>', sdx=1.2, sdy=1),
+            origami_crease(11, 27, 61, 27, 0.45),
+            craft_stitch("M11,48 L61,48", "#FAF0DE", 0.58),
         ])
     )
     head = write_svg(
@@ -1045,30 +1045,30 @@ def generate_all_scraps():
     scraps_manifest[sp] = {
         "locomotion": "quadruped",
         "gait": "scurry",
-        "rigScale": 0.45,
+        "rigScale": 0.49,
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 11, 20, "#9C836E"),
-            "legFront": build_leg_svg(sp, "leg_front", 11, 19, "#B89D86"),
+            "legBack": build_leg_svg(sp, "leg_back", 11.5, 24, "#9C836E"),
+            "legFront": build_leg_svg(sp, "leg_front", 11.5, 23, "#B89D86"),
             "tail": tail,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [57, 76],
-            "headPos": [93, 66],
+            "bodyPos": [56, 73],
+            "headPos": [80, 55],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [30, 88],
+            "tailPos": [33, 89],
             "tailOrigin": [0.90, 0.36],
             "legs": {
-                "bBack": [38, 92], "bFront": [74, 92],
-                "fBack": [45, 93], "fFront": [80, 93],
+                "bBack": [38, 92], "bFront": [70, 92],
+                "fBack": [45, 93], "fFront": [76, 93],
             },
             "anchors": {
-                "back": [46, 60],
-                "neck": [84, 78],
-                "outfit": [57, 76],
+                "back": [46, 56],
+                "neck": [74, 72],
+                "outfit": [56, 73],
                 "hat": [-6, -6],
             },
         },
@@ -1077,14 +1077,14 @@ def generate_all_scraps():
     # 9. FOX (QUADRUPED — razor-crisp geometric origami fox snout, dark-tipped ears & stitched cream ruff!)
     sp = "fox"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 66, 44,
+        f"scraps/{sp}/body.svg", 74, 44,
         "\n".join([
-            paper_shape('<polygon points="7,20 16,6 50,6 60,18 57,33 48,39 17,39 6,30" fill="#DC713A"/>'),
-            origami_facet("16,6 50,6 60,18 7,20", "light", 0.25),
-            origami_facet("6,30 17,39 48,39 57,33 7,20", "dark", 0.14),
-            origami_crease(9, 20, 57, 19, 0.5),
-            paper_shape('<ellipse cx="47" cy="25" rx="15" ry="12" transform="rotate(-12 47 25)" fill="#FAF2E4"/>', shadow=False, bevel=False, outline=False),
-            craft_stitch("M35,19 Q33,27 40,34", "#C96A38", 0.55),
+            paper_shape('<polygon points="7,20 17,6 57,6 68,18 65,33 54,39 18,39 6,30" fill="#DC713A"/>'),
+            origami_facet("17,6 57,6 68,18 7,20", "light", 0.25),
+            origami_facet("6,30 18,39 54,39 65,33 7,20", "dark", 0.14),
+            origami_crease(9, 20, 65, 19, 0.5),
+            paper_shape('<ellipse cx="53" cy="25" rx="16.5" ry="12" transform="rotate(-12 53 25)" fill="#FAF2E4"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M40,19 Q38,27 45,34", "#C96A38", 0.55),
         ])
     )
     head = write_svg(
@@ -1126,46 +1126,46 @@ def generate_all_scraps():
     scraps_manifest[sp] = {
         "locomotion": "quadruped",
         "gait": "nimble",
-        "rigScale": 0.45,
+        "rigScale": 0.48,
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 9.5, 27, "#B85427", "#423632"),
-            "legFront": build_leg_svg(sp, "leg_front", 9.5, 26, "#D46832", "#423632"),
+            "legBack": build_leg_svg(sp, "leg_back", 10, 19, "#B85427", "#423632"),
+            "legFront": build_leg_svg(sp, "leg_front", 10, 19, "#D46832", "#423632"),
             "tail": tail,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [60, 75],
-            "headPos": [84, 36],
+            "bodyPos": [56, 78],
+            "headPos": [82, 49],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [41, 82],
+            "tailPos": [34, 83],
             "tailOrigin": [0.83, 0.86],
             "legs": {
-                "bBack": [43, 87], "bFront": [76, 87],
-                "fBack": [49, 88], "fFront": [81, 88],
+                "bBack": [37, 91], "bFront": [74, 91],
+                "fBack": [44, 92], "fFront": [80, 92],
             },
             "anchors": {
-                "back": [42, 66],
-                "neck": [77, 61],
-                "outfit": [60, 75],
+                "back": [37, 68],
+                "neck": [76, 66],
+                "outfit": [56, 78],
                 "hat": [-6, -12],
             },
         },
     }
 
-    # 10. BEAR (BIPEDAL — plush LBP stitched teddy origami silhouette, sculpted broad snout & glossy button eyes!)
+    # 10. BEAR (BIPEDAL — chunky plush LBP stitched teddy silhouette, broad snout & glossy button eyes!)
     sp = "bear"
     body = write_svg(
-        f"scraps/{sp}/body.svg", 70, 68,
+        f"scraps/{sp}/body.svg", 90, 48,
         "\n".join([
-            paper_shape('<polygon points="18,8 35,4 52,8 63,26 60,52 49,63 21,63 10,52 7,26" fill="#82563C"/>'),
-            origami_facet("18,8 35,4 35,63 10,52 7,26", "light", 0.2),
-            origami_facet("35,4 52,8 63,26 60,52 35,63", "dark", 0.14),
-            origami_crease(35, 6, 35, 61, 0.44),
-            paper_shape('<ellipse cx="38" cy="39" rx="19" ry="18" fill="#BD8F6B"/>', shadow=False, bevel=False, outline=False),
-            craft_stitch("M22,36 Q38,21 54,36 Q53,54 38,55 Q23,54 22,36", "#F7E9D4", 0.62),
+            paper_shape('<polygon points="23,6 45,3 67,6 83,19 79,38 64,44 26,44 11,38 7,19" fill="#82563C"/>'),
+            origami_facet("23,6 45,3 45,44 11,38 7,19", "light", 0.2),
+            origami_facet("45,3 67,6 83,19 79,38 45,44", "dark", 0.14),
+            origami_crease(45, 4, 45, 43, 0.44),
+            paper_shape('<ellipse cx="48" cy="28" rx="25" ry="12.5" fill="#BD8F6B"/>', shadow=False, bevel=False, outline=False),
+            craft_stitch("M26,26 Q48,15 70,26 Q69,38 48,39 Q27,38 26,26", "#F7E9D4", 0.62),
         ])
     )
     head = write_svg(
@@ -1201,52 +1201,52 @@ def generate_all_scraps():
     scraps_manifest[sp] = {
         "locomotion": "bipedal",
         "gait": "stomp",
-        "rigScale": 0.50,
+        "rigScale": 0.49,
         "parts": {
             "body": body,
             "head": head,
-            "legBack": build_leg_svg(sp, "leg_back", 16, 23, "#623F2B", "#4F3222", foot_flare=True),
-            "legFront": build_leg_svg(sp, "leg_front", 16, 23, "#784E35", "#5C3A26", foot_flare=True),
-            "armBack": build_arm_svg(sp, "arm_back", 14, 30, "#68442E", "#A67A5A"),
-            "armFront": build_arm_svg(sp, "arm_front", 14, 30, "#85593E", "#BA8E6D"),
+            "legBack": build_leg_svg(sp, "leg_back", 16, 15, "#623F2B", "#4F3222", foot_flare=True),
+            "legFront": build_leg_svg(sp, "leg_front", 16, 15, "#784E35", "#5C3A26", foot_flare=True),
+            "armBack": build_arm_svg(sp, "arm_back", 16, 22, "#68442E", "#A67A5A"),
+            "armFront": build_arm_svg(sp, "arm_front", 16, 22, "#85593E", "#BA8E6D"),
             "tail": tail,
         },
         "faces": faces,
         "rig": {
-            "bodyPos": [62, 68],
-            "headPos": [67, 25],
+            "bodyPos": [62, 78],
+            "headPos": [65, 50],
             "faceOffset": [0, 0],
             "faceScale": 1.0,
-            "tailPos": [42, 85],
+            "tailPos": [29, 89],
             "tailOrigin": [0.75, 0.50],
             "legs": {
-                "back": [51, 92],
-                "front": [72, 92],
+                "back": [44, 95],
+                "front": [80, 95],
             },
             "arms": {
-                "back": [79, 54],
-                "front": [46, 54],
+                "back": [99, 65],
+                "front": [25, 65],
             },
             "anchors": {
-                "back": [38, 60],
-                "neck": [68, 46],
-                "outfit": [62, 69],
+                "back": [26, 70],
+                "neck": [66, 62],
+                "outfit": [62, 78],
                 "hat": [-2, -20],
             },
         },
     }
 
     head_tuning = {
-        "capybara":  (1.24, 1.0, -4),
-        "giraffe":   (1.34, 1.0, -6),
-        "dog":       (1.28, 1.0, -5),
-        "cat":       (1.30, 1.0, -5),
-        "orangutan": (1.28, 1.0, -7),
-        "sloth":     (1.30, 1.0, -6),
-        "zebra":     (1.32, 1.0, -5),
-        "armadillo": (1.30, 1.0, -4),
-        "fox":       (1.28, 1.0, -5),
-        "bear":      (1.26, 1.0, -6),
+        "capybara":  (1.22, 1.0, -4),
+        "giraffe":   (1.22, 1.0, -4),
+        "dog":       (1.24, 1.0, -4),
+        "cat":       (1.22, 1.0, -3),
+        "orangutan": (1.18, 1.0, -3),
+        "sloth":     (1.20, 1.0, -3),
+        "zebra":     (1.24, 1.0, -4),
+        "armadillo": (1.24, 1.0, -4),
+        "fox":       (1.22, 1.0, -3),
+        "bear":      (1.18, 1.0, -3),
     }
     for sp_key, (hs, fs, hl) in head_tuning.items():
         if sp_key in scraps_manifest:

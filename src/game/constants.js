@@ -18,6 +18,24 @@ export const SCRAP_BACKFLIP_VY = -345;
 export const SCRAP_MAX_HP = 100;
 
 /**
+ * Uniform roughly-square world collision hull shared by all 10 reshaped Scrap species
+ * so every animal has identical, predictable tunnel clearance, footing, and wall collision.
+ */
+export const SCRAP_HULL_CONFIG = Object.freeze({
+  HALF_W: 22,
+  HEIGHT: 46,
+  STANCE_HALF_W: 12,
+  CENTER_Y_OFFSET: 23,
+  SLICE_SPECS: Object.freeze([
+    { yFromFeet: 7, halfW: 17 },
+    { yFromFeet: 16, halfW: 21 },
+    { yFromFeet: 25, halfW: 22 },
+    { yFromFeet: 34, halfW: 21 },
+    { yFromFeet: 42, halfW: 17 },
+  ]),
+});
+
+/**
  * Canonical battle state-machine phases.
  */
 export const BATTLE_PHASE = Object.freeze({

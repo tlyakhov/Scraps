@@ -297,8 +297,8 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
 
   // 3b. Torso Fashion Outfit
   if (acc.outfit && acc.outfit !== 'none') {
-    const sx = (locomotion === 'bipedal' ? 1.08 : species === 'capybara' ? 1.24 : 0.96) * bodyScaleX;
-    const sy = (locomotion === 'bipedal' ? 1.16 : 0.88) * bodyScaleY;
+    const sx = (locomotion === 'bipedal' ? 1.28 : 1.12) * bodyScaleX;
+    const sy = (locomotion === 'bipedal' ? 0.96 : 0.88) * bodyScaleY;
     drawAcc('outfit', acc.outfit, outfitA[0], outfitA[1] + idleBreath * 1.1, 0.5, 0.5, sx, sy);
   }
 

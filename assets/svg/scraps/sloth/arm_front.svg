@@ -1,32 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 31 56" width="31" height="56">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 44" width="34" height="44">
   <defs><linearGradient id="pg62" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#B0A69A"/><stop offset="52%" stop-color="#9A8F83"/><stop offset="100%" stop-color="#7F7266"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
-    <path d="M9.7,6.0 Q15.5,3.0 21.3,6.0 L20.0,39.0 Q15.5,42.0 11.0,39.0 Z" fill="#26170E"/>
+    <path d="M9.6,6.0 Q17.0,3.0 24.4,6.0 L22.7,27.0 Q17.0,30.0 11.3,27.0 Z" fill="#26170E"/>
   </g>
-  <path d="M9.7,6.0 Q15.5,3.0 21.3,6.0 L20.0,39.0 Q15.5,42.0 11.0,39.0 Z" fill="url(#pg62)"/>
+  <path d="M9.6,6.0 Q17.0,3.0 24.4,6.0 L22.7,27.0 Q17.0,30.0 11.3,27.0 Z" fill="url(#pg62)"/>
   <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
-    <path d="M9.7,6.0 Q15.5,3.0 21.3,6.0 L20.0,39.0 Q15.5,42.0 11.0,39.0 Z" fill="none"/>
+    <path d="M9.6,6.0 Q17.0,3.0 24.4,6.0 L22.7,27.0 Q17.0,30.0 11.3,27.0 Z" fill="none"/>
   </g>
   <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <path d="M9.7,6.0 Q15.5,3.0 21.3,6.0 L20.0,39.0 Q15.5,42.0 11.0,39.0 Z" fill="none"/>
+    <path d="M9.6,6.0 Q17.0,3.0 24.4,6.0 L22.7,27.0 Q17.0,30.0 11.3,27.0 Z" fill="none"/>
   </g>
-  <polygon points="10.7,6.0 15.5,4.0 15.5,40.0 12.0,39.0" fill="#FFFDF6" opacity="0.22"/>
-  <polygon points="15.5,4.0 20.3,6.0 19.0,39.0 15.5,40.0" fill="#2C180C" opacity="0.14"/>
-  <line x1="15.5" y1="5.5" x2="15.5" y2="38.0" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.4"/>
-  <line x1="16.3" y1="6.5" x2="16.3" y2="39.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.17"/>
-  <circle cx="15.5" cy="7.5" r="2.0" fill="#E8C688" stroke="#5A3D22" stroke-width="0.9" opacity="0.84"/>
+  <polygon points="10.6,6.0 17.0,4.0 17.0,28.0 12.3,27.0" fill="#FFFDF6" opacity="0.22"/>
+  <polygon points="17.0,4.0 23.4,6.0 21.7,27.0 17.0,28.0" fill="#2C180C" opacity="0.14"/>
+  <line x1="17.0" y1="5.5" x2="17.0" y2="26.0" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.4"/>
+  <line x1="17.8" y1="6.5" x2="17.8" y2="27.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.17"/>
+  <circle cx="17.0" cy="7.5" r="2.0" fill="#E8C688" stroke="#5A3D22" stroke-width="0.9" opacity="0.84"/>
   <defs><linearGradient id="pg63" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#BAB0A4"/><stop offset="52%" stop-color="#A79C90"/><stop offset="100%" stop-color="#897C70"/></linearGradient></defs>
   <g transform="translate(1,1.5)" opacity="0.22">
-    <ellipse cx="16.5" cy="41.5" rx="7.0" ry="6.4" fill="#26170E"/>
+    <ellipse cx="18.0" cy="29.5" rx="9.0" ry="8.1" fill="#26170E"/>
   </g>
-  <ellipse cx="16.5" cy="41.5" rx="7.0" ry="6.4" fill="url(#pg63)"/>
+  <ellipse cx="18.0" cy="29.5" rx="9.0" ry="8.1" fill="url(#pg63)"/>
   <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
-    <ellipse cx="16.5" cy="41.5" rx="7.0" ry="6.4" fill="none"/>
+    <ellipse cx="18.0" cy="29.5" rx="9.0" ry="8.1" fill="none"/>
   </g>
   <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <ellipse cx="16.5" cy="41.5" rx="7.0" ry="6.4" fill="none"/>
+    <ellipse cx="18.0" cy="29.5" rx="9.0" ry="8.1" fill="none"/>
   </g>
-  <path d="M12.5,43.2 Q14.5,51.2 20.5,52.2" fill="none" stroke="#F4EBDC" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M16.5,43.2 Q19.5,51.2 24.5,50.7" fill="none" stroke="#EFE4D1" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M20.0,42.2 Q23.5,48.2 26.5,47.2" fill="none" stroke="#E6D9C2" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M14.0,31.2 Q16.0,39.2 22.0,40.2" fill="none" stroke="#F4EBDC" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M18.0,31.2 Q21.0,39.2 26.0,38.7" fill="none" stroke="#EFE4D1" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M21.5,30.2 Q25.0,36.2 28.0,35.2" fill="none" stroke="#E6D9C2" stroke-width="2.3" stroke-linecap="round"/>
 </svg>

@@ -24,6 +24,7 @@ import {
   SPECIES_CONFIG,
   COMBAT_CONFIG,
   RAGDOLL_CONFIG,
+  SCRAP_HULL_CONFIG,
   SCRAP_JUMP_VX,
   SCRAP_JUMP_VY,
   SCRAP_BACKFLIP_VX,
@@ -1882,6 +1883,28 @@ test('CharacterController emits wall, ceiling, and fall impact telemetry for rag
   assert(
     fallLand && fallLand.fallDist >= RAGDOLL_CONFIG.FALL_DIST_TRIGGER_PX && fallLand.impactVy > 300,
     `Cliff fall triggers ragdoll impact criteria (fallDist=${fallLand?.fallDist?.toFixed(1)}, impactVy=${fallLand?.impactVy?.toFixed(1)})`
+  );
+});
+
+// -----------------------------------------------------------------------------
+// 21. Uniform Roughly-Square Scrap Collision Hull Configuration
+// -----------------------------------------------------------------------------
+test('SCRAP_HULL_CONFIG defines a uniform roughly-square collision envelope across all species', () => {
+  const width = SCRAP_HULL_CONFIG.HALF_W * 2;
+  const height = SCRAP_HULL_CONFIG.HEIGHT;
+  const aspect = width / height;
+  assert(
+    aspect >= 0.9 && aspect <= 1.1,
+    `Uniform Scrap hull is roughly square (width=${width}, height=${height}, aspect=${aspect.toFixed(2)})`
+  );
+  assert(
+    SCRAP_HULL_CONFIG.STANCE_HALF_W >= 10 && SCRAP_HULL_CONFIG.STANCE_HALF_W <= SCRAP_HULL_CONFIG.HALF_W,
+    'Stance width sits cleanly inside collision half-width'
+  );
+  assert(
+    SCRAP_HULL_CONFIG.SLICE_SPECS.length >= 4 &&
+      SCRAP_HULL_CONFIG.SLICE_SPECS.every((s) => s.yFromFeet > 0 && s.yFromFeet < height && s.halfW <= SCRAP_HULL_CONFIG.HALF_W),
+    'All horizontal hull slices stay within the uniform square envelope'
   );
 });
 
