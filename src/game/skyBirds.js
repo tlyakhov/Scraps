@@ -138,7 +138,7 @@ export class PaperSkyBirds {
     const scale = (cfg.scaleMin + Math.random() * cfg.scaleSpan) / 1.5;
     const sprite = this.scene.add
       .image(x, y, flyFrames[0])
-      .setOrigin(0.5, 0.72)
+      .setOrigin(0.5, 0.88)
       .setScale(scale)
       .setScrollFactor(cfg.scroll)
       .setDepth(cfg.depth)

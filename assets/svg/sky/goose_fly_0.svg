@@ -1,9 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 28">
-  <polygon points="20,15 11,3 25,12" fill="#524D47" opacity="0.9"/>
-  <polygon points="3,17 11,14.5 9,18.5" fill="#524D47"/>
-  <polygon points="9,15 22,13 31,14 39,12.5 37,15.5 28,17.5 14,18.5" fill="#69635B"/>
-  <polygon points="14,18.5 26,17.5 24,15.8 13,16.8" fill="#EAE3D4" opacity="0.78"/>
-  <polygon points="39,12.5 43,13.8 38.5,14.8" fill="#D49552"/>
-  <polygon points="18,15 9,2 25,13.5" fill="#7F786E"/>
-  <line x1="18" y1="15" x2="9" y2="2" stroke="#FFFDF6" stroke-width="0.65" opacity="0.42"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 34" width="48" height="34">
+  <path d="M 22,16.7 C 20,9.5 14.5,4 9.5,5 C 7.5,5.5 9,9.5 13.5,12.5 C 17,14.8 20.5,16 24.5,16.5 Z" fill="#5B554E" opacity="0.9"/>
+  <path d="M 12.5,18.0 C 8.8,17.2 5.2,16.6 4.0,18.0 C 3.2,19.0 5.2,20.6 8.5,20.6 C 10.8,20.6 13,20.0 14.5,19.4 Z" fill="#5B554E"/>
+  <path d="M 11.5,18.7 C 13,15.2 21,14.2 28.5,15.6 C 31.6,16.2 33.4,17.8 31.2,19.8 C 27.6,22.8 16.5,22.8 11.5,18.7 Z" fill="#756E65" stroke="#3D3833" stroke-width="0.5" stroke-opacity="0.22"/>
+  <path d="M 15.2,20.6 C 20,22.4 26.8,21.8 29.8,19.4 C 26.6,19.6 21.2,19.8 16.8,19.0 Z" fill="#EFE8DA" opacity="0.82"/>
+  <path d="M 27.2,15.8 C 31.8,15.0 36.2,13.8 39.4,13.8 C 41.8,13.8 43.2,15.2 42.6,16.8 C 42.0,18.1 39.8,18.3 37.8,17.8 C 35.0,17.4 31.8,19.0 28.5,19.4 Z" fill="#4E4943"/>
+  <ellipse cx="40.0" cy="16.2" rx="1.6" ry="1.0" fill="#EFE8DA" opacity="0.88"/>
+  <path d="M 42.2,15.1 Q 46.2,15.7 46.2,16.3 Q 46.2,16.9 42.0,16.9 Z" fill="#D69A54"/>
+  <path d="M 21,17.7 C 17.5,9 11,2.8 6.2,4.2 C 4.0,5 5.5,9.5 10.8,13.2 C 15.2,16.2 20.5,17.5 25.5,17.2 Z" fill="#8C8479" stroke="#3D3833" stroke-width="0.5" stroke-opacity="0.24"/>
+  <path d="M 9,7.2 C 13,10 17.5,12.8 22,14.6" fill="none" stroke="#FFFDF6" stroke-width="0.75" stroke-linecap="round" opacity="0.4"/>
 </svg>
