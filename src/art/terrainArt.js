@@ -3,6 +3,7 @@
 import { WATER_Y, RENDER_DEPTH } from '../game/constants.js';
 import { createSeededRng } from '../game/terrainPhysics.js';
 import { EDITOR_PROP_KINDS } from '../game/customLevelStore.js';
+import { graphicsSettings } from '../game/graphicsSettings.js';
 import { getPaperGrainCanvas } from './paperPrimitives.js';
 import {
   modularAssets,
@@ -117,7 +118,7 @@ void main ()
  *  - Biome-matched modular SVG background scenery props behind the terrain rim (depth 17)
  */
 const TERRAIN_TILE_CONFIG = Object.freeze({
-  TILE_W: 360,
+  TILE_W: 480,
   TILE_H: 320,
   MASK_SCALE: 0.5,
   CRATER_DIRTY_PAD_PX: 36,
@@ -1338,7 +1339,10 @@ export class TerrainArtRenderer {
     if (x1 <= x0 + 8) {
       return { x0: 0, y0: 0, x1: W, y1: H, w: W, h: H };
     }
-    return { x0, y0: 0, x1, y1: H, w: x1 - x0, h: H };
+    // Also crop vertically above the highest solid terrain in [x0..x1] so empty sky never runs GlassShader!
+    const topSolidY = this.physics.getColumnMinY ? this.physics.getColumnMinY(x0, x1) : 0;
+    const y0 = Math.max(0, Math.min(H - 64, Math.floor(topSolidY - 32)));
+    return { x0, y0, x1, y1: H, w: x1 - x0, h: H - y0 };
   }
 
   _initTileGrid(W, H) {
@@ -1368,6 +1372,7 @@ export class TerrainArtRenderer {
           y,
           w,
           h,
+          hasSolid: true,
           tex: mTex,
           ctx: mTex.getContext(),
           sprite: mSprite,
@@ -1378,6 +1383,7 @@ export class TerrainArtRenderer {
           y,
           w,
           h,
+          hasSolid: true,
           tex: sTex,
           ctx: sTex.getContext(),
           sprite: sSprite,
@@ -1399,14 +1405,51 @@ export class TerrainArtRenderer {
       if (hasDirty && (mt.x + mt.w < dx0 || mt.x > dx1 || mt.y + mt.h < dy0 || mt.y > dy1)) {
         continue;
       }
+      // Hide tiles that sit completely in empty air above all solid terrain columns (0 GPU overdraw!)
+      const colMinY = this.physics.getColumnMinY ? this.physics.getColumnMinY(mt.x - 16, mt.x + mt.w + 16) : 0;
+      const hasSolid = colMinY <= mt.y + mt.h + 24;
+      mt.hasSolid = hasSolid;
+      const st = this.shadowTiles[i];
+      st.hasSolid = hasSolid;
+
+      if (!hasSolid) {
+        mt.sprite.setVisible(false);
+        st.sprite.setVisible(false);
+        continue;
+      }
+
       mt.ctx.clearRect(0, 0, mt.w, mt.h);
       mt.ctx.drawImage(this.mainCanvas, mt.x, mt.y, mt.w, mt.h, 0, 0, mt.w, mt.h);
       mt.tex.refresh();
+      mt.sprite.setVisible(true);
 
-      const st = this.shadowTiles[i];
       st.ctx.clearRect(0, 0, st.w, st.h);
       st.ctx.drawImage(this.shadowCanvas, st.x, st.y, st.w, st.h, 0, 0, st.w, st.h);
       st.tex.refresh();
+      st.sprite.setVisible(true);
+    }
+    this._updateTileFrustumCulling();
+  }
+
+  _updateTileFrustumCulling() {
+    const wv = this.scene.cameras?.main?.worldView;
+    const hasView = !!(wv && wv.width > 1 && wv.height > 1);
+    const vL = hasView ? wv.x - 24 : -Infinity;
+    const vR = hasView ? wv.x + wv.width + 24 : Infinity;
+    const vT = hasView ? wv.y - 24 : -Infinity;
+    const vB = hasView ? wv.y + wv.height + 24 : Infinity;
+
+    for (let i = 0; i < this.mainTiles.length; i++) {
+      const mt = this.mainTiles[i];
+      const st = this.shadowTiles[i];
+      const vis =
+        mt.hasSolid &&
+        mt.x + mt.w >= vL &&
+        mt.x <= vR &&
+        mt.y + mt.h >= vT &&
+        mt.y <= vB;
+      if (mt.sprite.visible !== vis) mt.sprite.setVisible(vis);
+      if (st.sprite.visible !== vis) st.sprite.setVisible(vis);
     }
   }
 
@@ -1490,12 +1533,17 @@ export class TerrainArtRenderer {
 
   /**
    * Attaches the live WebGL Transparent Prismatic Glass Shader cropped strictly to the
-   * glass biome's world bounding box (with automatic Canvas fallback & camera frustum culling).
+   * glass biome's world bounding box (with automatic Canvas fallback & Fast-mode toggle).
    */
   _createGlassDisplay() {
+    if (this.glassDisplay) {
+      this.glassDisplay.destroy();
+      this.glassDisplay = null;
+    }
     const gb = this.glassBounds || { x0: 0, y0: 0, w: this.physics.width, h: this.physics.height };
     const isWebGL = this.scene.sys?.renderer?.type === Phaser.WEBGL;
-    if (isWebGL && typeof this.scene.add.shader === 'function') {
+    const wantGlassShader = graphicsSettings.getPreset().useGlassShader !== false;
+    if (wantGlassShader && isWebGL && typeof this.scene.add.shader === 'function') {
       try {
         const self = this;
         const resArr = [gb.w, gb.h];
@@ -1533,6 +1581,13 @@ export class TerrainArtRenderer {
       .setAlpha(0.62)
       .setDepth(20.2);
     this.glassIsShader = false;
+  }
+
+  setGlassShaderEnabled(enabled) {
+    if (!this.hasGlass) return;
+    const want = !!enabled;
+    if (want === this.glassIsShader) return;
+    this._createGlassDisplay();
   }
 
   _findLedgeAt(x, y) {
@@ -2692,11 +2747,16 @@ export class TerrainArtRenderer {
         this.lightAnimators[i].update(dt);
       }
     }
+    this._updateTileFrustumCulling();
     // Frustum-cull the cropped GlassTerrainShader whenever the glass strip is off-screen
     if (this.glassDisplay && this.glassBounds) {
       const wv = this.scene.cameras?.main?.worldView;
       if (wv && wv.width > 1) {
-        const vis = this.glassBounds.x1 >= wv.x - 16 && this.glassBounds.x0 <= wv.x + wv.width + 16;
+        const vis =
+          this.glassBounds.x1 >= wv.x - 16 &&
+          this.glassBounds.x0 <= wv.x + wv.width + 16 &&
+          this.glassBounds.y1 >= wv.y - 16 &&
+          this.glassBounds.y0 <= wv.y + wv.height + 16;
         if (this.glassDisplay.visible !== vis) {
           this.glassDisplay.setVisible(vis);
         }

@@ -162,7 +162,7 @@ export function buildDioramaBackdrop(scene, theme) {
     fieldAnimators.push(new ModularFrameAnimator(moonObj, moonFrames, 1.4, true));
   }
 
-  // 7. Parallax cut-paper mountains
+  // 7. Parallax cut-paper mountains (vertically cropped to ridge top to avoid 60% empty-sky GPU overdraw!)
   const mountainRidges = {};
   const addMountainLayer = (idKey, texKey, color, baseY, amp, freq, scrollFactor, depth) => {
     const texW = W + 300;
@@ -171,17 +171,23 @@ export function buildDioramaBackdrop(scene, theme) {
         Math.sin(lx * freq + depth) * amp * 0.65 + Math.cos(lx * freq * 2.1 - depth) * amp * 0.35;
       return baseY - Math.abs(ridge) * 0.75 + ridge * 0.45;
     };
-    makeCanvasTexture(scene, texKey, texW, H, (ctx) => {
-      const pts = [];
-      const step = 48;
-      for (let x = -step; x <= texW + step; x += step) {
-        pts.push([x, sampleLocalRidgeY(x)]);
-      }
+    const pts = [];
+    const step = 48;
+    let minRidgeY = H;
+    for (let x = -step; x <= texW + step; x += step) {
+      const ry = sampleLocalRidgeY(x);
+      if (ry < minRidgeY) minRidgeY = ry;
+      pts.push([x, ry]);
+    }
+    const cropTopY = Math.max(0, Math.floor(minRidgeY - 24));
+    const texH = Math.max(64, H - cropTopY);
+
+    makeCanvasTexture(scene, texKey, texW, texH, (ctx) => {
       const trace = () => {
         ctx.beginPath();
-        ctx.moveTo(-step, H);
-        for (const [x, y] of pts) ctx.lineTo(x, y);
-        ctx.lineTo(texW + step, H);
+        ctx.moveTo(-step, texH);
+        for (const [x, y] of pts) ctx.lineTo(x, y - cropTopY);
+        ctx.lineTo(texW + step, texH);
         ctx.closePath();
       };
       ctx.save();
@@ -199,19 +205,25 @@ export function buildDioramaBackdrop(scene, theme) {
       const grainPat = ctx.createPattern(getPaperGrainCanvas(), 'repeat');
       if (grainPat) {
         ctx.fillStyle = grainPat;
-        ctx.fillRect(0, 0, texW, H);
+        ctx.fillRect(0, 0, texW, texH);
       }
       ctx.restore();
 
       ctx.save();
       ctx.beginPath();
-      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y + 1) : ctx.lineTo(x, y + 1)));
+      pts.forEach(([x, y], i) =>
+        i === 0 ? ctx.moveTo(x, y - cropTopY + 1) : ctx.lineTo(x, y - cropTopY + 1)
+      );
       ctx.strokeStyle = 'rgba(255, 250, 240, 0.28)';
       ctx.lineWidth = 1.1;
       ctx.stroke();
       ctx.restore();
     });
-    const img = scene.add.image(-150, 0, texKey).setOrigin(0, 0).setScrollFactor(scrollFactor).setDepth(depth);
+    const img = scene.add
+      .image(-150, cropTopY, texKey)
+      .setOrigin(0, 0)
+      .setScrollFactor(scrollFactor)
+      .setDepth(depth);
     bgObjects.push(img);
     mountainImgs.push(img);
     mountainRidges[idKey] = {
@@ -513,8 +525,8 @@ export function buildPaperOceanWaves(scene, theme) {
   };
 
   const stripW = W + 320;
-  // Tall enough to reach bottom of world even at 50% water + Sudden Death rise!
-  const stripH = Math.max(240, Math.round(H - wy + 340));
+  // Tall enough to cover Sudden Death rise without wasting 4-layer GPU fill-rate below world bottom
+  const stripH = Math.max(190, Math.round(H - wy + 150));
   const waterLayers = [];
 
   for (const s of specs) {

@@ -2,18 +2,31 @@
 
 import { BattleScene } from './game/BattleScene.js';
 import { PaperHUD } from './ui/hud.js';
+import { graphicsSettings, computeRenderBufferSize } from './game/graphicsSettings.js';
 
 const battleScene = new BattleScene();
+
+const initialBuf = computeRenderBufferSize(
+  window.innerWidth,
+  window.innerHeight,
+  graphicsSettings.getPresetId()
+);
 
 const config = {
   type: Phaser.AUTO,
   parent: 'game-container',
-  width: window.innerWidth,
-  height: window.innerHeight,
+  width: initialBuf.width,
+  height: initialBuf.height,
   backgroundColor: '#E8E4DA',
-  antialias: true,
+  transparent: false,
+  render: {
+    antialias: true, // Keep smooth LINEAR texture filtering on SVGs & paper sprites
+    antialiasGL: false, // Disable 4x WebGL MSAA on backbuffer (art is already pre-AA'd -> 2x-4x GPU boost!)
+    powerPreference: 'high-performance',
+    clearBeforeRender: false, // Sky board covers 100% of screen every frame
+  },
   scale: {
-    mode: Phaser.Scale.RESIZE,
+    mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   scene: [battleScene],
@@ -21,6 +34,29 @@ const config = {
 
 const game = new Phaser.Game(config);
 const hud = new PaperHUD(battleScene);
+
+function syncBackbufferToWindow() {
+  const buf = computeRenderBufferSize(
+    window.innerWidth,
+    window.innerHeight,
+    graphicsSettings.getPresetId()
+  );
+  if (game.scale && (game.scale.width !== buf.width || game.scale.height !== buf.height)) {
+    game.scale.setGameSize(buf.width, buf.height);
+  }
+  game.scale?.refresh?.();
+}
+
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(syncBackbufferToWindow, 60);
+});
+
+graphicsSettings.subscribe((preset) => {
+  syncBackbufferToWindow();
+  battleScene.applyGraphicsPreset?.(preset);
+});
 
 battleScene.setHudCallbacks({
   onStateUpdate: (state) => hud.updateState(state),
@@ -38,6 +74,8 @@ window.__SCRAPS__ = {
   game,
   scene: battleScene,
   hud,
+  setQuality: (presetId) => graphicsSettings.setPreset(presetId),
+  getQuality: () => graphicsSettings.getPreset(),
   perf: {
     toggle: () => hud.perfUI.toggle(),
     show: () => hud.perfUI.show(),
@@ -56,4 +94,6 @@ const badge = document.getElementById('phaser-version-badge');
 if (badge) {
   badge.textContent = `Phaser ${Phaser.VERSION} • Paper-Cutout Artillery`;
 }
-console.log(`Scraps booted with Phaser ${Phaser.VERSION}`);
+console.log(
+  `Scraps booted with Phaser ${Phaser.VERSION} (${graphicsSettings.getPreset().label} GPU mode: ${initialBuf.width}x${initialBuf.height})`
+);

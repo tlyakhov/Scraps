@@ -491,10 +491,15 @@ export class PaperHUD {
   }
 
   _animatePinwheel() {
-    const tick = () => {
-      this.pinwheelAngle += this.currentWind * PINWHEEL_SPIN_SCALE;
-      if (this.els.windPinwheel) {
-        this.els.windPinwheel.style.transform = `rotate(${this.pinwheelAngle}deg)`;
+    let lastTs = 0;
+    const tick = (ts) => {
+      const hudVisible = this.els.hudLayer && !this.els.hudLayer.classList.contains('hidden');
+      if (hudVisible && Math.abs(this.currentWind) > 0.5 && ts - lastTs >= 32) {
+        lastTs = ts;
+        this.pinwheelAngle = (this.pinwheelAngle + this.currentWind * PINWHEEL_SPIN_SCALE * 2) % 360;
+        if (this.els.windPinwheel) {
+          this.els.windPinwheel.style.transform = `rotate(${this.pinwheelAngle.toFixed(1)}deg)`;
+        }
       }
       requestAnimationFrame(tick);
     };

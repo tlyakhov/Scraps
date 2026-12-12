@@ -19,6 +19,8 @@
  *       are active — zero GPU cost during daytime turns!
  */
 
+import { graphicsSettings } from '../game/graphicsSettings.js';
+
 const MAX_LIGHTS = 16;
 const MAX_SCRAPS = 16;
 
@@ -305,9 +307,22 @@ export class LandscapeLightingSystem {
 
     this.isWebGL = false;
     this.usesDownscaledFbo = false;
+    this.shadersEnabled = graphicsSettings.getPreset().useLightingShaders !== false;
     this.fallbackScrim = null;
 
     this._onPreRenderBound = () => this._syncViewportToCamera();
+    this._initShaders();
+  }
+
+  setShadersEnabled(enabled) {
+    const next = !!enabled;
+    if (next === this.shadersEnabled) return;
+    this.shadersEnabled = next;
+    this._cleanupShaders();
+    if (this.fallbackScrim) {
+      this.fallbackScrim.destroy();
+      this.fallbackScrim = null;
+    }
     this._initShaders();
   }
 
@@ -321,7 +336,7 @@ export class LandscapeLightingSystem {
 
   _initShaders() {
     const isWebGL = this.scene.sys?.renderer?.type === Phaser.WEBGL;
-    if (isWebGL && typeof this.scene.add.shader === 'function') {
+    if (this.shadersEnabled && isWebGL && typeof this.scene.add.shader === 'function') {
       try {
         const self = this;
         const seq = ++_lightingTexSeq;

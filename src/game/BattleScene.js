@@ -52,6 +52,7 @@ import { PaperSkyBirds } from './skyBirds.js';
 import { ScrapDebrisSystem } from './scrapDebris.js';
 import { ActionReplayController } from './actionReplay.js';
 import { PerfProfiler } from './perfProfiler.js';
+import { graphicsSettings } from './graphicsSettings.js';
 import { PhysicsWorld, FixedTimestepLoop, FIXED_TIMESTEP_DT } from '../physics/index.js';
 import { teamStore } from './teamStore.js';
 import { achievementStore } from './achievements.js';
@@ -600,7 +601,12 @@ export class BattleScene extends Phaser.Scene {
     };
 
     const cam = this.cameras.main;
-    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, 0.96, 1.18);
+    const minZoom = Math.max(
+      CAMERA_CONFIG.MIN_ZOOM_FLOOR,
+      cam.width / (this.worldW || WORLD_W),
+      cam.height / (this.worldH || WORLD_H)
+    );
+    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, minZoom, 1.18);
     cam.setZoom(this.targetZoom);
     const first = this.scraps[0];
     cam.centerOn(first ? first.x : WORLD_W / 2, first ? first.y - 45 : 740);
@@ -759,7 +765,12 @@ export class BattleScene extends Phaser.Scene {
     };
 
     const cam = this.cameras.main;
-    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, 0.94, 1.12);
+    const minZoom = Math.max(
+      CAMERA_CONFIG.MIN_ZOOM_FLOOR,
+      cam.width / (this.worldW || WORLD_W),
+      cam.height / (this.worldH || WORLD_H)
+    );
+    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, minZoom, 1.12);
     cam.setZoom(this.targetZoom);
     const midX = (playerScrap.x + dummyScrap.x) * 0.5;
     const midY = (playerScrap.y + dummyScrap.y) * 0.5 - 50;
@@ -2373,9 +2384,41 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  applyGraphicsPreset(preset) {
+    if (!preset) return;
+    if (this.landscapeLighting?.setShadersEnabled) {
+      this.landscapeLighting.setShadersEnabled(preset.useLightingShaders !== false);
+    }
+    if (this.terrainArt?.setGlassShaderEnabled) {
+      this.terrainArt.setGlassShaderEnabled(preset.useGlassShader !== false);
+    }
+    this._updateDefaultZoom();
+    this._updatePerfCounts();
+  }
+
+  _getWebGLGpuLabel() {
+    if (this._cachedGpuLabel) return this._cachedGpuLabel;
+    const gl = this.sys?.renderer?.gl;
+    if (!gl) {
+      this._cachedGpuLabel = 'Canvas2D';
+      return this._cachedGpuLabel;
+    }
+    try {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const raw = ext
+        ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+        : gl.getParameter(gl.RENDERER);
+      this._cachedGpuLabel = String(raw || 'WebGL').replace(/^ANGLE \((.+)\)$/, '$1').slice(0, 54);
+    } catch {
+      this._cachedGpuLabel = 'WebGL';
+    }
+    return this._cachedGpuLabel;
+  }
+
   _updatePerfCounts() {
     if (!this.perf) return;
     const rendererType = this.sys?.renderer?.type === Phaser.WEBGL ? 'WebGL' : 'Canvas';
+    const gl = this.sys?.renderer?.gl;
     const shaderNames = [];
     if (this.landscapeLighting?.terrainShader?.visible) {
       const fboTag = this.landscapeLighting.usesDownscaledFbo
@@ -2401,19 +2444,29 @@ export class BattleScene extends Phaser.Scene {
       if (!bodies[i].sleeping && !bodies[i].isStatic) awakeBodies++;
     }
 
+    let visibleTerrainTiles = 0;
+    const mainTiles = this.terrainArt?.mainTiles || [];
+    for (let i = 0; i < mainTiles.length; i++) {
+      if (mainTiles[i].sprite?.visible) visibleTerrainTiles++;
+    }
+
     const activeLights = this.terrainArt?.lightsExtinguished
       ? 0
       : (this.terrainArt?.lights?.filter((l) => !l.destroyed).length || 0);
 
     this.perf.setCounts({
       renderer: rendererType,
+      gpu: this._getWebGLGpuLabel(),
+      quality: graphicsSettings.getPreset().label,
       dpr: typeof window !== 'undefined' ? Number((window.devicePixelRatio || 1).toFixed(2)) : 1,
-      canvasW: this.scale?.width || 0,
-      canvasH: this.scale?.height || 0,
+      canvasW: gl ? gl.drawingBufferWidth : this.scale?.width || 0,
+      canvasH: gl ? gl.drawingBufferHeight : this.scale?.height || 0,
       worldW: this.worldW || WORLD_W,
       worldH: this.worldH || WORLD_H,
       shaderCount: shaderNames.length,
       shaderNames,
+      visibleTerrainTiles,
+      totalTerrainTiles: mainTiles.length,
       scraps: this.scraps?.length || 0,
       bodies: bodies.length,
       awakeBodies,

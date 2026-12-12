@@ -724,8 +724,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(50, 38, 28, 0.28);
-  backdrop-filter: blur(2px);
+  background: rgba(50, 38, 28, 0.34);
   padding: 18px;
 }
 
@@ -3560,7 +3559,6 @@ body {
   font-size: 11px;
   line-height: 1.35;
   pointer-events: auto;
-  backdrop-filter: blur(4px);
 }
 
 .perf-overlay.hidden {
@@ -3774,4 +3772,32 @@ body {
 .icon-btn.perf-active {
   background: #f5d8b2;
   color: #6b2919;
+}
+
+.perf-quality-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+}
+
+.perf-quality-label {
+  font-size: 10px;
+  color: #cbbba6;
+  font-weight: 700;
+}
+
+.perf-quality-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.perf-q-btn.active {
+  background: #d65a47;
+  border-color: #f2b44e;
+  color: #fff;
 }

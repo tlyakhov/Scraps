@@ -25,6 +25,7 @@ import {
 } from '../src/physics/index.js';
 import { ActionReplayRecorder, sampleReplayClip, REPLAY_CONFIG } from '../src/game/actionReplay.js';
 import { PerfProfiler } from '../src/game/perfProfiler.js';
+import { computeRenderBufferSize, GRAPHICS_PRESETS } from '../src/game/graphicsSettings.js';
 import { TerrainPhysics } from '../src/game/terrainPhysics.js';
 import {
   ALL_SPECIES_IDS,
@@ -2754,6 +2755,23 @@ test('Terrain column-top cache stays conservative across craters & barriers, and
   assert(loopsA[0].length === loopsB[0].length, 'Primary loop vertex count matches identically');
   assertNear(loopsA[0][0].x, loopsB[0][0].x, 1e-4, 'Vertex X matches identically');
   assertNear(loopsA[0][0].y, loopsB[0][0].y, 1e-4, 'Vertex Y matches identically');
+});
+
+// -----------------------------------------------------------------------------
+// 34. GPU Quality Presets & Aspect-Preserving Render Buffer Scaling
+// -----------------------------------------------------------------------------
+test('computeRenderBufferSize preserves aspect ratio while capping GPU pixels across High/Balanced/Fast presets', () => {
+  const winW = 1920;
+  const winH = 1080;
+  const high = computeRenderBufferSize(winW, winH, 'high');
+  const bal = computeRenderBufferSize(winW, winH, 'balanced');
+  const fast = computeRenderBufferSize(winW, winH, 'fast');
+
+  assert(high.width === 1920 && high.height === 1080, 'High preset preserves native CSS window resolution');
+  assert(bal.width <= GRAPHICS_PRESETS.balanced.maxBufferDim && bal.width < high.width, 'Balanced caps large laptop windows');
+  assert(fast.width <= GRAPHICS_PRESETS.fast.maxBufferDim && fast.width < bal.width, 'Fast caps even tighter for integrated GPUs');
+  assertNear(bal.width / bal.height, winW / winH, 0.01, 'Balanced preserves exact aspect ratio (zero letterboxing)');
+  assertNear(fast.width / fast.height, winW / winH, 0.01, 'Fast preserves exact aspect ratio (zero letterboxing)');
 });
 
 // -----------------------------------------------------------------------------

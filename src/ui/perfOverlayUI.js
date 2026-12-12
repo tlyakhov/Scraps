@@ -1,5 +1,7 @@
 'use strict';
 
+import { graphicsSettings } from '../game/graphicsSettings.js';
+
 /**
  * Live Performance Profiler HUD Overlay (toggled via F3 or the top-right "Perf" button).
  *
@@ -32,7 +34,9 @@ export class PerfOverlayUI {
       jsVal: document.getElementById('perf-js-ms'),
       gapVal: document.getElementById('perf-gap-ms'),
       metaLine: document.getElementById('perf-meta-line'),
+      gpuLine: document.getElementById('perf-gpu-line'),
       shaderLine: document.getElementById('perf-shader-line'),
+      qualityBtns: Array.from(document.querySelectorAll('.perf-q-btn')),
       sectionsBody: document.getElementById('perf-sections-body'),
       spikesBody: document.getElementById('perf-spikes-body'),
       countsLine: document.getElementById('perf-counts-line'),
@@ -81,6 +85,20 @@ export class PerfOverlayUI {
       }
     });
 
+    for (const btn of this.els.qualityBtns) {
+      btn.addEventListener('click', () => {
+        const q = btn.getAttribute('data-quality');
+        if (q) {
+          graphicsSettings.setPreset(q);
+          this._syncQualityButtons();
+          this.scene.perf?.reset();
+          this.render();
+        }
+      });
+    }
+    this._syncQualityButtons();
+    graphicsSettings.subscribe(() => this._syncQualityButtons());
+
     // Global F3 shortcut works on Title Screen, Pause Modal, Battle, and Level Editor
     window.addEventListener('keydown', (e) => {
       if (e.key === 'F3' || e.code === 'F3') {
@@ -107,6 +125,13 @@ export class PerfOverlayUI {
     if (this._timerId) {
       clearInterval(this._timerId);
       this._timerId = null;
+    }
+  }
+
+  _syncQualityButtons() {
+    const active = graphicsSettings.getPresetId();
+    for (const btn of this.els.qualityBtns) {
+      btn.classList.toggle('active', btn.getAttribute('data-quality') === active);
     }
   }
 
@@ -142,14 +167,17 @@ export class PerfOverlayUI {
 
     if (this.els.metaLine) {
       this.els.metaLine.textContent =
-        `${c.renderer || '?'} • ${c.canvasW || 0}×${c.canvasH || 0} (DPR ${c.dpr || 1}) • ` +
-        `Sim ${snap.simStepsAvg.toFixed(2)}/f • Drops >33ms: ${snap.slowFrames33ms}`;
+        `${c.renderer || '?'} (${c.quality || 'Balanced'}) • Backbuffer ${c.canvasW || 0}×${c.canvasH || 0} • ` +
+        `Tiles ${c.visibleTerrainTiles ?? '?'}/${c.totalTerrainTiles ?? '?'} • Drops >33ms: ${snap.slowFrames33ms}`;
+    }
+
+    if (this.els.gpuLine) {
+      this.els.gpuLine.textContent = `GPU: ${c.gpu || 'detecting…'} (DPR ${c.dpr || 1})`;
     }
 
     if (this.els.shaderLine) {
       const names = Array.isArray(c.shaderNames) && c.shaderNames.length ? c.shaderNames.join(', ') : 'None';
-      this.els.shaderLine.textContent =
-        `Full-World Shaders (${c.shaderCount || 0} @ ${c.worldW || 0}×${c.worldH || 0}): ${names}`;
+      this.els.shaderLine.textContent = `Active Shaders (${c.shaderCount || 0}): ${names}`;
     }
 
     if (this.els.sectionsBody) {
