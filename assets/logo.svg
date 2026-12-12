@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Scraps Logo — Folded Capybara Crest">
+  <defs>
+    <clipPath id="scraps-logo-clip">
+      <rect x="8" y="8" width="112" height="112" rx="26"/>
+    </clipPath>
+  </defs>
+  <!-- Outer cardstock tile -->
+  <rect x="8" y="10" width="112" height="112" rx="26" fill="#3A281B" opacity="0.22"/>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#2E6F8E" stroke="#4A3423" stroke-width="4.5"/>
+  <g clip-path="url(#scraps-logo-clip)">
+    <!-- Folded sky facet -->
+    <polygon points="8,8 120,8 120,58 8,74" fill="#468AA8"/>
+    <!-- Paper sun -->
+    <circle cx="96" cy="30" r="14" fill="#F2B94B"/>
+    <polygon points="96,16 110,30 96,30" fill="#F8D27A"/>
+    <!-- Layered meadow hills -->
+    <polygon points="6,92 48,74 122,88 122,124 6,124" fill="#6B9E5C"/>
+    <polygon points="6,102 74,84 122,96 122,124 6,124" fill="#538247"/>
+  </g>
+  <!-- Inner paper border -->
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="none" stroke="#4A3423" stroke-width="4.5"/>
+  <!-- Cute folded-origami Capybara silhouette -->
+  <g stroke="#4A3423" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Drop shadow -->
+    <ellipse cx="64" cy="105" rx="34" ry="7" fill="#3A281B" opacity="0.22" stroke="none"/>
+    <!-- Back ear -->
+    <polygon points="56,37 64,25 71,36" fill="#9E6E46"/>
+    <!-- Body / shoulders (folded cardstock planes) -->
+    <polygon points="28,104 34,68 58,62 84,74 88,104" fill="#C48F61"/>
+    <polygon points="28,104 34,68 56,78 52,104" fill="#AD7A4E"/>
+    <!-- Coral team bandana with folded knot -->
+    <polygon points="44,74 84,72 78,87 50,86" fill="#D65A47"/>
+    <polygon points="44,74 56,79 50,86" fill="#B54231"/>
+    <polygon points="46,79 34,85 40,92 50,85" fill="#E37360"/>
+    <!-- Head base (warm origami capybara blocky snout) -->
+    <polygon points="40,56 50,36 78,34 99,45 101,64 84,74 48,73" fill="#D49E6E"/>
+    <!-- Top highlight crease -->
+    <polygon points="50,36 78,34 99,45 72,48" fill="#E4B589"/>
+    <!-- Snout darker side plane -->
+    <polygon points="72,48 99,45 101,64 84,74 70,63" fill="#C48C5C"/>
+    <!-- Front ear -->
+    <polygon points="46,42 40,28 54,35" fill="#C48C5C"/>
+    <polygon points="46,40 43,32 51,36" fill="#9E6E46" stroke="none"/>
+    <!-- Big cute nose triangle -->
+    <polygon points="94,48 101,49 99,57 92,55" fill="#4A3423" stroke="none"/>
+    <!-- Calm round eye with crisp paper glint -->
+    <circle cx="72" cy="52" r="4.6" fill="#3A2618" stroke="none"/>
+    <circle cx="73.5" cy="50.3" r="1.7" fill="#FAF4E6" stroke="none"/>
+    <!-- Tiny smile crease -->
+    <path d="M88,63 Q92,66 96,63" fill="none" stroke="#4A3423" stroke-width="2.6"/>
+  </g>
+</svg>
