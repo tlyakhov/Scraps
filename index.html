@@ -120,7 +120,9 @@
         <div class="hud-utils">
           <button id="btn-pause" class="icon-btn" title="Pause match (Esc)">Pause</button>
           <button id="btn-skip" class="icon-btn" title="Skip current turn (Tab)">Skip Turn</button>
-          <button id="btn-mute" class="icon-btn" title="Toggle sound effects">Sound: On</button>
+          <button id="btn-music-theme" class="icon-btn music-pill-btn" title="Switch chill lo-fi theme (8 procedural beats)">♪ Paper Rain</button>
+          <button id="btn-music-toggle" class="icon-btn" title="Toggle procedural lo-fi music">Music: On</button>
+          <button id="btn-mute" class="icon-btn" title="Toggle all game audio">Sound: On</button>
           <button id="btn-newmap" class="icon-btn" title="Start a fresh match on a new random map">New Map</button>
         </div>
       </div>
@@ -243,6 +245,15 @@
         </div>
       </div>
 
+      <div class="title-music-bar" aria-label="Lo-Fi Beat Tape">
+        <button type="button" id="btn-title-music-toggle" class="title-music-btn" title="Toggle lo-fi music">♪ On</button>
+        <div class="title-music-meta">
+          <span id="title-music-name" class="title-music-name">Paper Rain</span>
+          <span id="title-music-vibe" class="title-music-vibe">Rainy Window Rhodes</span>
+        </div>
+        <button type="button" id="btn-title-music-next" class="title-music-btn" title="Next lo-fi theme">Next Beat ↻</button>
+      </div>
+
       <div class="title-controls-note">
         10 animal Scraps • Custom hats, outfits &amp; capes • Dynamic weather, biomes &amp; physics
       </div>
@@ -354,6 +365,15 @@
         <button id="btn-start-match" class="primary-btn">Start Deathmatch</button>
       </div>
 
+      <div class="title-music-bar" aria-label="Lo-Fi Beat Tape">
+        <button type="button" id="btn-title-music-toggle" class="title-music-btn" title="Toggle lo-fi music">♪ On</button>
+        <div class="title-music-meta">
+          <span id="title-music-name" class="title-music-name">Paper Rain</span>
+          <span id="title-music-vibe" class="title-music-vibe">Rainy Window Rhodes</span>
+        </div>
+        <button type="button" id="btn-title-music-next" class="title-music-btn" title="Next lo-fi theme">Next Beat ↻</button>
+      </div>
+
       <div class="title-controls-note">
         45-second turns • Shared Rocket &amp; Grenade + 3 unique weapons per Scrap • Last team standing wins!
       </div>
@@ -379,6 +399,15 @@
 
       <div id="training-category-bar" class="training-category-bar"></div>
       <div id="training-scenario-grid" class="training-scenario-grid"></div>
+
+      <div class="title-music-bar" aria-label="Lo-Fi Beat Tape">
+        <button type="button" id="btn-title-music-toggle" class="title-music-btn" title="Toggle lo-fi music">♪ On</button>
+        <div class="title-music-meta">
+          <span id="title-music-name" class="title-music-name">Paper Rain</span>
+          <span id="title-music-vibe" class="title-music-vibe">Rainy Window Rhodes</span>
+        </div>
+        <button type="button" id="btn-title-music-next" class="title-music-btn" title="Next lo-fi theme">Next Beat ↻</button>
+      </div>
 
       <div class="title-controls-note">
         Infinite ammo on all 8 slots • No turn timer • Target Dummy auto-respawns when knocked out!
@@ -1112,6 +1141,20 @@
       <div class="title-kicker">Match Paused</div>
       <h2>Take a Breather</h2>
       <p class="title-sub">Press <strong>Esc</strong> anytime to jump right back into the diorama.</p>
+      <div class="pause-music-panel">
+        <div class="pause-music-header">
+          <span class="pause-music-kicker">♪ Lo-Fi Beat Tape</span>
+          <span id="pause-music-mood" class="pause-music-mood">Chill Groove</span>
+        </div>
+        <div class="pause-music-row">
+          <select id="pause-music-theme" class="pause-music-select" aria-label="Lo-Fi Music Theme"></select>
+          <button type="button" id="btn-pause-music-toggle" class="icon-btn pause-music-toggle">Music: On</button>
+        </div>
+        <label class="pause-music-vol-row">
+          <span>Volume</span>
+          <input type="range" id="pause-music-vol" min="0" max="100" step="1" value="44" />
+        </label>
+      </div>
       <div class="pause-actions">
         <button id="btn-resume" class="primary-btn">Resume Match</button>
         <button id="btn-pause-training-menu" class="secondary-btn hidden">Choose Training Drill</button>

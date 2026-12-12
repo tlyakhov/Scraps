@@ -57,6 +57,7 @@ import {
 } from './customLevelStore.js';
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices } from '../audio/scrapVoices.js';
+import { lofiMusic } from '../audio/lofiMusic.js';
 
 /**
  * Main Phaser 4 Battle Scene for Scraps.
@@ -180,6 +181,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.input.on('pointerdown', (pointer) => {
       sfx.unlock();
+      lofiMusic.unlockAndStart();
       if (this.isPaused) return;
       if (this.isEditorMode) {
         this._handleEditorPointerDown(pointer);
@@ -330,6 +332,7 @@ export class BattleScene extends Phaser.Scene {
   setPaused(paused) {
     if (!this.matchRunning && paused) return;
     this.isPaused = !!paused;
+    lofiMusic.setPaused(this.isPaused);
     if (this.tweens) {
       if (this.isPaused) this.tweens.pauseAll();
       else this.tweens.resumeAll();
@@ -354,6 +357,8 @@ export class BattleScene extends Phaser.Scene {
 
   startMatch(options = {}) {
     sfx.unlock();
+    lofiMusic.unlockAndStart();
+    lofiMusic.selectMatchTheme();
     this.setPaused(false);
     this.activeTestCase = null;
     this.isTrainingMode = false;
@@ -1824,6 +1829,9 @@ export class BattleScene extends Phaser.Scene {
     if (!this.matchRunning || amount <= 0) return;
 
     const dmg = Math.round(amount);
+    if (dmg > 0) {
+      lofiMusic.notifyDamage(dmg);
+    }
     if (this.matchTelemetry && dmg > 0) {
       const tel = this.matchTelemetry;
       tel.totalDamage += dmg;
@@ -1980,6 +1988,7 @@ export class BattleScene extends Phaser.Scene {
 
   recordScrapElimination(victim, fromWater) {
     if (!this.matchRunning) return;
+    lofiMusic.notifyElimination();
     if (fromWater && victim === this.activeScrap) {
       this._handleActiveScrapTurnEndingDamage(victim, 0, { cause: DAMAGE_CAUSE.WATER });
     }
@@ -2384,9 +2393,59 @@ export class BattleScene extends Phaser.Scene {
     this.fx?.spawnDamageNumber(x, y, text, color);
   }
 
+  _updateProceduralMusic(rawDt) {
+    const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
+    const teamHealthRatios = [];
+    let lowestTeamAliveCount = Infinity;
+
+    if (this.matchRunning && !this.isTrainingMode && !this.isEditorMode && this.scraps?.length) {
+      for (const slotId of slots) {
+        const members = this.scraps.filter((s) => s.teamId === slotId);
+        if (members.length === 0) continue;
+        let hpSum = 0;
+        let maxHpSum = 0;
+        let aliveCount = 0;
+        for (const m of members) {
+          const maxHp = Math.max(1, m.maxHp || SCRAP_MAX_HP);
+          maxHpSum += maxHp;
+          if (m.alive) {
+            hpSum += Math.max(0, m.hp);
+            aliveCount++;
+          }
+        }
+        const ratio = maxHpSum > 0 ? hpSum / maxHpSum : 0;
+        teamHealthRatios.push(ratio);
+        if (aliveCount > 0 && aliveCount < lowestTeamAliveCount) {
+          lowestTeamAliveCount = aliveCount;
+        }
+      }
+    }
+    if (!Number.isFinite(lowestTeamAliveCount)) lowestTeamAliveCount = 4;
+
+    const suddenDeathActive = !!(
+      this.matchRunning &&
+      this.rules?.suddenDeathTurn > 0 &&
+      this.turnNumber >= this.rules.suddenDeathTurn
+    );
+
+    lofiMusic.update(rawDt, {
+      matchRunning: this.matchRunning,
+      isPaused: this.isPaused,
+      isTraining: this.isTrainingMode,
+      isEditor: this.isEditorMode,
+      gameOver: this.phase === BATTLE_PHASE.GAME_OVER,
+      teamHealthRatios,
+      lowestTeamAliveCount,
+      suddenDeathActive,
+      turnTimer: this.turnTimer ?? this.turnDuration ?? TURN_DURATION,
+    });
+  }
+
   update(time, deltaMs) {
-    if (!this.assetsReady || this.isPaused) return;
+    if (!this.assetsReady) return;
     const rawDt = Math.min(TURN_CONFIG.MAX_CLOCK_DT_SEC, Math.max(0, deltaMs / 1000));
+    this._updateProceduralMusic(rawDt);
+    if (this.isPaused) return;
     const dt = Math.min(TURN_CONFIG.MAX_FRAME_DT_SEC, rawDt);
     this.atmosphereTimeSec += rawDt;
 

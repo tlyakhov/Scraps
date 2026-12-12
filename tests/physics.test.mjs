@@ -47,6 +47,14 @@ import {
   resolveTrainingWeaponIndex,
 } from '../src/game/trainingScenarios.js';
 import {
+  LOFI_THEMES,
+  LOFI_MOOD_CONFIG,
+  createInitialLofiMoodState,
+  applyDamageToLofiSurge,
+  stepLofiMoodState,
+  selectChordForBar,
+} from '../src/audio/lofiMood.js';
+import {
   TROPHY_TIERS,
   TROPHY_DEFINITIONS,
   AchievementStore,
@@ -2196,6 +2204,98 @@ test('Sitting aiming quadrupeds never overlap flat or sloped terrain for either 
     terrainSitLift: 4.5,
   });
   assertNear(flatCenterY - craterCenterY, 4.5, 1e-6, 'Concave terrain lift raises sitting rig cleanly');
+});
+
+// -----------------------------------------------------------------------------
+// 25. Procedural Lo-Fi Hip-Hop Music Themes & Subtle Adaptive Mood Morphing
+// -----------------------------------------------------------------------------
+test('Procedural lo-fi music defines 8 chill themes and morphs subtly on balance, big damage, and low HP', () => {
+  // 1. Validate all 8 chill lo-fi themes
+  assert(LOFI_THEMES.length === 8, `Expected 8 distinct lo-fi themes, got ${LOFI_THEMES.length}`);
+  const ids = new Set();
+  for (const th of LOFI_THEMES) {
+    assert(!ids.has(th.id), `Duplicate theme id: ${th.id}`);
+    ids.add(th.id);
+    assert(th.bpm >= 66 && th.bpm <= 86, `Theme ${th.id} BPM (${th.bpm}) stays in chill lo-fi range`);
+    assert(th.chords.length === 4 && th.dramaticChords.length === 4, `Theme ${th.id} has 4-bar standard & dramatic progressions`);
+    assert(
+      th.drums.kick.length === 16 &&
+        th.drums.snare.length === 16 &&
+        th.drums.hat.length === 16 &&
+        th.drums.ghostHat.length === 16,
+      `Theme ${th.id} defines 16-step drum grids`
+    );
+    assert(th.melodySteps.length >= 3 && th.dramaticMelodySteps.length >= 3, `Theme ${th.id} defines chill & dramatic motifs`);
+  }
+
+  const runMood = (startState, snapshot, seconds) => {
+    let st = { ...startState };
+    const steps = Math.round(seconds * 20);
+    for (let i = 0; i < steps; i++) {
+      st = stepLofiMoodState(st, snapshot, 0.05);
+    }
+    return st;
+  };
+
+  // 2. Evenly balanced healthy teams -> relaxed low intensity, zero drama
+  const balancedSnap = {
+    matchRunning: true,
+    teamHealthRatios: [0.85, 0.84],
+    lowestTeamAliveCount: 4,
+    turnTimer: 35,
+  };
+  const balanced = runMood(createInitialLofiMoodState(), balancedSnap, 12);
+  assert(
+    balanced.intensity >= 0.16 && balanced.intensity <= 0.28 && balanced.drama < 0.05,
+    `Evenly balanced teams stay low-intensity & chill (int=${balanced.intensity.toFixed(2)}, drama=${balanced.drama.toFixed(2)})`
+  );
+  assert(balanced.padLevel === 0, 'Dramatic string pad stays silent when teams are healthy');
+
+  // 3. Large turn damage + KO -> subtle intensity surge (staying within chill tempo), then decays back down
+  let damagedStart = { ...balanced };
+  damagedStart.damageSurge = applyDamageToLofiSurge(damagedStart.damageSurge, 95, true);
+  const surged = runMood(damagedStart, balancedSnap, 3.0);
+  assert(
+    surged.intensity > balanced.intensity + 0.25 &&
+      surged.drumDensity > balanced.drumDensity + 0.18 &&
+      surged.filterHz > balanced.filterHz + 250,
+    `Big turn damage gently lifts intensity, drum density & warmth (int=${surged.intensity.toFixed(2)}, filter=${Math.round(surged.filterHz)}Hz)`
+  );
+  assert(
+    surged.tempoScale <= 1 + LOFI_MOOD_CONFIG.TEMPO_MAX_LIFT_RATIO + 1e-6,
+    `Tempo stays subtly chill even during intensity peaks (tempoScale=${surged.tempoScale.toFixed(4)})`
+  );
+  const cooled = runMood(surged, balancedSnap, 36.0);
+  assert(
+    cooled.intensity < surged.intensity - 0.18,
+    `Intensity decays smoothly back toward chill baseline after calm turns (cooled=${cooled.intensity.toFixed(2)})`
+  );
+
+  // 4. Team down to its last bits of health -> subtle dramatic morph (dramatic chords + tape string pad)
+  const lowHpSnap = {
+    matchRunning: true,
+    teamHealthRatios: [0.68, 0.11],
+    lowestTeamAliveCount: 1,
+    turnTimer: 30,
+  };
+  const dramatic = runMood(balanced, lowHpSnap, 14.0);
+  assert(
+    dramatic.drama >= 0.72 && dramatic.padLevel >= 0.55,
+    `Low-HP final-stand triggers dramatic morph & string pad (drama=${dramatic.drama.toFixed(2)}, pad=${dramatic.padLevel.toFixed(2)})`
+  );
+  const th0 = LOFI_THEMES[0];
+  assert(
+    selectChordForBar(th0, 0, balanced.drama) === th0.chords[0] &&
+      selectChordForBar(th0, 0, dramatic.drama) === th0.dramaticChords[0],
+    'Harmonic progression morphs seamlessly into dramatic chord voicings at high drama'
+  );
+
+  // 5. Pause gently muffles filter cutoff for warm next-room lo-fi pause feel
+  const paused = runMood(surged, { ...balancedSnap, isPaused: true }, 1.5);
+  assert(
+    paused.filterHz < 900 && paused.pauseDuck > 0.9,
+    `Pause smoothly muffles filter (filterHz=${Math.round(paused.filterHz)}Hz)`
+  );
 });
 
 // -----------------------------------------------------------------------------
