@@ -1,30 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 62 94" width="62" height="94">
-  <rect x="27" y="70" width="8" height="22" rx="2" fill="#8B6B52"/>
-  <defs><linearGradient id="pg153" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#99B68D"/><stop offset="52%" stop-color="#7CA372"/><stop offset="100%" stop-color="#68815A"/></linearGradient></defs>
-  <g transform="translate(2,3)" opacity="0.14">
-    <polygon points="31,34 6,75 56,75" fill="#26170E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 188" width="62" height="94">
+  <defs>
+    <linearGradient id="pineTrunk" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9A775A"/>
+      <stop offset="56%" stop-color="#7F5D44"/>
+      <stop offset="100%" stop-color="#5E412E"/>
+    </linearGradient>
+    <linearGradient id="pineTier1" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#79A06F"/>
+      <stop offset="52%" stop-color="#5C8456"/>
+      <stop offset="100%" stop-color="#476841"/>
+    </linearGradient>
+    <linearGradient id="pineTier2" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#87AE7C"/>
+      <stop offset="52%" stop-color="#6A9362"/>
+      <stop offset="100%" stop-color="#52744B"/>
+    </linearGradient>
+    <linearGradient id="pineTier3" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#96BC8A"/>
+      <stop offset="52%" stop-color="#7AA371"/>
+      <stop offset="100%" stop-color="#5E8257"/>
+    </linearGradient>
+    <linearGradient id="pineTier4" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#A6CA98"/>
+      <stop offset="52%" stop-color="#89B280"/>
+      <stop offset="100%" stop-color="#6C9064"/>
+    </linearGradient>
+    <linearGradient id="pineTier5" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#B8D7A9"/>
+      <stop offset="52%" stop-color="#9AC08F"/>
+      <stop offset="100%" stop-color="#799E70"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Flared cedar trunk -->
+  <g transform="translate(2.5,3)" opacity="0.15">
+    <path d="M51,184 C54,174 55,156 55,138 L69,138 C69,156 71,174 75,184 C69,182 65,181 62,183 C59,181 55,182 51,184 Z" fill="#26170E"/>
   </g>
-  <polygon points="31,34 6,75 56,75" fill="url(#pg153)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <polygon points="31,34 6,75 56,75" fill="none"/>
+  <path d="M51,184 C54,174 55,156 55,138 L69,138 C69,156 71,174 75,184 C69,182 65,181 62,183 C59,181 55,182 51,184 Z" fill="url(#pineTrunk)" stroke="#362217" stroke-opacity="0.52" stroke-width="2.1" stroke-linejoin="round"/>
+  <path d="M62,142 L63,181" fill="none" stroke="#4C3221" stroke-opacity="0.34" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Tier 1: sweeping organic asymmetric conifer boughs -->
+  <g transform="translate(3,4)" opacity="0.16">
+    <path d="M62,92 Q86,122 119,147 L103,146 L110,159 L90,152 L85,163 L72,154 L63,164 L54,154 L41,162 L37,151 L15,159 L22,146 L6,149 Q34,122 62,92 Z" fill="#26170E"/>
   </g>
-  <defs><linearGradient id="pg154" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#A3C096"/><stop offset="52%" stop-color="#89B07E"/><stop offset="100%" stop-color="#728B63"/></linearGradient></defs>
-  <g transform="translate(2,2.5)" opacity="0.14">
-    <polygon points="31,18 11,54 51,54" fill="#26170E"/>
+  <path d="M62,92 Q86,122 119,147 L103,146 L110,159 L90,152 L85,163 L72,154 L63,164 L54,154 L41,162 L37,151 L15,159 L22,146 L6,149 Q34,122 62,92 Z" fill="url(#pineTier1)" stroke="#362217" stroke-opacity="0.46" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M62,93 Q86,122 119,147 L103,146 L110,159 L90,152 L85,163 L72,154 L63,164 Z" fill="#3D5B39" opacity="0.21"/>
+
+  <!-- Tier 2 -->
+  <g transform="translate(3,4)" opacity="0.16">
+    <path d="M62,68 Q84,96 111,119 L97,118 L103,130 L85,123 L80,133 L63,127 L47,134 L42,124 L21,131 L27,119 L12,121 Q36,97 62,68 Z" fill="#26170E"/>
   </g>
-  <polygon points="31,18 11,54 51,54" fill="url(#pg154)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <polygon points="31,18 11,54 51,54" fill="none"/>
+  <path d="M62,68 Q84,96 111,119 L97,118 L103,130 L85,123 L80,133 L63,127 L47,134 L42,124 L21,131 L27,119 L12,121 Q36,97 62,68 Z" fill="url(#pineTier2)" stroke="#362217" stroke-opacity="0.46" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M62,69 Q84,96 111,119 L97,118 L103,130 L85,123 L80,133 L63,127 Z" fill="#44653F" opacity="0.21"/>
+
+  <!-- Tier 3 -->
+  <g transform="translate(2.5,3.5)" opacity="0.16">
+    <path d="M62,46 Q81,71 103,92 L89,91 L94,102 L77,96 L62,103 L47,96 L30,103 L35,92 L20,94 Q40,72 62,46 Z" fill="#26170E"/>
   </g>
-  <defs><linearGradient id="pg155" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#AFCAA2"/><stop offset="52%" stop-color="#98BD8E"/><stop offset="100%" stop-color="#7E956F"/></linearGradient></defs>
-  <g transform="translate(1.5,2)" opacity="0.14">
-    <polygon points="31,4 17,34 45,34" fill="#26170E"/>
+  <path d="M62,46 Q81,71 103,92 L89,91 L94,102 L77,96 L62,103 L47,96 L30,103 L35,92 L20,94 Q40,72 62,46 Z" fill="url(#pineTier3)" stroke="#362217" stroke-opacity="0.46" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M62,47 Q81,71 103,92 L89,91 L94,102 L77,96 L62,103 Z" fill="#4B6E46" opacity="0.21"/>
+
+  <!-- Tier 4 -->
+  <g transform="translate(2.5,3.5)" opacity="0.15">
+    <path d="M62,25 Q78,48 95,66 L82,66 L86,75 L72,70 L62,76 L52,70 L38,76 L42,66 L29,68 Q45,48 62,25 Z" fill="#26170E"/>
   </g>
-  <polygon points="31,4 17,34 45,34" fill="url(#pg155)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <polygon points="31,4 17,34 45,34" fill="none"/>
+  <path d="M62,25 Q78,48 95,66 L82,66 L86,75 L72,70 L62,76 L52,70 L38,76 L42,66 L29,68 Q45,48 62,25 Z" fill="url(#pineTier4)" stroke="#362217" stroke-opacity="0.46" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M62,26 Q78,48 95,66 L82,66 L86,75 L72,70 L62,76 Z" fill="#52774C" opacity="0.21"/>
+
+  <!-- Tier 5 (feathered crown spire) -->
+  <g transform="translate(2,3)" opacity="0.15">
+    <path d="M62,6 Q74,27 86,43 L75,42 L78,50 L62,46 L46,50 L49,42 L38,44 Q50,27 62,6 Z" fill="#26170E"/>
   </g>
-  <polygon points="31,4 45,34 31,34" fill="#6D9264" opacity="0.35"/>
-  <polygon points="31,18 51,54 31,54" fill="#6D9264" opacity="0.32"/>
-  <polygon points="31,34 56,75 31,75" fill="#6D9264" opacity="0.3"/>
+  <path d="M62,6 Q74,27 86,43 L75,42 L78,50 L62,46 L46,50 L49,42 L38,44 Q50,27 62,6 Z" fill="url(#pineTier5)" stroke="#362217" stroke-opacity="0.46" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M62,7 Q74,27 86,43 L75,42 L78,50 L62,46 Z" fill="#5D8456" opacity="0.21"/>
+
+  <!-- Subtle organic needle highlights on left-facing boughs -->
+  <path d="M59,15 Q53,26 47,36 M57,36 Q48,49 39,60 M56,59 Q45,73 33,86 M55,84 Q42,99 27,113 M54,110 Q38,125 21,140" fill="none" stroke="#E4F2D3" stroke-opacity="0.4" stroke-width="1.8" stroke-linecap="round"/>
 </svg>
