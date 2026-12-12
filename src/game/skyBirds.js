@@ -15,14 +15,24 @@ const VFORM_STRATUM_CONFIG = Object.freeze({
 });
 
 const SKY_BIRD_CONFIG = Object.freeze({
+  FAR_BASE_COUNT: 3,
+  FAR_MIN_COUNT: 2,
+  MID_BASE_COUNT: 3,
+  MID_MIN_COUNT: 2,
+  NEAR_BASE_COUNT: 5,
+  NEAR_MIN_COUNT: 3,
   EXPLOSION_STARTLE_PAD_PX: 270,
   LANDING_TOUCHDOWN_DIST_PX: 7,
   LANDING_TIMEOUT_SEC: 9.0,
-  FLOCK_MAX_ACTIVE: 2,
+  FLOCK_MAX_ACTIVE: 1,
   FLOCK_SEP_FAR_PX: 14,
   FLOCK_SEP_NEAR_PX: 19,
-  VFORM_MIN_GEESE: 5,
+  VFORM_MIN_GEESE: 3,
   VFORM_EXTRA_GEESE: 3,
+  VFORM_INITIAL_MIN_SEC: 9.0,
+  VFORM_INITIAL_SPAN_SEC: 6.0,
+  VFORM_RESPAWN_MIN_SEC: 26.0,
+  VFORM_RESPAWN_SPAN_SEC: 18.0,
 });
 
 function clamp(v, lo, hi) {
@@ -53,8 +63,9 @@ export class PaperSkyBirds {
     this.vFormation = null;
     this.reservedPerchIds = new Set();
 
-    this.nextFlockTimer = 2.5 + Math.random() * 2.5;
-    this.nextVFormTimer = 5.5 + Math.random() * 3.5;
+    this.nextFlockTimer = 3.5 + Math.random() * 3.5;
+    this.nextVFormTimer =
+      SKY_BIRD_CONFIG.VFORM_INITIAL_MIN_SEC + Math.random() * SKY_BIRD_CONFIG.VFORM_INITIAL_SPAN_SEC;
     this.lighting = {
       nearTint: 0xffffff,
       midTint: 0xffffff,
@@ -183,9 +194,18 @@ export class PaperSkyBirds {
     const { W } = this._getWorldSize();
     const scaleFactor = Math.max(0.75, W / WORLD_W);
 
-    const farCount = Math.max(4, Math.round(6 * scaleFactor));
-    const midCount = Math.max(5, Math.round(7 * scaleFactor));
-    const nearCount = Math.max(6, Math.round(9 * scaleFactor));
+    const farCount = Math.max(
+      SKY_BIRD_CONFIG.FAR_MIN_COUNT,
+      Math.round(SKY_BIRD_CONFIG.FAR_BASE_COUNT * scaleFactor)
+    );
+    const midCount = Math.max(
+      SKY_BIRD_CONFIG.MID_MIN_COUNT,
+      Math.round(SKY_BIRD_CONFIG.MID_BASE_COUNT * scaleFactor)
+    );
+    const nearCount = Math.max(
+      SKY_BIRD_CONFIG.NEAR_MIN_COUNT,
+      Math.round(SKY_BIRD_CONFIG.NEAR_BASE_COUNT * scaleFactor)
+    );
 
     // 1. Far mountain birds (behind far mountain layer!)
     const farBounds = this._getSkyBounds('far');
@@ -547,7 +567,8 @@ export class PaperSkyBirds {
     if (done) {
       for (const g of vf.geese) g.sprite.destroy();
       this.vFormation = null;
-      this.nextVFormTimer = 18 + Math.random() * 14;
+      this.nextVFormTimer =
+        SKY_BIRD_CONFIG.VFORM_RESPAWN_MIN_SEC + Math.random() * SKY_BIRD_CONFIG.VFORM_RESPAWN_SPAN_SEC;
     }
   }
 
