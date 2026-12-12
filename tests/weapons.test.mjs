@@ -561,6 +561,97 @@ test('Grappling Hook cleans up cleanly if fired into open sky past maxRopeLength
   assertEqual(weapons.activeGrapple, null, 'Missed grapple exceeds rope limit and cleans up');
 });
 
+test('Grappling Hook supports 1.5x extended range and anchors beyond 700px away', () => {
+  assert(
+    UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX >= 960,
+    `Expected 1.5x max rope length >= 960, got ${UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX}`
+  );
+  assert(
+    UTILITY_CONFIG.GRAPPLE_MAX_SPEED >= 1080,
+    `Expected 1.5x max throw speed >= 1080, got ${UTILITY_CONFIG.GRAPPLE_MAX_SPEED}`
+  );
+
+  // Wall at x = 1280 is 780px away from Scrap at x = 500 (well past the old 640px rope cap)
+  const terrain = makeAnalyticTerrain({ floorY: 600, wallX: 1280, wallWidth: 32 });
+  const scrap = makeHeadlessScrap({ x: 500, y: 600, facing: 1, aimAngle: -0.32 });
+  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const weapons = new WeaponSystem(scene);
+  scrap.selectWeaponById('grappling_hook');
+
+  weapons.fireWeapon(scrap, 1.0);
+  stepWeaponAndPhysics(scene, weapons, 90);
+  assert(
+    weapons.activeGrapple !== null && weapons.activeGrapple.phase === 'reeling',
+    'Grappling hook anchored on distant cliff beyond 700px and entered spring reeling'
+  );
+  assert(
+    weapons.activeGrapple.anchorX >= 1250,
+    `Anchor reached distant wall (anchorX=${weapons.activeGrapple.anchorX.toFixed(1)})`
+  );
+});
+
+test('Grappling Hook bounces elastically off corners/overhangs without snapping and reaches high ledge', () => {
+  assert(
+    UTILITY_CONFIG.GRAPPLE_BOUNCE_RESTITUTION >= 0.8,
+    `Expected high grapple bounce restitution >= 0.8, got ${UTILITY_CONFIG.GRAPPLE_BOUNCE_RESTITUTION}`
+  );
+
+  // Floor at y=580, high cliff wall at x=780, plus a protruding rock corner below the parabolic hook arc
+  // that obstructs the direct reel chord so the Scrap must bounce around the corner!
+  const terrain = makeAnalyticTerrain({ floorY: 580, wallX: 780, wallWidth: 32 });
+  terrain.barriers.push({ cx: 645, cy: 525, angle: 0, length: 90, thickness: 70 });
+
+  const scrap = makeHeadlessScrap({ x: 500, y: 580, facing: 1, aimAngle: -0.95 });
+  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const weapons = new WeaponSystem(scene);
+  scrap.selectWeaponById('grappling_hook');
+
+  weapons.fireWeapon(scrap, 0.72);
+  let sawReeling = false;
+  let maxBounces = 0;
+  let anchoredX = null;
+  for (let i = 0; i < 240; i++) {
+    stepWeaponAndPhysics(scene, weapons, 1);
+    const g = weapons.activeGrapple;
+    if (g && g.phase === 'reeling') {
+      sawReeling = true;
+      if (anchoredX === null) anchoredX = g.anchorX;
+      if (g.bounceCount > maxBounces) maxBounces = g.bounceCount;
+    }
+    if (sawReeling && !weapons.activeGrapple) break;
+  }
+
+  assert(sawReeling && anchoredX >= 740, `Grapple arced over corner and anchored on cliff (anchorX=${anchoredX})`);
+  assert(maxBounces >= 1, `Scrap bounced off corner/overhang instead of snapping (bounces=${maxBounces})`);
+  assert(
+    scrap.x > 660 && scrap.y < 520,
+    `Scrap bounced past corner and climbed toward high anchor (x=${scrap.x.toFixed(1)}, y=${scrap.y.toFixed(1)})`
+  );
+});
+
+test('Releasing Grappling Hook early preserves live spring-swing velocity', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 600, wallX: 760, wallWidth: 30 });
+  const scrap = makeHeadlessScrap({ x: 500, y: 600, facing: 1, aimAngle: -0.55 });
+  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const weapons = new WeaponSystem(scene);
+  scrap.selectWeaponById('grappling_hook');
+
+  weapons.fireWeapon(scrap, 0.85);
+  for (let i = 0; i < 90; i++) {
+    stepWeaponAndPhysics(scene, weapons, 1);
+    if (weapons.activeGrapple?.phase === 'reeling' && weapons.activeGrapple.reelAge > 0.25) {
+      break;
+    }
+  }
+  assert(weapons.activeGrapple?.phase === 'reeling', 'Grapple is actively spring-reeling');
+  const vxBefore = scrap.vx;
+  const released = weapons.releaseActiveGrapple();
+  assertEqual(released, true, 'Early grapple release returned true');
+  assertEqual(weapons.activeGrapple, null, 'Active grapple cleared on release');
+  assert(scrap.vx > 80 && Math.abs(scrap.vx - vxBefore) < 1e-6, 'Horizontal spring-swing velocity preserved');
+  assert(scrap.vy <= -110, `Upward sling momentum preserved/boosted (vy=${scrap.vy.toFixed(1)})`);
+});
+
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
   const res = suite.run();
   if (res.failed > 0) throw new Error(`${res.failed} test(s) failed in ${suite.name}`);

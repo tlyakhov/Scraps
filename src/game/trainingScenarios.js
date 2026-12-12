@@ -124,7 +124,7 @@ export const TRAINING_SCENARIOS = [
     dummy: { species: 'zebra', name: 'Target Dummy', x: 1620, facing: -1, hp: 100 },
     guide: {
       howToUse:
-        'Aim upward toward the cliff lip with ↑/↓, hold Space to inspect the live parabolic dotted arc, and release to launch. Once it clinks onto rock, you automatically reel up and mantle onto the ledge! Press Space mid-reel to detach early.',
+        'Aim upward toward the cliff lip with ↑/↓, hold Space to inspect the live parabolic dotted arc, and release to launch. Once it clinks onto rock, the spring rope reels you up and bounces cleanly off corners & overhangs! Press Space mid-swing to sling-launch early.',
       aimingTips:
         'Aim slightly above the cliff edge so the parabolic curve arcs over the rim and hooks the top surface. Grappling ignores wind and never deals landing fall damage.',
       whenToUse:

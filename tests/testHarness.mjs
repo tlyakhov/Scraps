@@ -161,6 +161,25 @@ export function makeAnalyticTerrain({
       return null;
     },
     getSurfaceNormal(x, y) {
+      for (const b of this.barriers) {
+        const dx = x - b.cx;
+        const dy = y - b.cy;
+        const cos = Math.cos(-b.angle);
+        const sin = Math.sin(-b.angle);
+        const lx = dx * cos - dy * sin;
+        const ly = dx * sin + dy * cos;
+        const hw = b.length * 0.5;
+        const hh = b.thickness * 0.5;
+        if (Math.abs(lx) <= hw + 4 && Math.abs(ly) <= hh + 4) {
+          const rx = Math.abs(lx) / (hw || 1);
+          const ry = Math.abs(ly) / (hh || 1);
+          const lnx = rx >= ry ? (lx >= 0 ? 1 : -1) : 0;
+          const lny = rx >= ry ? 0 : (ly >= 0 ? 1 : -1);
+          const wcos = Math.cos(b.angle);
+          const wsin = Math.sin(b.angle);
+          return { x: lnx * wcos - lny * wsin, y: lnx * wsin + lny * wcos };
+        }
+      }
       if (wallX !== null && Math.abs(x - wallX) <= wallWidth * 0.5 + 3) {
         return { x: x < wallX ? -1 : 1, y: 0 };
       }

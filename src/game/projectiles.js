@@ -3,6 +3,7 @@
 import {
   WORLD_W,
   WATER_Y,
+  GRAVITY,
   SCRAP_RADIUS,
   RETREAT_DURATION,
   UTILITY_CONFIG,
@@ -474,6 +475,9 @@ export class WeaponSystem {
       body: null,
       age: 0,
       reelAge: 0,
+      restLength: 0,
+      bounceCooldown: 0,
+      bounceCount: 0,
       maxRopeLength: weapon.maxRopeLength || UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX,
       reelSpeed: weapon.reelSpeed || UTILITY_CONFIG.GRAPPLE_REEL_SPEED,
       alive: true,
@@ -504,6 +508,13 @@ export class WeaponSystem {
         grapple.hookY = info.y;
         grapple.phase = 'reeling';
         grapple.reelAge = 0;
+        const initDist = Math.hypot(info.x - scrap.centerX, info.y - scrap.centerY);
+        grapple.restLength = Math.max(
+          UTILITY_CONFIG.GRAPPLE_MIN_REST_LEN_PX,
+          initDist * 0.88
+        );
+        grapple.bounceCooldown = 0;
+        grapple.bounceCount = 0;
         body._destroyed = true;
 
         scrap.isGrappling = true;
@@ -512,8 +523,12 @@ export class WeaponSystem {
         scrap.isTumbling = false;
         scrap.isSliding = false;
         scrap.isBackflipping = false;
-        scrap.vx = 0;
-        scrap.vy = 0;
+        // Kick off with a crisp upward-and-inward spring impulse so grounded Scraps lift cleanly
+        const ux = initDist > 1 ? (info.x - scrap.centerX) / initDist : scrap.facing;
+        const uy = initDist > 1 ? (info.y - scrap.centerY) / initDist : -1;
+        scrap.vx = ux * 110;
+        scrap.vy = Math.min(-115, uy * 140 - 65);
+        scrap.y -= 3;
         scrap.fallStartY = scrap.y;
 
         sfx.playGrappleClink();
@@ -589,14 +604,16 @@ export class WeaponSystem {
 
       case 'reeling': {
         g.reelAge += dt;
+        if (g.bounceCooldown > 0) g.bounceCooldown = Math.max(0, g.bounceCooldown - dt);
         if (g.body && this.scene.physicsWorld) {
           this.scene.physicsWorld.removeBody(g.body);
           g.body = null;
         }
 
-        // Pull toward a target just above the anchor point so the Scrap smoothly tops ledges
+        // Pull toward a target slightly above the anchor so the Scrap arcs cleanly onto high ledges
         const targetX = g.anchorX;
         const targetY = g.anchorY - UTILITY_CONFIG.GRAPPLE_STEP_CLEARANCE_Y;
+        const headOffset = owner.hull?.centerYOffset || 23;
         const dx = targetX - owner.x;
         const dy = targetY - owner.centerY;
         const dist = Math.hypot(dx, dy);
@@ -609,31 +626,174 @@ export class WeaponSystem {
           return;
         }
 
-        const step = Math.min(dist, g.reelSpeed * dt);
-        const nx = dx / (dist || 1);
-        const ny = dy / (dist || 1);
-        const candX = owner.x + nx * step;
-        const candY = owner.y + ny * step;
-        const headOffset = owner.hull?.centerYOffset || 14;
+        // Smoothly winch in the spring rest length
+        g.restLength = Math.max(
+          UTILITY_CONFIG.GRAPPLE_MIN_REST_LEN_PX,
+          g.restLength - g.reelSpeed * dt
+        );
 
-        // Smooth obstacle clearing: if horizontal motion touches cliff wall, climb vertically first!
-        if (!terrain || !terrain.isSolid(candX, candY - headOffset)) {
-          owner.x = candX;
-          owner.y = candY;
-        } else if (!terrain.isSolid(owner.x, candY - headOffset)) {
-          owner.y = candY;
-        } else if (!terrain.isSolid(owner.x, owner.y - step - headOffset)) {
-          owner.y -= step;
-        } else {
-          this._finishGrappleReel(g, false);
-          return;
+        const ux = dx / (dist || 1);
+        const uy = dy / (dist || 1);
+        const grav = this.scene.gravity ?? GRAVITY;
+
+        // Hooke's Law tension spring + gentle winch pull + radial damping (preserves tangential swing!)
+        let ax = 0;
+        let ay = grav * UTILITY_CONFIG.GRAPPLE_GRAVITY_SCALE;
+        const stretch = dist - g.restLength;
+        if (stretch > 0) {
+          const springAccel = stretch * UTILITY_CONFIG.GRAPPLE_SPRING_STIFFNESS;
+          const vRadial = owner.vx * ux + owner.vy * uy;
+          const dampAccel = -vRadial * UTILITY_CONFIG.GRAPPLE_SPRING_DAMPING;
+          const totalRadial = Math.max(0, springAccel + dampAccel);
+          ax += ux * totalRadial;
+          ay += uy * totalRadial;
+        }
+        // Steady winch tension keeps pulling toward the anchor even around corners/overhangs
+        ax += ux * UTILITY_CONFIG.GRAPPLE_WINCH_ACCEL;
+        ay += uy * UTILITY_CONFIG.GRAPPLE_WINCH_ACCEL;
+
+        owner.vx += ax * dt;
+        owner.vy += ay * dt;
+
+        // Mild air drag & velocity cap for stable elastic swinging
+        const drag = Math.pow(0.86, dt * 10);
+        owner.vx *= drag;
+        owner.vy *= drag;
+        const spd = Math.hypot(owner.vx, owner.vy);
+        if (spd > UTILITY_CONFIG.GRAPPLE_MAX_PULL_SPEED) {
+          const s = UTILITY_CONFIG.GRAPPLE_MAX_PULL_SPEED / spd;
+          owner.vx *= s;
+          owner.vy *= s;
+        }
+
+        // Swept sub-stepped motion with high-restitution elastic terrain bouncing (never snaps on corners!)
+        const totalMove = Math.hypot(owner.vx * dt, owner.vy * dt);
+        const subSteps = Math.max(1, Math.min(8, Math.ceil(totalMove / 5)));
+        const subDt = dt / subSteps;
+        const probeR = UTILITY_CONFIG.GRAPPLE_PROBE_RADIUS_PX;
+        const margin = 22;
+
+        for (let stepIdx = 0; stepIdx < subSteps; stepIdx++) {
+          let nextX = Math.max(margin, Math.min(W - margin, owner.x + owner.vx * subDt));
+          let nextY = Math.max(headOffset + 8, owner.y + owner.vy * subDt);
+          const nextCy = nextY - headOffset;
+
+          let hitX = null;
+          let hitY = null;
+          let hitOx = 0;
+          let hitOy = 0;
+          if (terrain) {
+            if (terrain.isSolid(nextX, nextCy)) {
+              hitX = nextX;
+              hitY = nextCy;
+            } else {
+              // 8-point circular perimeter probe around Scrap torso so corners/overhangs rebound cleanly
+              const diagR = probeR * 0.7071;
+              const offsets = [
+                [probeR, 0],
+                [-probeR, 0],
+                [0, -probeR],
+                [0, probeR],
+                [diagR, -diagR],
+                [-diagR, -diagR],
+                [diagR, diagR],
+                [-diagR, diagR],
+              ];
+              for (let k = 0; k < offsets.length; k++) {
+                const ox = offsets[k][0];
+                const oy = offsets[k][1];
+                const px = nextX + ox;
+                const py = nextCy + oy;
+                if (terrain.isSolid(px, py)) {
+                  hitX = px;
+                  hitY = py;
+                  hitOx = ox;
+                  hitOy = oy;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (hitX !== null && terrain) {
+            const rawN = terrain.getSurfaceNormal
+              ? terrain.getSurfaceNormal(hitX, hitY)
+              : null;
+            let rawNx = rawN ? rawN.x : 0;
+            let rawNy = rawN ? rawN.y : 0;
+            if (Math.hypot(rawNx, rawNy) < 0.01) {
+              if (hitOx !== 0 || hitOy !== 0) {
+                rawNx = -hitOx;
+                rawNy = -hitOy;
+              } else {
+                rawNx = -Math.sign(owner.vx || 1);
+                rawNy = -1;
+              }
+            }
+            const nLen = Math.hypot(rawNx, rawNy) || 1;
+            const snx = rawNx / nLen;
+            const sny = rawNy / nLen;
+
+            // Push cleanly out of solid terrain along outward normal
+            let outX = owner.x + snx * 2.5;
+            let outY = owner.y + sny * 2.5;
+            for (let push = 0; push < 6; push++) {
+              const outCy = outY - headOffset;
+              if (!terrain.isSolid(outX, outCy) && !terrain.isSolid(outX + hitOx, outCy + hitOy)) {
+                break;
+              }
+              outX += snx * 2.5;
+              outY += sny * 2.5;
+            }
+            owner.x = Math.max(margin, Math.min(W - margin, outX));
+            owner.y = Math.max(headOffset + 8, outY);
+
+            // Dramatically bouncy elastic rebound off corners/overhangs with slight tangential guide toward anchor
+            const vn = owner.vx * snx + owner.vy * sny;
+            if (vn < 0) {
+              const rest = UTILITY_CONFIG.GRAPPLE_BOUNCE_RESTITUTION;
+              const bounceImpulse = Math.max(
+                -(1 + rest) * vn,
+                UTILITY_CONFIG.GRAPPLE_MIN_CORNER_BOUNCE
+              );
+              owner.vx += snx * bounceImpulse;
+              owner.vy += sny * bounceImpulse;
+
+              // Add tangential assist along the surface toward the anchor so Scrap caroms around corners!
+              const tx = -sny;
+              const ty = snx;
+              const tSign = tx * ux + ty * uy >= 0 ? 1 : -1;
+              owner.vx += tx * tSign * 55;
+              owner.vy += ty * tSign * 55;
+
+              g.bounceCount += 1;
+              if (g.bounceCooldown <= 0) {
+                g.bounceCooldown = 0.14;
+                sfx.playBounce(Math.min(1.0, 0.55 + Math.abs(vn) / 420));
+                this.scene.spawnSmokePuff(hitX, hitY, 0.34, 0xf7f1e3);
+              }
+            }
+          } else {
+            owner.x = nextX;
+            owner.y = nextY;
+          }
+
+          if (owner.y > wy + 8) {
+            this._cleanupGrapple();
+            owner.die?.(true);
+            return;
+          }
+          if (Math.hypot(targetX - owner.x, targetY - (owner.y - headOffset)) <= UTILITY_CONFIG.GRAPPLE_ARRIVE_DIST_PX) {
+            this._finishGrappleReel(g, false);
+            return;
+          }
         }
 
         owner.facing = dx >= 0 ? 1 : -1;
-        owner.vx = nx * g.reelSpeed * 0.55;
-        owner.vy = ny * g.reelSpeed * 0.55;
         owner.fallStartY = owner.y;
 
+        const curDist = Math.hypot(g.anchorX - owner.centerX, g.anchorY - owner.centerY);
+        const sag = Math.max(0, Math.min(26, (g.restLength - curDist) * 0.22));
         g.hookSprite.setPosition(g.anchorX, g.anchorY);
         this.fx.drawGrappleRope(
           g.ropeGfx,
@@ -641,8 +801,8 @@ export class WeaponSystem {
           owner.centerY,
           g.anchorX,
           g.anchorY,
-          true,
-          0
+          sag < 2,
+          sag
         );
         return;
       }
@@ -666,8 +826,9 @@ export class WeaponSystem {
       if (!earlyRelease) {
         // Gentle upward ledge-mantle hop so the Scrap lands cleanly on top of high ground!
         owner.vx = dir * UTILITY_CONFIG.GRAPPLE_MANTLE_VX;
-        owner.vy = UTILITY_CONFIG.GRAPPLE_MANTLE_VY;
+        owner.vy = Math.min(owner.vy * 0.35, UTILITY_CONFIG.GRAPPLE_MANTLE_VY);
       } else {
+        // Early release preserves live spring-swing momentum for acrobatic sling launches!
         owner.vy = Math.min(owner.vy, -110);
       }
       sfx.playJump(false);

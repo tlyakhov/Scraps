@@ -604,13 +604,13 @@ export class ScrapView {
         const startY = cy + Math.sin(ang) * 20;
         const maxRope = weapon.maxRopeLength || UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX;
         const dtStep = 0.055;
-        for (let k = 1; k <= 16; k++) {
+        for (let k = 1; k <= 22; k++) {
           const t = k * dtStep;
           const px = startX + vx * t;
           const py = startY + vy * t + 0.5 * g * t * t;
           if (Math.hypot(px - cx, py - cy) > maxRope) break;
-          const dotR = Math.max(1.8, 3.6 - k * 0.1);
-          const alpha = Math.max(0.28, 0.92 - k * 0.04);
+          const dotR = Math.max(1.8, 3.6 - k * 0.075);
+          const alpha = Math.max(0.28, 0.92 - k * 0.028);
           this.aimGfx.fillStyle(0x5c3e26, alpha * 0.55);
           this.aimGfx.fillCircle(px + 1, py + 1.2, dotR + 0.6);
           this.aimGfx.fillStyle(0xf5e2bc, alpha);
