@@ -18,6 +18,7 @@ globalThis.__SCRAPS_BATCH_TEST_RUN__ = true;
 
 const SUITE_MODULES = [
   './physicsRobustness.test.mjs',
+  './wfcTerrain.test.mjs',
   './weapons.test.mjs',
   './aiBehaviors.test.mjs',
   './fieldNavigation.test.mjs',

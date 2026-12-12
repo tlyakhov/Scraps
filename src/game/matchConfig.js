@@ -23,13 +23,14 @@ export const MAP_SIZE_PRESETS = {
 };
 
 export const TERRAIN_ARCHETYPE_OPTIONS = [
-  { id: 'random', label: 'Random Island' },
+  { id: 'random', label: 'Random WFC Landscape' },
   { id: 'swiss_cheese', label: 'Swiss-Cheese Caverns' },
+  { id: 'archipelago', label: 'Archipelago Islands' },
+  { id: 'floating_platforms', label: 'Floating Sky Platforms' },
   { id: 'tiered_cliffs', label: 'Tiered Cliffs & Caves' },
   { id: 'classic_hills', label: 'Classic Rolling Hills' },
   { id: 'twin_peaks', label: 'Twin Mountain Peaks' },
   { id: 'mesa_valley', label: 'Mesa & Valley Plateaus' },
-  { id: 'archipelago', label: 'Archipelago Coves' },
   { id: 'flat_cliff', label: 'Flat Cliff Plateau' },
   { id: 'steep_overhang', label: 'Steep Ramp & Overhang' },
   { id: 'twin_towers', label: 'Twin Cliffs & Chasm' },

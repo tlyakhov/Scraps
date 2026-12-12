@@ -498,7 +498,7 @@ export class TerrainArtRenderer {
       ledge.lx - ledge.lw - 14,
       ledge.ly - 26,
       (ledge.lw + 14) * 2,
-      ledge.lh + 48
+      ledge.lh + 64
     );
     return p;
   }
@@ -2548,6 +2548,14 @@ export class TerrainArtRenderer {
         : [];
       for (const lt of list) {
         placeFixtureAt(lt.x, lt.y, 0, 'grass', lt.kind, !!lt.flipX);
+      }
+      return;
+    }
+
+    // WFC-generated maps place the exact light fixtures resolved by Wave Function Collapse!
+    if (Array.isArray(this.physics.wfcLights) && this.physics.wfcLights.length > 0) {
+      for (const lt of this.physics.wfcLights) {
+        placeFixtureAt(lt.x, lt.y, lt.slope || 0, lt.biome || 'grass', lt.kind, !!lt.flipX);
       }
       return;
     }

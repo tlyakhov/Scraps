@@ -2,8 +2,24 @@
 
 import { WORLD_W, WORLD_H, WATER_Y } from './constants.js';
 import { getBiomeDef, pickBiomePaletteForMap } from './biomes.js';
+import {
+  solveWfcTerrainGrid,
+  realizeWfcTerrain,
+  getBiomeMaterialRule,
+} from './wfcTerrainGenerator.js';
 
 export const BIOME_TRANSITION_CELLS = 1;
+
+const WFC_ARCHETYPE_LAYOUTS = new Set([
+  'random',
+  'classic_hills',
+  'swiss_cheese',
+  'tiered_cliffs',
+  'twin_peaks',
+  'mesa_valley',
+  'archipelago',
+  'floating_platforms',
+]);
 
 const TERRAIN_GEN_CONFIG = Object.freeze({
   MIN_SKY_HEADROOM_PX: 135,
@@ -32,18 +48,6 @@ export function createSeededRng(seed) {
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 4294967296;
-  };
-}
-
-function make1DNoise(rng, count) {
-  const vals = new Float32Array(count + 2);
-  for (let i = 0; i < vals.length; i++) vals[i] = rng() * 2 - 1;
-  return (t) => {
-    const x = Math.max(0, Math.min(count - 0.0001, t));
-    const i = Math.floor(x);
-    const f = x - i;
-    const u = f * f * (3 - 2 * f);
-    return vals[i] * (1 - u) + vals[i + 1] * u;
   };
 }
 
@@ -106,6 +110,9 @@ export class TerrainPhysics {
     this.floatingLedges = [];
     this.cavernPockets = [];
     this.woodBarriers = [];
+    this.wfcLights = [];
+    this.wfcGrid = null;
+    this.wfcTopology = null;
     this.customLevel = this.terrainSpec.customLevel || null;
     this.customBiomeStamps = [];
     this.biomeZones = [];
@@ -113,7 +120,9 @@ export class TerrainPhysics {
     this.archetype = 'classic_hills';
     this._generateScalarField();
     this.rebuildColumnTopCache();
-    this._generateBiomeZones();
+    if (this.biomeZones.length === 0) {
+      this._generateBiomeZones();
+    }
   }
 
   _gridToWorldX(gx) {
@@ -131,10 +140,13 @@ export class TerrainPhysics {
     const cols = this.cols;
     const rows = this.rows;
 
-    if (this.layout && this.layout !== 'random') {
+    if (this.layout && !WFC_ARCHETYPE_LAYOUTS.has(this.layout)) {
       this._generatePresetLayout(this.layout, rng);
     } else {
-      this._generateRandomIsland(rng);
+      if (this.layout && this.layout !== 'random' && this.forcedArchetype === 'random') {
+        this.forcedArchetype = this.layout;
+      }
+      this._generateWfcTerrain(rng);
     }
 
     // Ensure outer border ring stays strictly negative (air) so all contours close cleanly
@@ -406,259 +418,33 @@ export class TerrainPhysics {
     }
   }
 
-  _generateRandomIsland(rng) {
-    const W = this.width;
-    const H = this.height;
-    const wySurf = this.waterY;
-    const cols = this.cols;
-    const rows = this.rows;
-    const syScale = Math.max(0.68, (wySurf - 120) / (WATER_Y - 120));
+  /**
+   * Generates a procedural landscape using the modular Wave Function Collapse (WFC) solver:
+   * selects material zones upfront so masonry (concrete/brick), organic (dirt/grass),
+   * crystalline (glass), and alpine (snow_ice) regions obey material-specific geometry rules,
+   * supporting continuous terrain, multi-island archipelagos, floating platforms, caverns,
+   * outcrops, and WFC-placed light fixtures.
+   */
+  _generateWfcTerrain(rng) {
+    const biomeRng = createSeededRng((this.seed ^ 0x9e3779b9) >>> 0);
+    this.biomeSeamPhase = biomeRng() * Math.PI * 2;
+    const palette =
+      Array.isArray(this.terrainSpec?.biomePalette) && this.terrainSpec.biomePalette.length > 0
+        ? this.terrainSpec.biomePalette
+        : pickBiomePaletteForMap(this.themeId, this.biomeMix, biomeRng);
 
-    // Scale island width, elevation, caverns & ledges to match configured Terrain% vs Water% vs Empty Space%!
-    const aboveWaterShare = Math.max(18, 100 - this.waterPct);
-    const fillRatio = Math.max(0.16, Math.min(0.88, this.terrainPct / aboveWaterShare));
-    const densityFactor = Math.max(0.36, Math.min(1.68, fillRatio / 0.477));
-    const edgeMargin = Math.max(0.02, Math.min(0.24, 0.05 + (0.48 - fillRatio) * 0.42));
-    const edgeRamp = Math.max(0.05, Math.min(0.11, 0.095));
+    const wfcResult = solveWfcTerrainGrid({
+      width: this.width,
+      height: this.height,
+      waterY: this.waterY,
+      terrainPct: this.terrainPct,
+      waterPct: this.waterPct,
+      forcedArchetype: this.forcedArchetype,
+      biomePalette: palette,
+      rng,
+    });
 
-    const archetypes = [
-      'swiss_cheese',
-      'tiered_cliffs',
-      'swiss_cheese',
-      'classic_hills',
-      'twin_peaks',
-      'mesa_valley',
-      'archipelago',
-      'tiered_cliffs',
-    ];
-    const validForced = [
-      'classic_hills',
-      'twin_peaks',
-      'mesa_valley',
-      'archipelago',
-      'swiss_cheese',
-      'tiered_cliffs',
-    ];
-    this.archetype = validForced.includes(this.forcedArchetype)
-      ? this.forcedArchetype
-      : archetypes[Math.floor(rng() * archetypes.length)];
-
-    const n1 = make1DNoise(rng, 14);
-    const n2 = make1DNoise(rng, 30);
-    const n3 = make1DNoise(rng, 64);
-    const minSkyHeadroom = Math.max(
-      TERRAIN_GEN_CONFIG.MIN_SKY_HEADROOM_PX,
-      Math.round(H * TERRAIN_GEN_CONFIG.MIN_SKY_HEADROOM_FRAC)
-    );
-
-    const evalSurfaceY = (wx) => {
-      const u = Math.max(0, Math.min(1, wx / W));
-      const edgeLeft = Math.min(1, Math.max(0, (u - edgeMargin) / edgeRamp));
-      const edgeRight = Math.min(1, Math.max(0, (1 - edgeMargin - u) / edgeRamp));
-      const islandMask =
-        edgeLeft * edgeLeft * (3 - 2 * edgeLeft) *
-        (edgeRight * edgeRight * (3 - 2 * edgeRight));
-
-      let baseElevation = 0;
-      switch (this.archetype) {
-        case 'swiss_cheese': {
-          // Tall, thick sculpted massif ideal for multi-story swiss-cheese pockets & caverns!
-          const dome = Math.sin(Math.max(0, Math.min(1, (u - 0.08) / 0.84)) * Math.PI) * 195;
-          const spires = Math.sin(u * Math.PI * 5.0 + 0.3) * 95;
-          baseElevation =
-            430 + dome + spires + n1(u * 12) * 120 + n2(u * 26) * 44 + n3(u * 54) * 14;
-          break;
-        }
-        case 'tiered_cliffs': {
-          // Dramatic multi-level vertical cliff steps, spires, and deep canyon drops
-          const stepA = Math.tanh((u - 0.28) * 18) * 135;
-          const stepB = -Math.tanh((u - 0.56) * 18) * 160;
-          const stepC = Math.tanh((u - 0.74) * 16) * 145;
-          const spire = Math.exp(-Math.pow((u - 0.42) / 0.09, 2)) * 240;
-          baseElevation =
-            385 + stepA + stepB + stepC + spire + n1(u * 12) * 95 + n2(u * 26) * 38 + n3(u * 56) * 14;
-          break;
-        }
-        case 'classic_hills':
-          baseElevation =
-            360 +
-            Math.sin(u * Math.PI * 3.4 + 0.4) * 145 +
-            n1(u * 12) * 140 +
-            n2(u * 24) * 52 +
-            n3(u * 54) * 16;
-          break;
-        case 'twin_peaks': {
-          const peak1 = Math.exp(-Math.pow((u - 0.25) / 0.14, 2)) * 450;
-          const peak2 = Math.exp(-Math.pow((u - 0.75) / 0.14, 2)) * 450;
-          const midBump = Math.exp(-Math.pow((u - 0.5) / 0.1, 2)) * 240;
-          baseElevation =
-            185 + peak1 + peak2 + midBump + n1(u * 12) * 85 + n2(u * 26) * 38 + n3(u * 56) * 14;
-          break;
-        }
-        case 'mesa_valley': {
-          const wave = Math.sin(u * Math.PI * 4 - 0.5);
-          const plateau = Math.tanh(wave * 2.6) * 175;
-          baseElevation =
-            390 + plateau + n1(u * 10) * 105 + n2(u * 24) * 36 + n3(u * 54) * 12;
-          break;
-        }
-        default: {
-          const cove1 = Math.exp(-Math.pow((u - 0.36) / 0.055, 2)) * 310;
-          const cove2 = Math.exp(-Math.pow((u - 0.66) / 0.055, 2)) * 310;
-          baseElevation =
-            415 - cove1 - cove2 + n1(u * 12) * 125 + n2(u * 26) * 48 + n3(u * 54) * 15;
-          break;
-        }
-      }
-
-      const scaledElev = baseElevation * syScale * densityFactor;
-      const elev = Math.max(-110, scaledElev * islandMask - (1 - islandMask) * 105);
-      return Math.max(minSkyHeadroom, Math.min(H + 24, wySurf + 34 - elev));
-    };
-
-    // 1. Base island continuous signed distance
-    this.field.fill(-64);
-    for (let gy = 1; gy < rows - 1; gy++) {
-      const wy = this._gridToWorldY(gy);
-      const rowOff = gy * cols;
-      for (let gx = 1; gx < cols - 1; gx++) {
-        const wx = this._gridToWorldX(gx);
-        const sy = evalSurfaceY(wx);
-        const dTop = wy - sy;
-        const dBot = H - 2 - wy;
-        this.field[rowOff + gx] = Math.max(-80, Math.min(80, Math.min(dTop, dBot)));
-      }
-    }
-
-    // 2. Swiss-Cheese Caverns, Layered Grotto Pockets & Connecting Tunnels
-    this.cavernPockets = [];
-    const isSwiss = this.archetype === 'swiss_cheese';
-    const isVertical = isSwiss || this.archetype === 'tiered_cliffs' || this.archetype === 'twin_peaks';
-    const widthFactor = Math.max(0.75, W / WORLD_W);
-    const pocketTarget =
-      fillRatio < 0.24
-        ? 2
-        : isSwiss
-          ? Math.round(
-              (TERRAIN_GEN_CONFIG.SWISS_MIN_POCKETS +
-                Math.floor(rng() * TERRAIN_GEN_CONFIG.SWISS_EXTRA_POCKETS)) *
-                widthFactor
-            )
-          : Math.round(
-              (TERRAIN_GEN_CONFIG.GENERAL_MIN_POCKETS +
-                Math.floor(rng() * TERRAIN_GEN_CONFIG.GENERAL_EXTRA_POCKETS)) *
-                widthFactor
-            );
-    const pocketScale = Math.max(0.78, Math.min(1.22, 1.12 - (fillRatio - 0.45) * 0.45));
-
-    for (let p = 0; p < pocketTarget; p++) {
-      // Spread pocket X slots evenly across the island with organic jitter so holes distribute nicely
-      const slotU = 0.14 + ((p + 0.5) / pocketTarget) * 0.72;
-      for (let tries = 0; tries < 10; tries++) {
-        const u = Math.max(0.11, Math.min(0.89, slotU + (rng() - 0.5) * 0.14));
-        const ax = Math.floor(W * u);
-        const sy = evalSurfaceY(ax);
-        const availThick = wySurf - sy;
-        if (availThick < 215) continue;
-
-        const rx =
-          (TERRAIN_GEN_CONFIG.POCKET_MIN_RX + rng() * TERRAIN_GEN_CONFIG.POCKET_RX_SPAN) *
-          pocketScale;
-        const ry =
-          (TERRAIN_GEN_CONFIG.POCKET_MIN_RY + rng() * TERRAIN_GEN_CONFIG.POCKET_RY_SPAN) *
-          pocketScale;
-
-        const minCy = sy + ry + TERRAIN_GEN_CONFIG.POCKET_MIN_ROOF_PX;
-        const maxCy = wySurf - ry - TERRAIN_GEN_CONFIG.POCKET_MIN_FLOOR_PX;
-        if (maxCy <= minCy + 10) continue;
-
-        // Alternate upper and lower depth bands on tall terrain for true multi-level swiss cheese!
-        const bandBias =
-          isVertical && p % 2 === 0
-            ? rng() * 0.48
-            : isVertical
-              ? 0.42 + rng() * 0.55
-              : rng();
-        const ay = Math.floor(minCy + Math.min(1, bandBias) * (maxCy - minCy));
-
-        // Avoid stamping directly on top of an identical pocket center (slight overlap is okay for tunnels!)
-        const tooClose = this.cavernPockets.some(
-          (o) => Math.hypot(o.cx - ax, o.cy - ay) < (o.rx + rx) * 0.58
-        );
-        if (tooClose) continue;
-
-        this._carveEllipseSdf(ax, ay, rx, ry, rng);
-        this.cavernPockets.push({ cx: ax, cy: ay, rx, ry });
-
-        // Occasionally carve an organic angled side entrance / skylight window on swiss-cheese pockets!
-        if (rng() < (isSwiss ? 0.52 : 0.35)) {
-          const openDir = rng() < 0.5 ? -1 : 1;
-          const mouthX = ax + openDir * (rx * 0.82);
-          const mouthY = ay - ry * (0.28 + rng() * 0.38);
-          this._carveEllipseSdf(mouthX, mouthY, rx * 0.48, ry * 0.44, rng);
-        }
-        break;
-      }
-    }
-
-    // Carve 1-2 connecting passages between neighboring pockets for navigable swiss-cheese caverns!
-    for (let i = 0; i < this.cavernPockets.length - 1; i++) {
-      const a = this.cavernPockets[i];
-      const b = this.cavernPockets[i + 1];
-      const dist = Math.hypot(b.cx - a.cx, b.cy - a.cy);
-      if (dist < 320 && dist > 110 && rng() < (isSwiss ? 0.65 : 0.4)) {
-        const mx = (a.cx + b.cx) * 0.5;
-        const my = (a.cy + b.cy) * 0.5;
-        if (my < wySurf - 78) {
-          this._carveEllipseSdf(mx, my, 46, 36, rng);
-        }
-      }
-    }
-
-    // 3. Multi-tier elevated floating island ledges & sky bridges
-    const baseLedges = Math.max(
-      2,
-      Math.round(((isVertical ? 3 : 2) + Math.floor(rng() * 2)) * widthFactor)
-    );
-    const ledgeCount = fillRatio < 0.25 ? 1 : Math.min(7, baseLedges);
-    for (let l = 0; l < ledgeCount; l++) {
-      const lx = Math.floor(W * (0.14 + ((l + 0.5) / ledgeCount) * 0.72 + (rng() - 0.5) * 0.08));
-      const baseTop = evalSurfaceY(lx);
-      const tierLift = l % 2 === 0 ? 150 + rng() * 85 : 225 + rng() * 95;
-      const ly = Math.max(minSkyHeadroom + 36, Math.min(baseTop - 135, baseTop - tierLift));
-      const lw = (108 + rng() * 76) * Math.max(0.75, Math.min(1.28, densityFactor));
-      const lh = 28 + rng() * 16;
-      if (ly < baseTop - 108 && ly < wySurf - 165) {
-        this._unionFloatingLedgeSdf(lx, ly, lw, lh);
-        this.floatingLedges.push({ lx, ly, lw, lh, biome: null });
-      }
-    }
-
-    // 4. Solid destructible rock outcrops merged smoothly into the scalar field!
-    this.solidOutcrops = [];
-    const placedOutcrops = [];
-    const maxRocks = Math.max(6, Math.round(10 * (W / WORLD_W)));
-    for (let k = 0; k < maxRocks; k++) {
-      for (let tries = 0; tries < 24; tries++) {
-        const cx = Math.floor(200 + rng() * Math.max(200, W - 400));
-        if (placedOutcrops.some((px) => Math.abs(px - cx) < 165)) continue;
-        const topY = this.findTopGroundY(cx);
-        if (topY === null || topY > wySurf - 68 || topY < minSkyHeadroom + 20) continue;
-        const yL = this.findTopGroundY(cx - 22);
-        const yR = this.findTopGroundY(cx + 22);
-        if (yL === null || yR === null || Math.abs(yL - yR) > 18) continue;
-
-        const rx = 21 + rng() * 14;
-        const ry = 17 + rng() * 11;
-        const cy = topY - ry * 0.24;
-        const variant = Math.floor(rng() * 3);
-        const poly = this._makeRockPolygon(cx, cy, rx, ry, rng);
-        this._unionPolygonSdf(poly);
-        placedOutcrops.push(cx);
-        this.solidOutcrops.push({ cx, cy, rx, ry, variant, poly });
-        break;
-      }
-    }
+    realizeWfcTerrain(this, wfcResult, palette, rng);
   }
 
   /**
@@ -1464,7 +1250,10 @@ export class TerrainPhysics {
       edgeVisited[k] = 0;
     }
 
-    // Light 3-pass Taubin-style smoothing (in-place ping-pong float buffers -> fewer object allocs!)
+    // Material-aware 3-pass Taubin smoothing:
+    //  - Organic biomes (grass/dirt) receive smooth rolling curves
+    //  - Masonry (concrete/brick) stays crisp & rectangular
+    //  - Glass stays razor-sharp & crystalline
     const flatLimitY = this.height - 6;
     const smoothLoop = (pts) => {
       const n = pts.length;
@@ -1472,15 +1261,18 @@ export class TerrainPhysics {
       const ay = new Float32Array(n);
       const bx = new Float32Array(n);
       const by = new Float32Array(n);
+      const smoothWeight = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         ax[i] = pts[i].x;
         ay[i] = pts[i].y;
+        smoothWeight[i] = getBiomeMaterialRule(this.getBiomeAt(pts[i].x, pts[i].y)).contourSmoothness;
       }
 
       const pass = (sx, sy, dx, dy, lambda) => {
         for (let i = 0; i < n; i++) {
           const py = sy[i];
-          if (py > flatLimitY) {
+          const w = smoothWeight[i];
+          if (py > flatLimitY || w <= 0.02) {
             dx[i] = sx[i];
             dy[i] = py;
           } else {
@@ -1488,8 +1280,9 @@ export class TerrainPhysics {
             const iNext = i === n - 1 ? 0 : i + 1;
             const avgX = (sx[iPrev] + sx[iNext]) * 0.5;
             const avgY = (sy[iPrev] + sy[iNext]) * 0.5;
-            dx[i] = sx[i] + (avgX - sx[i]) * lambda;
-            dy[i] = py + (avgY - py) * lambda;
+            const eff = lambda * w;
+            dx[i] = sx[i] + (avgX - sx[i]) * eff;
+            dy[i] = py + (avgY - py) * eff;
           }
         }
       };
