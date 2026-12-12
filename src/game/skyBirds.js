@@ -6,14 +6,14 @@ import { modularAssets } from '../art/modularAssetLoader.js';
 const BIRD_SPECIES = ['bird_cream', 'bird_slate', 'bird_ochre'];
 
 const BIRD_STRATUM_CONFIG = Object.freeze({
-  far: { depth: RENDER_DEPTH.BIRDS_FAR, scroll: 0.3, scaleMin: 0.16, scaleSpan: 0.05, alpha: 0.28, speedMin: 46, speedSpan: 22 },
-  mid: { depth: RENDER_DEPTH.BIRDS_MID, scroll: 0.48, scaleMin: 0.22, scaleSpan: 0.06, alpha: 0.38, speedMin: 60, speedSpan: 28 },
-  near: { depth: RENDER_DEPTH.BIRDS_NEAR, scroll: 1.0, scaleMin: 0.27, scaleSpan: 0.07, alpha: 0.5, speedMin: 76, speedSpan: 34 },
+  far: { depth: RENDER_DEPTH.BIRDS_FAR, scroll: 0.3, scaleMin: 0.64, scaleSpan: 0.2, alpha: 0.28, speedMin: 46, speedSpan: 22 },
+  mid: { depth: RENDER_DEPTH.BIRDS_MID, scroll: 0.48, scaleMin: 0.88, scaleSpan: 0.24, alpha: 0.38, speedMin: 60, speedSpan: 28 },
+  near: { depth: RENDER_DEPTH.BIRDS_NEAR, scroll: 1.0, scaleMin: 1.08, scaleSpan: 0.28, alpha: 0.5, speedMin: 76, speedSpan: 34 },
 });
 
 const VFORM_STRATUM_CONFIG = Object.freeze({
-  far: { depth: RENDER_DEPTH.BIRDS_FAR, scroll: 0.3, scale: 0.2, alpha: 0.28, spacingX: 11, spacingY: 6.5, speedMin: 68 },
-  mid: { depth: RENDER_DEPTH.BIRDS_MID, scroll: 0.48, scale: 0.26, alpha: 0.38, spacingX: 14, spacingY: 8, speedMin: 88 },
+  far: { depth: RENDER_DEPTH.BIRDS_FAR, scroll: 0.3, scale: 0.8, alpha: 0.28, spacingX: 40, spacingY: 24, speedMin: 68 },
+  mid: { depth: RENDER_DEPTH.BIRDS_MID, scroll: 0.48, scale: 1.04, alpha: 0.38, spacingX: 52, spacingY: 30, speedMin: 88 },
 });
 
 const SKY_BIRD_CONFIG = Object.freeze({
@@ -27,8 +27,8 @@ const SKY_BIRD_CONFIG = Object.freeze({
   LANDING_TOUCHDOWN_DIST_PX: 7,
   LANDING_TIMEOUT_SEC: 9.0,
   FLOCK_MAX_ACTIVE: 1,
-  FLOCK_SEP_FAR_PX: 14,
-  FLOCK_SEP_NEAR_PX: 19,
+  FLOCK_SEP_FAR_PX: 48,
+  FLOCK_SEP_NEAR_PX: 64,
   VFORM_MIN_GEESE: 3,
   VFORM_EXTRA_GEESE: 3,
   VFORM_INITIAL_MIN_SEC: 9.0,
