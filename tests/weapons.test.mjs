@@ -39,15 +39,16 @@ function stepWeaponAndPhysics(scene, weapons, steps, dt = 1 / 60) {
 
 // ---- Arsenal Composition & Weapon Art ----
 
-test('Every Scrap species receives exactly 8 weapons (2 shared + 3 unique + 3 utility)', () => {
+test('Every Scrap species receives exactly 9 weapons (3 shared + 3 unique + 3 utility)', () => {
   for (const sp of ALL_SPECIES_IDS) {
     const list = getWeaponsForSpecies(sp);
-    assertEqual(list.length, 8, `${sp} arsenal count`);
+    assertEqual(list.length, 9, `${sp} arsenal count`);
     assertEqual(list[0].id, 'rocket', `${sp} slot 1 is rocket`);
     assertEqual(list[1].id, 'grenade', `${sp} slot 2 is grenade`);
-    assertEqual(list[5].id, 'shovel', `${sp} slot 6 is shovel`);
-    assertEqual(list[6].id, 'grappling_hook', `${sp} slot 7 is grappling_hook`);
-    assertEqual(list[7].id, 'wood_barrier', `${sp} slot 8 is wood_barrier`);
+    assertEqual(list[2].id, 'slingshot', `${sp} slot 3 is slingshot`);
+    assertEqual(list[6].id, 'shovel', `${sp} slot 7 is shovel`);
+    assertEqual(list[7].id, 'grappling_hook', `${sp} slot 8 is grappling_hook`);
+    assertEqual(list[8].id, 'wood_barrier', `${sp} slot 9 is wood_barrier`);
   }
 });
 
@@ -56,11 +57,46 @@ test('Shared offensive weapons have infinite ammo while unique and utility weapo
     assert(w.ammo === Infinity, `Shared weapon ${w.id} has infinite ammo`);
   }
   for (const sp of ALL_SPECIES_IDS) {
-    const uniqueAndUtil = getWeaponsForSpecies(sp).slice(2);
+    const uniqueAndUtil = getWeaponsForSpecies(sp).slice(3);
     for (const w of uniqueAndUtil) {
       assert(Number.isFinite(w.ammo) && w.ammo >= 1, `${sp}/${w.id} has finite positive ammo`);
     }
   }
+});
+
+test('Paper Slingshot is wind-proof, infinite-range, 2-shots-per-turn, just over half Rocket dmg, half Rocket splash', () => {
+  const rocket = SHARED_WEAPONS.find((w) => w.id === 'rocket');
+  const sling = SHARED_WEAPONS.find((w) => w.id === 'slingshot');
+  assert(Boolean(sling), 'Slingshot exists in SHARED_WEAPONS');
+  assertEqual(sling.ammo, Infinity, 'Slingshot has infinite ammo');
+  assertEqual(sling.windFactor, 0, 'Slingshot unaffected by wind');
+  assertEqual(sling.gravityFactor, 0, 'Slingshot has zero gravity for infinite straight-line distance');
+  assertEqual(sling.shotsPerTurn, 2, 'Slingshot fires 2 shots per turn');
+  assert(
+    sling.damage > rocket.damage * 0.5 && sling.damage <= rocket.damage * 0.6,
+    `Slingshot damage (${sling.damage}) is just over half Rocket damage (${rocket.damage})`
+  );
+  assertEqual(
+    sling.blastRadius,
+    rocket.blastRadius * 0.5,
+    `Slingshot splash radius (${sling.blastRadius}) is exactly half Rocket splash radius (${rocket.blastRadius})`
+  );
+
+  // Verify zero wind drift & zero gravity drop across 1800px+ under extreme crosswind
+  const terrain = makeAnalyticTerrain({ width: 3200, floorY: 700 });
+  const scrap = makeHeadlessScrap({ x: 300, y: 500, facing: 1, aimAngle: 0 });
+  const scene = makeHeadlessScene({ terrain, wind: -280, scraps: [scrap] });
+  const weapons = new WeaponSystem(scene);
+  scrap.selectWeaponById('slingshot');
+
+  const res = weapons.fireWeapon(scrap, 1.0);
+  assertEqual(res.fired, true, 'Slingshot fires cleanly');
+  assertEqual(res.isMultiShot, true, 'Slingshot triggers 2-shot multi-shot turn');
+  const proj = weapons.projectiles[0];
+  const startY = proj.y;
+  stepWeaponAndPhysics(scene, weapons, 80); // ~1.33s => ~1835px traveled
+  assert(proj.alive && proj.x > 2000, `Slingshot traveled > 2000px unimpeded (x=${proj.x.toFixed(1)})`);
+  assert(Math.abs(proj.y - startY) < 1.0, `Slingshot maintained exact straight line (dy=${Math.abs(proj.y - startY).toFixed(2)})`);
 });
 
 test('All utility weapons end the player turn (keepTurn === false)', () => {

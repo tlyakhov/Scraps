@@ -1130,17 +1130,20 @@ test('Fixed-timestep accumulator yields identical results at 30fps and 120fps', 
 // -----------------------------------------------------------------------------
 // 14. Utility Weapons: Arsenal, Wooden Barrier, Shovel Tunnel & Parabolic Grapple
 // -----------------------------------------------------------------------------
-test('All species receive 8 weapons including Shovel, Grappling Hook, and Wooden Barrier', () => {
+test('All species receive 9 weapons including Slingshot, Shovel, Grappling Hook, and Wooden Barrier', () => {
   for (const sp of ALL_SPECIES_IDS) {
     const weapons = getWeaponsForSpecies(sp);
-    assert(weapons.length === 8, `${sp} should have 8 weapons (got ${weapons.length})`);
-    assert(weapons[0].id === 'rocket' && weapons[1].id === 'grenade', `${sp} slots 1-2 are Rocket & Grenade`);
-    const utilIds = weapons.slice(5).map((w) => w.id);
+    assert(weapons.length === 9, `${sp} should have 9 weapons (got ${weapons.length})`);
+    assert(
+      weapons[0].id === 'rocket' && weapons[1].id === 'grenade' && weapons[2].id === 'slingshot',
+      `${sp} slots 1-3 are Rocket, Grenade & Slingshot`
+    );
+    const utilIds = weapons.slice(6).map((w) => w.id);
     assert(
       utilIds[0] === 'shovel' && utilIds[1] === 'grappling_hook' && utilIds[2] === 'wood_barrier',
-      `${sp} slots 6-8 are utility tools (got ${utilIds.join(', ')})`
+      `${sp} slots 7-9 are utility tools (got ${utilIds.join(', ')})`
     );
-    for (const u of weapons.slice(5)) {
+    for (const u of weapons.slice(6)) {
       assert(u.utility === true && u.shared === true && u.keepTurn === false, `${u.id} flagged as shared turn-ending utility`);
     }
   }
@@ -1576,7 +1579,7 @@ test('Random terrains frequently generate swiss-cheese caverns and safely spawn 
 // -----------------------------------------------------------------------------
 // 18. Exhaustive Close-Range Self-Splash Verification (All 29 Splash Weapons)
 // -----------------------------------------------------------------------------
-test('All 29 splash-damage weapons hurt the firing Scrap when detonated at close range', () => {
+test('All 30 splash-damage weapons hurt the firing Scrap when detonated at close range', () => {
   const seen = new Set();
   const splashWeapons = [];
   for (const w of SHARED_WEAPONS) {
@@ -1587,7 +1590,7 @@ test('All 29 splash-damage weapons hurt the firing Scrap when detonated at close
       if (w.blastRadius > 0 && !seen.has(w.id)) { seen.add(w.id); splashWeapons.push(w); }
     }
   }
-  assert(splashWeapons.length === 29, `Expected 29 splash weapons, found ${splashWeapons.length}`);
+  assert(splashWeapons.length === 30, `Expected 30 splash weapons, found ${splashWeapons.length}`);
 
   const noopObj = () => ({
     x: 0, y: 0, rotation: 0,

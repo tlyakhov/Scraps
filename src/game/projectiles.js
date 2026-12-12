@@ -34,7 +34,7 @@ const WEAPON_CONFIG = Object.freeze({
   AIRSTRIKE_SPAWN_MARGIN_X: 90,
   AIRSTRIKE_ALTITUDE_Y: 92,
   AIRSTRIKE_SPEED: 560,
-  AIRSTRIKE_BOMB_SPACING: 46,
+  AIRSTRIKE_BOMB_SPACING: 36,
   AIRSTRIKE_EXIT_MARGIN_X: 160,
   MINE_ARM_TIME_SEC: RETREAT_DURATION,
   MINE_TRIGGER_FUSE_SEC: 1.25,
@@ -52,6 +52,7 @@ const WEAPON_CONFIG = Object.freeze({
 const WEAPON_TEX_MAP = {
   rocket: 'proj_rocket',
   grenade: 'proj_grenade',
+  slingshot: 'proj_slingshot',
   yuzu_cluster: 'proj_yuzu',
   yuzu_wedge: 'proj_yuzu_wedge',
   hot_spring: 'proj_geyser',
@@ -1391,7 +1392,7 @@ export class WeaponSystem {
     }
 
     const W = this.scene.worldW || WORLD_W;
-    if (p.x < -260 || p.x > W + 260) {
+    if (p.x < -260 || p.x > W + 260 || (p.gravityFactor === 0 && p.y < -360)) {
       p.alive = false;
       return;
     }
@@ -1466,8 +1467,8 @@ export class WeaponSystem {
         });
         const count = p.clusterCount || 5;
         for (let i = 0; i < count; i++) {
-          const spread = -Math.PI * 0.82 + (i / (count - 1)) * (Math.PI * 0.64);
-          const spd = 240 + Math.random() * 140;
+          const spread = -Math.PI * 0.72 + (i / (count - 1)) * (Math.PI * 0.44);
+          const spd = 135 + Math.random() * 105;
           this._spawnProjectile({
             owner: p.owner,
             weaponId: 'yuzu_wedge',
@@ -1476,11 +1477,11 @@ export class WeaponSystem {
             x: p.x,
             y: p.y - 6,
             vx: Math.cos(spread) * spd,
-            vy: Math.sin(spread) * spd - 65,
-            windFactor: 0.25,
+            vy: Math.sin(spread) * spd - 55,
+            windFactor: 0.2,
             gravityFactor: 1.0,
-            damage: 24,
-            blastRadius: 34,
+            damage: Math.max(22, Math.round((p.damage || 28) * 0.85)),
+            blastRadius: Math.max(38, p.blastRadius || 42),
             craterRadius: 28,
             knockback: 340,
             upwardBoost: 190,
@@ -1505,8 +1506,8 @@ export class WeaponSystem {
         const count = p.emberCount || 11;
         for (let i = 0; i < count; i++) {
           const a =
-            -Math.PI * 0.9 + (i / (count - 1)) * Math.PI * 0.8 + (Math.random() - 0.5) * 0.14;
-          const spd = 120 + Math.random() * 210;
+            -Math.PI * 0.82 + (i / (count - 1)) * Math.PI * 0.64 + (Math.random() - 0.5) * 0.12;
+          const spd = 75 + Math.random() * 125;
           this._spawnProjectile({
             owner: p.owner,
             weaponId: 'ember',
@@ -1515,17 +1516,17 @@ export class WeaponSystem {
             x: p.x,
             y: p.y - 5,
             vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd - 50,
-            windFactor: 0.7,
-            gravityFactor: 0.9,
+            vy: Math.sin(a) * spd - 42,
+            windFactor: 0.45,
+            gravityFactor: 0.95,
             damage: p.damage,
             blastRadius: p.blastRadius,
             craterRadius: p.craterRadius,
             knockback: p.knockback,
             upwardBoost: p.upwardBoost,
             bounces: true,
-            restitution: 0.42,
-            fuse: 1.2 + Math.random() * 1.1,
+            restitution: 0.28,
+            fuse: 0.65 + Math.random() * 0.65,
             spinSpeed: 9,
           });
         }

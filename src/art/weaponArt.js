@@ -87,6 +87,49 @@ export function generateWeaponAndProjectileTextures(scene) {
     });
   });
 
+  makeCanvasTexture(scene, 'held_slingshot', 64, 44, (ctx) => {
+    // Pulled elastic paper-rubber bands anchored to Y-fork tips
+    ctx.save();
+    ctx.strokeStyle = '#D96B52';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(46, 9);
+    ctx.lineTo(14, 21);
+    ctx.lineTo(46, 33);
+    ctx.stroke();
+    ctx.restore();
+
+    // Leather-cardstock pouch + crisp folded stone ammo
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 8, 16, 11, 10, 3), '#6E4C32', { shadowBlur: 1.5 });
+    fillPaperShape(ctx, (c) => ellipsePath(c, 15, 21, 4.2, 4.2), '#8E8880', { shadowBlur: 1.5 });
+
+    // Wooden cardboard Y-fork handle & dual prongs facing right (+X)
+    fillPaperShape(
+      ctx,
+      (c) => polyPath(c, [[24, 18], [36, 18], [35, 26], [24, 26]]),
+      '#9E6B40',
+      { shadowBlur: 2.5 }
+    );
+    fillPaperShape(
+      ctx,
+      (c) => polyPath(c, [[34, 19], [46, 6], [52, 10], [40, 22]]),
+      '#B57E4E',
+      { shadowBlur: 2.5 }
+    );
+    fillPaperShape(
+      ctx,
+      (c) => polyPath(c, [[34, 25], [46, 38], [52, 34], [40, 22]]),
+      '#8D5E36',
+      { shadowBlur: 2.5 }
+    );
+    // Cream paper grip wrap around handle
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 26, 18, 6, 8, 1.5), '#EFE4CC', {
+      shadow: false,
+      bevel: false,
+    });
+  });
+
   makeCanvasTexture(scene, 'held_grenade', 48, 48, (ctx) => {
     fillPaperShape(ctx, (c) => roundedRectPath(c, 22, 8, 8, 7, 2), '#C7A97A', { shadowBlur: 1.5 });
     fillPaperShape(
@@ -642,6 +685,24 @@ export function generateWeaponAndProjectileTextures(scene) {
     });
   });
 
+  makeCanvasTexture(scene, 'proj_slingshot', 28, 22, (ctx) => {
+    // Crisp paper-folded river stone pellet with bright kinetic motion tail
+    fillPaperShape(ctx, (c) => polyPath(c, [[2, 11], [12, 7], [12, 15]]), '#F6D37E', {
+      shadow: false,
+      bevel: false,
+    });
+    fillPaperShape(
+      ctx,
+      (c) => polyPath(c, [[10, 7], [17, 4], [25, 9], [24, 15], [16, 18], [10, 14]]),
+      '#8E8880',
+      { shadowBlur: 2.5 }
+    );
+    fillPaperShape(ctx, (c) => polyPath(c, [[14, 7], [21, 8], [18, 11]]), '#CFC9BE', {
+      shadow: false,
+      bevel: false,
+    });
+  });
+
   makeCanvasTexture(scene, 'proj_grapple_hook', 40, 36, (ctx) => {
     // Twine eyelet + folded steel 3-prong claw facing right (+X)
     fillPaperShape(ctx, (c) => ellipsePath(c, 7, 18, 4.5, 4.5), '#C7A270', { shadowBlur: 1.5 });
@@ -668,6 +729,7 @@ export function getHeldWeaponTextureKey(weaponId) {
   const map = {
     rocket: 'held_rocket',
     grenade: 'held_grenade',
+    slingshot: 'held_slingshot',
     yuzu_cluster: 'held_yuzu_cluster',
     hot_spring: 'held_hot_spring',
     melon_mortar: 'held_melon_mortar',
@@ -770,6 +832,10 @@ export function getWeaponIconSvg(weaponId) {
     case 'grenade':
       return wrap(
         `<rect x="15" y="5" width="6" height="5" rx="1.5" fill="#B59365"/><polygon points="18,9 27,15 25,28 18,32 11,28 9,15" fill="#5C7D58"/><line x1="18" y1="9" x2="18" y2="32" stroke="#F7F1E3" stroke-opacity="0.35" stroke-width="1.5"/>`
+      );
+    case 'slingshot':
+      return wrap(
+        `<path d="M18 32 L18 20 L10 9 M18 20 L26 9" stroke="#9E6B40" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 10 L18 17 L26 10" stroke="#D96B52" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="17" r="3.6" fill="#7D7872"/>`
       );
     case 'yuzu_cluster':
       return wrap(

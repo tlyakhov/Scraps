@@ -1,6 +1,7 @@
 'use strict';
 
-import { AIController, AI_DIFFICULTY_PROFILES } from '../src/game/ai.js';
+import { AIController, AI_DIFFICULTY_PROFILES, AI_PLANNER_CONFIG } from '../src/game/ai.js';
+import { WeaponSystem } from '../src/game/projectiles.js';
 import {
   createSuite,
   assert,
@@ -91,10 +92,11 @@ test('AI calls endTurnEarly cleanly when no alive enemy Scraps remain', () => {
 // ---- Target Prioritization & Hazard Avoidance ----
 
 test('Hard AI prioritizes a wounded enemy standing near the water over a healthy distant enemy', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 900, waterY: 960 });
   const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', x: 600, y: 500, isAI: true });
   const healthyFar = makeHeadlessScrap({ id: 'far', teamId: 'teamA', x: 1400, y: 500, hp: 100 });
   const woundedNearWater = makeHeadlessScrap({ id: 'low', teamId: 'teamA', x: 920, y: 860, hp: 20 });
-  const scene = makeHeadlessScene({ scraps: [aiScrap, healthyFar, woundedNearWater] });
+  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, healthyFar, woundedNearWater] });
   const ai = new AIController(scene, 'hard');
 
   const plan = ai._buildPlan(aiScrap);
@@ -145,23 +147,84 @@ test('AI walks left away from an immediate right-side water drop-off', () => {
 
 // ---- Weapon Selection & Line-of-Sight Rules ----
 
-test('AI never selects utility tools (shovel, grapple, barrier) for offensive turns', () => {
+test('AI plans 3 turns ahead and uses offensive weapons cleanly when clear lethal shots exist', () => {
   const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 950, y: 500 });
+  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 950, y: 500, hp: 35 });
   const scene = makeHeadlessScene({ scraps: [aiScrap, enemy] });
   const ai = new AIController(scene, 'hard');
 
-  for (let i = 0; i < 20; i++) {
-    const plan = ai._buildPlan(aiScrap);
-    const chosen = aiScrap.weapons[plan.weaponIdx];
-    assert(!chosen.utility, `AI never picks utility weapon (picked ${chosen.id})`);
-  }
+  const plan = ai._buildPlan(aiScrap);
+  assertEqual(plan.horizonTurns, 3, 'AI plans 3 turns ahead (HORIZON_TURNS === 3)');
+  assertEqual(AI_PLANNER_CONFIG.HORIZON_TURNS, 3, 'Planner horizon configured to 3 turns');
+  assert(plan.lookahead && Number.isFinite(plan.lookahead.turn1Value), 'Lookahead records Turn 1 value');
+  assert(Number.isFinite(plan.lookahead.turn2CounterThreat), 'Lookahead evaluates Turn 2 enemy counter-threat');
+  assert(Number.isFinite(plan.lookahead.turn3FollowUp), 'Lookahead evaluates Turn 3 follow-up opportunity');
+  assert(!aiScrap.weapons[plan.weaponIdx].utility, 'AI finishes wounded exposed enemy directly');
+});
+
+test('AI uses Paper Shovel to dig a Turn-3 firing corridor when boxed behind a wall', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 500, wallX: 540, wallWidth: 36, ceilingY: 430 });
+  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
+  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 900, y: 500 });
+  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, enemy] });
+  const ai = new AIController(scene, 'hard');
+
+  const shovelIdx = aiScrap.weapons.findIndex((w) => w.kind === 'shovel');
+  const cand = ai._planShovelCandidate(aiScrap, shovelIdx, enemy, [enemy], -50);
+  assert(Boolean(cand), 'AI generates a 3-turn Shovel corridor plan when boxed in');
+  assertEqual(cand.lookahead.strategy, 'shovel_corridor', 'Shovel strategy tagged cleanly');
+  assert(cand.lookahead.turn3FollowUp > 40, 'Shovel plan values Turn-3 unlocked firing corridor');
+});
+
+test('AI uses Grappling Hook to escape water danger and claim high ground for Turn-3 vantage', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 860, waterY: 920 });
+  // Elevated high-ground platform with open sky above it for a clean grapple climb
+  terrain.barriers.push({ cx: 690, cy: 690, angle: 0, length: 160, thickness: 36 });
+  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'dog', x: 500, y: 860, isAI: true });
+  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 950, y: 600 });
+  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, enemy] });
+  const ai = new AIController(scene, 'hard');
+
+  const grappleIdx = aiScrap.weapons.findIndex((w) => w.kind === 'grapple');
+  const cand = ai._planGrappleCandidate(aiScrap, grappleIdx, enemy, [enemy], 0);
+  assert(Boolean(cand), 'AI plans a parabolic Grappling Hook escape from waterline');
+  assertEqual(cand.lookahead.strategy, 'grapple_escape', 'Grapple water-escape strategy tagged');
+  assert(cand.lookahead.turn1Value > 60, 'Grapple plan strongly values escaping water hazard');
+});
+
+test('AI uses Wooden Barrier to reduce Turn-2 counter-threat when wounded and exposed', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 500 });
+  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'dog', x: 500, y: 500, hp: 30, isAI: true });
+  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 950, y: 500, hp: 100 });
+  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, enemy] });
+  scene.weapons = new WeaponSystem(scene);
+  const ai = new AIController(scene, 'hard');
+
+  const barrierIdx = aiScrap.weapons.findIndex((w) => w.kind === 'barrier');
+  const cand = ai._planBarrierCandidate(aiScrap, barrierIdx, enemy, [enemy], 10);
+  assert(Boolean(cand), 'AI generates a valid Wooden Barrier cover placement');
+  assertEqual(cand.lookahead.strategy, 'barrier_cover', 'Barrier cover strategy tagged');
+  assert(Boolean(cand.sol.targetPoint), 'Barrier plan includes verified world placement coordinates');
+});
+
+test('AI stays locked on multi-shot weapon (Slingshot / Sniper) for Shot 2 during _multiShotActive', () => {
+  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
+  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
+  const scene = makeHeadlessScene({ scraps: [aiScrap, enemy] });
+  const slingIdx = aiScrap.weapons.findIndex((w) => w.id === 'slingshot');
+  aiScrap.selectWeapon(slingIdx, true);
+  scene._multiShotActive = true;
+  scene.shotsRemainingThisTurn = 1;
+
+  const ai = new AIController(scene, 'hard');
+  const plan = ai._buildPlan(aiScrap);
+  assertEqual(plan.weaponIdx, slingIdx, 'AI stays locked on Slingshot for 2nd shot');
 });
 
 test('AI never selects a depleted weapon with zero ammo', () => {
   const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'kangaroo', x: 500, y: 500, isAI: true });
-  // Deplete all unique weapons (leaving only rocket & grenade)
-  for (let i = 2; i < 5; i++) aiScrap.weapons[i].ammo = 0;
+  // Deplete all unique and utility weapons (leaving only shared infinite weapons)
+  for (let i = 3; i < aiScrap.weapons.length; i++) aiScrap.weapons[i].ammo = 0;
   const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 540, y: 500 });
   const scene = makeHeadlessScene({ scraps: [aiScrap, enemy] });
   const ai = new AIController(scene, 'hard');

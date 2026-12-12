@@ -933,6 +933,7 @@ export class HeadlessBattleSimulator {
       turnsTimedOut: 0,
       noActionTurns: 0,
       weaponsUsed: {},
+      utilitiesUsed: {},
       weaponDamage: {},
       turnLog: [],
     };
@@ -1112,19 +1113,23 @@ export class HeadlessBattleSimulator {
   }
 
   fireActiveWeapon(powerRatio, targetPoint = null) {
-    if (!this.activeScrap || !this.activeScrap.alive) return;
+    if (!this.activeScrap || !this.activeScrap.alive) return false;
     const weapon = this.activeScrap.getSelectedWeapon();
     const result = this.weapons.fireWeapon(this.activeScrap, powerRatio, targetPoint);
-    if (!result.fired) return;
+    if (!result.fired) return false;
 
     const teamId = this.activeScrap.teamId;
     const tStat = this.teamStats[teamId];
-    if (weapon && !weapon.utility) {
-      this.telemetry.totalShots += 1;
+    if (weapon) {
       this.telemetry.weaponsUsed[weapon.id] = (this.telemetry.weaponsUsed[weapon.id] || 0) + 1;
       if (tStat) {
-        tStat.shotsFired += 1;
         tStat.weaponsUsed[weapon.id] = (tStat.weaponsUsed[weapon.id] || 0) + 1;
+      }
+      if (weapon.utility) {
+        this.telemetry.utilitiesUsed[weapon.id] = (this.telemetry.utilitiesUsed[weapon.id] || 0) + 1;
+      } else {
+        this.telemetry.totalShots += 1;
+        if (tStat) tStat.shotsFired += 1;
       }
     }
     if (this._activeTurnEntry) {
@@ -1164,6 +1169,7 @@ export class HeadlessBattleSimulator {
       this._allowRetreatAfterShot = !!result.allowRetreat;
       this._setPhase(BATTLE_PHASE.FIRING);
     }
+    return true;
   }
 
   recordTeamDamage() {}
@@ -1644,6 +1650,8 @@ export function aggregateHeadlessReports(reports) {
   const winsBySlot = {};
   const winsBySkill = {};
   const weaponsUsed = {};
+  const utilitiesUsed = {};
+  const weaponDamage = {};
   let totalTurns = 0;
   let totalSimSec = 0;
   let totalWallMs = 0;
@@ -1690,6 +1698,12 @@ export function aggregateHeadlessReports(reports) {
     for (const [wId, cnt] of Object.entries(r.telemetry.weaponsUsed || {})) {
       weaponsUsed[wId] = (weaponsUsed[wId] || 0) + cnt;
     }
+    for (const [uId, cnt] of Object.entries(r.telemetry.utilitiesUsed || {})) {
+      utilitiesUsed[uId] = (utilitiesUsed[uId] || 0) + cnt;
+    }
+    for (const [wId, dmg] of Object.entries(r.telemetry.weaponDamage || {})) {
+      weaponDamage[wId] = (weaponDamage[wId] || 0) + dmg;
+    }
     for (const a of r.anomalies || []) {
       allAnomalies.push({ seed: r.seed, message: a });
     }
@@ -1721,6 +1735,8 @@ export function aggregateHeadlessReports(reports) {
     totalPhaseStalls,
     totalNanErrors,
     weaponsUsed,
+    utilitiesUsed,
+    weaponDamage,
     anomalies: allAnomalies,
     reports,
   };

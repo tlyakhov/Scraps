@@ -221,27 +221,29 @@ test('AI compensates for strong fixed wind and deals solid enemy damage without 
   assert(report.telemetry.totalEnemyDamage >= 60, `Expected strong enemy damage under high wind (got ${report.telemetry.totalEnemyDamage})`);
 });
 
-test('AI deploys a diverse mix of shared and species-unique weapons while never using utility tools', () => {
+test('AI deploys a diverse mix of shared weapons (including Slingshot), species uniques, and utility tools', () => {
   const agg = runHeadlessBatch({
-    matchCount: 3,
+    matchCount: 4,
     baseSeed: 5501,
     seedStep: 173,
     teamCount: 2,
-    teamSkills: { teamA: 'hard', teamB: 'medium' },
+    teamSkills: { teamA: 'hard', teamB: 'hard' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 4,
-      teamBScrapCount: 4,
-      terrainArchetype: 'classic_hills',
+      teamAScrapCount: 3,
+      teamBScrapCount: 3,
+      terrainArchetype: 'swiss_cheese',
       suddenDeathTurn: 18,
     },
   });
 
   const usedIds = Object.keys(agg.weaponsUsed);
-  assert(usedIds.length >= 4, `Expected >= 4 distinct weapon IDs across matches (got ${usedIds.join(', ')})`);
-  for (const wId of usedIds) {
-    assert(!UTILITY_IDS.has(wId), `AI must not select utility tool "${wId}" during combat`);
-  }
+  const usedUtils = Object.keys(agg.utilitiesUsed || {});
+  assert(usedIds.length >= 6, `Expected >= 6 distinct tools/weapons across matches (got ${usedIds.join(', ')})`);
+  assert(
+    usedUtils.length >= 1,
+    `Expected AI 3-turn planner to deploy utility tools in caverns (got ${usedUtils.join(', ') || 'none'})`
+  );
 });
 
 // =========================================================================

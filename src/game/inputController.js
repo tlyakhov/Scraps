@@ -31,6 +31,7 @@ const INPUT_CONFIG = Object.freeze({
     'six',
     'seven',
     'eight',
+    'nine',
   ]),
   EDITOR_PAN_BASE_SPEED: 620,
   EDITOR_PAN_MIN_ZOOM: 0.45,
@@ -90,6 +91,7 @@ export class BattleInputController {
         six: KC.SIX,
         seven: KC.SEVEN,
         eight: KC.EIGHT,
+        nine: KC.NINE,
         esc: KC.ESC,
       },
       false

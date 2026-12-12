@@ -1664,10 +1664,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   fireActiveWeapon(powerRatio, targetPoint = null) {
-    if (!this.activeScrap || !this.activeScrap.alive) return;
+    if (!this.activeScrap || !this.activeScrap.alive) return false;
     const weapon = this.activeScrap.getSelectedWeapon();
     const result = this.weapons.fireWeapon(this.activeScrap, powerRatio, targetPoint);
-    if (!result.fired) return;
+    if (!result.fired) return false;
 
     this.manualCamTimer = 0;
     this.fx?.clearAirstrikeReticle();
@@ -1724,6 +1724,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.emitHudState();
+    return true;
   }
 
   recordTeamDamage(attackerSlot, amount) {
