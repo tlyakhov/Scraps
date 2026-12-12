@@ -2922,6 +2922,153 @@ test('All charged offensive weapons explode right beside the firing Scrap on min
 });
 
 // -----------------------------------------------------------------------------
+// 38. Active Forward Jump Clears Adjacent Scraps Without Blocking
+// -----------------------------------------------------------------------------
+test('Forward jump right next to adjacent Scraps clears them cleanly on flat ground and uphill slopes', () => {
+  const hull = {
+    halfW: SCRAP_HULL_CONFIG.HALF_W,
+    stanceHalfW: SCRAP_HULL_CONFIG.STANCE_HALF_W,
+    height: SCRAP_HULL_CONFIG.HEIGHT,
+    centerYOffset: SCRAP_HULL_CONFIG.CENTER_Y_OFFSET,
+    slices: SCRAP_HULL_CONFIG.SLICE_SPECS.map((s) => ({
+      yFromFeet: s.yFromFeet,
+      left: -s.halfW,
+      right: s.halfW,
+    })),
+  };
+
+  const makeChar = (x, y) => ({
+    alive: true,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    grounded: true,
+    isKnocked: false,
+    isSliding: false,
+    isTumbling: false,
+    isBackflipping: false,
+    isRagdoll: false,
+    isWalkingNow: false,
+    slideVx: 0,
+    groundAngle: 0,
+    fallStartY: y,
+    launchGraceTimer: 0,
+    scrapCollisionCooldown: 0,
+    hull,
+    get centerX() { return this.x; },
+    get centerY() { return this.y - this.hull.centerYOffset; },
+  });
+
+  // Scenario A: Walk right up until blocked by an adjacent Scrap, then forward-jump over it
+  const flatTerrain = makeAnalyticTerrain({ floorY: 500, biome: BIOME_DEFINITIONS.grass });
+  const worldA = new PhysicsWorld({ gravity: GRAVITY, waterY: 860, terrain: flatTerrain });
+  const jumperA = makeChar(450, 500);
+  const blockerA1 = makeChar(500, 500);
+  const blockerA2 = makeChar(538, 500);
+  const charsA = [jumperA, blockerA1, blockerA2];
+
+  // Walk right until blocked against blockerA1
+  for (let i = 0; i < 40; i++) {
+    worldA.characterController.walkCharacter(jumperA, 1, 1 / 60, {
+      walkSpeed: SCRAP_WALK_SPEED,
+      characters: charsA,
+    });
+    worldA.characterController.resolveCharacterCollisions(charsA);
+  }
+  assert(
+    jumperA.x < blockerA1.x - 28 && jumperA.x > blockerA1.x - 40,
+    `Walking stops cleanly right beside blockerA1 (jumper.x=${jumperA.x.toFixed(1)}, blocker.x=${blockerA1.x})`
+  );
+
+  // Now perform a normal forward jump right next to blockerA1 & blockerA2!
+  jumperA.grounded = false;
+  jumperA.y -= 3;
+  jumperA.vx = SCRAP_JUMP_VX;
+  jumperA.vy = SCRAP_JUMP_VY;
+  jumperA.fallStartY = jumperA.y;
+
+  for (let i = 0; i < 120; i++) {
+    worldA.characterController.stepCharacter(jumperA, 1 / 60, { characters: charsA });
+    worldA.characterController.resolveCharacterCollisions(charsA);
+    if (jumperA.grounded) break;
+  }
+  assert(
+    jumperA.grounded && jumperA.x > blockerA2.x + 80,
+    `Forward jump clears both adjacent Scraps cleanly (landed x=${jumperA.x.toFixed(1)}, blocker2.x=${blockerA2.x})`
+  );
+  assertNear(blockerA1.x, 500, 0.1, 'First cleared Scrap remains undisturbed');
+  assertNear(blockerA2.x, 538, 0.1, 'Second cleared Scrap remains undisturbed');
+
+  // Scenario B: Uphill 25-deg slope with neighbor standing right ahead & 16px higher
+  const tanSlope = Math.tan((25 * Math.PI) / 180);
+  const surfAt = (x) => 560 - (x - 400) * tanSlope;
+  const uphillTerrain = {
+    width: 1400,
+    height: 900,
+    waterY: 840,
+    sampleField(x, y) { return y - surfAt(x); },
+    isSolid(x, y) {
+      if (x < 0 || x >= this.width || y < 0 || y >= this.height) return false;
+      return y >= surfAt(x);
+    },
+    findGroundNear(x, y, maxStepUp = 14, maxDropDown = 18) {
+      const sy = surfAt(x);
+      if (y - sy <= maxStepUp && sy - y <= maxDropDown) return sy;
+      return null;
+    },
+    getSurfaceNormal() {
+      const len = Math.hypot(tanSlope, 1);
+      return { x: -tanSlope / len, y: -1 / len };
+    },
+    getBiomeDefAt() { return BIOME_DEFINITIONS.grass; },
+  };
+
+  const worldB = new PhysicsWorld({ gravity: GRAVITY, waterY: 840, terrain: uphillTerrain });
+  const jumperB = makeChar(465, surfAt(465));
+  const blockerB = makeChar(500, surfAt(500));
+  const charsB = [jumperB, blockerB];
+
+  jumperB.grounded = false;
+  jumperB.y -= 3;
+  jumperB.vx = SCRAP_JUMP_VX;
+  jumperB.vy = SCRAP_JUMP_VY;
+  jumperB.fallStartY = jumperB.y;
+
+  for (let i = 0; i < 120; i++) {
+    worldB.characterController.stepCharacter(jumperB, 1 / 60, { characters: charsB });
+    worldB.characterController.resolveCharacterCollisions(charsB);
+    if (jumperB.grounded) break;
+  }
+  assert(
+    jumperB.grounded && jumperB.x > blockerB.x + 25,
+    `Uphill forward jump clears higher adjacent Scrap cleanly (landed x=${jumperB.x.toFixed(1)}, blocker.x=${blockerB.x})`
+  );
+  assertNear(blockerB.x, 500, 0.1, 'Uphill cleared Scrap remains undisturbed');
+
+  // Scenario C: Descending onto a distant Scrap's crown gently hops off without pushing it
+  const worldC = new PhysicsWorld({ gravity: GRAVITY, waterY: 860, terrain: flatTerrain });
+  const jumperC = makeChar(485, 435);
+  jumperC.grounded = false;
+  jumperC.vx = 60;
+  jumperC.vy = 110;
+  const standingC = makeChar(500, 500);
+  const charsC = [jumperC, standingC];
+
+  for (let i = 0; i < 140; i++) {
+    worldC.characterController.stepCharacter(jumperC, 1 / 60, { characters: charsC });
+    worldC.characterController.resolveCharacterCollisions(charsC);
+    if (jumperC.grounded) break;
+  }
+  assert(
+    jumperC.grounded && Math.abs(jumperC.x - standingC.x) >= 22,
+    `Landing onto another Scrap hops off cleanly beside them (jumper.x=${jumperC.x.toFixed(1)}, standing.x=${standingC.x})`
+  );
+  assertNear(standingC.x, 500, 0.1, 'Standing Scrap is never pushed when hopped off');
+});
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 log(`\nResults: ${passed} passed, ${failed} failed.`);

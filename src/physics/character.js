@@ -46,6 +46,11 @@ export const CHARACTER_PHYSICS_CONFIG = Object.freeze({
   SLIDE_VISUAL_THRESHOLD: 12,
   CHARACTER_SEPARATION_X_FACTOR: 0.78,
   CHARACTER_SEPARATION_Y_FACTOR: 0.44,
+  CHARACTER_BLOCK_HEIGHT_FACTOR: 0.92,
+  JUMP_CLEAR_SEP_X_FACTOR: 0.34,
+  JUMP_CLEAR_HEIGHT_FACTOR: 0.36,
+  JUMP_LAND_SEP_X_FACTOR: 0.56,
+  JUMP_LAND_HEIGHT_FACTOR: 0.72,
 });
 
 /**
@@ -353,20 +358,30 @@ export class CharacterController {
     );
   }
 
-  overlapsOtherCharacter(cx, cy, ch, other) {
+  overlapsOtherCharacter(cx, cy, ch, other, opts = null) {
     if (!other || other === ch || !other.alive) return false;
-    const minSepX = (ch.hull.halfW + other.hull.halfW) * 0.78;
+    const sepXFactor = opts?.jumpClearance
+      ? CHARACTER_PHYSICS_CONFIG.JUMP_CLEAR_SEP_X_FACTOR
+      : opts?.jumpLanding
+        ? CHARACTER_PHYSICS_CONFIG.JUMP_LAND_SEP_X_FACTOR
+        : CHARACTER_PHYSICS_CONFIG.CHARACTER_SEPARATION_X_FACTOR;
+    const minSepX = (ch.hull.halfW + other.hull.halfW) * sepXFactor;
     if (Math.abs(cx - other.x) >= minSepX) return false;
-    const myTop = cy - ch.hull.height * 0.92;
-    const oTop = other.y - other.hull.height * 0.92;
+    const heightFactor = opts?.jumpClearance
+      ? CHARACTER_PHYSICS_CONFIG.JUMP_CLEAR_HEIGHT_FACTOR
+      : opts?.jumpLanding
+        ? CHARACTER_PHYSICS_CONFIG.JUMP_LAND_HEIGHT_FACTOR
+        : CHARACTER_PHYSICS_CONFIG.CHARACTER_BLOCK_HEIGHT_FACTOR;
+    const myTop = cy - ch.hull.height * heightFactor;
+    const oTop = other.y - other.hull.height * heightFactor;
     return cy > oTop + 2 && myTop < other.y - 2;
   }
 
-  findBlockingCharacter(cx, cy, ch, characters) {
+  findBlockingCharacter(cx, cy, ch, characters, opts = null) {
     if (!characters) return null;
     for (let i = 0; i < characters.length; i++) {
       const other = characters[i];
-      if (!this.overlapsOtherCharacter(cx, cy, ch, other)) continue;
+      if (!this.overlapsOtherCharacter(cx, cy, ch, other, opts)) continue;
       if (Math.abs(cx - other.x) <= Math.abs(ch.x - other.x) + 0.01) {
         return other;
       }
@@ -546,6 +561,12 @@ export class CharacterController {
           const skipHorizWall = (ch.launchGraceTimer || 0) > 0 && ch.vy < -40;
           const moveDir = ch.vx >= 0 ? 1 : -1;
           const risingBackflip = !!(ch.isBackflipping && !ch.isKnocked && ch.vy < 0);
+          const isActiveJump = !ch.isKnocked && !ch.isTumbling && !ch.isRagdoll;
+          const jumpBlockOpts = isActiveJump
+            ? ch.vy < 0
+              ? { jumpClearance: true }
+              : { jumpLanding: true }
+            : null;
           if (
             !skipHorizWall &&
             Math.abs(ch.vx) > 0.1 &&
@@ -566,10 +587,14 @@ export class CharacterController {
               }
               ch.vx *= CHARACTER_PHYSICS_CONFIG.WALL_BOUNCE_RESTITUTION;
             }
-          } else if (!ch.isKnocked && this.findBlockingCharacter(nx, ch.y, ch, characters)) {
-            const sideHit = this.findBlockingCharacter(nx, ch.y, ch, characters);
-            // While ascending in a backflip next to another character, hold X until feet clear their head!
-            if (!risingBackflip) {
+          } else if (
+            !ch.isKnocked &&
+            this.findBlockingCharacter(nx, ch.y, ch, characters, jumpBlockOpts)
+          ) {
+            const sideHit = this.findBlockingCharacter(nx, ch.y, ch, characters, jumpBlockOpts);
+            // While ascending in a jump or backflip next to another character, hold X without
+            // zeroing horizontal velocity so preserved momentum carries the Scrap cleanly over!
+            if (!(isActiveJump && ch.vy < 0)) {
               if (sideHit && (ch.isTumbling || ch.y - (ch.fallStartY ?? ch.y) >= 48)) {
                 events.hitScrap = sideHit;
                 events.impactVx = ch.vx;
@@ -588,7 +613,9 @@ export class CharacterController {
 
         // Active jump landing atop another character: hop off gently without pushing them
         if (!ch.isKnocked && ch.vy >= 0) {
-          const hitBelow = this.findBlockingCharacter(ch.x, ny, ch, characters);
+          const isActiveJumpDown = !ch.isTumbling && !ch.isRagdoll;
+          const landingOpts = isActiveJumpDown ? { jumpLanding: true } : null;
+          const hitBelow = this.findBlockingCharacter(ch.x, ny, ch, characters, landingOpts);
           if (hitBelow) {
             const dropDist = ch.y - (ch.fallStartY ?? ch.y);
             if (ch.isTumbling || dropDist >= 48) {
@@ -601,11 +628,13 @@ export class CharacterController {
               events.fallDist = Math.max(events.fallDist, dropDist);
             }
             let slideDir = ch.x < hitBelow.x ? -1 : ch.x > hitBelow.x ? 1 : -ch.facing;
-            if (ch.isBackflipping && Math.abs(ch.x - hitBelow.x) < 12) {
+            if (Math.abs(ch.x - hitBelow.x) < 12 && Math.abs(ch.vx) > 25) {
+              slideDir = Math.sign(ch.vx);
+            } else if (ch.isBackflipping && Math.abs(ch.x - hitBelow.x) < 12) {
               slideDir = Math.sign(ch.vx) || -ch.facing;
             }
-            ch.vx = slideDir * 95;
-            ch.vy = -95;
+            ch.vx = slideDir * CHARACTER_PHYSICS_CONFIG.HEAD_HOP_SPEED;
+            ch.vy = -CHARACTER_PHYSICS_CONFIG.HEAD_HOP_SPEED;
             break;
           }
         }
@@ -938,12 +967,26 @@ export class CharacterController {
         if (!aKnocked && !bKnocked) {
           // Neither is weapon-knocked or tumbling: never push grounded characters!
           if (a.isRagdoll || b.isRagdoll) continue;
-          if (!a.grounded && b.grounded) {
-            const nx = a.x - dirX * (overlapX + 1);
-            if (!terrain || !terrain.isSolid(nx, a.y - 12)) a.x = nx;
-          } else if (a.grounded && !b.grounded) {
-            const nx = b.x + dirX * (overlapX + 1);
-            if (!terrain || !terrain.isSolid(nx, b.y - 12)) b.x = nx;
+          const jumper = !a.grounded && b.grounded ? a : a.grounded && !b.grounded ? b : null;
+          const standing = jumper === a ? b : jumper === b ? a : null;
+          if (!jumper || !standing) continue;
+
+          // Let an actively jumping Scrap clear an adjacent Scrap smoothly on takeoff & ascent
+          if (jumper.vy < 0) continue;
+          if (
+            !this.overlapsOtherCharacter(jumper.x, jumper.y, jumper, standing, { jumpLanding: true })
+          ) {
+            continue;
+          }
+
+          const jumpSepX =
+            (jumper.hull.halfW + standing.hull.halfW) *
+            CHARACTER_PHYSICS_CONFIG.JUMP_LAND_SEP_X_FACTOR;
+          const jumpOverlapX = jumpSepX - Math.abs(jumper.centerX - standing.centerX);
+          if (jumpOverlapX > 0) {
+            const pushDir = jumper.centerX >= standing.centerX ? 1 : -1;
+            const nx = jumper.x + pushDir * (jumpOverlapX + 1);
+            if (!terrain || !terrain.isSolid(nx, jumper.y - 12)) jumper.x = nx;
           }
           continue;
         }
