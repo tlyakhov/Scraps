@@ -686,7 +686,7 @@ export class ScrapView {
     const prevMaxHp = s.maxHp;
     s.hp = hp;
     s.maxHp = maxHp || prevMaxHp;
-    this.drawTagBg();
+    this.redrawTag();
     s.hp = prevHp;
     s.maxHp = prevMaxHp;
   }
@@ -703,7 +703,7 @@ export class ScrapView {
     }
     this.rig.setVisible(true);
     this.tagContainer.setVisible(true);
-    this.drawTagBg();
+    this.redrawTag();
     this.syncVisuals(0.016, timeMs, 1);
   }
 
