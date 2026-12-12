@@ -50,6 +50,8 @@ import {
   SCRAP_BACKFLIP_VY,
   UTILITY_CONFIG,
   getWeaponsForSpecies,
+  computeChargedWeaponSpeed,
+  computeBoomerangAccel,
 } from '../src/game/constants.js';
 import { WeaponSystem } from '../src/game/projectiles.js';
 import {
@@ -2823,6 +2825,100 @@ test('Bipedal species tuck shoulder anchors inside torso bounds and provide 2-se
     const fbSvg = read(sp.parts.forearmBack);
     assert(ffSvg.includes('<svg') && fbSvg.includes('<svg'), `${id}: forearm SVG assets exist & parse`);
   }
+});
+
+// -----------------------------------------------------------------------------
+// 37. Minimum-Charge Spacebar Tap Explodes Right Beside Firing Scrap
+// -----------------------------------------------------------------------------
+test('All charged offensive weapons explode right beside the firing Scrap on minimum charge and quick tap', () => {
+  const floorY = 500;
+  const terrain = makeAnalyticTerrain({ floorY, biome: BIOME_DEFINITIONS.grass });
+  const scrapX = 400;
+  const scrapCenterY = floorY - SCRAP_HULL_CONFIG.CENTER_Y_OFFSET;
+  const aimAngle = -Math.PI * 0.25; // typical 45 deg upward aim
+  const muzzleDist = 24;
+  const quickTapPower = 0.08 * TURN_CONFIG.CHARGE_RATE_PER_SEC; // ~80ms human tap
+
+  const seen = new Set();
+  let checked = 0;
+
+  for (const sp of ALL_SPECIES_IDS) {
+    for (const w of getWeaponsForSpecies(sp)) {
+      if (seen.has(w.id)) continue;
+      seen.add(w.id);
+      const isChargedOffensive =
+        !w.utility &&
+        !w.instantFire &&
+        !w.targetMap &&
+        w.kind !== 'mine' &&
+        w.kind !== 'melee' &&
+        w.kind !== 'walker' &&
+        Number.isFinite(w.maxSpeed);
+      if (!isChargedOffensive) continue;
+
+      // Full charge must still equal exact maxSpeed
+      assertNear(
+        computeChargedWeaponSpeed(w, 1.0),
+        w.maxSpeed,
+        0.001,
+        `${w.id} full charge preserves maxSpeed (${w.maxSpeed})`
+      );
+
+      for (const [label, power] of [
+        ['minCharge', TURN_CONFIG.CHARGE_START_RATIO],
+        ['quickTap', quickTapPower],
+      ]) {
+        const world = new PhysicsWorld({ gravity: GRAVITY, waterY: 920, terrain });
+        const speed = computeChargedWeaponSpeed(w, power);
+        const boomAccel = w.kind === 'boomerang' ? computeBoomerangAccel(aimAngle, 1, power) : 0;
+        let detonateX = null;
+        let detonateY = null;
+
+        const body = world.addBody(
+          new RigidBody({
+            x: scrapX + Math.cos(aimAngle) * muzzleDist,
+            y: scrapCenterY + Math.sin(aimAngle) * muzzleDist,
+            vx: Math.cos(aimAngle) * speed,
+            vy: Math.sin(aimAngle) * speed,
+            mass: 0.6,
+            bullet: true,
+            gravityScale: w.gravityFactor ?? 1.0,
+            windScale: w.windFactor ?? 0,
+            restitution: w.restitution ?? 0.55,
+            linearDamping: 0,
+            shape: new CircleShape(4.5),
+            category: CAT_PROJECTILE,
+            onTerrainContact: (info) => {
+              if (w.bounces) return false;
+              detonateX = info.x;
+              detonateY = info.y;
+              body._destroyed = true;
+              return true;
+            },
+          })
+        );
+
+        const maxSteps = w.fuse ? Math.ceil(w.fuse * 60) : 180;
+        for (let step = 0; step < maxSteps && !body._destroyed; step++) {
+          if (boomAccel) body.applyForce(boomAccel * body.mass, 0);
+          world.stepFixed(1 / 60);
+        }
+        if (detonateX === null) {
+          detonateX = body.x;
+          detonateY = body.y;
+        }
+
+        const distToPlayer = Math.hypot(detonateX - scrapX, detonateY - scrapCenterY);
+        const selfSplashRadius = w.blastRadius + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
+        assert(
+          distToPlayer <= 56 && distToPlayer < selfSplashRadius,
+          `${w.id} (${label}, speed=${speed.toFixed(1)}px/s) must explode right beside player (dist=${distToPlayer.toFixed(1)}px, selfSplashRadius=${selfSplashRadius}px)`
+        );
+      }
+      checked++;
+    }
+  }
+  assert(checked >= 19, `Verified all ${checked} charged offensive weapons explode right beside player on minimum charge`);
 });
 
 // -----------------------------------------------------------------------------

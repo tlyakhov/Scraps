@@ -194,8 +194,9 @@ export const TURN_CONFIG = Object.freeze({
   URGENT_TICK_START_SEC: 5,
   HUD_SYNC_INTERVAL_SEC: 0.1,
   AIM_RATE_RAD_PER_SEC: 1.65,
-  CHARGE_START_RATIO: 0.08,
+  CHARGE_START_RATIO: 0.0,
   CHARGE_RATE_PER_SEC: 0.46,
+  CHARGE_POWER_EXPONENT: 1.5,
   SUDDEN_DEATH_RISE_STEP_PX: 26,
   SUDDEN_DEATH_MIN_WATER_Y_FRAC: 0.28,
   WATER_RISE_LERP_RATE: 2.5,
@@ -279,7 +280,35 @@ export const COMBAT_CONFIG = Object.freeze({
   TUMBLE_VOICE_COOLDOWN_SEC: 1.4,
   SETTLED_VEL_EPS: 4,
   SETTLED_SLIDE_EPS: 10,
+  BOOMERANG_RETURN_ACCEL: 390,
+  BOOMERANG_MIN_ACCEL_SCALE: 0.2,
+  BOOMERANG_ACCEL_EXPONENT: 0.75,
 });
+
+/**
+ * Maps a normalized charge ratio [0, 1] to a charged weapon's launch speed.
+ * Uses a gentle concave power curve so a quick Spacebar tap (minimum charge)
+ * drops/explodes right next to the firing Scrap while full charge (1.0)
+ * preserves full end-to-end map range (`weapon.maxSpeed`).
+ */
+export function computeChargedWeaponSpeed(weapon, powerRatio) {
+  const minSpeed = weapon?.minSpeed ?? 0;
+  const maxSpeed = weapon?.maxSpeed ?? minSpeed;
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(powerRatio) ? powerRatio : 0));
+  const curved = Math.pow(clamped, TURN_CONFIG.CHARGE_POWER_EXPONENT);
+  return minSpeed + (maxSpeed - minSpeed) * curved;
+}
+
+/**
+ * Computes boomerang horizontal return acceleration scaled gently by launch power
+ * so minimum-charge taps drop right beside the firing Scrap instead of slinging far away.
+ */
+export function computeBoomerangAccel(worldAngle, facing, powerRatio) {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(powerRatio) ? powerRatio : 0));
+  const minScale = COMBAT_CONFIG.BOOMERANG_MIN_ACCEL_SCALE;
+  const scale = minScale + (1 - minScale) * Math.pow(clamped, COMBAT_CONFIG.BOOMERANG_ACCEL_EXPONENT);
+  return -Math.sign(Math.cos(worldAngle) || facing) * COMBAT_CONFIG.BOOMERANG_RETURN_ACCEL * scale;
+}
 
 /**
  * Live Scrap physics ragdoll trigger, settling, and recovery tuning constants.
@@ -432,7 +461,7 @@ export const UTILITY_CONFIG = Object.freeze({
   SHOVEL_NUDGE_RADIUS_PX: 34,
   SHOVEL_NUDGE_IMPULSE_X: 110,
   SHOVEL_NUDGE_IMPULSE_Y: -120,
-  GRAPPLE_MIN_SPEED: 300,
+  GRAPPLE_MIN_SPEED: 180,
   GRAPPLE_MAX_SPEED: 880,
   GRAPPLE_MAX_ROPE_PX: 640,
   GRAPPLE_REEL_SPEED: 430,
@@ -508,7 +537,7 @@ export const SHARED_WEAPONS = [
     shared: true,
     windFactor: 1.0,
     gravityFactor: 1.0,
-    minSpeed: 230,
+    minSpeed: 18,
     maxSpeed: 1320,
     damage: 45,
     blastRadius: 76,
@@ -527,7 +556,7 @@ export const SHARED_WEAPONS = [
     shared: true,
     windFactor: 0.0,
     gravityFactor: 1.0,
-    minSpeed: 195,
+    minSpeed: 12,
     maxSpeed: 1270,
     damage: 50,
     blastRadius: 82,
@@ -607,7 +636,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.0,
         gravityFactor: 1.0,
-        minSpeed: 195,
+        minSpeed: 12,
         maxSpeed: 1265,
         damage: 28,
         blastRadius: 38,
@@ -629,7 +658,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.35,
         gravityFactor: 1.05,
-        minSpeed: 185,
+        minSpeed: 16,
         maxSpeed: 1290,
         damage: 42,
         blastRadius: 74,
@@ -648,7 +677,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.15,
         gravityFactor: 1.22,
-        minSpeed: 230,
+        minSpeed: 18,
         maxSpeed: 1410,
         damage: 60,
         blastRadius: 74,
@@ -734,7 +763,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.2,
         gravityFactor: 0.72,
-        minSpeed: 300,
+        minSpeed: 18,
         maxSpeed: 1120,
         damage: 44,
         blastRadius: 48,
@@ -792,7 +821,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.0,
         gravityFactor: 0.92,
-        minSpeed: 240,
+        minSpeed: 10,
         maxSpeed: 1240,
         damage: 52,
         blastRadius: 58,
@@ -833,7 +862,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.55,
         gravityFactor: 1.0,
-        minSpeed: 205,
+        minSpeed: 16,
         maxSpeed: 1270,
         damage: 14,
         blastRadius: 26,
@@ -861,7 +890,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.0,
         gravityFactor: 1.05,
-        minSpeed: 200,
+        minSpeed: 12,
         maxSpeed: 1295,
         damage: 30,
         blastRadius: 40,
@@ -883,7 +912,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.18,
         gravityFactor: 0.68,
-        minSpeed: 300,
+        minSpeed: 18,
         maxSpeed: 1100,
         damage: 46,
         blastRadius: 48,
@@ -924,7 +953,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.0,
         gravityFactor: 1.15,
-        minSpeed: 180,
+        minSpeed: 12,
         maxSpeed: 1350,
         damage: 56,
         blastRadius: 62,
@@ -945,7 +974,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.1,
         gravityFactor: 1.24,
-        minSpeed: 220,
+        minSpeed: 18,
         maxSpeed: 1420,
         damage: 62,
         blastRadius: 76,
@@ -1041,7 +1070,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.0,
         gravityFactor: 0.96,
-        minSpeed: 240,
+        minSpeed: 10,
         maxSpeed: 1260,
         damage: 54,
         blastRadius: 58,
@@ -1082,7 +1111,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.12,
         gravityFactor: 1.25,
-        minSpeed: 230,
+        minSpeed: 18,
         maxSpeed: 1430,
         damage: 60,
         blastRadius: 72,
@@ -1130,7 +1159,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.22,
         gravityFactor: 0.7,
-        minSpeed: 295,
+        minSpeed: 18,
         maxSpeed: 1110,
         damage: 45,
         blastRadius: 48,
@@ -1149,7 +1178,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.55,
         gravityFactor: 1.0,
-        minSpeed: 205,
+        minSpeed: 16,
         maxSpeed: 1275,
         damage: 15,
         blastRadius: 26,
@@ -1177,7 +1206,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.0,
         gravityFactor: 1.02,
-        minSpeed: 195,
+        minSpeed: 12,
         maxSpeed: 1280,
         damage: 29,
         blastRadius: 40,
@@ -1199,7 +1228,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.3,
         gravityFactor: 1.05,
-        minSpeed: 190,
+        minSpeed: 16,
         maxSpeed: 1295,
         damage: 44,
         blastRadius: 76,
@@ -1218,7 +1247,7 @@ export const SPECIES_CONFIG = {
         shared: false,
         windFactor: 0.14,
         gravityFactor: 1.24,
-        minSpeed: 230,
+        minSpeed: 18,
         maxSpeed: 1420,
         damage: 62,
         blastRadius: 76,

@@ -1,6 +1,12 @@
 'use strict';
 
-import { GRAVITY, WATER_Y, WORLD_W } from './constants.js';
+import {
+  GRAVITY,
+  WATER_Y,
+  WORLD_W,
+  computeChargedWeaponSpeed,
+  computeBoomerangAccel,
+} from './constants.js';
 
 export const AI_DIFFICULTY_PROFILES = {
   easy: {
@@ -363,9 +369,9 @@ export class AIController {
 
   _simulateShot(scrap, weapon, facing, localAngle, power, wind, target) {
     const worldAngle = facing === 1 ? localAngle : Math.PI - localAngle;
-    const speed = weapon.minSpeed + (weapon.maxSpeed - weapon.minSpeed) * power;
+    const speed = computeChargedWeaponSpeed(weapon, power);
     const boomAccel =
-      weapon.kind === 'boomerang' ? -Math.sign(Math.cos(worldAngle) || facing) * 390 : 0;
+      weapon.kind === 'boomerang' ? computeBoomerangAccel(worldAngle, facing, power) : 0;
 
     return this.scene.physicsWorld.simulateTrajectory({
       x: scrap.centerX + Math.cos(worldAngle) * 24,

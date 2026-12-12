@@ -397,6 +397,8 @@ export class BattleInputController {
       s.isCharging = false;
       s.chargeRatio = 0;
       sc.fireActiveWeapon(power);
+    } else if (Phaser.Input.Keyboard.JustDown(this.keys.space)) {
+      sc.fireActiveWeapon(TURN_CONFIG.CHARGE_START_RATIO);
     }
   }
 

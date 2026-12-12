@@ -1,6 +1,15 @@
 'use strict';
 
-import { WORLD_W, WATER_Y, SCRAP_RADIUS, RETREAT_DURATION, UTILITY_CONFIG } from './constants.js';
+import {
+  WORLD_W,
+  WATER_Y,
+  SCRAP_RADIUS,
+  RETREAT_DURATION,
+  UTILITY_CONFIG,
+  COMBAT_CONFIG,
+  computeChargedWeaponSpeed,
+  computeBoomerangAccel,
+} from './constants.js';
 import { getTeamRule } from './matchConfig.js';
 import { WeaponEffectsPresenter } from '../art/weaponEffects.js';
 import {
@@ -31,11 +40,11 @@ const WEAPON_CONFIG = Object.freeze({
   WALKER_RUN_SPEED: 155,
   WALKER_HOP_VX: 162,
   WALKER_HOP_VY: -205,
-  BOOMERANG_RETURN_ACCEL: 390,
+  BOOMERANG_RETURN_ACCEL: COMBAT_CONFIG.BOOMERANG_RETURN_ACCEL,
   BOOMERANG_SPIN_SPEED: 14,
   BOUNCY_SPIN_SPEED: 6,
   DEFAULT_SPIN_SPEED: 4,
-  PROJECTILE_MIN_POWER: 0.08,
+  PROJECTILE_MIN_POWER: 0.0,
 });
 
 const WEAPON_TEX_MAP = {
@@ -287,7 +296,7 @@ export class WeaponSystem {
 
       default: {
         const clampedPower = Math.max(WEAPON_CONFIG.PROJECTILE_MIN_POWER, Math.min(1, powerRatio));
-        const speed = weapon.minSpeed + (weapon.maxSpeed - weapon.minSpeed) * clampedPower;
+        const speed = computeChargedWeaponSpeed(weapon, clampedPower);
         sfx.playLaunch(weapon.craterRadius >= 60 ? 0.72 : 1.0);
 
         this._spawnProjectile({
@@ -321,7 +330,7 @@ export class WeaponSystem {
                 : WEAPON_CONFIG.DEFAULT_SPIN_SPEED,
           boomerangAccel:
             weapon.kind === 'boomerang'
-              ? -Math.sign(Math.cos(angle) || scrap.facing) * WEAPON_CONFIG.BOOMERANG_RETURN_ACCEL
+              ? computeBoomerangAccel(angle, scrap.facing, clampedPower)
               : 0,
         });
 
@@ -424,7 +433,7 @@ export class WeaponSystem {
     }
 
     const clampedPower = Math.max(WEAPON_CONFIG.PROJECTILE_MIN_POWER, Math.min(1, powerRatio));
-    const speed = weapon.minSpeed + (weapon.maxSpeed - weapon.minSpeed) * clampedPower;
+    const speed = computeChargedWeaponSpeed(weapon, clampedPower);
     const spawnX = scrap.centerX + Math.cos(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
     const spawnY = scrap.centerY + Math.sin(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
     const { ropeGfx, hookSprite } = this.fx.createGrappleView(spawnX, spawnY);

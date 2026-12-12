@@ -8,6 +8,7 @@ import {
   COMBAT_CONFIG,
   UTILITY_CONFIG,
   QUADRUPED_SIT_CONFIG,
+  computeChargedWeaponSpeed,
 } from '../game/constants.js';
 import { ScrapRig } from './scrapRig.js';
 import { ScrapRagdollView } from './scrapRagdollView.js';
@@ -587,10 +588,10 @@ export class ScrapView {
       }
     }
 
-    if (s.isCharging && s.chargeRatio > 0.01) {
+    if (s.isCharging) {
       // Parabolic trajectory preview for the Grappling Hook!
       if (weapon.kind === 'grapple') {
-        const speed = weapon.minSpeed + (weapon.maxSpeed - weapon.minSpeed) * s.chargeRatio;
+        const speed = computeChargedWeaponSpeed(weapon, s.chargeRatio);
         const g = this.scene.gravity || GRAVITY;
         const vx = Math.cos(ang) * speed;
         const vy = Math.sin(ang) * speed;
@@ -617,7 +618,7 @@ export class ScrapView {
         }
       }
 
-      const lit = Math.ceil(s.chargeRatio * AIM_CHARGE_DOT_COUNT);
+      const lit = Math.max(1, Math.ceil(s.chargeRatio * AIM_CHARGE_DOT_COUNT));
       for (let i = 0; i < lit; i++) {
         const t = (i + 1) / AIM_CHARGE_DOT_COUNT;
         const r = AIM_CHARGE_START_R + t * AIM_CHARGE_SPAN_R;
@@ -758,7 +759,7 @@ export class ScrapView {
     }
 
     this.aimGfx.clear();
-    if (pose.isActive && pose.isCharging && pose.chargeRatio > 0) {
+    if (pose.isActive && pose.isCharging) {
       const barW = 42;
       const barH = 6;
       const bx = pose.x - barW * 0.5;
@@ -766,7 +767,13 @@ export class ScrapView {
       this.aimGfx.fillStyle(0x2a1b12, 0.72);
       this.aimGfx.fillRoundedRect(bx - 1, by - 1, barW + 2, barH + 2, 3);
       this.aimGfx.fillStyle(0xe85a47, 0.95);
-      this.aimGfx.fillRoundedRect(bx, by, barW * Math.min(1, pose.chargeRatio), barH, 2.5);
+      this.aimGfx.fillRoundedRect(
+        bx,
+        by,
+        barW * Math.max(0.06, Math.min(1, pose.chargeRatio || 0)),
+        barH,
+        2.5
+      );
     }
   }
 
