@@ -4,9 +4,14 @@ import { modularAssets } from '../art/modularAssetLoader.js';
 const BIRD_SPECIES = ['bird_cream', 'bird_slate', 'bird_ochre'];
 
 const BIRD_STRATUM_CONFIG = Object.freeze({
-  far: { depth: RENDER_DEPTH.BIRDS_FAR, scroll: 0.3, scaleMin: 0.34, scaleSpan: 0.1, alpha: 0.72, speedMin: 46, speedSpan: 22 },
-  mid: { depth: RENDER_DEPTH.BIRDS_MID, scroll: 0.48, scaleMin: 0.46, scaleSpan: 0.12, alpha: 0.84, speedMin: 60, speedSpan: 28 },
-  near: { depth: RENDER_DEPTH.BIRDS_NEAR, scroll: 1.0, scaleMin: 0.52, scaleSpan: 0.13, alpha: 0.92, speedMin: 76, speedSpan: 34 },
+  far: { depth: RENDER_DEPTH.BIRDS_FAR, scroll: 0.3, scaleMin: 0.16, scaleSpan: 0.05, alpha: 0.28, speedMin: 46, speedSpan: 22 },
+  mid: { depth: RENDER_DEPTH.BIRDS_MID, scroll: 0.48, scaleMin: 0.22, scaleSpan: 0.06, alpha: 0.38, speedMin: 60, speedSpan: 28 },
+  near: { depth: RENDER_DEPTH.BIRDS_NEAR, scroll: 1.0, scaleMin: 0.27, scaleSpan: 0.07, alpha: 0.5, speedMin: 76, speedSpan: 34 },
+});
+
+const VFORM_STRATUM_CONFIG = Object.freeze({
+  far: { depth: RENDER_DEPTH.BIRDS_FAR, scroll: 0.3, scale: 0.2, alpha: 0.28, spacingX: 11, spacingY: 6.5, speedMin: 68 },
+  mid: { depth: RENDER_DEPTH.BIRDS_MID, scroll: 0.48, scale: 0.26, alpha: 0.38, spacingX: 14, spacingY: 8, speedMin: 88 },
 });
 
 const SKY_BIRD_CONFIG = Object.freeze({
@@ -14,6 +19,8 @@ const SKY_BIRD_CONFIG = Object.freeze({
   LANDING_TOUCHDOWN_DIST_PX: 7,
   LANDING_TIMEOUT_SEC: 9.0,
   FLOCK_MAX_ACTIVE: 2,
+  FLOCK_SEP_FAR_PX: 14,
+  FLOCK_SEP_NEAR_PX: 19,
   VFORM_MIN_GEESE: 5,
   VFORM_EXTRA_GEESE: 3,
 });
@@ -369,14 +376,15 @@ export class PaperSkyBirds {
     if (!frames.length) return;
 
     const stratum = Math.random() < 0.55 ? 'mid' : 'far';
+    const vCfg = VFORM_STRATUM_CONFIG[stratum];
     const bounds = this._getSkyBounds(stratum);
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const count = 5 + Math.floor(Math.random() * 3); // 5 to 7 geese in a crisp V!
-    const depth = stratum === 'far' ? 4.2 : 6.2;
-    const scroll = stratum === 'far' ? 0.3 : 0.48;
-    const baseScale = (stratum === 'far' ? 0.44 : 0.56) / 1.5;
-    const alpha = stratum === 'far' ? 0.74 : 0.86;
-    const speed = (stratum === 'far' ? 68 : 88) + Math.random() * 18;
+    const count = SKY_BIRD_CONFIG.VFORM_MIN_GEESE + Math.floor(Math.random() * SKY_BIRD_CONFIG.VFORM_EXTRA_GEESE);
+    const depth = vCfg.depth;
+    const scroll = vCfg.scroll;
+    const baseScale = vCfg.scale / 1.5;
+    const alpha = vCfg.alpha;
+    const speed = vCfg.speedMin + Math.random() * 18;
 
     const startX = dir === 1 ? bounds.minX - 130 : bounds.maxX + 130;
     const ridgeSample = this._getRidgeY(stratum, (bounds.minX + bounds.maxX) * 0.5);
@@ -387,8 +395,8 @@ export class PaperSkyBirds {
       Math.max(bounds.minY + 75, ridgeSample - 45)
     );
 
-    const spacingX = stratum === 'far' ? 20 : 25;
-    const spacingY = stratum === 'far' ? 11 : 14;
+    const spacingX = vCfg.spacingX;
+    const spacingY = vCfg.spacingY;
     const geese = [];
 
     for (let i = 0; i < count; i++) {
@@ -702,7 +710,8 @@ export class PaperSkyBirds {
         let sepX = 0;
         let sepY = 0;
         let peers = 0;
-        const sepDist = b.stratum === 'far' ? 24 : 32;
+        const sepDist =
+          b.stratum === 'far' ? SKY_BIRD_CONFIG.FLOCK_SEP_FAR_PX : SKY_BIRD_CONFIG.FLOCK_SEP_NEAR_PX;
 
         for (const other of fl.members) {
           if (other === b) continue;
