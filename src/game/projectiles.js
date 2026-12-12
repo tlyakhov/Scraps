@@ -193,12 +193,12 @@ export class WeaponSystem {
       case 'shovel':
         this._executeShovelDig(scrap, weapon, angle);
         scrap.consumeSelectedAmmo();
-        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: false, asyncAction: false };
+        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: false };
 
       case 'grapple':
         this._launchGrapplingHook(scrap, weapon, angle, powerRatio);
         scrap.consumeSelectedAmmo();
-        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: false, asyncAction: true };
+        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: true };
 
       case 'barrier': {
         if (!targetPoint) return { fired: false };
@@ -208,7 +208,7 @@ export class WeaponSystem {
           return { fired: false };
         }
         scrap.consumeSelectedAmmo();
-        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: false, asyncAction: false };
+        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: false };
       }
 
       case 'melee':
@@ -233,7 +233,7 @@ export class WeaponSystem {
       case 'walker':
         this._spawnWalker(scrap, weapon);
         scrap.consumeSelectedAmmo();
-        return { fired: true, allowRetreat: false };
+        return { fired: true, allowRetreat: true };
 
       case 'spread':
         sfx.playLaunch(1.35);

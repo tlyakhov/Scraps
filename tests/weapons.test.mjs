@@ -69,6 +69,39 @@ test('All utility weapons end the player turn (keepTurn === false)', () => {
   }
 });
 
+test('Every weapon and utility tool grants the unified retreat window (allowRetreat === true)', () => {
+  const checkedKinds = new Set();
+  for (const sp of ALL_SPECIES_IDS) {
+    const arsenal = getWeaponsForSpecies(sp);
+    for (const w of arsenal) {
+      if (checkedKinds.has(w.kind)) continue;
+      checkedKinds.add(w.kind);
+
+      const scrap = makeHeadlessScrap({ species: sp, x: 500, y: 500, aimAngle: -0.35 });
+      const scene = makeHeadlessScene({ scraps: [scrap] });
+      const weapons = new WeaponSystem(scene);
+      scrap.selectWeaponById(w.id);
+
+      const targetPoint =
+        w.kind === 'barrier'
+          ? { x: 580, y: 460 }
+          : w.kind === 'airstrike'
+            ? { x: 800, y: 500 }
+            : null;
+      const res = weapons.fireWeapon(scrap, 0.5, targetPoint);
+      assertEqual(res.fired, true, `${w.id} (${w.kind}) fired cleanly`);
+      assertEqual(res.allowRetreat, true, `${w.id} (${w.kind}) must grant retreat time`);
+    }
+  }
+  assert(
+    checkedKinds.has('shovel') &&
+      checkedKinds.has('grapple') &&
+      checkedKinds.has('barrier') &&
+      checkedKinds.has('walker'),
+    'Verified all utility tools and walker'
+  );
+});
+
 test('Every weapon ID resolves to a valid held texture key and non-empty SVG icon', () => {
   for (const sp of ALL_SPECIES_IDS) {
     for (const w of getWeaponsForSpecies(sp)) {
