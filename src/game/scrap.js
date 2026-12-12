@@ -231,7 +231,7 @@ export class Scrap {
     if (!res.moved) return false;
 
     if (!res.steppedOffLedge) {
-      this.walkAnimTimer += dt * 7.5 * (res.moveScale || 1.0);
+      this.walkAnimTimer += dt * 9.5 * (res.moveScale || 1.0);
       this.isWalkingNow = true;
       if (this.surfaceSplashCd <= 0) {
         switch (this.currentBiomeId) {

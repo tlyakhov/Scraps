@@ -364,7 +364,7 @@ export class CharacterController {
       return { moved: false, biome, slipped: true };
     }
 
-    const baseSpeed = opts.walkSpeed ?? 98;
+    const baseSpeed = opts.walkSpeed ?? 129;
     const maxStep = opts.maxStep ?? 13;
     const moveScale = (opts.moveScale ?? 1.0) * biomeSpeed;
     const walkSpeed = baseSpeed * moveScale;

@@ -9,7 +9,7 @@ export const TURN_DURATION = 45; // seconds per turn
 export const RETREAT_DURATION = 5.0; // seconds after firing
 
 export const SCRAP_RADIUS = 15;
-export const SCRAP_WALK_SPEED = 86;
+export const SCRAP_WALK_SPEED = 129;
 export const SCRAP_MAX_STEP = 12;
 export const SCRAP_JUMP_VX = 230;
 export const SCRAP_JUMP_VY = -270;

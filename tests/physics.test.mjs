@@ -32,6 +32,7 @@ import {
   GRAVITY,
   WORLD_W,
   stepDayNightPhase,
+  SCRAP_WALK_SPEED,
   SCRAP_JUMP_VX,
   SCRAP_JUMP_VY,
   SCRAP_BACKFLIP_VX,
@@ -1998,9 +1999,9 @@ test('Walking ignores small sharp terrain bumps and only blocks sustained hull-w
     hull: uniformHull,
   };
 
-  // Walk right for 1.8s — must clear the sharp 10px bump at x=340 cleanly without getting stuck!
-  for (let i = 0; i < 108; i++) {
-    const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: 86, maxStep: 12, characters: [ch] });
+  // Walk right for 1.2s — must clear the sharp 10px bump at x=340 cleanly without getting stuck!
+  for (let i = 0; i < 72; i++) {
+    const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, maxStep: 12, characters: [ch] });
     ch.isWalkingNow = res.moved;
     ctrl.stepCharacter(ch, 1 / 60, { maxStep: 12, characters: [ch] });
   }
@@ -2011,7 +2012,7 @@ test('Walking ignores small sharp terrain bumps and only blocks sustained hull-w
 
   // Keep walking right into the sustained 54° ramp starting at x=470 — must stop / slip rather than climb it!
   for (let i = 0; i < 120; i++) {
-    const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: 86, maxStep: 12, characters: [ch] });
+    const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, maxStep: 12, characters: [ch] });
     ch.isWalkingNow = res.moved;
     ctrl.stepCharacter(ch, 1 / 60, { maxStep: 12, characters: [ch] });
   }
