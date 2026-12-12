@@ -434,12 +434,14 @@ export class PaperHUD {
       btnNewMap: document.getElementById('btn-newmap'),
 
       btnPlayAgain: document.getElementById('btn-play-again'),
+      btnGameoverTitle: document.getElementById('btn-gameover-title'),
       btnGameoverTeams: document.getElementById('btn-gameover-teams'),
       gameoverKicker: document.getElementById('gameover-kicker'),
       gameoverTitle: document.getElementById('gameover-title'),
       gameoverSub: document.getElementById('gameover-sub'),
       victoryStats: document.getElementById('victory-stats'),
-      gameoverKillsSummary: document.getElementById('gameover-kills-summary'),
+      gameoverTeamGrid: document.getElementById('gameover-team-grid'),
+      gameoverHighlights: document.getElementById('gameover-highlights'),
     };
 
     this.debugRafId = null;
@@ -1022,6 +1024,11 @@ export class PaperHUD {
       this._restartCurrentMode();
     });
 
+    this.els.btnGameoverTitle?.addEventListener('click', () => {
+      this.els.btnGameoverTitle.blur();
+      this._returnToTitleMenu();
+    });
+
     this.els.btnSkip.addEventListener('click', () => {
       this.els.btnSkip.blur();
       if (this.scene.activeScrap && !this.scene.activeScrap.isAI) {
@@ -1061,15 +1068,21 @@ export class PaperHUD {
 
     this.els.btnPauseTitle.addEventListener('click', () => {
       this.els.btnPauseTitle.blur();
-      this.els.pauseModal.classList.add('hidden');
-      this.els.deathmatchModal?.classList.add('hidden');
-      this.els.trainingModal?.classList.add('hidden');
-      this.els.trainingGuideBox?.classList.add('hidden');
-      this.els.hudLayer.classList.add('hidden');
-      this._renderMatchupSelectors();
-      this.els.titleModal.classList.remove('hidden');
-      this.scene.returnToTitle();
+      this._returnToTitleMenu();
     });
+  }
+
+  _returnToTitleMenu() {
+    this.els.pauseModal.classList.add('hidden');
+    this.els.gameoverModal.classList.add('hidden');
+    this.els.deathmatchModal?.classList.add('hidden');
+    this.els.trainingModal?.classList.add('hidden');
+    this.els.trainingGuideBox?.classList.add('hidden');
+    this.els.hudLayer.classList.add('hidden');
+    this._renderMatchupSelectors();
+    this._syncTitleTrophyBadge();
+    this.els.titleModal.classList.remove('hidden');
+    this.scene.returnToTitle();
   }
 
   _bindTrainingEvents() {
@@ -1734,6 +1747,10 @@ export class PaperHUD {
   }
 
   _restartCurrentMode() {
+    if (typeof this.scene.replayLastSetup === 'function' && this.scene.lastMatchSetup) {
+      this.scene.replayLastSetup();
+      return;
+    }
     if (this.scene.isTrainingMode && this.scene.activeTrainingScenario) {
       this.scene.reloadActiveTrainingScenario();
       return;
@@ -2289,7 +2306,15 @@ export class PaperHUD {
     }, 2600);
   }
 
-  showGameOver({ winnerSlot, activeSlotIds = null, slotConfigs, matchLog, stats, matchTrophies = [] }) {
+  showGameOver({
+    winnerSlot,
+    activeSlotIds = null,
+    slotConfigs,
+    matchLog,
+    stats,
+    matchSummary = null,
+    matchTrophies = [],
+  }) {
     this.els.airstrikeHint.classList.add('hidden');
     this._renderMatchupSelectors();
     this._syncTitleTrophyBadge();
@@ -2298,6 +2323,39 @@ export class PaperHUD {
       Array.isArray(activeSlotIds) && activeSlotIds.length > 0
         ? activeSlotIds
         : TEAM_SLOT_IDS.filter((id) => slotConfigs?.[id]);
+
+    const summary = matchSummary || {
+      turns: stats?.turns || 0,
+      durationSec: 0,
+      themeName: stats?.themeName || 'Meadow',
+      modeLabel: 'Standard Deathmatch',
+      totalShots: 0,
+      totalDamage: 0,
+      totalKills: 0,
+      drownings: 0,
+      fallDamageTotal: 0,
+      replayLabel: 'Replay Same Setup',
+      playerOutcome: winnerSlot && winnerSlot !== 'draw' ? 'victory' : 'draw',
+      teamRows: slots.map((slotId) => ({
+        slotId,
+        name: slotConfigs?.[slotId]?.name || slotId,
+        isAI: !!slotConfigs?.[slotId]?.isAI,
+        isWinner: winnerSlot === slotId,
+        damage: matchLog?.[slotId]?.damage || 0,
+        selfDamage: matchLog?.[slotId]?.selfDamage || 0,
+        totalKills: matchLog?.[slotId]?.totalKills || 0,
+        drownKills: matchLog?.[slotId]?.drownKills || 0,
+        weaponKills: matchLog?.[slotId]?.weaponKills || {},
+        shotsFired: matchLog?.[slotId]?.shotsFired || 0,
+        shotsHit: matchLog?.[slotId]?.shotsHit || 0,
+        accuracyPct: null,
+        biggestHit: matchLog?.[slotId]?.biggestHit || 0,
+        survivors: 0,
+        startingCount: 0,
+        remainingHp: 0,
+      })),
+      highlights: {},
+    };
 
     const winnerCfg = winnerSlot && winnerSlot !== 'draw' ? slotConfigs?.[winnerSlot] : null;
     if (winnerCfg) {
@@ -2311,53 +2369,141 @@ export class PaperHUD {
           : others.length > 1
             ? `${others.slice(0, -1).join(', ')} & ${others[others.length - 1]}`
             : 'all rivals';
-      this.els.gameoverKicker.textContent = 'Scraps Victory!';
+      switch (summary.playerOutcome) {
+        case 'defeat':
+          this.els.gameoverKicker.textContent = 'Match Defeat';
+          break;
+        case 'cpu_win':
+          this.els.gameoverKicker.textContent = 'Exhibition Complete';
+          break;
+        default:
+          this.els.gameoverKicker.textContent = 'Scraps Victory!';
+          break;
+      }
       this.els.gameoverTitle.textContent = `${winnerCfg.name} Wins!`;
       this.els.gameoverTitle.style.color = pal.colorDark;
-      this.els.gameoverSub.textContent = `Outplayed ${othersText} on ${stats.themeName}. Career stats saved!`;
+      this.els.gameoverSub.textContent = `Outplayed ${othersText} on ${summary.themeName} (${summary.modeLabel}).`;
     } else {
       this.els.gameoverKicker.textContent = 'Mutual Confetti!';
       this.els.gameoverTitle.textContent = 'It’s a Draw!';
       this.els.gameoverTitle.style.color = '#3A2A20';
-      this.els.gameoverSub.textContent = `Every Scrap splashed out on ${stats.themeName}!`;
+      this.els.gameoverSub.textContent = `Every Scrap splashed out on ${summary.themeName} (${summary.modeLabel})!`;
     }
 
-    if (this.els.victoryStats) {
-      const boxes = [
-        `<div class="stat-box"><div class="stat-num">${stats.turns}</div><div class="stat-lbl">Turns</div></div>`,
-      ];
-      for (const slotId of slots) {
-        const cfg = slotConfigs[slotId];
-        const log = matchLog[slotId] || { damage: 0 };
-        const pal = TEAMS[slotId] || TEAMS.teamA;
-        boxes.push(
-          `<div class="stat-box" style="border-top: 3px solid ${pal.color};"><div class="stat-num" style="color: ${pal.colorDark};">${log.damage || 0}</div><div class="stat-lbl">${this._escapeHtml(cfg?.name || slotId)} Dmg</div></div>`
-        );
-      }
-      this.els.victoryStats.innerHTML = boxes.join('');
-    }
-
-    const fmtLog = (slotId, name, log) => {
-      const pal = TEAMS[slotId] || TEAMS.teamA;
-      const parts = [];
-      if (log.drownKills > 0) parts.push(`${log.drownKills} drown`);
-      for (const [wId, cnt] of Object.entries(log.weaponKills || {})) {
-        parts.push(`${cnt}× ${WEAPON_DISPLAY_NAMES[wId] || wId}`);
-      }
-      return `<strong style="color: ${pal.colorDark};">${this._escapeHtml(name)}</strong>: ${log.totalKills} KO${
-        parts.length ? ` (${parts.join(', ')})` : ''
-      }`;
+    const fmtDuration = (sec) => {
+      const s = Math.max(0, Math.round(sec || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${String(r).padStart(2, '0')}`;
     };
 
-    this.els.gameoverKillsSummary.innerHTML = slots
-      .map((slotId) =>
-        fmtLog(
-          slotId,
-          slotConfigs[slotId]?.name || slotId,
-          matchLog[slotId] || { totalKills: 0, drownKills: 0, weaponKills: {} }
+    if (this.els.victoryStats) {
+      const overviewBoxes = [
+        { val: summary.turns, lbl: 'Turns' },
+        { val: fmtDuration(summary.durationSec), lbl: 'Duration' },
+        { val: summary.totalShots, lbl: 'Shots Fired' },
+        { val: summary.totalDamage, lbl: 'Total Damage' },
+        { val: summary.totalKills, lbl: 'Eliminations' },
+      ];
+      if (summary.drownings > 0) {
+        overviewBoxes.push({ val: summary.drownings, lbl: 'Drownings' });
+      }
+      this.els.victoryStats.innerHTML = overviewBoxes
+        .map(
+          (b) =>
+            `<div class="stat-box"><div class="stat-num">${b.val}</div><div class="stat-lbl">${b.lbl}</div></div>`
         )
-      )
-      .join('<br />');
+        .join('');
+    }
+
+    if (this.els.gameoverTeamGrid) {
+      this.els.gameoverTeamGrid.innerHTML = (summary.teamRows || [])
+        .map((row) => {
+          const pal = TEAMS[row.slotId] || TEAMS.teamA;
+          const killParts = [];
+          if (row.drownKills > 0) killParts.push(`${row.drownKills} drown`);
+          for (const [wId, cnt] of Object.entries(row.weaponKills || {})) {
+            killParts.push(`${cnt}× ${WEAPON_DISPLAY_NAMES[wId] || wId}`);
+          }
+          const accText = row.accuracyPct !== null ? `${row.accuracyPct}%` : '—';
+          const badgeHtml = row.isWinner
+            ? '<span class="gameover-team-badge winner">Winner</span>'
+            : `<span class="gameover-team-badge">${row.isAI ? 'CPU' : 'Human'}</span>`;
+          const survText = `${row.survivors}/${row.startingCount} left (${row.remainingHp} HP)`;
+          const details = [
+            `Survivors: ${survText}`,
+            row.biggestHit > 0 ? `Best Hit: ${row.biggestHit}` : null,
+            killParts.length ? `KOs: ${killParts.join(', ')}` : 'No KOs',
+          ]
+            .filter(Boolean)
+            .join(' • ');
+
+          return `
+            <div class="gameover-team-card${row.isWinner ? ' is-winner' : ''}" style="border-top-color:${pal.color};">
+              <div class="gameover-team-head">
+                <span class="gameover-team-name" style="color:${pal.colorDark};">${this._escapeHtml(row.name)}</span>
+                ${badgeHtml}
+              </div>
+              <div class="gameover-team-metrics">
+                <div class="gameover-metric">
+                  <div class="gameover-metric-val" style="color:${pal.colorDark};">${row.damage}</div>
+                  <div class="gameover-metric-lbl">Damage</div>
+                </div>
+                <div class="gameover-metric">
+                  <div class="gameover-metric-val">${row.totalKills}</div>
+                  <div class="gameover-metric-lbl">KOs</div>
+                </div>
+                <div class="gameover-metric">
+                  <div class="gameover-metric-val">${accText}</div>
+                  <div class="gameover-metric-lbl">Accuracy</div>
+                </div>
+              </div>
+              <div class="gameover-team-foot">${this._escapeHtml(details)}</div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    if (this.els.gameoverHighlights) {
+      const chips = [];
+      const hl = summary.highlights || {};
+      if (hl.mvpScrap) {
+        const spName = SPECIES_CONFIG[hl.mvpScrap.species]?.label || hl.mvpScrap.species;
+        chips.push(
+          `<span class="gameover-highlight-chip"><strong>MVP:</strong> ${this._escapeHtml(hl.mvpScrap.name)} (${this._escapeHtml(spName)}) — ${hl.mvpScrap.damageDealt} dmg${hl.mvpScrap.kills > 0 ? `, ${hl.mvpScrap.kills} KO` : ''}</span>`
+        );
+      }
+      if (hl.biggestHit) {
+        chips.push(
+          `<span class="gameover-highlight-chip"><strong>Biggest Hit:</strong> ${hl.biggestHit.amount} dmg by ${this._escapeHtml(hl.biggestHit.attackerName)} (${this._escapeHtml(hl.biggestHit.weaponName)})</span>`
+        );
+      }
+      if (hl.deadliestWeapon) {
+        const detail =
+          hl.deadliestWeapon.kills > 0
+            ? `${hl.deadliestWeapon.kills} KO`
+            : `${hl.deadliestWeapon.damage} dmg`;
+        chips.push(
+          `<span class="gameover-highlight-chip"><strong>Top Weapon:</strong> ${this._escapeHtml(hl.deadliestWeapon.name)} (${detail})</span>`
+        );
+      }
+      if (summary.fallDamageTotal > 0) {
+        chips.push(
+          `<span class="gameover-highlight-chip"><strong>Fall Damage:</strong> ${summary.fallDamageTotal} total</span>`
+        );
+      }
+      if (chips.length > 0) {
+        this.els.gameoverHighlights.innerHTML = chips.join('');
+        this.els.gameoverHighlights.classList.remove('hidden');
+      } else {
+        this.els.gameoverHighlights.classList.add('hidden');
+      }
+    }
+
+    if (this.els.btnPlayAgain) {
+      this.els.btnPlayAgain.textContent = summary.replayLabel || 'Replay Same Setup';
+    }
 
     if (this.els.gameoverTrophies) {
       if (Array.isArray(matchTrophies) && matchTrophies.length > 0) {

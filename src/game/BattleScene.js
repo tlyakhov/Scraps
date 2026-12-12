@@ -258,6 +258,8 @@ export class BattleScene extends Phaser.Scene {
     this.isTrainingMode = false;
     this.activeTrainingScenario = null;
     this._pendingTrainingScenario = null;
+    this.lastMatchSetup = null;
+    this.matchTelemetry = null;
     this.isEditorMode = false;
     this.editorLevel = null;
     this._pendingEditorLevel = null;
@@ -385,15 +387,111 @@ export class BattleScene extends Phaser.Scene {
     const freshMatchup = teamStore.getMatchup();
     this.activeSlotIds = TEAM_SLOT_IDS.slice(0, baseRules.teamCount);
     this.slotConfigs = {};
+    const slotTeamsSnapshot = {};
     for (const slotId of TEAM_SLOT_IDS) {
       const t =
         options.slotTeams?.[slotId] ||
         options[slotId] ||
         freshMatchup.slotTeams[slotId] ||
         freshMatchup.teamA;
-      this.slotConfigs[slotId] = { ...t, slotId, isAI: t.type === 'cpu' };
+      const cloned = {
+        ...t,
+        scraps: Array.isArray(t?.scraps)
+          ? t.scraps.map((sc) => ({ ...sc, accessories: { ...(sc.accessories || {}) } }))
+          : [],
+      };
+      slotTeamsSnapshot[slotId] = cloned;
+      this.slotConfigs[slotId] = { ...cloned, slotId, isAI: cloned.type === 'cpu' };
     }
+
+    const customLevelName =
+      this.isCustomMode && baseRules.customLevelId
+        ? customLevelStore.getById(baseRules.customLevelId)?.name || null
+        : null;
+    const modeLabel = customLevelName
+      ? `Custom Level • ${customLevelName}`
+      : this.isCustomMode
+        ? 'Full-Custom Match'
+        : 'Standard Deathmatch';
+
+    this.lastMatchSetup = {
+      kind: 'match',
+      isCustomMode: this.isCustomMode,
+      rules: { ...baseRules },
+      slotTeams: slotTeamsSnapshot,
+      modeLabel,
+    };
+
     this._setupMatch(this.selectedThemeId, true, baseRules);
+  }
+
+  /**
+   * Replays whatever match setup the player started with (Standard Deathmatch,
+   * Full-Custom Mode with custom rules/level, Test Case, or Training Scenario).
+   */
+  replayLastSetup() {
+    const setup = this.lastMatchSetup;
+    if (!setup) {
+      this.startMatch({ themeId: this.selectedThemeId, isCustomMode: this.isCustomMode });
+      return;
+    }
+    switch (setup.kind) {
+      case 'testcase':
+        this.startTestCase(setup.testCase);
+        return;
+      case 'training':
+        this.startTrainingScenario(setup.scenario);
+        return;
+      default:
+        this.startMatch({
+          rules: { ...setup.rules },
+          slotTeams: setup.slotTeams,
+          isCustomMode: setup.isCustomMode,
+        });
+        return;
+    }
+  }
+
+  _createEmptyTeamLog() {
+    return {
+      damage: 0,
+      selfDamage: 0,
+      totalKills: 0,
+      drownKills: 0,
+      weaponKills: {},
+      shotsFired: 0,
+      shotsHit: 0,
+      biggestHit: 0,
+    };
+  }
+
+  _initMatchTelemetry(modeLabel = 'Standard Deathmatch') {
+    const scrapStats = {};
+    for (const s of this.scraps) {
+      scrapStats[s.id] = {
+        id: s.id,
+        name: s.name,
+        species: s.species,
+        teamId: s.teamId,
+        damageDealt: 0,
+        kills: 0,
+        shotsFired: 0,
+        biggestHit: 0,
+      };
+    }
+    this.matchTelemetry = {
+      startTimeMs: performance.now(),
+      modeLabel,
+      totalShots: 0,
+      totalDamage: 0,
+      drownings: 0,
+      fallDamageTotal: 0,
+      biggestHit: null,
+      weaponDamage: {},
+      scrapStats,
+      activeShotTeamId: null,
+      activeShotCredited: false,
+    };
   }
 
   _buildTeamRoster(teamCfg, count) {
@@ -432,6 +530,11 @@ export class BattleScene extends Phaser.Scene {
     this._clearMatch();
     achievementStore.endMatchTracking();
     this.activeTestCase = JSON.parse(JSON.stringify(testCase));
+    this.lastMatchSetup = {
+      kind: 'testcase',
+      testCase: JSON.parse(JSON.stringify(testCase)),
+      modeLabel: `Test Case • ${testCase.name || 'Custom Case'}`,
+    };
     this.isTrainingMode = false;
     this.activeTrainingScenario = null;
     this.isCustomMode = false;
@@ -556,8 +659,9 @@ export class BattleScene extends Phaser.Scene {
         list.reduce((sum, s) => sum + (s.maxHp || 100), 0)
       );
       this.teamTurnIndex[slotId] = -1;
-      this.matchLog[slotId] = { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} };
+      this.matchLog[slotId] = this._createEmptyTeamLog();
     }
+    this._initMatchTelemetry(`Test Case • ${testCase.name || 'Custom Case'}`);
 
     this.weapons = new WeaponSystem(this);
     this.ai = new AIController(this, 'medium');
@@ -613,6 +717,11 @@ export class BattleScene extends Phaser.Scene {
     this.isCustomMode = false;
     this.isTrainingMode = true;
     this.activeTrainingScenario = scenario;
+    this.lastMatchSetup = {
+      kind: 'training',
+      scenario: { ...scenario },
+      modeLabel: `Training • ${scenario.title}`,
+    };
     this._testCaseFixedWind = null;
 
     this.rules = normalizeMatchRules({
@@ -1383,7 +1492,7 @@ export class BattleScene extends Phaser.Scene {
       this._initialTeamCounts[slotId] = tr.count;
       this._initialTeamMaxHp[slotId] = tr.count * tr.startHp;
       this.teamTurnIndex[slotId] = -1;
-      this.matchLog[slotId] = { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} };
+      this.matchLog[slotId] = this._createEmptyTeamLog();
       teamSpecs.push({ slotId, count: tr.count, spread: tr.spread });
     }
 
@@ -1418,6 +1527,8 @@ export class BattleScene extends Phaser.Scene {
         );
       }
     }
+
+    this._initMatchTelemetry(this.lastMatchSetup?.modeLabel || 'Standard Deathmatch');
 
     this.weapons = new WeaponSystem(this);
     const defaultAiCfg =
@@ -1642,6 +1753,16 @@ export class BattleScene extends Phaser.Scene {
       achievementStore.recordUtilityUsed(this.activeScrap.teamId, weapon.kind);
     }
 
+    if (this.matchTelemetry && !weapon?.utility) {
+      this.matchTelemetry.totalShots += 1;
+      this.matchTelemetry.activeShotTeamId = this.activeScrap.teamId;
+      this.matchTelemetry.activeShotCredited = false;
+      const tLog = this.matchLog?.[this.activeScrap.teamId];
+      if (tLog) tLog.shotsFired = (tLog.shotsFired || 0) + 1;
+      const scStat = this.matchTelemetry.scrapStats[this.activeScrap.id];
+      if (scStat) scStat.shotsFired += 1;
+    }
+
     if (result.keepTurn) {
       this._multiShotActive = false;
       this._allowRetreatAfterShot = false;
@@ -1699,6 +1820,52 @@ export class BattleScene extends Phaser.Scene {
 
   recordDamageEvent(victim, amount, hitSource = null) {
     if (!this.matchRunning || amount <= 0) return;
+
+    const dmg = Math.round(amount);
+    if (this.matchTelemetry && dmg > 0) {
+      const tel = this.matchTelemetry;
+      tel.totalDamage += dmg;
+      if (hitSource?.cause === DAMAGE_CAUSE.FALL) {
+        tel.fallDamageTotal += dmg;
+      }
+      const atkSlot = hitSource?.attackerTeamId || null;
+      const atkScrapId = hitSource?.attackerScrapId || null;
+      const weaponId = hitSource?.weaponId || null;
+      const isEnemyHit = !!(atkSlot && victim && atkSlot !== victim.teamId);
+
+      if (atkSlot && victim && atkSlot === victim.teamId && this.matchLog?.[atkSlot]) {
+        this.matchLog[atkSlot].selfDamage = (this.matchLog[atkSlot].selfDamage || 0) + dmg;
+      }
+
+      if (isEnemyHit) {
+        const tLog = this.matchLog?.[atkSlot];
+        if (tLog) {
+          if (dmg > (tLog.biggestHit || 0)) tLog.biggestHit = dmg;
+          if (tel.activeShotTeamId === atkSlot && !tel.activeShotCredited) {
+            tel.activeShotCredited = true;
+            tLog.shotsHit = (tLog.shotsHit || 0) + 1;
+          }
+        }
+        if (weaponId) {
+          tel.weaponDamage[weaponId] = (tel.weaponDamage[weaponId] || 0) + dmg;
+        }
+        if (atkScrapId && tel.scrapStats[atkScrapId]) {
+          const st = tel.scrapStats[atkScrapId];
+          st.damageDealt += dmg;
+          if (dmg > st.biggestHit) st.biggestHit = dmg;
+        }
+        if (!tel.biggestHit || dmg > tel.biggestHit.amount) {
+          const atkScrap = atkScrapId ? this.scraps.find((s) => s.id === atkScrapId) : null;
+          tel.biggestHit = {
+            amount: dmg,
+            attackerName: atkScrap?.name || this.slotConfigs?.[atkSlot]?.name || 'Scrap',
+            attackerTeamId: atkSlot,
+            victimName: victim?.name || 'Rival',
+            weaponId,
+          };
+        }
+      }
+    }
 
     if (!this.isTrainingMode && !this.activeTestCase) {
       achievementStore.recordDamageDealt({
@@ -1860,6 +2027,13 @@ export class BattleScene extends Phaser.Scene {
     if (!creditSlot && fromWater && (this.activeSlotIds?.length || 2) === 2) {
       creditSlot = (this.activeSlotIds || ['teamA', 'teamB']).find((id) => id !== victim.teamId) || null;
     }
+    if (this.matchTelemetry) {
+      if (fromWater) this.matchTelemetry.drownings += 1;
+      if (hasEnemyAttacker && hit?.attackerScrapId && this.matchTelemetry.scrapStats[hit.attackerScrapId]) {
+        this.matchTelemetry.scrapStats[hit.attackerScrapId].kills += 1;
+      }
+    }
+
     const log = creditSlot ? this.matchLog[creditSlot] : null;
     if (!log) return;
 
@@ -1939,6 +2113,8 @@ export class BattleScene extends Phaser.Scene {
         });
       });
     }
+    const matchSummary = this._buildMatchSummary(winnerSlot, slots, slotConfigsSnapshot, matchLogSnapshot);
+
     this.emitHudState();
     if (this.hudCallbacks?.onGameOver) {
       this.hudCallbacks.onGameOver({
@@ -1947,9 +2123,145 @@ export class BattleScene extends Phaser.Scene {
         slotConfigs: slotConfigsSnapshot,
         matchLog: matchLogSnapshot,
         stats: { ...this.matchStats },
+        matchSummary,
         matchTrophies,
       });
     }
+  }
+
+  _buildMatchSummary(winnerSlot, slots, slotConfigsSnapshot, matchLogSnapshot) {
+    const tel = this.matchTelemetry || {};
+    const elapsedSec = tel.startTimeMs
+      ? Math.max(1, Math.round((performance.now() - tel.startTimeMs) / 1000))
+      : 0;
+    const weaponNames = getAllWeaponDisplayNames();
+
+    const teamRows = [];
+    let totalKills = 0;
+    let totalTeamDamage = 0;
+    const combinedWeaponKills = {};
+
+    for (const slotId of slots) {
+      const cfg = slotConfigsSnapshot[slotId];
+      const log = matchLogSnapshot[slotId] || this._createEmptyTeamLog();
+      const teamScraps = this.scraps.filter((s) => s.teamId === slotId);
+      const aliveScraps = teamScraps.filter((s) => s.alive);
+      const remainingHp = aliveScraps.reduce((sum, s) => sum + Math.max(0, Math.ceil(s.hp)), 0);
+      const startingCount = this._initialTeamCounts?.[slotId] ?? teamScraps.length;
+      const shotsFired = log.shotsFired || 0;
+      const shotsHit = log.shotsHit || 0;
+      const accuracyPct = shotsFired > 0 ? Math.min(100, Math.round((shotsHit / shotsFired) * 100)) : null;
+
+      totalKills += log.totalKills || 0;
+      totalTeamDamage += log.damage || 0;
+      for (const [wId, cnt] of Object.entries(log.weaponKills || {})) {
+        combinedWeaponKills[wId] = (combinedWeaponKills[wId] || 0) + cnt;
+      }
+
+      teamRows.push({
+        slotId,
+        name: cfg?.name || slotId,
+        isAI: !!cfg?.isAI,
+        isWinner: winnerSlot === slotId,
+        damage: log.damage || 0,
+        selfDamage: log.selfDamage || 0,
+        totalKills: log.totalKills || 0,
+        drownKills: log.drownKills || 0,
+        weaponKills: { ...(log.weaponKills || {}) },
+        shotsFired,
+        shotsHit,
+        accuracyPct,
+        biggestHit: log.biggestHit || 0,
+        survivors: aliveScraps.length,
+        startingCount,
+        remainingHp,
+      });
+    }
+
+    // MVP Scrap (highest enemy damage dealt, tie-broken by KOs)
+    let mvpScrap = null;
+    for (const st of Object.values(tel.scrapStats || {})) {
+      if (st.damageDealt <= 0 && st.kills <= 0) continue;
+      if (
+        !mvpScrap ||
+        st.damageDealt > mvpScrap.damageDealt ||
+        (st.damageDealt === mvpScrap.damageDealt && st.kills > mvpScrap.kills)
+      ) {
+        mvpScrap = { ...st };
+      }
+    }
+
+    // Deadliest Weapon (most KOs, falling back to highest weapon damage)
+    let deadliestWeapon = null;
+    for (const [wId, cnt] of Object.entries(combinedWeaponKills)) {
+      if (!deadliestWeapon || cnt > deadliestWeapon.kills) {
+        deadliestWeapon = {
+          id: wId,
+          name: weaponNames[wId] || wId,
+          kills: cnt,
+          damage: tel.weaponDamage?.[wId] || 0,
+        };
+      }
+    }
+    if (!deadliestWeapon) {
+      for (const [wId, dmg] of Object.entries(tel.weaponDamage || {})) {
+        if (dmg > 0 && (!deadliestWeapon || dmg > deadliestWeapon.damage)) {
+          deadliestWeapon = {
+            id: wId,
+            name: weaponNames[wId] || wId,
+            kills: 0,
+            damage: dmg,
+          };
+        }
+      }
+    }
+
+    const biggestHit = tel.biggestHit
+      ? {
+          ...tel.biggestHit,
+          weaponName: tel.biggestHit.weaponId
+            ? weaponNames[tel.biggestHit.weaponId] || tel.biggestHit.weaponId
+            : 'Impact',
+        }
+      : null;
+
+    const setupKind = this.lastMatchSetup?.kind || 'match';
+    const replayLabel =
+      setupKind === 'testcase'
+        ? 'Replay Test Case'
+        : this.isCustomMode
+          ? 'Replay Custom Setup'
+          : 'Replay Same Setup';
+
+    const anyHumanTeam = teamRows.some((r) => !r.isAI);
+    const winnerRow = teamRows.find((r) => r.isWinner) || null;
+    const playerOutcome = !winnerRow
+      ? 'draw'
+      : !anyHumanTeam
+        ? 'cpu_win'
+        : winnerRow.isAI
+          ? 'defeat'
+          : 'victory';
+
+    return {
+      turns: this.matchStats?.turns || 0,
+      durationSec: elapsedSec,
+      themeName: this.matchStats?.themeName || this.theme?.name || 'Meadow',
+      modeLabel: tel.modeLabel || this.lastMatchSetup?.modeLabel || 'Standard Deathmatch',
+      totalShots: tel.totalShots || 0,
+      totalDamage: Math.max(tel.totalDamage || 0, totalTeamDamage),
+      totalKills,
+      drownings: tel.drownings || 0,
+      fallDamageTotal: tel.fallDamageTotal || 0,
+      replayLabel,
+      playerOutcome,
+      teamRows,
+      highlights: {
+        mvpScrap,
+        biggestHit,
+        deadliestWeapon,
+      },
+    };
   }
 
   createExplosion(x, y, opts) {

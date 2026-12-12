@@ -1109,27 +1109,17 @@
       <h2 id="gameover-title">Team Origami Wins!</h2>
       <p id="gameover-sub" class="title-sub">A crisp victory on Meadow Diorama.</p>
 
-      <div id="victory-stats" class="victory-stats">
-        <div class="stat-box">
-          <div id="stat-turns" class="stat-num">0</div>
-          <div class="stat-lbl">Turns</div>
-        </div>
-        <div class="stat-box">
-          <div id="stat-teama-dmg" class="stat-num">0</div>
-          <div id="stat-teama-lbl" class="stat-lbl">Team 1 Dmg</div>
-        </div>
-        <div class="stat-box">
-          <div id="stat-teamb-dmg" class="stat-num">0</div>
-          <div id="stat-teamb-lbl" class="stat-lbl">Team 2 Dmg</div>
-        </div>
-      </div>
-
-      <div id="gameover-kills-summary" class="gameover-kills-summary"></div>
+      <div id="victory-stats" class="victory-stats"></div>
+      <div id="gameover-team-grid" class="gameover-team-grid"></div>
+      <div id="gameover-highlights" class="gameover-highlights hidden"></div>
       <div id="gameover-trophies" class="gameover-trophies hidden"></div>
 
       <div class="gameover-actions">
-        <button id="btn-play-again" class="primary-btn">Play Again (New Map)</button>
-        <button id="btn-gameover-teams" class="secondary-btn">Teams &amp; Career Stats</button>
+        <button id="btn-play-again" class="primary-btn">Replay Same Setup</button>
+        <div class="gameover-actions-row">
+          <button id="btn-gameover-title" class="secondary-btn">Return to Title Menu</button>
+          <button id="btn-gameover-teams" class="secondary-btn">Teams &amp; Career Stats</button>
+        </div>
       </div>
     </div>
   </div>

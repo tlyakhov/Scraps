@@ -1253,6 +1253,125 @@ body {
   display: flex;
   flex-direction: column;
   gap: 9px;
+  margin-top: 14px;
+}
+
+.gameover-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.gameover-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  gap: 10px;
+  margin: 12px 0 12px;
+  text-align: left;
+}
+
+.gameover-team-card {
+  background: var(--cream-deep);
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: var(--paper-shadow-sm);
+  border-top: 4px solid var(--ink-soft);
+}
+
+.gameover-team-card.is-winner {
+  background: #fffaf0;
+  box-shadow: 0 3px 0 rgba(58, 42, 32, 0.16), 0 0 0 1.5px rgba(214, 154, 48, 0.45);
+}
+
+.gameover-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.gameover-team-name {
+  font-family: Georgia, serif;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.gameover-team-badge {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(58, 42, 32, 0.08);
+  color: var(--ink-soft);
+}
+
+.gameover-team-badge.winner {
+  background: #f6e1a8;
+  color: #7b4e0c;
+}
+
+.gameover-team-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.gameover-metric {
+  background: rgba(255, 252, 245, 0.8);
+  border-radius: 6px;
+  padding: 5px 4px;
+  text-align: center;
+}
+
+.gameover-metric-val {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.gameover-metric-lbl {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+.gameover-team-foot {
+  font-size: 11px;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.gameover-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin: 10px 0 12px;
+}
+
+.gameover-highlights.hidden {
+  display: none;
+}
+
+.gameover-highlight-chip {
+  background: #fff9eb;
+  border: 1px dashed rgba(130, 98, 62, 0.35);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  color: var(--ink);
+  box-shadow: 0 1px 0 rgba(58, 42, 32, 0.12);
+}
+
+.gameover-highlight-chip strong {
+  color: #7d4c18;
 }
 
 .mini-craft-btn {
@@ -2060,22 +2179,24 @@ body {
 
 /* Victory Modal */
 .victory-card {
-  width: min(450px, 92vw);
-  padding: 28px 26px 24px;
+  width: min(640px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 26px 24px 22px;
   text-align: center;
 }
 
 .victory-card h2 {
   font-family: Georgia, serif;
-  font-size: 32px;
-  margin: 6px 0 6px;
+  font-size: 30px;
+  margin: 5px 0 5px;
 }
 
 .victory-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(98px, 1fr));
   gap: 8px;
-  margin: 18px 0 22px;
+  margin: 14px 0 12px;
 }
 
 .stat-box {
