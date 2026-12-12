@@ -11,7 +11,7 @@ export const RETREAT_DURATION = 5.0; // seconds after firing
 export const SCRAP_RADIUS = 15;
 export const SCRAP_WALK_SPEED = 86;
 export const SCRAP_MAX_STEP = 12;
-export const SCRAP_JUMP_VX = 115;
+export const SCRAP_JUMP_VX = 230;
 export const SCRAP_JUMP_VY = -270;
 export const SCRAP_BACKFLIP_VX = -96;
 export const SCRAP_BACKFLIP_VY = -345;
@@ -302,7 +302,7 @@ export const RAGDOLL_CONFIG = Object.freeze({
   FALL_DIST_TRIGGER_PX: 64,
   FALL_IMPACT_VY_TRIGGER: 395,
   WALL_FALL_DIST_PX: 36,
-  WALL_IMPACT_SPEED_TRIGGER: 115,
+  WALL_IMPACT_SPEED_TRIGGER: 245,
   WALL_FALL_MIN_VY: 95,
   SCRAP_FALL_DIST_PX: 48,
   MIN_RAGDOLL_SEC: 0.48,

@@ -1848,9 +1848,10 @@ test('CharacterController emits wall, ceiling, and fall impact telemetry for rag
   }
   assert(wallEvent && wallEvent.impactSpeed > 180 && wallEvent.impactNormalX === -1, 'Tumbling wall collision emits hitWall telemetry');
 
-  // 2. Normal flat-ground jump lands below ragdoll fall threshold (no false ragdoll!)
+  // 2. Normal flat-ground jump lands below ragdoll fall threshold (no false ragdoll!) and covers 2x horizontal distance
+  const jumpStartX = 150;
   const jumpCh = {
-    x: 300,
+    x: jumpStartX,
     y: floorY - 3,
     vx: SCRAP_JUMP_VX,
     vy: SCRAP_JUMP_VY,
@@ -1872,6 +1873,11 @@ test('CharacterController emits wall, ceiling, and fall impact telemetry for rag
       jumpLand.fallDist < RAGDOLL_CONFIG.FALL_DIST_TRIGGER_PX &&
       jumpLand.impactVy < RAGDOLL_CONFIG.FALL_IMPACT_VY_TRIGGER,
     `Normal jump stays below ragdoll trigger (fallDist=${jumpLand?.fallDist?.toFixed(1)}, impactVy=${jumpLand?.impactVy?.toFixed(1)})`
+  );
+  const jumpHorizDist = jumpCh.x - jumpStartX;
+  assert(
+    jumpHorizDist >= 220 && jumpHorizDist <= 265,
+    `Regular jump covers doubled horizontal distance (~234px, got ${jumpHorizDist.toFixed(1)}px)`
   );
 
   // 3. Falling from a 120px high ledge triggers fallDist >= FALL_DIST_TRIGGER_PX!
