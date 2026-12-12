@@ -264,11 +264,12 @@ export function buildDioramaBackdrop(scene, theme) {
     applyPhase(rawPhase, timeSec, targets = {}) {
       const p = ((rawPhase % 1) + 1) % 1;
 
-      // Smooth night weight: 0 during day (0.08..0.42), 1 during night (0.58..0.90)
-      const duskIn = smoothstep(0.41, 0.59, p);
-      const dawnOut = 1 - smoothstep(0.89, 1.0, p);
-      const earlyMorningFade = 1 - smoothstep(0.0, 0.09, p);
-      const nightWeight = clamp01(Math.max(duskIn * dawnOut, earlyMorningFade * 0.55));
+      // C1-continuous circular night weight across p = 1.0 -> 0.0 (zero dawn flash!)
+      // 0 during bright day (0.10..0.42), 1 during deep night (0.58..0.88), smooth dusk & dawn
+      const pWrap = p < 0.12 ? p + 1 : p;
+      const nightWeight = clamp01(
+        smoothstep(0.42, 0.58, pWrap) * (1 - smoothstep(0.88, 1.09, pWrap))
+      );
 
       // Golden hour glow peaking around sunrise (p ≈ 0.0 / 1.0) and sunset (p ≈ 0.48)
       const dawnDist = Math.min(p, 1 - p);
@@ -280,8 +281,8 @@ export function buildDioramaBackdrop(scene, theme) {
       sunsetSky.setAlpha(goldenWeight * 0.82);
       nightSky.setAlpha(nightWeight * 0.94);
 
-      // Stars fade in during dusk and twinkle gently all night
-      const starBase = smoothstep(0.47, 0.62, p) * (1 - smoothstep(0.89, 0.99, p));
+      // Stars fade in during dusk and fade out smoothly across dawn without wrap pop
+      const starBase = smoothstep(0.47, 0.62, pWrap) * (1 - smoothstep(0.89, 1.02, pWrap));
       for (let i = 0; i < stars.length; i++) {
         const st = stars[i];
         if (starBase <= 0.005) {

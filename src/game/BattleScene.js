@@ -1531,12 +1531,6 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    // Advance target Day/Night phase smoothly according to configured cycle turns (0 = frozen!)
-    const cycleTurns = this.rules?.dayCycleTurns ?? 4;
-    this.targetDayPhase =
-      cycleTurns > 0
-        ? this.dayCycleStartOffset + (this.turnNumber - 1) / cycleTurns
-        : this.dayCycleStartOffset;
     this.turnTimer = this.turnDuration;
     this.lastTickSecond = 6;
     this.shotsRemainingThisTurn = 1;
@@ -2394,11 +2388,7 @@ export class BattleScene extends Phaser.Scene {
         isEditorMode: this.isEditorMode,
         editorTargetPhase: this.editorTool.dayPhase ?? 0.18,
         matchRunning: this.matchRunning,
-        turnNumber: this.turnNumber,
         cycleTurns,
-        dayCycleStartOffset: this.dayCycleStartOffset,
-        turnDuration: this.turnDuration || TURN_DURATION,
-        turnTimer: this.turnTimer,
       });
       this.dayPhase = stepped.dayPhase;
       this.targetDayPhase = stepped.targetDayPhase;

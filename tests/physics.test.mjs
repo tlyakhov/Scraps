@@ -2062,25 +2062,24 @@ test('stepDayNightPhase advances identically across 15 FPS, 60 FPS, and 144 FPS 
     `Title drift is frame-rate invariant (15fps=${title15.toFixed(5)}, 60fps=${title60.toFixed(5)}, 144fps=${title144.toFixed(5)})`
   );
 
-  // 2. Match turn transition catch-up over 2.0 seconds: identical constant velocity at 15, 60, and 144 FPS
+  // 2. Match cycle advances at a single constant velocity across 15, 60, and 144 FPS with ZERO turn-boundary jumps
   const matchOpts = {
     startPhase: 0.15,
-    targetPhase: 0.40,
+    targetPhase: 0.15,
     matchRunning: true,
-    turnNumber: 2,
     cycleTurns: 4,
-    dayCycleStartOffset: 0.15,
-    turnDuration: 45,
-    turnTimer: 45,
   };
-  const m15 = simulate(15, 2.0, matchOpts);
-  const m60 = simulate(60, 2.0, matchOpts);
-  const m144 = simulate(144, 2.0, matchOpts);
-  const expected = 0.15 + TURN_CONFIG.DAY_PHASE_MAX_SPEED * 2.0;
+  const m15 = simulate(15, 4.0, matchOpts);
+  const m60 = simulate(60, 4.0, matchOpts);
+  const m144 = simulate(144, 4.0, matchOpts);
+  const expected = 0.15 + 4.0 / (4 * TURN_CONFIG.MATCH_DAY_SEC_PER_TURN);
   assert(
-    Math.abs(m15 - expected) < 1e-4 && Math.abs(m60 - expected) < 1e-4 && Math.abs(m144 - expected) < 1e-4,
-    `Match catch-up moves at constant frame-rate-independent velocity (m15=${m15.toFixed(4)}, m60=${m60.toFixed(4)}, m144=${m144.toFixed(4)}, exp=${expected.toFixed(4)})`
+    Math.abs(m15 - expected) < 1e-5 && Math.abs(m60 - expected) < 1e-5 && Math.abs(m144 - expected) < 1e-5,
+    `Match cycle moves at constant frame-rate-independent velocity (m15=${m15.toFixed(5)}, m60=${m60.toFixed(5)}, m144=${m144.toFixed(5)}, exp=${expected.toFixed(5)})`
   );
+  // Frozen cycle (cycleTurns = 0) stays completely stationary
+  const frozen = simulate(60, 5.0, { ...matchOpts, cycleTurns: 0 });
+  assertNear(frozen, 0.15, 1e-6, 'Frozen day/night cycle (cycleTurns=0) remains completely still');
 
   // 3. Editor preview exponential blend: identical at 15, 60, and 144 FPS
   const edOpts = { startPhase: 0.18, targetPhase: 0.76, isEditorMode: true, editorTargetPhase: 0.76 };
