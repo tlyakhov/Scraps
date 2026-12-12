@@ -298,6 +298,16 @@ export class WeaponSystem {
         const clampedPower = Math.max(WEAPON_CONFIG.PROJECTILE_MIN_POWER, Math.min(1, powerRatio));
         const speed = computeChargedWeaponSpeed(weapon, clampedPower);
         sfx.playLaunch(weapon.craterRadius >= 60 ? 0.72 : 1.0);
+        if (weapon.id === 'rocket') {
+          // Visible rocket-launcher muzzle burst & recoilless exhaust backblast puff
+          this.scene.spawnSmokePuff?.(spawnX, spawnY, 0.56, 0xf7f1e3);
+          this.scene.spawnSmokePuff?.(
+            scrap.centerX - Math.cos(angle) * 18,
+            scrap.centerY - Math.sin(angle) * 18,
+            0.4,
+            0xdcd2c0
+          );
+        }
 
         this._spawnProjectile({
           owner: scrap,

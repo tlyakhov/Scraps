@@ -14,18 +14,76 @@ import {
  */
 export function generateWeaponAndProjectileTextures(scene) {
   // ---- HELD WEAPONS ----
-  makeCanvasTexture(scene, 'held_rocket', 78, 42, (ctx) => {
-    fillPaperShape(ctx, (c) => roundedRectPath(c, 4, 12, 12, 18, 3), '#6E665C', { shadowBlur: 2.5 });
-    fillPaperShape(ctx, (c) => roundedRectPath(c, 12, 13, 44, 16, 4), '#6A835F', {
-      shadowBlur: 3.5,
-      foldLine: { x1: 16, y1: 21, x2: 52, y2: 21 },
+  // Cardboard paper-cutout bazooka rocket launcher (open tube that fires paper rockets!)
+  makeCanvasTexture(scene, 'held_rocket', 86, 46, (ctx) => {
+    // Angled walnut-cardstock pistol grip, trigger guard & front support handle
+    fillPaperShape(ctx, (c) => polyPath(c, [[24, 26], [34, 26], [30, 42], [20, 42]]), '#7E5637', {
+      shadowBlur: 2.5,
     });
-    fillPaperShape(ctx, (c) => roundedRectPath(c, 28, 12, 10, 18, 2), '#EFE4CC', {
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 32, 26, 9, 8, 2.5), '#544E48', {
       shadowBlur: 1.5,
       bevel: false,
     });
-    fillPaperShape(ctx, (c) => polyPath(c, [[55, 13], [73, 21], [55, 29]]), '#D65A47', {
+    fillPaperShape(ctx, (c) => polyPath(c, [[49, 26], [56, 26], [55, 38], [48, 38]]), '#6F4B30', {
+      shadowBlur: 2,
+    });
+
+    // Folded cardboard top iron sights (rear peep fin + front sight blade)
+    fillPaperShape(ctx, (c) => polyPath(c, [[31, 6], [40, 6], [43, 14], [33, 14]]), '#59544E', {
+      shadowBlur: 2,
+    });
+    fillPaperShape(ctx, (c) => polyPath(c, [[63, 7], [68, 7], [68, 14], [62, 14]]), '#59544E', {
+      shadowBlur: 1.5,
+    });
+
+    // Flared recoilless rear exhaust bell (hollow left end)
+    fillPaperShape(ctx, (c) => polyPath(c, [[3, 10], [16, 14], [16, 30], [3, 34]]), '#59544E', {
+      shadowBlur: 2.5,
+    });
+    fillPaperShape(ctx, (c) => polyPath(c, [[3, 12], [7, 15], [7, 29], [3, 32]]), '#2B241F', {
+      shadow: false,
+      bevel: false,
+    });
+
+    // Main folded olive-cardstock launch tube with 2-plane origami fold shading
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 15, 13, 54, 18, 3.5), '#6D8861', {
+      shadowBlur: 3.5,
+      foldLine: { x1: 17, y1: 22, x2: 67, y2: 22 },
+    });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 16, 22, 52, 8.5, 2), '#57704D', {
+      shadow: false,
+      bevel: false,
+    });
+
+    // Brass rear collar band + cream masking-tape band with coral launcher stripe
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 14, 12, 5, 20, 1.5), '#C9A157', {
+      shadowBlur: 1.5,
+      bevel: false,
+    });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 33, 12.5, 13, 19, 2), '#EFE4CC', {
+      shadowBlur: 1.5,
+      bevel: false,
+    });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 37.5, 12.5, 4, 19, 1), '#D65A47', {
+      shadow: false,
+      bevel: false,
+    });
+    // Tiny brass paper brad fasteners along the tube
+    for (const [bx, by] of [[25, 21], [53, 21]]) {
+      fillPaperShape(ctx, (c) => ellipsePath(c, bx, by, 1.8, 1.8), '#E8BE6B', {
+        shadow: false,
+        bevel: false,
+      });
+    }
+
+    // Flared open launcher muzzle bell with dark hollow barrel bore (no rocket sticking out!)
+    fillPaperShape(ctx, (c) => polyPath(c, [[66, 12], [82, 9], [82, 35], [66, 32]]), '#58534D', {
       shadowBlur: 3,
+      foldLine: { x1: 67, y1: 22, x2: 81, y2: 22 },
+    });
+    fillPaperShape(ctx, (c) => ellipsePath(c, 80.5, 22, 3.2, 10.5), '#241C17', {
+      shadow: false,
+      bevel: false,
     });
   });
 
@@ -707,7 +765,7 @@ export function getWeaponIconSvg(weaponId) {
   switch (key) {
     case 'rocket':
       return wrap(
-        `<g transform="rotate(-28 18 18)"><polygon points="4,13 12,16 12,20 4,23 8,18" fill="#D65A47"/><rect x="10" y="14" width="14" height="8" rx="2" fill="#F2E7D3"/><polygon points="23,13 33,18 23,23" fill="#D65A47"/></g>`
+        `<g transform="rotate(-28 18 18)"><polygon points="10,21 15,21 13,29 8,29" fill="#7E5637"/><polygon points="2,13 7,15 7,21 2,23" fill="#59544E"/><rect x="6" y="14" width="18" height="8" rx="1.8" fill="#6D8861"/><rect x="12" y="13.5" width="5" height="9" rx="1" fill="#EFE4CC"/><rect x="13.8" y="13.5" width="1.6" height="9" fill="#D65A47"/><polygon points="12,11 16,11 17,14 13,14" fill="#59544E"/><polygon points="23,13.5 29,12 29,24 23,22.5" fill="#58534D"/><ellipse cx="28.3" cy="18" rx="1.4" ry="4.5" fill="#241C17"/><polygon points="29,15 35,18 29,21" fill="#D65A47"/></g>`
       );
     case 'grenade':
       return wrap(
