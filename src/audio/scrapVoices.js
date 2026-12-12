@@ -459,9 +459,8 @@ class ScrapVoiceBank {
    */
   play(species, eventType, opts = {}) {
     if (sfx.muted) return false;
-    sfx.unlock();
     const ctx = sfx.ctx;
-    if (!ctx) return false;
+    if (!ctx || ctx.state !== 'running') return false;
 
     const profile = SPECIES_PROFILES[species] || SPECIES_PROFILES.capybara;
     const variants = profile.syllables[eventType] || profile.syllables.turnStart;

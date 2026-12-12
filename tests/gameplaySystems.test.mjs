@@ -527,6 +527,48 @@ test('lofiMusic independent enable and volume controls do not affect sfx state',
   }
 });
 
+test('sfx gates AudioContext startup behind user gesture and notifies resume listeners when running', () => {
+  const prevGesture = sfx._hasUserGesture;
+  const prevCtx = sfx.ctx;
+  let resumedCount = 0;
+  const unsub = sfx.onContextResume(() => {
+    resumedCount += 1;
+  });
+  try {
+    sfx._hasUserGesture = false;
+    sfx.ctx = null;
+    assertEqual(sfx._canStartAudioContext(false), false, 'disallows AudioContext creation before user gesture');
+    assertEqual(sfx._canStartAudioContext(true), true, 'allows AudioContext creation during explicit user gesture');
+
+    // Simulate a suspended AudioContext resuming cleanly after a user gesture
+    let resumeCalled = 0;
+    sfx.ctx = {
+      state: 'suspended',
+      currentTime: 1.0,
+      createGain: () => ({ gain: { value: 1, setTargetAtTime() {} }, connect() {} }),
+      destination: {},
+      resume() {
+        resumeCalled += 1;
+        this.state = 'running';
+        return Promise.resolve();
+      },
+    };
+    sfx.masterGain = null;
+    assertEqual(sfx.isContextReady(), false, 'suspended context reports not ready');
+    sfx.unlock({ fromGesture: true });
+    assertEqual(resumeCalled, 1, 'unlock from gesture calls ctx.resume()');
+    assertEqual(sfx.isContextReady(), true, 'resumed context reports ready');
+    // Calling unlock again while already running emits resume sync cleanly
+    sfx.unlock({ fromGesture: true });
+    assert(resumedCount >= 1, 'onContextResume listener notified when context runs');
+  } finally {
+    unsub();
+    sfx._hasUserGesture = prevGesture;
+    sfx.ctx = prevCtx;
+    sfx.masterGain = null;
+  }
+});
+
 // =========================================================================
 // 7. PROCEDURAL LO-FI HIP-HOP STRUCTURE & ADAPTIVE MOOD ENGINE
 // =========================================================================

@@ -19,6 +19,9 @@ const config = {
   height: initialBuf.height,
   backgroundColor: '#E8E4DA',
   transparent: false,
+  audio: {
+    noAudio: true, // Scraps uses its own procedural Web Audio engine; avoid duplicate Phaser AudioContext
+  },
   render: {
     antialias: true, // Keep smooth LINEAR texture filtering on SVGs & paper sprites
     antialiasGL: false, // Disable 4x WebGL MSAA on backbuffer (art is already pre-AA'd -> 2x-4x GPU boost!)

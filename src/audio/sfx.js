@@ -14,7 +14,80 @@ class SoundFX {
     this.enabled = true;
     this.volume = SFX_DEFAULT_VOLUME;
     this._listeners = new Set();
+    this._resumeListeners = new Set();
+    this._hasUserGesture = false;
+    this._lifecycleBound = false;
     this._loadPrefs();
+    this._bindBrowserLifecycle();
+  }
+
+  _canStartAudioContext(fromGesture = false) {
+    if (fromGesture || this._hasUserGesture) return true;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.userActivation) {
+        return !!(navigator.userActivation.isActive || navigator.userActivation.hasBeenActive);
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  }
+
+  _bindBrowserLifecycle() {
+    if (this._lifecycleBound || typeof window === 'undefined') return;
+    this._lifecycleBound = true;
+
+    const onUserGesture = () => {
+      this._hasUserGesture = true;
+      if (this.ctx && this.ctx.state !== 'running') {
+        this.unlock({ fromGesture: true });
+      } else if (!this.ctx && this._resumeListeners.size > 0) {
+        this.unlock({ fromGesture: true });
+      }
+    };
+
+    // Capture-phase listeners ensure any click, tap, or keypress resumes a tab-suspended AudioContext
+    window.addEventListener('pointerdown', onUserGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onUserGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', onUserGesture, { capture: true, passive: true });
+
+    const onReturnToTab = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this.ctx && this.ctx.state !== 'running' && this._canStartAudioContext(false)) {
+        this.ctx
+          .resume()
+          .then(() => {
+            if (this.ctx && this.ctx.state === 'running') {
+              this._syncMasterGain();
+              this._emitResume();
+            }
+          })
+          .catch(() => {});
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onReturnToTab);
+    }
+    window.addEventListener('focus', onReturnToTab);
+    window.addEventListener('pageshow', onReturnToTab);
+  }
+
+  onContextResume(fn) {
+    if (typeof fn !== 'function') return () => {};
+    this._resumeListeners.add(fn);
+    return () => this._resumeListeners.delete(fn);
+  }
+
+  _emitResume() {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    for (const fn of this._resumeListeners) {
+      try {
+        fn(this.ctx);
+      } catch {
+        // ignore listener errors
+      }
+    }
   }
 
   _loadPrefs() {
@@ -85,11 +158,25 @@ class SoundFX {
     return () => this._listeners.delete(fn);
   }
 
-  unlock() {
+  unlock(opts = {}) {
+    const fromGesture = !!(opts && opts.fromGesture);
+    if (fromGesture) this._hasUserGesture = true;
+
     if (!this.ctx && typeof window !== 'undefined') {
+      if (!this._canStartAudioContext(fromGesture)) {
+        return false;
+      }
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        if (typeof this.ctx.addEventListener === 'function') {
+          this.ctx.addEventListener('statechange', () => {
+            if (this.ctx && this.ctx.state === 'running') {
+              this._syncMasterGain();
+              this._emitResume();
+            }
+          });
+        }
       }
     }
     if (this.ctx && !this.masterGain) {
@@ -97,9 +184,27 @@ class SoundFX {
       this.masterGain.gain.value = this.enabled && this.volume > 0.001 ? this.volume : 0.0001;
       this.masterGain.connect(this.ctx.destination);
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    if (this.ctx && this.ctx.state !== 'running') {
+      if (!this._canStartAudioContext(fromGesture)) {
+        return false;
+      }
+      this.ctx
+        .resume()
+        .then(() => {
+          if (this.ctx && this.ctx.state === 'running') {
+            this._syncMasterGain();
+            this._emitResume();
+          }
+        })
+        .catch(() => {});
+    } else if (this.ctx && this.ctx.state === 'running') {
+      this._emitResume();
     }
+    return !!(this.ctx && this.ctx.state === 'running');
+  }
+
+  isContextReady() {
+    return !!(this.ctx && this.ctx.state === 'running');
   }
 
   getOutputNode() {
@@ -158,7 +263,7 @@ class SoundFX {
   }
 
   playLaunch(pitch = 1.0) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -186,7 +291,7 @@ class SoundFX {
   }
 
   playExplosion(scale = 1.0) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     const dur = Math.min(0.65, 0.28 + scale * 0.22);
 
@@ -217,7 +322,7 @@ class SoundFX {
   }
 
   playBounce(intensity = 1.0) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -232,7 +337,7 @@ class SoundFX {
   }
 
   playJump(backflip = false) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -247,7 +352,7 @@ class SoundFX {
   }
 
   playWhack() {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -262,7 +367,7 @@ class SoundFX {
   }
 
   playHurt() {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -277,7 +382,7 @@ class SoundFX {
   }
 
   playSplash() {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this._noiseBuffer(0.42);
@@ -294,7 +399,7 @@ class SoundFX {
   }
 
   playBeep(freq = 760) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -308,7 +413,7 @@ class SoundFX {
   }
 
   playTurnStart() {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const notes = [440, 554.37, 659.25];
     notes.forEach((f, idx) => {
       const t = this.ctx.currentTime + idx * 0.065;
@@ -325,7 +430,7 @@ class SoundFX {
   }
 
   playWeaponSwitch() {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     // Crisp paper rustle + wooden pop
     const src = this.ctx.createBufferSource();
@@ -353,7 +458,7 @@ class SoundFX {
   }
 
   playDig() {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     // Tactile earthy crunch + spade scoop scrape
     const src = this.ctx.createBufferSource();
@@ -382,7 +487,7 @@ class SoundFX {
   }
 
   playGrappleClink() {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const t = this.ctx.currentTime;
     const freqs = [1180, 1720];
     freqs.forEach((f, idx) => {
@@ -400,7 +505,7 @@ class SoundFX {
   }
 
   playWoodBuild() {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     // Double wooden hammer tap
     [0, 0.09].forEach((offset, idx) => {
       const t = this.ctx.currentTime + offset;
@@ -418,7 +523,7 @@ class SoundFX {
   }
 
   playVictory(won = true) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const notes = won ? [523.25, 659.25, 783.99, 1046.5] : [392, 349.23, 311.13, 261.63];
     notes.forEach((f, idx) => {
       const t = this.ctx.currentTime + idx * 0.11;
@@ -435,7 +540,7 @@ class SoundFX {
   }
 
   playTrophy(tierRank = 0) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted || !this.isContextReady()) return;
     const notes =
       tierRank >= 3
         ? [523.25, 659.25, 783.99, 1046.5, 1318.5]

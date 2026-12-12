@@ -54,6 +54,7 @@ class LofiMusicEngine {
     this.mood = createInitialLofiMoodState();
     this.isPaused = false;
     this.isRunning = false;
+    this._wantsPlayback = false;
     this.initializedGraph = false;
 
     this._timerId = null;
@@ -75,6 +76,17 @@ class LofiMusicEngine {
     this._shortNoiseBuffer = null;
 
     this._loadPrefs();
+
+    // Automatically rebuild/resync music whenever AudioContext resumes after a tab switch or user gesture
+    sfx.onContextResume((ctx) => {
+      if (!this._wantsPlayback || !ctx || ctx.state !== 'running') return;
+      if (!this.initializedGraph) {
+        this._buildMasterBus(ctx);
+      }
+      this._syncMasterAudioParams();
+      this._nextStepTime = ctx.currentTime + 0.05;
+      this._ensureSchedulerRunning(ctx);
+    });
   }
 
   _loadPrefs() {
@@ -151,8 +163,19 @@ class LofiMusicEngine {
     };
   }
 
-  unlockAndStart() {
-    sfx.unlock();
+  _ensureSchedulerRunning(ctx) {
+    if (this.isRunning || !ctx || typeof window === 'undefined') return;
+    this.isRunning = true;
+    this._nextStepTime = ctx.currentTime + 0.08;
+    this._timerId = window.setInterval(
+      () => this._schedulerTick(),
+      SEQUENCER_CONFIG.SCHEDULER_INTERVAL_MS
+    );
+  }
+
+  unlockAndStart(opts = {}) {
+    this._wantsPlayback = true;
+    sfx.unlock(opts);
     const ctx = sfx.ctx;
     if (!ctx) return;
 
@@ -160,15 +183,7 @@ class LofiMusicEngine {
       this._buildMasterBus(ctx);
     }
     this._syncMasterAudioParams();
-
-    if (!this.isRunning) {
-      this.isRunning = true;
-      this._nextStepTime = ctx.currentTime + 0.08;
-      this._timerId = window.setInterval(
-        () => this._schedulerTick(),
-        SEQUENCER_CONFIG.SCHEDULER_INTERVAL_MS
-      );
-    }
+    this._ensureSchedulerRunning(ctx);
   }
 
   _buildMasterBus(ctx) {
@@ -447,7 +462,11 @@ class LofiMusicEngine {
   _schedulerTick() {
     const ctx = sfx.ctx;
     if (!ctx || ctx.state !== 'running' || !this.initializedGraph) return;
-    if (!this.enabled || sfx.muted) {
+    if (typeof document !== 'undefined' && document.hidden) {
+      this._nextStepTime = ctx.currentTime + 0.05;
+      return;
+    }
+    if (!this.enabled || this.volume <= 0.001) {
       this._nextStepTime = ctx.currentTime + 0.05;
       return;
     }
