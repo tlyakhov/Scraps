@@ -13,6 +13,7 @@ import {
   getWeaponsForSpecies,
   computeChargedWeaponSpeed,
   computeBoomerangAccel,
+  computeShovelDigSteps,
 } from '../src/game/constants.js';
 import { WeaponSystem } from '../src/game/projectiles.js';
 import { getHeldWeaponTextureKey, getWeaponIconSvg } from '../src/art/weaponArt.js';
@@ -446,7 +447,38 @@ test('Shovel carves terrain scoops along aimed direction and ends turn', () => {
   const res = weapons.fireWeapon(scrap, 1.0);
   assertEqual(res.fired, true, 'Shovel executed');
   assertEqual(res.keepTurn, false, 'Shovel ends turn');
-  assertEqual(terrain.craters.length, UTILITY_CONFIG.SHOVEL_DIG_STEPS, 'Carved exact configured dig scoops');
+  assertEqual(terrain.craters.length, UTILITY_CONFIG.SHOVEL_DIG_MAX_STEPS, 'Full-charge shovel carves max configured dig scoops');
+});
+
+test('Shovel is chargeable and scales tunnel length monotonically from min tap to full charge', () => {
+  const shovel = UTILITY_WEAPONS.find((w) => w.id === 'shovel');
+  assert(!shovel.instantFire, 'Shovel must be chargeable (not instantFire)');
+  assertEqual(computeShovelDigSteps(shovel, 0), UTILITY_CONFIG.SHOVEL_DIG_MIN_STEPS, 'Min charge uses SHOVEL_DIG_MIN_STEPS');
+  assertEqual(computeShovelDigSteps(shovel, 1), UTILITY_CONFIG.SHOVEL_DIG_MAX_STEPS, 'Full charge uses SHOVEL_DIG_MAX_STEPS');
+  assert(
+    computeShovelDigSteps(shovel, 0.5) > computeShovelDigSteps(shovel, 0) &&
+      computeShovelDigSteps(shovel, 1.0) > computeShovelDigSteps(shovel, 0.5),
+    'Dig scoops increase strictly with charge power'
+  );
+
+  const terrainLow = makeAnalyticTerrain({ floorY: 500 });
+  const scrapLow = makeHeadlessScrap({ x: 500, y: 500, facing: 1, aimAngle: 0.2 });
+  const weaponsLow = new WeaponSystem(makeHeadlessScene({ terrain: terrainLow, scraps: [scrapLow] }));
+  scrapLow.selectWeaponById('shovel');
+  weaponsLow.fireWeapon(scrapLow, 0.0);
+
+  const terrainHigh = makeAnalyticTerrain({ floorY: 500 });
+  const scrapHigh = makeHeadlessScrap({ x: 500, y: 500, facing: 1, aimAngle: 0.2 });
+  const weaponsHigh = new WeaponSystem(makeHeadlessScene({ terrain: terrainHigh, scraps: [scrapHigh] }));
+  scrapHigh.selectWeaponById('shovel');
+  weaponsHigh.fireWeapon(scrapHigh, 1.0);
+
+  const lowFarX = terrainLow.craters[terrainLow.craters.length - 1].cx;
+  const highFarX = terrainHigh.craters[terrainHigh.craters.length - 1].cx;
+  assert(
+    terrainHigh.craters.length > terrainLow.craters.length * 3 && highFarX > lowFarX + 100,
+    `Full-charge shovel (${terrainHigh.craters.length} scoops, x=${highFarX}) digs far deeper than min tap (${terrainLow.craters.length} scoops, x=${lowFarX})`
+  );
 });
 
 test('Shovel gently nudges an enemy Scrap standing directly in front of the dig pocket', () => {

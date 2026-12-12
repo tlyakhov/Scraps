@@ -9,6 +9,7 @@ import {
   COMBAT_CONFIG,
   computeChargedWeaponSpeed,
   computeBoomerangAccel,
+  computeShovelDigSteps,
 } from './constants.js';
 import { getTeamRule } from './matchConfig.js';
 import { WeaponEffectsPresenter } from '../art/weaponEffects.js';
@@ -191,7 +192,7 @@ export class WeaponSystem {
 
     switch (weapon.kind) {
       case 'shovel':
-        this._executeShovelDig(scrap, weapon, angle);
+        this._executeShovelDig(scrap, weapon, angle, powerRatio);
         scrap.consumeSelectedAmmo();
         return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: false };
 
@@ -366,12 +367,13 @@ export class WeaponSystem {
     return true;
   }
 
-  _executeShovelDig(scrap, weapon, angle) {
+  _executeShovelDig(scrap, weapon, angle, powerRatio = 0.5) {
     const terrain = this.scene.terrainPhysics;
     const terrainArt = this.scene.terrainArt;
     if (!terrain) return;
 
-    const steps = weapon.digSteps || UTILITY_CONFIG.SHOVEL_DIG_STEPS;
+    const clampedPower = Number.isFinite(powerRatio) ? Math.max(0, Math.min(1, powerRatio)) : 0;
+    const steps = computeShovelDigSteps(weapon, clampedPower);
     const stepDist = weapon.digStepDist || UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX;
     const baseRadius = weapon.digRadius || UTILITY_CONFIG.SHOVEL_DIG_RADIUS_PX;
     const cos = Math.cos(angle);
@@ -382,6 +384,7 @@ export class WeaponSystem {
     let lastDigX = scrap.centerX + cos * UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX;
     let lastDigY = scrap.centerY + sin * UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX;
     let digBiome = null;
+    const scoopPoints = [];
 
     for (let i = 0; i < steps; i++) {
       const d = UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX + i * stepDist;
@@ -400,13 +403,17 @@ export class WeaponSystem {
       }
       if (terrainArt) terrainArt.paintCrater(craterPoly);
       this.scene.recordTerrainMutationForReplay?.();
+      scoopPoints.push({ x: cx, y: cy });
       lastDigX = cx;
       lastDigY = cy;
     }
 
-    // Gently nudge the Scrap slightly into the freshly dug pocket if clear air
-    const nextX = scrap.x + cos * UTILITY_CONFIG.SHOVEL_STEP_FORWARD_PX;
-    const nextY = scrap.y + sin * UTILITY_CONFIG.SHOVEL_STEP_FORWARD_PX * 0.6;
+    // Gently nudge the Scrap into the freshly dug pocket if clear air (scales mildly with dig length)
+    const stepForward =
+      UTILITY_CONFIG.SHOVEL_STEP_FORWARD_MIN_PX +
+      clampedPower * (UTILITY_CONFIG.SHOVEL_STEP_FORWARD_MAX_PX - UTILITY_CONFIG.SHOVEL_STEP_FORWARD_MIN_PX);
+    const nextX = scrap.x + cos * stepForward;
+    const nextY = scrap.y + sin * stepForward * 0.6;
     if (
       nextX > 24 &&
       nextX < W - 24 &&
@@ -419,10 +426,13 @@ export class WeaponSystem {
       scrap.fallStartY = scrap.y;
     }
 
-    // Lightly jostle any enemy Scrap right in front of the spade
+    // Lightly jostle any enemy Scrap caught along the carved tunnel
     for (const target of this.scene.scraps || []) {
       if (!target.alive || target === scrap) continue;
-      if (Math.hypot(target.centerX - lastDigX, target.centerY - lastDigY) <= UTILITY_CONFIG.SHOVEL_NUDGE_RADIUS_PX) {
+      const hitTunnel = scoopPoints.some(
+        (pt) => Math.hypot(target.centerX - pt.x, target.centerY - pt.y) <= UTILITY_CONFIG.SHOVEL_NUDGE_RADIUS_PX
+      );
+      if (hitTunnel) {
         target.vx += cos * UTILITY_CONFIG.SHOVEL_NUDGE_IMPULSE_X;
         target.vy += UTILITY_CONFIG.SHOVEL_NUDGE_IMPULSE_Y;
         target.grounded = false;
@@ -433,8 +443,8 @@ export class WeaponSystem {
     sfx.playDig();
     this.fx.playShovelDigFx(scrap.centerX, scrap.centerY, angle, baseRadius);
     const digColors = digBiome?.confettiColors || ['#B7855E', '#8E5E3E', '#F4ECDD'];
-    this.scene.spawnPaperConfetti(lastDigX, lastDigY, 16, digColors);
-    this.scene.spawnSmokePuff(lastDigX, lastDigY, 0.5, 0xe8dcc4);
+    this.scene.spawnPaperConfetti(lastDigX, lastDigY, 12 + steps * 2, digColors);
+    this.scene.spawnSmokePuff(lastDigX, lastDigY, 0.45 + clampedPower * 0.25, 0xe8dcc4);
   }
 
   _launchGrapplingHook(scrap, weapon, angle, powerRatio) {

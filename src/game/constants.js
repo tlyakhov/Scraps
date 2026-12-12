@@ -453,10 +453,14 @@ export const FX_CONFIG = Object.freeze({
  */
 export const UTILITY_CONFIG = Object.freeze({
   SHOVEL_DIG_RADIUS_PX: 24,
+  SHOVEL_DIG_MIN_STEPS: 2,
   SHOVEL_DIG_STEPS: 3,
+  SHOVEL_DIG_MAX_STEPS: 11,
   SHOVEL_DIG_START_DIST_PX: 16,
   SHOVEL_DIG_STEP_DIST_PX: 18,
   SHOVEL_STEP_FORWARD_PX: 14,
+  SHOVEL_STEP_FORWARD_MIN_PX: 10,
+  SHOVEL_STEP_FORWARD_MAX_PX: 32,
   SHOVEL_MIN_CARVE_Y_PX: 32,
   SHOVEL_NUDGE_RADIUS_PX: 34,
   SHOVEL_NUDGE_IMPULSE_X: 110,
@@ -477,6 +481,17 @@ export const UTILITY_CONFIG = Object.freeze({
   BARRIER_SCRAP_CLEARANCE_PX: 18,
   BARRIER_EDGE_MARGIN_PX: 36,
 });
+
+/**
+ * Computes the number of tunnel scoops carved by the chargeable Paper Shovel
+ * from normalized `powerRatio` in [0, 1].
+ */
+export function computeShovelDigSteps(weapon, powerRatio = 0.5) {
+  const minSteps = Math.max(1, Math.round(weapon?.digMinSteps ?? UTILITY_CONFIG.SHOVEL_DIG_MIN_STEPS));
+  const maxSteps = Math.max(minSteps, Math.round(weapon?.digMaxSteps ?? UTILITY_CONFIG.SHOVEL_DIG_MAX_STEPS));
+  const p = Number.isFinite(powerRatio) ? Math.max(0, Math.min(1, powerRatio)) : 0;
+  return Math.round(minSteps + p * (maxSteps - minSteps));
+}
 
 export const TEAM_SLOT_IDS = ['teamA', 'teamB', 'teamC', 'teamD'];
 
@@ -579,12 +594,13 @@ export const UTILITY_WEAPONS = [
     utility: true,
     shared: true,
     ammo: 3,
-    instantFire: true,
     keepTurn: false,
     digRadius: UTILITY_CONFIG.SHOVEL_DIG_RADIUS_PX,
+    digMinSteps: UTILITY_CONFIG.SHOVEL_DIG_MIN_STEPS,
     digSteps: UTILITY_CONFIG.SHOVEL_DIG_STEPS,
+    digMaxSteps: UTILITY_CONFIG.SHOVEL_DIG_MAX_STEPS,
     digStepDist: UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX,
-    desc: 'Dig a tunnel through terrain in your aimed direction. Aim ↑/↓ and press Space (ends turn).',
+    desc: 'Chargeable tunnel digger! Aim ↑/↓, hold Space for a longer tunnel, and release (ends turn).',
   },
   {
     id: 'grappling_hook',

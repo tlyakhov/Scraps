@@ -9,6 +9,7 @@ import {
   UTILITY_CONFIG,
   QUADRUPED_SIT_CONFIG,
   computeChargedWeaponSpeed,
+  computeShovelDigSteps,
 } from '../game/constants.js';
 import { ScrapRig } from './scrapRig.js';
 import { ScrapRagdollView } from './scrapRagdollView.js';
@@ -576,12 +577,16 @@ export class ScrapView {
     this.aimGfx.fillStyle(s.team.accentHex, 1);
     this.aimGfx.fillCircle(tx, ty, 2.5);
 
-    // Subtle dig-tunnel direction preview when holding the Paper Shovel
+    // Live dig-tunnel preview when holding or charging the Paper Shovel
     if (weapon.kind === 'shovel') {
-      const steps = weapon.digSteps || UTILITY_CONFIG.SHOVEL_DIG_STEPS;
+      const steps = s.isCharging
+        ? computeShovelDigSteps(weapon, s.chargeRatio)
+        : weapon.digMinSteps || UTILITY_CONFIG.SHOVEL_DIG_MIN_STEPS;
       const stepDist = weapon.digStepDist || UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX;
       const rad = (weapon.digRadius || UTILITY_CONFIG.SHOVEL_DIG_RADIUS_PX) * 0.72;
-      this.aimGfx.lineStyle(1.8, 0xfaf3e3, 0.52);
+      const ringColor = s.isCharging ? 0xf2b94b : 0xfaf3e3;
+      const ringAlpha = s.isCharging ? 0.76 : 0.5;
+      this.aimGfx.lineStyle(s.isCharging ? 2.1 : 1.8, ringColor, ringAlpha);
       for (let i = 0; i < steps; i++) {
         const d = UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX + i * stepDist;
         this.aimGfx.strokeCircle(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, rad);

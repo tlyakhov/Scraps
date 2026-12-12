@@ -98,7 +98,7 @@ export const TRAINING_SCENARIOS = [
     dummy: { species: 'cat', name: 'Target Dummy', x: 1640, facing: -1, hp: 100 },
     guide: {
       howToUse:
-        'Aim straight ahead, diagonally down, or upward with ↑/↓ — watch the dotted scoop rings — then press Space to carve a 3-scoop tunnel (ends your turn).',
+        'Aim straight ahead, diagonally down, or upward with ↑/↓, then hold Space to charge your tunnel length (watch the scoop rings extend!) and release to dig (ends turn after retreat).',
       aimingTips:
         'Walk right up to the earthen mound and dig horizontally through it to open a firing lane for your team, or angle downward to carve a protective foxhole.',
       whenToUse:
