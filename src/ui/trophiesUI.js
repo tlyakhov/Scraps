@@ -37,7 +37,7 @@ export class TrophiesUI {
     this._bindEvents();
     this.syncTitleBadge();
 
-    achievementStore.subscribe((event) => {
+    achievementStore.onTrophyEvent((event) => {
       this.syncTitleBadge();
       if (!this.els.modal?.classList.contains('hidden')) {
         this.renderModal();
