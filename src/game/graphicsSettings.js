@@ -1,46 +1,64 @@
 'use strict';
 
 /**
- * Persistent GPU Graphics Quality presets for Scraps.
- * Controls WebGL internal backbuffer resolution scaling and fragment-shader passes
- * so laptop & integrated GPUs sustain smooth 60 FPS even in large windows.
+ * Persistent Graphics & Performance Settings for Scraps.
+ * Controls WebGL backbuffer resolution scaling, FBO shaders, and ambient scene elements
+ * (marine life, sky birds, floating wind confetti) so players can tune visuals vs. FPS live.
  */
 
-const STORAGE_KEY = 'scraps_graphics_quality_v1';
+const STORAGE_KEY_V2 = 'scraps_graphics_settings_v2';
+const LEGACY_STORAGE_KEY_V1 = 'scraps_graphics_quality_v1';
+
+export const GRAPHICS_OPTION_KEYS = Object.freeze([
+  'showMarineLife',
+  'showSkyBirds',
+  'showFloatingConfetti',
+  'useLightingShaders',
+  'useGlassShader',
+]);
 
 export const GRAPHICS_PRESETS = Object.freeze({
   high: Object.freeze({
     id: 'high',
     label: 'High',
-    desc: 'Native window resolution + full lighting & glass shaders',
+    desc: 'Native resolution, full shaders, wildlife & floating confetti',
     scaleFactor: 1.0,
     maxBufferDim: 4096,
     minBufferW: 480,
     minBufferH: 300,
     useLightingShaders: true,
     useGlassShader: true,
+    showMarineLife: true,
+    showSkyBirds: true,
+    showFloatingConfetti: true,
   }),
   balanced: Object.freeze({
     id: 'balanced',
     label: 'Balanced',
-    desc: 'Smart GPU buffer cap (~1180px) + full lighting & glass shaders',
+    desc: 'Smart ~1180px GPU cap with full shaders, wildlife & confetti',
     scaleFactor: 0.82,
     maxBufferDim: 1180,
     minBufferW: 480,
     minBufferH: 300,
     useLightingShaders: true,
     useGlassShader: true,
+    showMarineLife: true,
+    showSkyBirds: true,
+    showFloatingConfetti: true,
   }),
   fast: Object.freeze({
     id: 'fast',
     label: 'Fast',
-    desc: 'Compact GPU buffer (~920px) + lightweight shading (no FBO shaders)',
+    desc: 'Compact ~920px GPU cap, lightweight shading & ambient wildlife off',
     scaleFactor: 0.65,
     maxBufferDim: 920,
     minBufferW: 480,
     minBufferH: 300,
     useLightingShaders: false,
     useGlassShader: false,
+    showMarineLife: false,
+    showSkyBirds: false,
+    showFloatingConfetti: false,
   }),
 });
 
@@ -73,55 +91,124 @@ export function computeRenderBufferSize(winW, winH, presetId = 'balanced') {
 
 class GraphicsSettingsStore {
   constructor() {
-    this._presetId = this._load();
+    this._state = this._load();
     this._listeners = new Set();
+  }
+
+  _buildStateForPreset(presetId) {
+    const preset = GRAPHICS_PRESETS[presetId] || GRAPHICS_PRESETS.balanced;
+    return {
+      presetId: preset.id,
+      showMarineLife: preset.showMarineLife,
+      showSkyBirds: preset.showSkyBirds,
+      showFloatingConfetti: preset.showFloatingConfetti,
+      useLightingShaders: preset.useLightingShaders,
+      useGlassShader: preset.useGlassShader,
+    };
   }
 
   _load() {
     try {
       if (typeof localStorage !== 'undefined') {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved && GRAPHICS_PRESETS[saved]) return saved;
+        const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
+        if (rawV2) {
+          const parsed = JSON.parse(rawV2);
+          const base = this._buildStateForPreset(parsed?.presetId);
+          for (const key of GRAPHICS_OPTION_KEYS) {
+            if (typeof parsed?.[key] === 'boolean') {
+              base[key] = parsed[key];
+            }
+          }
+          return base;
+        }
+        const legacy = localStorage.getItem(LEGACY_STORAGE_KEY_V1);
+        if (legacy && GRAPHICS_PRESETS[legacy]) {
+          return this._buildStateForPreset(legacy);
+        }
       }
     } catch {
       // ignore storage errors
     }
-    return 'balanced';
+    return this._buildStateForPreset('balanced');
   }
 
-  getPresetId() {
-    return this._presetId;
-  }
-
-  getPreset() {
-    return GRAPHICS_PRESETS[this._presetId] || GRAPHICS_PRESETS.balanced;
-  }
-
-  setPreset(presetId) {
-    if (!GRAPHICS_PRESETS[presetId] || presetId === this._presetId) {
-      return this.getPreset();
-    }
-    this._presetId = presetId;
+  _save() {
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, presetId);
+        localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(this._state));
       }
     } catch {
       // ignore storage errors
     }
-    const preset = this.getPreset();
+  }
+
+  _emit() {
+    const snap = this.getSettings();
     for (const fn of this._listeners) {
       try {
-        fn(preset);
+        fn(snap);
       } catch {
         // ignore listener errors
       }
     }
-    return preset;
+    return snap;
+  }
+
+  getPresetId() {
+    return this._state.presetId;
+  }
+
+  getPreset() {
+    return GRAPHICS_PRESETS[this._state.presetId] || GRAPHICS_PRESETS.balanced;
+  }
+
+  getSettings() {
+    const preset = this.getPreset();
+    return Object.freeze({
+      id: preset.id,
+      presetId: preset.id,
+      label: preset.label,
+      desc: preset.desc,
+      scaleFactor: preset.scaleFactor,
+      maxBufferDim: preset.maxBufferDim,
+      minBufferW: preset.minBufferW,
+      minBufferH: preset.minBufferH,
+      showMarineLife: !!this._state.showMarineLife,
+      showSkyBirds: !!this._state.showSkyBirds,
+      showFloatingConfetti: !!this._state.showFloatingConfetti,
+      useLightingShaders: !!this._state.useLightingShaders,
+      useGlassShader: !!this._state.useGlassShader,
+    });
+  }
+
+  setPreset(presetId) {
+    if (!GRAPHICS_PRESETS[presetId]) {
+      return this.getSettings();
+    }
+    this._state = this._buildStateForPreset(presetId);
+    this._save();
+    return this._emit();
+  }
+
+  setOption(key, value) {
+    if (!GRAPHICS_OPTION_KEYS.includes(key)) {
+      return this.getSettings();
+    }
+    const nextVal = !!value;
+    if (this._state[key] === nextVal) {
+      return this.getSettings();
+    }
+    this._state = { ...this._state, [key]: nextVal };
+    this._save();
+    return this._emit();
+  }
+
+  resetDefaults() {
+    return this.setPreset('balanced');
   }
 
   cyclePreset() {
-    const idx = GRAPHICS_PRESET_ORDER.indexOf(this._presetId);
+    const idx = GRAPHICS_PRESET_ORDER.indexOf(this._state.presetId);
     const next = GRAPHICS_PRESET_ORDER[(idx + 1) % GRAPHICS_PRESET_ORDER.length];
     return this.setPreset(next);
   }

@@ -5,7 +5,7 @@ import { TEAM_SLOT_IDS } from '../game/constants.js';
 import { teamStore } from '../game/teamStore.js';
 import { matchConfigStore } from '../game/matchConfig.js';
 import { formatTeamRole } from './uiUtils.js';
-import { MusicControlsUI } from './musicControlsUI.js';
+import { SettingsUI } from './settingsUI.js';
 import { TrophiesUI } from './trophiesUI.js';
 import { TrainingUI } from './trainingUI.js';
 import { TeamManagerUI } from './teamManagerUI.js';
@@ -111,7 +111,7 @@ export class PaperHUD {
 
     this.nav = this._createNavigationBridge();
 
-    this.musicUI = new MusicControlsUI();
+    this.settingsUI = new SettingsUI(scene, this.nav);
     this.trophiesUI = new TrophiesUI(this.nav);
     this.teamManagerUI = new TeamManagerUI(scene, this.nav);
     this.trainingUI = new TrainingUI(scene, this.nav);
@@ -141,6 +141,7 @@ export class PaperHUD {
         this.els.pauseModal?.classList.add('hidden');
         this.gameOverUI.hideModal();
         this.teamManagerUI.hideModals();
+        this.settingsUI.hideModal();
       },
       hideOverlaysForEditor: () => {
         this.els.titleModal?.classList.add('hidden');
@@ -148,6 +149,7 @@ export class PaperHUD {
         this.els.hudLayer?.classList.add('hidden');
         this.gameOverUI.hideModal();
         this.teamManagerUI.hideModals();
+        this.settingsUI.hideModal();
         this.trainingUI.hideAll();
         this.customModeUI.hideModal();
         this.debugShowcaseUI.hideModal();
@@ -158,6 +160,7 @@ export class PaperHUD {
         this.els.pauseModal?.classList.add('hidden');
         this.gameOverUI.hideModal();
         this.teamManagerUI.hideModals();
+        this.settingsUI.hideModal();
         this.customModeUI.hideModal();
         this.debugShowcaseUI.hideModal();
         this.testCasesUI.hideModal();
@@ -250,6 +253,7 @@ export class PaperHUD {
     this.els.hudLayer?.classList.add('hidden');
     this.gameOverUI.hideModal();
     this.teamManagerUI.hideModals();
+    this.settingsUI.hideModal();
     this.trainingUI.hideAll();
     this.customModeUI.hideModal();
     this.debugShowcaseUI.hideModal();
@@ -266,6 +270,7 @@ export class PaperHUD {
     this.els.pauseModal?.classList.toggle('hidden', !isPaused);
     if (!isPaused) {
       this.testCasesUI.hideModal();
+      this.settingsUI.hideModal();
     }
     if (this.els.btnPauseReloadTc) {
       this.els.btnPauseReloadTc.classList.toggle('hidden', !this.scene.activeTestCase);

@@ -25,7 +25,13 @@ import {
 } from '../src/physics/index.js';
 import { ActionReplayRecorder, sampleReplayClip, REPLAY_CONFIG } from '../src/game/actionReplay.js';
 import { PerfProfiler } from '../src/game/perfProfiler.js';
-import { computeRenderBufferSize, GRAPHICS_PRESETS } from '../src/game/graphicsSettings.js';
+import {
+  computeRenderBufferSize,
+  GRAPHICS_PRESETS,
+  graphicsSettings,
+} from '../src/game/graphicsSettings.js';
+import { sfx } from '../src/audio/sfx.js';
+import { lofiMusic } from '../src/audio/lofiMusic.js';
 import { TerrainPhysics } from '../src/game/terrainPhysics.js';
 import {
   ALL_SPECIES_IDS,
@@ -3066,6 +3072,95 @@ test('Forward jump right next to adjacent Scraps clears them cleanly on flat gro
     `Landing onto another Scrap hops off cleanly beside them (jumper.x=${jumperC.x.toFixed(1)}, standing.x=${standingC.x})`
   );
   assertNear(standingC.x, 500, 0.1, 'Standing Scrap is never pushed when hopped off');
+});
+
+// -----------------------------------------------------------------------------
+// 39. Settings Submenu, Graphics Feature Toggles & Independent Audio Controls
+// -----------------------------------------------------------------------------
+test('Graphics settings toggles, independent SFX/Music controls, and Settings UI markup stay consistent', () => {
+  // 1. Graphics presets & per-feature toggles (Marine Life, Sky Birds, Floating Confetti, Shaders)
+  const fastCfg = graphicsSettings.setPreset('fast');
+  assert(
+    fastCfg.presetId === 'fast' &&
+      !fastCfg.showMarineLife &&
+      !fastCfg.showSkyBirds &&
+      !fastCfg.showFloatingConfetti &&
+      !fastCfg.useLightingShaders &&
+      !fastCfg.useGlassShader,
+    'Fast preset disables heavy shaders and ambient wildlife/confetti by default'
+  );
+
+  let notified = null;
+  const unsub = graphicsSettings.subscribe((snap) => {
+    notified = snap;
+  });
+  graphicsSettings.setOption('showMarineLife', true);
+  assert(
+    notified && notified.presetId === 'fast' && notified.showMarineLife === true && !notified.showSkyBirds,
+    'Individual graphics toggles override cleanly without changing GPU preset'
+  );
+  unsub();
+
+  const defCfg = graphicsSettings.resetDefaults();
+  assert(
+    defCfg.presetId === 'balanced' &&
+      defCfg.showMarineLife &&
+      defCfg.showSkyBirds &&
+      defCfg.showFloatingConfetti &&
+      defCfg.useLightingShaders &&
+      defCfg.useGlassShader,
+    'resetDefaults restores Balanced preset with all scene features enabled'
+  );
+
+  // 2. Independent SFX & Music volume + On/Off toggles
+  sfx.setVolume(0.5);
+  sfx.setEnabled(false);
+  lofiMusic.setEnabled(true);
+  lofiMusic.setVolume(0.6);
+  assert(sfx.muted === true && sfx.getState().volume === 0.5, 'Disabling SFX mutes SFX cleanly while preserving slider volume');
+  assert(
+    lofiMusic.getState().enabled === true && lofiMusic.getState().effectiveMuted === false,
+    'Disabling SFX must NOT mute Music'
+  );
+
+  sfx.setEnabled(true);
+  lofiMusic.setEnabled(false);
+  assert(
+    sfx.muted === false && lofiMusic.getState().effectiveMuted === true,
+    'Disabling Music silences Music cleanly without muting SFX'
+  );
+  sfx.resetDefaults();
+  lofiMusic.setEnabled(true);
+  lofiMusic.setVolume(0.44);
+
+  // 3. Markup & icon checks: Settings in Main Menu & Pause Menu, no GPU controls in Perf, no audio toggles on deathmatch screens
+  const html = read('index.html');
+  assert(html.includes('id="settings-modal"'), 'index.html defines Settings submenu modal');
+  assert(html.includes('id="btn-open-settings"'), 'Main Menu includes Settings submenu button');
+  assert(html.includes('id="btn-pause-settings"'), 'Pause Menu includes Settings button');
+  assert(
+    html.includes('id="opt-marine-life"') &&
+      html.includes('id="opt-sky-birds"') &&
+      html.includes('id="opt-floating-confetti"'),
+    'Settings modal includes toggles for marine life, sky birds, and floating confetti'
+  );
+  assert(
+    html.includes('id="settings-sfx-vol"') &&
+      html.includes('id="opt-sfx-enabled"') &&
+      html.includes('id="settings-music-vol"') &&
+      html.includes('id="opt-music-enabled"'),
+    'Settings modal includes SFX & Music volume sliders and enable/disable toggles'
+  );
+  assert(!html.includes('perf-quality-bar') && !html.includes('perf-q-btn'), 'Perf overlay no longer exposes graphics preset buttons');
+  assert(
+    !html.includes('id="btn-mute"') &&
+      !html.includes('id="btn-music-toggle"') &&
+      !html.includes('id="btn-music-theme"') &&
+      !html.includes('title-music-bar'),
+    'Music and sound toggles removed from main and deathmatch screens'
+  );
+  const iconSvg = read('assets/svg/ui/menu_settings.svg');
+  assert(iconSvg.includes('<svg'), 'Settings menu paper-cutout icon SVG exists');
 });
 
 // -----------------------------------------------------------------------------

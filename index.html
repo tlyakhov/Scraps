@@ -67,14 +67,6 @@
         <span id="perf-gap-ms" class="perf-metric-val">--</span>
       </div>
     </div>
-    <div class="perf-quality-bar">
-      <span class="perf-quality-label">GPU Preset</span>
-      <div class="perf-quality-btns">
-        <button type="button" class="perf-btn perf-q-btn" data-quality="high" title="Native resolution + full shaders">High</button>
-        <button type="button" class="perf-btn perf-q-btn" data-quality="balanced" title="Smart ~1180px GPU cap + full shaders">Balanced</button>
-        <button type="button" class="perf-btn perf-q-btn" data-quality="fast" title="~920px cap + lightweight shading (no FBO shaders)">Fast</button>
-      </div>
-    </div>
     <div id="perf-meta-line" class="perf-subline">--</div>
     <div id="perf-gpu-line" class="perf-subline">--</div>
     <div id="perf-shader-line" class="perf-subline perf-shader-line">--</div>
@@ -217,9 +209,6 @@
         <div class="hud-utils">
           <button id="btn-pause" class="icon-btn" title="Pause match (Esc)">Pause</button>
           <button id="btn-skip" class="icon-btn" title="Skip current turn (Tab)">Skip Turn</button>
-          <button id="btn-music-theme" class="icon-btn music-pill-btn" title="Switch chill lo-fi theme (8 procedural beats)">♪ Paper Rain</button>
-          <button id="btn-music-toggle" class="icon-btn" title="Toggle procedural lo-fi music">Music: On</button>
-          <button id="btn-mute" class="icon-btn" title="Toggle all game audio">Sound: On</button>
           <button id="btn-newmap" class="icon-btn" title="Start a fresh match on a new random map">New Map</button>
           <button id="btn-perf-toggle" class="icon-btn" title="Toggle live game-loop performance profiler (F3)">Perf</button>
         </div>
@@ -331,6 +320,10 @@
           <span class="menu-btn-label">Trophies &amp; Achievements</span>
           <span id="title-trophy-count" class="trophy-count-pill">0 / 20</span>
         </button>
+        <button id="btn-open-settings" class="secondary-btn settings-open-btn main-menu-btn">
+          <span class="menu-icon-badge"><img src="assets/svg/ui/menu_settings.svg" alt="" class="menu-btn-icon" aria-hidden="true" /></span>
+          <span class="menu-btn-label">Settings</span>
+        </button>
         <div class="main-menu-tools">
           <button id="btn-open-debug" class="secondary-btn debug-open-btn menu-tool-btn">
             <img src="assets/svg/ui/menu_debug.svg" alt="" class="menu-tool-icon" aria-hidden="true" />
@@ -341,15 +334,6 @@
             <span>Test Cases</span>
           </button>
         </div>
-      </div>
-
-      <div class="title-music-bar" aria-label="Lo-Fi Beat Tape">
-        <button type="button" id="btn-title-music-toggle" class="title-music-btn" title="Toggle lo-fi music">♪ On</button>
-        <div class="title-music-meta">
-          <span id="title-music-name" class="title-music-name">Paper Rain</span>
-          <span id="title-music-vibe" class="title-music-vibe">Rainy Window Rhodes</span>
-        </div>
-        <button type="button" id="btn-title-music-next" class="title-music-btn" title="Next lo-fi theme">Next Beat ↻</button>
       </div>
 
       <div class="title-controls-note">
@@ -463,15 +447,6 @@
         <button id="btn-start-match" class="primary-btn">Start Deathmatch</button>
       </div>
 
-      <div class="title-music-bar" aria-label="Lo-Fi Beat Tape">
-        <button type="button" id="btn-title-music-toggle" class="title-music-btn" title="Toggle lo-fi music">♪ On</button>
-        <div class="title-music-meta">
-          <span id="title-music-name" class="title-music-name">Paper Rain</span>
-          <span id="title-music-vibe" class="title-music-vibe">Rainy Window Rhodes</span>
-        </div>
-        <button type="button" id="btn-title-music-next" class="title-music-btn" title="Next lo-fi theme">Next Beat ↻</button>
-      </div>
-
       <div class="title-controls-note">
         45-second turns • Shared Rocket &amp; Grenade + 3 unique weapons per Scrap • Last team standing wins!
       </div>
@@ -497,15 +472,6 @@
 
       <div id="training-category-bar" class="training-category-bar"></div>
       <div id="training-scenario-grid" class="training-scenario-grid"></div>
-
-      <div class="title-music-bar" aria-label="Lo-Fi Beat Tape">
-        <button type="button" id="btn-title-music-toggle" class="title-music-btn" title="Toggle lo-fi music">♪ On</button>
-        <div class="title-music-meta">
-          <span id="title-music-name" class="title-music-name">Paper Rain</span>
-          <span id="title-music-vibe" class="title-music-vibe">Rainy Window Rhodes</span>
-        </div>
-        <button type="button" id="btn-title-music-next" class="title-music-btn" title="Next lo-fi theme">Next Beat ↻</button>
-      </div>
 
       <div class="title-controls-note">
         Infinite ammo on all 8 slots • No turn timer • Target Dummy auto-respawns when knocked out!
@@ -1231,6 +1197,133 @@
     </div>
   </div>
 
+  <!-- Settings Submenu Modal (Main Menu & In-Game Pause Menu) -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="paper-card title-card settings-card">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+      <div class="tm-header">
+        <div style="text-align: left;">
+          <div class="title-kicker">Graphics Performance &amp; Audio Workshop</div>
+          <h2>Settings</h2>
+        </div>
+        <button id="btn-close-settings" class="secondary-btn">Back to Title</button>
+      </div>
+
+      <div class="settings-grid">
+        <!-- Graphics & Performance Panel -->
+        <section class="settings-panel" aria-label="Graphics and Performance Settings">
+          <div class="settings-section-head">
+            <span class="settings-section-kicker">Graphics &amp; Performance</span>
+            <span class="settings-section-hint">Applies live</span>
+          </div>
+
+          <div class="settings-preset-block">
+            <div class="settings-sub-label">GPU Quality Preset</div>
+            <div class="settings-preset-grid" role="group" aria-label="GPU Quality Preset">
+              <button type="button" class="settings-preset-btn" data-quality="high">High</button>
+              <button type="button" class="settings-preset-btn" data-quality="balanced">Balanced</button>
+              <button type="button" class="settings-preset-btn" data-quality="fast">Fast</button>
+            </div>
+            <div id="settings-preset-desc" class="settings-preset-desc">
+              Smart ~1180px GPU cap with full shaders, wildlife &amp; confetti
+            </div>
+          </div>
+
+          <div class="settings-toggle-list">
+            <label class="settings-toggle-row" for="opt-marine-life">
+              <span class="settings-toggle-copy">
+                <strong>Marine Life</strong>
+                <small>Fish schools, leaping dolphins, sharks &amp; water bubbles</small>
+              </span>
+              <input type="checkbox" id="opt-marine-life" class="paper-switch" checked />
+            </label>
+
+            <label class="settings-toggle-row" for="opt-sky-birds">
+              <span class="settings-toggle-copy">
+                <strong>Sky Birds &amp; Flocks</strong>
+                <small>Perching birds, mountain weavers &amp; migrating V-formations</small>
+              </span>
+              <input type="checkbox" id="opt-sky-birds" class="paper-switch" checked />
+            </label>
+
+            <label class="settings-toggle-row" for="opt-floating-confetti">
+              <span class="settings-toggle-copy">
+                <strong>Floating Confetti</strong>
+                <small>Wind-blown paper diamonds drifting across the sky</small>
+              </span>
+              <input type="checkbox" id="opt-floating-confetti" class="paper-switch" checked />
+            </label>
+
+            <label class="settings-toggle-row" for="opt-lighting-shaders">
+              <span class="settings-toggle-copy">
+                <strong>Dynamic Lighting &amp; Shadows</strong>
+                <small>GPU day/night shader bloom, streetlamps &amp; soft shadows</small>
+              </span>
+              <input type="checkbox" id="opt-lighting-shaders" class="paper-switch" checked />
+            </label>
+
+            <label class="settings-toggle-row" for="opt-glass-shader">
+              <span class="settings-toggle-copy">
+                <strong>Glass Shimmer Shader</strong>
+                <small>Prismatic refraction pass on transparent glass terrain</small>
+              </span>
+              <input type="checkbox" id="opt-glass-shader" class="paper-switch" checked />
+            </label>
+          </div>
+        </section>
+
+        <!-- Audio & Music Panel -->
+        <section class="settings-panel" aria-label="Audio and Music Settings">
+          <div class="settings-section-head">
+            <span class="settings-section-kicker">Audio &amp; Music</span>
+            <span class="settings-section-hint">Saved automatically</span>
+          </div>
+
+          <div class="settings-audio-block">
+            <label class="settings-toggle-row settings-audio-head" for="opt-sfx-enabled">
+              <span class="settings-toggle-copy">
+                <strong>Sound Effects &amp; Voices</strong>
+                <small>Explosions, launches, footsteps &amp; Scrap animal voices</small>
+              </span>
+              <input type="checkbox" id="opt-sfx-enabled" class="paper-switch" checked />
+            </label>
+            <label class="settings-slider-row" for="settings-sfx-vol">
+              <span>SFX Volume</span>
+              <input type="range" id="settings-sfx-vol" min="0" max="100" step="1" value="85" />
+              <span id="settings-sfx-vol-val" class="settings-slider-val">85%</span>
+            </label>
+          </div>
+
+          <div class="settings-audio-block">
+            <label class="settings-toggle-row settings-audio-head" for="opt-music-enabled">
+              <span class="settings-toggle-copy">
+                <strong>Procedural Lo-Fi Music</strong>
+                <small>Adaptive chill hip-hop beats across 8 procedural themes</small>
+              </span>
+              <input type="checkbox" id="opt-music-enabled" class="paper-switch" checked />
+            </label>
+            <label class="settings-slider-row" for="settings-music-vol">
+              <span>Music Volume</span>
+              <input type="range" id="settings-music-vol" min="0" max="100" step="1" value="44" />
+              <span id="settings-music-vol-val" class="settings-slider-val">44%</span>
+            </label>
+            <div class="settings-music-theme-wrap">
+              <label class="settings-sub-label" for="settings-music-theme">Lo-Fi Beat Tape Theme</label>
+              <select id="settings-music-theme" class="paper-select settings-music-select"></select>
+              <div id="settings-music-mood" class="settings-music-mood">Paper Rain • Chill Groove</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="settings-footer">
+        <button type="button" id="btn-settings-reset" class="secondary-btn">Reset to Defaults</button>
+        <span class="settings-footer-note">Tip: Press <strong>F3</strong> anytime to inspect live FPS &amp; GPU metrics.</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Pause Modal (Escape) -->
   <div id="pause-modal" class="modal-backdrop hidden">
     <div class="paper-card pause-card">
@@ -1239,22 +1332,9 @@
       <div class="title-kicker">Match Paused</div>
       <h2>Take a Breather</h2>
       <p class="title-sub">Press <strong>Esc</strong> anytime to jump right back into the diorama.</p>
-      <div class="pause-music-panel">
-        <div class="pause-music-header">
-          <span class="pause-music-kicker">♪ Lo-Fi Beat Tape</span>
-          <span id="pause-music-mood" class="pause-music-mood">Chill Groove</span>
-        </div>
-        <div class="pause-music-row">
-          <select id="pause-music-theme" class="pause-music-select" aria-label="Lo-Fi Music Theme"></select>
-          <button type="button" id="btn-pause-music-toggle" class="icon-btn pause-music-toggle">Music: On</button>
-        </div>
-        <label class="pause-music-vol-row">
-          <span>Volume</span>
-          <input type="range" id="pause-music-vol" min="0" max="100" step="1" value="44" />
-        </label>
-      </div>
       <div class="pause-actions">
         <button id="btn-resume" class="primary-btn">Resume Match</button>
+        <button id="btn-pause-settings" class="secondary-btn">Settings</button>
         <button id="btn-pause-training-menu" class="secondary-btn hidden">Choose Training Drill</button>
         <button id="btn-pause-reload-tc" class="secondary-btn hidden">Reload Test Case</button>
         <button id="btn-pause-testcases" class="secondary-btn">Test Cases / Save State</button>

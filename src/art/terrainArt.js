@@ -1542,7 +1542,7 @@ export class TerrainArtRenderer {
     }
     const gb = this.glassBounds || { x0: 0, y0: 0, w: this.physics.width, h: this.physics.height };
     const isWebGL = this.scene.sys?.renderer?.type === Phaser.WEBGL;
-    const wantGlassShader = graphicsSettings.getPreset().useGlassShader !== false;
+    const wantGlassShader = graphicsSettings.getSettings().useGlassShader !== false;
     if (wantGlassShader && isWebGL && typeof this.scene.add.shader === 'function') {
       try {
         const self = this;

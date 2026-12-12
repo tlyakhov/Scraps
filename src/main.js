@@ -76,6 +76,8 @@ window.__SCRAPS__ = {
   hud,
   setQuality: (presetId) => graphicsSettings.setPreset(presetId),
   getQuality: () => graphicsSettings.getPreset(),
+  getGraphicsSettings: () => graphicsSettings.getSettings(),
+  setGraphicsOption: (key, val) => graphicsSettings.setOption(key, val),
   perf: {
     toggle: () => hud.perfUI.toggle(),
     show: () => hud.perfUI.show(),

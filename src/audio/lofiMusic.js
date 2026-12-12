@@ -135,7 +135,7 @@ class LofiMusicEngine {
   getState() {
     return {
       enabled: this.enabled,
-      effectiveMuted: !this.enabled || sfx.muted,
+      effectiveMuted: !this.enabled || this.volume <= 0.001,
       volume: this.volume,
       autoTheme: this.autoTheme,
       theme: this.theme,
@@ -301,7 +301,7 @@ class LofiMusicEngine {
     if (!ctx || !this.initializedGraph) return;
     const now = ctx.currentTime;
 
-    const shouldPlay = this.enabled && !sfx.muted;
+    const shouldPlay = this.enabled && this.volume > 0.001;
     const pauseScale =
       1 - (1 - SEQUENCER_CONFIG.PAUSED_VOLUME_SCALE) * (this.mood.pauseDuck || 0);
     const targetGain = shouldPlay ? Math.max(0.0001, this.volume * pauseScale * 0.52) : 0.0001;

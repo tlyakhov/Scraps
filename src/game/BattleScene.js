@@ -511,6 +511,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.fx = new BattleEffectsPresenter(this);
     this.fx.initWindLeaves(this.worldW, this.waterY);
+    this._syncAmbientGraphicsVisibility();
 
     const scrapSpecs = Array.isArray(testCase.scraps) && testCase.scraps.length > 0
       ? testCase.scraps
@@ -705,6 +706,7 @@ export class BattleScene extends Phaser.Scene {
     this.scrapDebris = new ScrapDebrisSystem(this, this.physicsWorld);
     this.fx = new BattleEffectsPresenter(this);
     this.fx.initWindLeaves(this.worldW, this.waterY);
+    this._syncAmbientGraphicsVisibility();
 
     this.activeSlotIds = [TRAINING_CONFIG.PLAYER_TEAM_ID, TRAINING_CONFIG.DUMMY_TEAM_ID];
     this.slotConfigs = {
@@ -1020,6 +1022,7 @@ export class BattleScene extends Phaser.Scene {
     this.marineLife = new PaperMarineLife(this);
     this.fx = new BattleEffectsPresenter(this);
     this.fx.initWindLeaves(this.worldW, this.waterY);
+    this._syncAmbientGraphicsVisibility();
     this.scraps = [];
 
     if (preserveCamera) {
@@ -1366,6 +1369,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.fx = new BattleEffectsPresenter(this);
     this.fx.initWindLeaves(this.worldW, this.waterY);
+    this._syncAmbientGraphicsVisibility();
 
     // Spawn configurable number of Scraps per team (1..8 across 2..4 teams) with configurable spread & HP!
     const activeSlots = TEAM_SLOT_IDS.slice(0, rules.teamCount || 2);
@@ -2384,14 +2388,28 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  applyGraphicsPreset(preset) {
-    if (!preset) return;
+  _syncAmbientGraphicsVisibility(settings = null) {
+    const cfg = settings || graphicsSettings.getSettings();
+    if (this.marineLife?.setVisible) {
+      this.marineLife.setVisible(cfg.showMarineLife !== false);
+    }
+    if (this.skyBirds?.setVisible) {
+      this.skyBirds.setVisible(cfg.showSkyBirds !== false);
+    }
+    if (this.fx?.setWindLeavesVisible) {
+      this.fx.setWindLeavesVisible(cfg.showFloatingConfetti !== false);
+    }
+  }
+
+  applyGraphicsPreset(settings) {
+    const cfg = settings || graphicsSettings.getSettings();
     if (this.landscapeLighting?.setShadersEnabled) {
-      this.landscapeLighting.setShadersEnabled(preset.useLightingShaders !== false);
+      this.landscapeLighting.setShadersEnabled(cfg.useLightingShaders !== false);
     }
     if (this.terrainArt?.setGlassShaderEnabled) {
-      this.terrainArt.setGlassShaderEnabled(preset.useGlassShader !== false);
+      this.terrainArt.setGlassShaderEnabled(cfg.useGlassShader !== false);
     }
+    this._syncAmbientGraphicsVisibility(cfg);
     this._updateDefaultZoom();
     this._updatePerfCounts();
   }
@@ -2480,8 +2498,8 @@ export class BattleScene extends Phaser.Scene {
       lights: this.terrainArt?.lights?.length || 0,
       activeLights,
       clouds: this.hangingClouds?.length || 0,
-      birds: this.skyBirds?.birds?.length || 0,
-      fish: this.marineLife?.fish?.length || 0,
+      birds: this.skyBirds?.visible ? this.skyBirds.birds?.length || 0 : 0,
+      fish: this.marineLife?.visible ? this.marineLife.fish?.length || 0 : 0,
       replayFrames: this.actionReplay?.recorder?.frameCount ?? 0,
     });
   }
@@ -2515,12 +2533,12 @@ export class BattleScene extends Phaser.Scene {
       this.terrainArt.update(renderDt);
       perf?.end('terrainArt');
     }
-    if (this.marineLife) {
+    if (this.marineLife?.visible) {
       perf?.begin('marineLife');
       this.marineLife.update(renderDt, time);
       perf?.end('marineLife');
     }
-    if (this.skyBirds) {
+    if (this.skyBirds?.visible) {
       perf?.begin('skyBirds');
       this.skyBirds.update(renderDt);
       perf?.end('skyBirds');

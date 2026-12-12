@@ -46,7 +46,17 @@ export class BattleEffectsPresenter {
     this.particles = [];
     this.fxAnimators = [];
     this.windLeaves = [];
+    this.windLeavesVisible = true;
     this.airstrikePreview = scene.add.graphics().setDepth(RENDER_DEPTH.AIRSTRIKE_RETICLE);
+  }
+
+  setWindLeavesVisible(visible) {
+    const next = !!visible;
+    if (this.windLeavesVisible === next) return;
+    this.windLeavesVisible = next;
+    for (const leaf of this.windLeaves) {
+      leaf.setVisible(next);
+    }
   }
 
   initWindLeaves(worldW = WORLD_W, waterY = WATER_Y) {
@@ -67,7 +77,8 @@ export class BattleEffectsPresenter {
         .setScale((0.55 + Math.random() * 0.45) / STARBURST_SCALE_DIV)
         .setTint(WIND_LEAF_TINT)
         .setAlpha(0.55)
-        .setDepth(RENDER_DEPTH.WIND_LEAVES);
+        .setDepth(RENDER_DEPTH.WIND_LEAVES)
+        .setVisible(this.windLeavesVisible);
       leaf.phase = Math.random() * Math.PI * 2;
       this.windLeaves.push(leaf);
     }
@@ -79,6 +90,7 @@ export class BattleEffectsPresenter {
   }
 
   updateWindLeaves(dt, timeSec, wind, worldW = WORLD_W) {
+    if (!this.windLeavesVisible || !this.windLeaves.length) return;
     const wrapMargin = 20;
     for (const leaf of this.windLeaves) {
       leaf.x += (wind * 0.55 + 12) * dt;

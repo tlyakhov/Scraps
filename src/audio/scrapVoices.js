@@ -500,7 +500,8 @@ class ScrapVoiceBank {
     env.gain.exponentialRampToValueAtTime(0.0008, startTime + dur);
 
     // Optional underwater bubbling AM modulation for drowning voices!
-    let outputTarget = ctx.destination;
+    const masterOut = sfx.getOutputNode() || ctx.destination;
+    let outputTarget = masterOut;
     let bubbleOsc = null;
     if (syl.bubbles) {
       const bubbleGain = ctx.createGain();
@@ -512,7 +513,7 @@ class ScrapVoiceBank {
       lfo.frequency.linearRampToValueAtTime(syl.bubbles * 0.65, startTime + dur);
       lfoDepth.gain.setValueAtTime(0.42, startTime);
       lfo.connect(lfoDepth).connect(bubbleGain.gain);
-      bubbleGain.connect(ctx.destination);
+      bubbleGain.connect(masterOut);
       lfo.start(startTime);
       lfo.stop(stopTime);
       bubbleOsc = lfo;

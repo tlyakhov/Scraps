@@ -62,6 +62,7 @@ function clamp(v, lo, hi) {
 export class PaperSkyBirds {
   constructor(scene, opts = {}) {
     this.scene = scene;
+    this.visible = true;
     this.terrainArt = opts.terrainArt || null;
     this.mountainRidges = opts.mountainRidges || {};
     this.birds = [];
@@ -843,7 +844,22 @@ export class PaperSkyBirds {
     }
   }
 
+  setVisible(visible) {
+    const next = !!visible;
+    if (this.visible === next) return;
+    this.visible = next;
+    for (const b of this.birds) {
+      b.sprite?.setVisible(next);
+    }
+    if (this.vFormation) {
+      for (const g of this.vFormation.geese) {
+        g.sprite?.setVisible(next);
+      }
+    }
+  }
+
   update(dt) {
+    if (!this.visible) return;
     if (!this.birds.length && !this.vFormation) return;
 
     this.nextFlockTimer -= dt;

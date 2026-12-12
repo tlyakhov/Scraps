@@ -1,7 +1,5 @@
 'use strict';
 
-import { graphicsSettings } from '../game/graphicsSettings.js';
-
 /**
  * Live Performance Profiler HUD Overlay (toggled via F3 or the top-right "Perf" button).
  *
@@ -36,7 +34,6 @@ export class PerfOverlayUI {
       metaLine: document.getElementById('perf-meta-line'),
       gpuLine: document.getElementById('perf-gpu-line'),
       shaderLine: document.getElementById('perf-shader-line'),
-      qualityBtns: Array.from(document.querySelectorAll('.perf-q-btn')),
       sectionsBody: document.getElementById('perf-sections-body'),
       spikesBody: document.getElementById('perf-spikes-body'),
       countsLine: document.getElementById('perf-counts-line'),
@@ -85,20 +82,6 @@ export class PerfOverlayUI {
       }
     });
 
-    for (const btn of this.els.qualityBtns) {
-      btn.addEventListener('click', () => {
-        const q = btn.getAttribute('data-quality');
-        if (q) {
-          graphicsSettings.setPreset(q);
-          this._syncQualityButtons();
-          this.scene.perf?.reset();
-          this.render();
-        }
-      });
-    }
-    this._syncQualityButtons();
-    graphicsSettings.subscribe(() => this._syncQualityButtons());
-
     // Global F3 shortcut works on Title Screen, Pause Modal, Battle, and Level Editor
     window.addEventListener('keydown', (e) => {
       if (e.key === 'F3' || e.code === 'F3') {
@@ -125,13 +108,6 @@ export class PerfOverlayUI {
     if (this._timerId) {
       clearInterval(this._timerId);
       this._timerId = null;
-    }
-  }
-
-  _syncQualityButtons() {
-    const active = graphicsSettings.getPresetId();
-    for (const btn of this.els.qualityBtns) {
-      btn.classList.toggle('active', btn.getAttribute('data-quality') === active);
     }
   }
 

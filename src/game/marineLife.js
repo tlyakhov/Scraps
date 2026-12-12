@@ -27,12 +27,31 @@ function lerpTintRgb(c1, c2, t) {
 export class PaperMarineLife {
   constructor(scene) {
     this.scene = scene;
+    this.visible = true;
     this.fish = [];
     this.visitor = null;
     this.nextVisitorTimer = 5 + Math.random() * 4;
     this.bubbles = [];
 
     this._spawnFishSchool();
+  }
+
+  setVisible(visible) {
+    const next = !!visible;
+    if (this.visible === next) return;
+    this.visible = next;
+    for (const f of this.fish) {
+      f.sprite?.setVisible(next);
+    }
+    if (this.visitor?.sprite) {
+      this.visitor.sprite.setVisible(next);
+    }
+    if (!next) {
+      for (const b of this.bubbles) b.obj?.destroy();
+      this.bubbles = [];
+    } else {
+      for (const b of this.bubbles) b.obj?.setVisible(true);
+    }
   }
 
   _getWaterColumnDepth() {
@@ -176,6 +195,7 @@ export class PaperMarineLife {
   }
 
   update(dt, time) {
+    if (!this.visible) return;
     const t = time * 0.001;
     const W = this.scene.worldW || WORLD_W;
     const wy = this.scene.waterY || WATER_Y;

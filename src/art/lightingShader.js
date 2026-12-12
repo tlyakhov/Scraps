@@ -307,7 +307,7 @@ export class LandscapeLightingSystem {
 
     this.isWebGL = false;
     this.usesDownscaledFbo = false;
-    this.shadersEnabled = graphicsSettings.getPreset().useLightingShaders !== false;
+    this.shadersEnabled = graphicsSettings.getSettings().useLightingShaders !== false;
     this.fallbackScrim = null;
 
     this._onPreRenderBound = () => this._syncViewportToCamera();
