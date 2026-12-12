@@ -13,18 +13,25 @@ export const CHARACTER_PHYSICS_CONFIG = Object.freeze({
   TERRAIN_PENETRATION_MAX_X: 16,
   TERRAIN_PENETRATION_MAX_Y: 14,
   WALK_FOOT_CLEARANCE_PX: 15,
+  FOOT_CORE_HALF_W_PX: 3.5,
+  WALK_CORE_HALF_W_PX: 4.5,
+  WALK_SUBSTEP_MAX_DX: 1.5,
+  WALK_SUBSTEP_MAX_RISE_PX: 13,
+  WALK_SUBSTEP_MAX_DROP_PX: 16,
+  WALK_MAX_SUBSTEPS: 12,
   SLOPE_PROBE_SPAN_MIN: 16,
   SLOPE_PROBE_SPAN_MAX: 26,
-  SLOPE_PROBE_RANGE_Y: 88,
+  SLOPE_PROBE_RANGE_Y: 140,
   FORWARD_SLOPE_SAMPLES: 4,
   SMALL_BUMP_MAX_HEIGHT_PX: 12,
   TROUGH_RISE_THRESHOLD_PX: 4,
-  TRUE_SLOPE_MAX_RAD: 1.42,
-  VISUAL_SLOPE_MAX_RAD: 0.58,
-  SLIDE_ANGLE_BASE_RAD: 0.18,
-  SLIDE_ANGLE_FRICTION_SCALE: 0.5,
-  TUMBLE_ANGLE_BASE_RAD: 0.72,
-  TUMBLE_ANGLE_FRICTION_SCALE: 0.3,
+  TRUE_SLOPE_MAX_RAD: 1.54,
+  VISUAL_SLOPE_MAX_RAD: 0.72,
+  VERTICAL_WALL_ANGLE_RAD: 1.45,
+  SLIDE_ANGLE_BASE_RAD: 1.36,
+  SLIDE_ANGLE_FRICTION_SCALE: 0.08,
+  TUMBLE_ANGLE_BASE_RAD: 1.44,
+  TUMBLE_ANGLE_FRICTION_SCALE: 0.05,
   AIR_DRAG_KNOCKED: 0.985,
   AIR_DRAG_NORMAL: 0.93,
   WALL_BOUNCE_RESTITUTION: -0.45,
@@ -112,23 +119,50 @@ export class CharacterController {
     );
   }
 
-  findSupportGroundY(cx, refY, hull, terrain, maxStepUp = 13, maxDropDown = 14) {
-    if (!terrain) return null;
-    const sw = Math.min((hull?.stanceHalfW ?? 10) * 0.82, 13);
-    const probes = [cx - sw, cx, cx + sw];
-    let bestY = null;
-    for (let i = 0; i < probes.length; i++) {
-      const gy = terrain.findGroundNear(probes[i], refY, maxStepUp, maxDropDown);
-      if (gy !== null && (bestY === null || gy < bestY)) {
-        bestY = gy;
+  /**
+   * Core-column body clearance check used during grounded walking, sliding, and steep-slope
+   * sticking. Tests the center torso column & crown directly above `(cx, cy)` so characters
+   * can climb any non-vertical open hillside (up to ~83°) without their outer shoulder snagging
+   * on the rising slope, while still blocking vertical walls, low tunnels, and ceilings!
+   */
+  walkBodyBlocked(cx, cy, hull, terrain, minFootClearance = CHARACTER_PHYSICS_CONFIG.WALK_FOOT_CLEARANCE_PX) {
+    if (!terrain || !hull) return false;
+    const coreW = CHARACTER_PHYSICS_CONFIG.WALK_CORE_HALF_W_PX;
+    const slices = hull.slices || [];
+    for (let i = 0; i < slices.length; i++) {
+      const sl = slices[i];
+      if (sl.yFromFeet < minFootClearance) continue;
+      const py = cy - sl.yFromFeet;
+      if (terrain.isSolid(cx - coreW, py) || terrain.isSolid(cx, py) || terrain.isSolid(cx + coreW, py)) {
+        return true;
       }
     }
-    return bestY;
+    const crownY = cy - hull.height + 2;
+    const crownW = coreW + 1;
+    return (
+      terrain.isSolid(cx - crownW, crownY) ||
+      terrain.isSolid(cx, crownY) ||
+      terrain.isSolid(cx + crownW, crownY)
+    );
+  }
+
+  findSupportGroundY(cx, refY, hull, terrain, maxStepUp = 13, maxDropDown = 16) {
+    if (!terrain) return null;
+    // Anchor on the exact center column first so steep slopes never elevator-lift the character
+    // up onto an uphill neighbor probe! Fall back to narrow core edges only on knife-edge crests.
+    const centerY = terrain.findGroundNear(cx, refY, maxStepUp, maxDropDown);
+    if (centerY !== null) return centerY;
+
+    const sw = CHARACTER_PHYSICS_CONFIG.FOOT_CORE_HALF_W_PX;
+    const yL = terrain.findGroundNear(cx - sw, refY, maxStepUp, maxDropDown);
+    const yR = terrain.findGroundNear(cx + sw, refY, maxStepUp, maxDropDown);
+    if (yL !== null && yR !== null) return Math.min(yL, yR);
+    return yL !== null ? yL : yR;
   }
 
   feetTouchSolid(cx, cy, hull, terrain) {
     if (!terrain) return false;
-    const sw = Math.min((hull?.stanceHalfW ?? 10) * 0.78, 12);
+    const sw = CHARACTER_PHYSICS_CONFIG.FOOT_CORE_HALF_W_PX;
     return (
       terrain.isSolid(cx, cy) ||
       terrain.isSolid(cx - sw, cy) ||
@@ -138,20 +172,20 @@ export class CharacterController {
 
   resolvePenetration(ch, terrain, minFootClearance = CHARACTER_PHYSICS_CONFIG.WALK_FOOT_CLEARANCE_PX) {
     if (!terrain) return;
-    if (!this.bodyOverlapsTerrain(ch.x, ch.y, ch.hull, ch.facing, terrain, minFootClearance)) return;
+    if (!this.walkBodyBlocked(ch.x, ch.y, ch.hull, terrain, minFootClearance)) return;
     const W = this.world.worldW;
     for (let dist = 1; dist <= CHARACTER_PHYSICS_CONFIG.TERRAIN_PENETRATION_MAX_X; dist++) {
-      if (!this.bodyOverlapsTerrain(ch.x - dist, ch.y, ch.hull, ch.facing, terrain, minFootClearance)) {
+      if (!this.walkBodyBlocked(ch.x - dist, ch.y, ch.hull, terrain, minFootClearance)) {
         ch.x = Math.max(14, ch.x - dist);
         return;
       }
-      if (!this.bodyOverlapsTerrain(ch.x + dist, ch.y, ch.hull, ch.facing, terrain, minFootClearance)) {
+      if (!this.walkBodyBlocked(ch.x + dist, ch.y, ch.hull, terrain, minFootClearance)) {
         ch.x = Math.min(W - 14, ch.x + dist);
         return;
       }
     }
     for (let dy = 1; dy <= CHARACTER_PHYSICS_CONFIG.TERRAIN_PENETRATION_MAX_Y; dy++) {
-      if (!this.bodyOverlapsTerrain(ch.x, ch.y - dy, ch.hull, ch.facing, terrain, minFootClearance)) {
+      if (!this.walkBodyBlocked(ch.x, ch.y - dy, ch.hull, terrain, minFootClearance)) {
         ch.y -= dy;
         return;
       }
@@ -341,8 +375,8 @@ export class CharacterController {
   }
 
   /**
-   * Executes one character walk step with biome speed/friction, non-pushing blocking,
-   * and slippery surface skating momentum.
+   * Executes one arc-length-substepped character walk tick with biome speed/friction,
+   * non-pushing blocking, steep non-vertical slope traversal (up to ~83°), and ice skating.
    */
   walkCharacter(ch, dir, dt, opts = {}) {
     const terrain = this.world.terrain;
@@ -359,7 +393,7 @@ export class CharacterController {
     const absSlope = Math.abs(trueSlope);
     const downhillDir = trueSlope >= 0 ? 1 : -1;
 
-    // Lose traction when trying to walk uphill on a steep slope!
+    // Only lose traction against near-vertical cliff faces (> slideAngle ≈ 82°)
     if (absSlope > slideAngle && dir !== downhillDir) {
       ch.isSliding = true;
       ch.slideVx = downhillDir * Math.max(Math.abs(ch.slideVx || 0), 42);
@@ -367,12 +401,10 @@ export class CharacterController {
     }
 
     const baseSpeed = opts.walkSpeed ?? 129;
-    const maxStep = opts.maxStep ?? 13;
     const moveScale = (opts.moveScale ?? 1.0) * biomeSpeed;
     const walkSpeed = baseSpeed * moveScale;
     const W = this.world.worldW;
     const margin = Math.max(24, Math.ceil(ch.hull.halfW + 4));
-    const nextX = clamp(ch.x + dir * walkSpeed * dt, margin, W - margin);
 
     if (friction < 0.5) {
       const targetSlide = dir * walkSpeed * 1.15;
@@ -381,40 +413,73 @@ export class CharacterController {
       ch.slideVx = 0;
     }
 
-    const groundY = this.findSupportGroundY(nextX, ch.y, ch.hull, terrain, maxStep, 14);
-    const walkClearance = Math.max(CHARACTER_PHYSICS_CONFIG.WALK_FOOT_CLEARANCE_PX, maxStep + 2);
-    if (groundY !== null) {
-      if (this.findBlockingCharacter(nextX, groundY, ch, characters)) {
-        return { moved: false, biome };
-      }
-      // Only block uphill movement when terrain remains steep over a full collision-hull width
-      // (ignoring small local bumps/pebbles so walking feels smooth and predictable!)
-      if (groundY < ch.y - 0.5) {
-        const sustainedUphill = this.measureForwardSustainedUphillAngle(ch, dir, terrain);
-        if (sustainedUphill > slideAngle + 0.14) {
-          ch.isSliding = true;
-          ch.slideVx = -dir * Math.max(Math.abs(ch.slideVx || 0), 34);
-          return { moved: false, biome, slipped: true };
+    const maxRise = Math.max(CHARACTER_PHYSICS_CONFIG.WALK_SUBSTEP_MAX_RISE_PX, opts.maxStep ?? 13);
+    const maxDrop = CHARACTER_PHYSICS_CONFIG.WALK_SUBSTEP_MAX_DROP_PX;
+    const walkClearance = CHARACTER_PHYSICS_CONFIG.WALK_FOOT_CLEARANCE_PX;
+    const wallCutoff = Math.min(CHARACTER_PHYSICS_CONFIG.VERTICAL_WALL_ANGLE_RAD, slideAngle + 0.04);
+
+    let remaining = Math.max(0, walkSpeed * dt);
+    let movedAny = false;
+    let steppedOffLedge = false;
+    let substeps = 0;
+
+    while (remaining > 0.05 && substeps < CHARACTER_PHYSICS_CONFIG.WALK_MAX_SUBSTEPS) {
+      substeps++;
+      const stepDx = Math.min(CHARACTER_PHYSICS_CONFIG.WALK_SUBSTEP_MAX_DX, remaining);
+      const nextX = clamp(ch.x + dir * stepDx, margin, W - margin);
+      const actualDx = Math.abs(nextX - ch.x);
+      if (actualDx < 1e-4) break;
+
+      const groundY = this.findSupportGroundY(nextX, ch.y, ch.hull, terrain, maxRise, maxDrop);
+      if (groundY !== null) {
+        if (this.findBlockingCharacter(nextX, groundY, ch, characters)) {
+          break;
         }
-      }
-      if (!this.bodyOverlapsTerrain(nextX, groundY, ch.hull, ch.facing, terrain, walkClearance)) {
+        const rise = ch.y - groundY;
+        if (rise > 0) {
+          // Reject only genuinely vertical / overhanging walls (> ~83°)
+          const stepAngle = Math.atan2(rise, actualDx);
+          if (stepAngle > wallCutoff) {
+            const sustained = this.measureForwardSustainedUphillAngle(ch, dir, terrain);
+            if (sustained > wallCutoff) {
+              break;
+            }
+          }
+        }
+        if (this.walkBodyBlocked(nextX, groundY, ch.hull, terrain, walkClearance)) {
+          break;
+        }
         ch.x = nextX;
         ch.y = groundY;
         ch.fallStartY = ch.y;
-        return { moved: true, biome, walkSpeed, moveScale };
-      }
-    } else {
-      if (this.findBlockingCharacter(nextX, ch.y, ch, characters)) {
-        return { moved: false, biome };
-      }
-      if (!this.bodyOverlapsTerrain(nextX, ch.y, ch.hull, ch.facing, terrain, walkClearance)) {
+        movedAny = true;
+        remaining -= Math.hypot(actualDx, rise);
+      } else {
+        // If terrain rises solidly straight ahead past maxRise, that's a completely vertical wall!
+        if (terrain.isSolid(nextX, ch.y - maxRise * 0.5)) {
+          break;
+        }
+        if (this.findBlockingCharacter(nextX, ch.y, ch, characters)) {
+          break;
+        }
+        if (this.walkBodyBlocked(nextX, ch.y, ch.hull, terrain, walkClearance)) {
+          break;
+        }
         ch.x = nextX;
         ch.grounded = false;
         ch.vx = dir * walkSpeed * 0.75;
         ch.vy = 10;
         ch.fallStartY = ch.y;
-        return { moved: true, biome, walkSpeed, moveScale, steppedOffLedge: true };
+        movedAny = true;
+        steppedOffLedge = true;
+        break;
       }
+    }
+
+    if (movedAny) {
+      return steppedOffLedge
+        ? { moved: true, biome, walkSpeed, moveScale, steppedOffLedge: true }
+        : { moved: true, biome, walkSpeed, moveScale };
     }
     return { moved: false, biome };
   }
@@ -759,7 +824,7 @@ export class CharacterController {
           if (
             gy !== null &&
             !this.findBlockingCharacter(sx, gy, ch, characters) &&
-            !this.bodyOverlapsTerrain(sx, gy, ch.hull, ch.facing, terrain, slideClearance)
+            !this.walkBodyBlocked(sx, gy, ch.hull, terrain, slideClearance)
           ) {
             ch.x = sx;
             ch.y = gy;
@@ -769,7 +834,7 @@ export class CharacterController {
           } else if (
             gy === null &&
             !this.findBlockingCharacter(sx, ch.y, ch, characters) &&
-            !this.bodyOverlapsTerrain(sx, ch.y, ch.hull, ch.facing, terrain, slideClearance)
+            !this.walkBodyBlocked(sx, ch.y, ch.hull, terrain, slideClearance)
           ) {
             // Slid right off a cliff edge -> launch airborne (and tumble if sliding fast!)
             ch.x = sx;

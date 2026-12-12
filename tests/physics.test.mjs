@@ -947,36 +947,56 @@ test('Scraps hold gentle slopes, lose traction & slide on steep slopes, and tumb
     get centerY() { return this.y - this.hull.centerYOffset; },
   });
 
-  // 1. Gentle 22° grass hill (tan 22° ≈ 0.404): holds traction cleanly without sliding
-  const gentleTerrain = makeRampTerrain(Math.tan((22 * Math.PI) / 180), 200, 520, 300);
-  const worldGentle = new PhysicsWorld({ gravity: 520, waterY: gentleTerrain.waterY, terrain: gentleTerrain });
-  const startGentleY = 300 + 100 * Math.tan((22 * Math.PI) / 180);
-  const steadyScrap = makeChar(300, startGentleY);
+  // 1. Steep 65° grass slope (tan 65° ≈ 2.14): holds traction cleanly and sticks without sliding!
+  const steep65 = makeRampTerrain(Math.tan((65 * Math.PI) / 180), 200, 380, 260);
+  const world65 = new PhysicsWorld({ gravity: 520, waterY: steep65.waterY, terrain: steep65 });
+  const start65Y = 260 + 80 * Math.tan((65 * Math.PI) / 180);
+  const steadyScrap = makeChar(280, start65Y);
   for (let i = 0; i < 60; i++) {
-    worldGentle.characterController.stepCharacter(steadyScrap, 1 / 60, { characters: [steadyScrap] });
+    world65.characterController.stepCharacter(steadyScrap, 1 / 60, { characters: [steadyScrap] });
   }
-  assertNear(steadyScrap.x, 300, 1.0, 'Scrap holds traction on a gentle 22° grass slope');
-  assert(!steadyScrap.isSliding && !steadyScrap.isTumbling, 'No slide or tumble on gentle slope');
+  assertNear(steadyScrap.x, 280, 1.5, 'Scrap sticks firmly to a steep 65° grass slope');
+  assert(!steadyScrap.isSliding && !steadyScrap.isTumbling, 'No unwanted slide or tumble on 65° slope');
 
-  // 2. Steep 45° grass slope (tan 45° = 1.0): loses uphill traction, slides downhill, settles on valley floor
-  const steepTerrain = makeRampTerrain(Math.tan((45 * Math.PI) / 180), 200, 440, 240);
-  const worldSteep = new PhysicsWorld({ gravity: 520, waterY: steepTerrain.waterY, terrain: steepTerrain });
-  const slider = makeChar(280, 240 + 80);
-  const uphillAttempt = worldSteep.characterController.walkCharacter(slider, -1, 1 / 60, { characters: [slider] });
-  assert(!uphillAttempt.moved && uphillAttempt.slipped, 'Scrap loses traction attempting to walk uphill on 45° slope');
-
-  let sawSlide = false;
-  for (let i = 0; i < 180; i++) {
-    const ev = worldSteep.characterController.stepCharacter(slider, 1 / 60, { characters: [slider] });
-    if (ev.sliding) sawSlide = true;
+  // 2. Very steep 75° grass slope (tan 75° ≈ 3.73): climbs UP smoothly AND walks DOWN while sticking!
+  const slope75 = Math.tan((75 * Math.PI) / 180);
+  const steep75 = makeRampTerrain(slope75, 200, 320, 220);
+  const world75 = new PhysicsWorld({ gravity: 520, waterY: steep75.waterY, terrain: steep75 });
+  const climber = makeChar(300, 220 + 100 * slope75);
+  for (let i = 0; i < 120; i++) {
+    const res = world75.characterController.walkCharacter(climber, -1, 1 / 60, {
+      walkSpeed: SCRAP_WALK_SPEED,
+      characters: [climber],
+    });
+    climber.isWalkingNow = res.moved;
+    world75.characterController.stepCharacter(climber, 1 / 60, { characters: [climber] });
   }
-  assert(sawSlide, 'Scrap visibly slides downhill on a steep 45° slope');
-  assert(slider.x > 420 && slider.grounded, `Slider slid down to flat valley floor (x=${slider.x.toFixed(1)}, y=${slider.y.toFixed(1)})`);
+  assert(
+    climber.grounded && climber.x < 260 && climber.y < 220 + 60 * slope75,
+    `Scrap climbs cleanly up a very steep 75° slope (reached x=${climber.x.toFixed(1)}, y=${climber.y.toFixed(1)})`
+  );
+  const summitX = climber.x;
+  const summitY = climber.y;
+  let stayedGroundedDown = true;
+  for (let i = 0; i < 60; i++) {
+    const res = world75.characterController.walkCharacter(climber, 1, 1 / 60, {
+      walkSpeed: SCRAP_WALK_SPEED,
+      characters: [climber],
+    });
+    climber.isWalkingNow = res.moved;
+    world75.characterController.stepCharacter(climber, 1 / 60, { characters: [climber] });
+    if (!climber.grounded) stayedGroundedDown = false;
+  }
+  assert(
+    stayedGroundedDown && climber.x > summitX + 25 && climber.y > summitY + 15,
+    `Scrap walks cleanly down a 75° slope while sticking to terrain (from x=${summitX.toFixed(1)} to x=${climber.x.toFixed(1)}, y=${climber.y.toFixed(1)})`
+  );
 
-  // 3. Extremely steep 65° cliff face (tan 65° ≈ 2.14): loses footing completely & tumbles downhill!
-  const cliffTerrain = makeRampTerrain(Math.tan((65 * Math.PI) / 180), 200, 340, 200);
+  // 3. Completely vertical 87° sheer cliff face (tan 87° ≈ 19.1): loses footing & tumbles downhill!
+  const slope87 = Math.tan((87 * Math.PI) / 180);
+  const cliffTerrain = makeRampTerrain(slope87, 240, 260, 200);
   const worldCliff = new PhysicsWorld({ gravity: 520, waterY: cliffTerrain.waterY, terrain: cliffTerrain });
-  const tumbler = makeChar(250, 200 + 50 * Math.tan((65 * Math.PI) / 180));
+  const tumbler = makeChar(250, 200 + 10 * slope87);
   let startedTumble = false;
   let wasAirborneTumbling = false;
   for (let i = 0; i < 240; i++) {
@@ -984,10 +1004,10 @@ test('Scraps hold gentle slopes, lose traction & slide on steep slopes, and tumb
     if (ev.startedTumble) startedTumble = true;
     if (!tumbler.grounded && tumbler.isTumbling) wasAirborneTumbling = true;
   }
-  assert(startedTumble && wasAirborneTumbling, 'Extremely steep 65° cliff triggers airborne slope tumble');
+  assert(startedTumble && wasAirborneTumbling, 'Sheer 87° vertical cliff triggers airborne slope tumble');
   assert(
-    tumbler.grounded && !tumbler.isTumbling && tumbler.x > 340,
-    `Tumbler tumbled down cliff and settled cleanly on flat ground (x=${tumbler.x.toFixed(1)}, grounded=${tumbler.grounded}, isTumbling=${tumbler.isTumbling})`
+    tumbler.grounded && !tumbler.isTumbling && tumbler.x > 260,
+    `Tumbler tumbled off vertical cliff and settled cleanly on flat ground (x=${tumbler.x.toFixed(1)}, grounded=${tumbler.grounded}, isTumbling=${tumbler.isTumbling})`
   );
 });
 
@@ -1944,7 +1964,7 @@ test('SCRAP_HULL_CONFIG defines a uniform roughly-square collision envelope acro
   );
 });
 
-test('Walking ignores small sharp terrain bumps and only blocks sustained hull-width steep slopes', () => {
+test('Walking traverses sharp bumps and steep 72° slopes cleanly, blocking only completely vertical walls', () => {
   const uniformHull = {
     halfW: SCRAP_HULL_CONFIG.HALF_W,
     stanceHalfW: SCRAP_HULL_CONFIG.STANCE_HALF_W,
@@ -1958,15 +1978,16 @@ test('Walking ignores small sharp terrain bumps and only blocks sustained hull-w
   };
 
   // Terrain with:
-  //  - Flat ground y = 520 from x=0..460 with a sharp 10px tall, 14px wide bump at x=340 (local edge > 65°!)
-  //  - A sustained 54° steep cliff ramp starting at x=470 and climbing for 90px horizontally
+  //  - Sharp 10px bump at x=340
+  //  - Steep 72° ramp (tan 72° ≈ 3.08) from x=430..475 (climbs 138px vertically!)
+  //  - Flat plateau x=475..560
+  //  - Completely vertical 90° wall rising 120px at x=560!
   const surfaceYAt = (x) => {
-    // Sharp narrow bump at x = 340
     const distBump = Math.abs(x - 340);
     const bump = distBump < 8 ? 10 * (1 - distBump / 8) : 0;
-    // Sustained 54° ramp (slope = 1.38) starting at x = 470
-    const ramp = x > 470 ? Math.min(130, (x - 470) * 1.38) : 0;
-    return 520 - bump - ramp;
+    const ramp = x > 430 ? Math.min(138, (x - 430) * 3.08) : 0;
+    const wall = x >= 560 ? 120 : 0;
+    return 560 - bump - ramp - wall;
   };
 
   const bumpyTerrain = {
@@ -2015,26 +2036,20 @@ test('Walking ignores small sharp terrain bumps and only blocks sustained hull-w
     hull: uniformHull,
   };
 
-  // Walk right for 1.2s — must clear the sharp 10px bump at x=340 cleanly without getting stuck!
-  for (let i = 0; i < 72; i++) {
+  // Walk right for 3.2s — must clear the bump at x=340, climb the entire 72° slope (430..475),
+  // traverse the top plateau, and stop cleanly at the completely vertical 90° wall at x=560!
+  for (let i = 0; i < 192; i++) {
     const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, maxStep: 12, characters: [ch] });
     ch.isWalkingNow = res.moved;
     ctrl.stepCharacter(ch, 1 / 60, { maxStep: 12, characters: [ch] });
   }
   assert(
-    ch.x > 395,
-    `Character walked smoothly past sharp 10px terrain bump at x=340 (reached x=${ch.x.toFixed(1)})`
+    ch.x > 520 && ch.y < 430,
+    `Character cleared bump and climbed steep 72° slope onto plateau (reached x=${ch.x.toFixed(1)}, y=${ch.y.toFixed(1)})`
   );
-
-  // Keep walking right into the sustained 54° ramp starting at x=470 — must stop / slip rather than climb it!
-  for (let i = 0; i < 120; i++) {
-    const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, maxStep: 12, characters: [ch] });
-    ch.isWalkingNow = res.moved;
-    ctrl.stepCharacter(ch, 1 / 60, { maxStep: 12, characters: [ch] });
-  }
   assert(
-    ch.x < 495,
-    `Character is cleanly blocked by sustained hull-width 54° slope starting at x=470 (stopped at x=${ch.x.toFixed(1)})`
+    ch.x <= 562,
+    `Character is cleanly blocked by the completely vertical 90° cliff wall at x=560 (stopped at x=${ch.x.toFixed(1)})`
   );
 });
 
