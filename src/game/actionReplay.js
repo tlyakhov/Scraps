@@ -647,7 +647,7 @@ export class ActionReplayController {
           .image(px, py, pa.texKey)
           .setScale(pa.scaleX, pa.scaleY)
           .setFlipX(pa.flipX)
-          .setDepth(RENDER_DEPTH.PROJECTILES);
+          .setDepth(RENDER_DEPTH.PROJECTILE);
         entry = { sprite: sp, fuseText: null };
         this.projSprites.set(pa.id, entry);
       } else {
@@ -667,7 +667,7 @@ export class ActionReplayController {
               strokeThickness: 3,
             })
             .setOrigin(0.5)
-            .setDepth(RENDER_DEPTH.PROJECTILES + 1);
+            .setDepth(RENDER_DEPTH.PROJECTILE + 1);
         } else {
           entry.fuseText.setText(pa.fuseLabel).setPosition(px, py - 20);
         }
@@ -689,7 +689,7 @@ export class ActionReplayController {
       const ga = frameA.grapple;
       const gb = frameB.grapple || ga;
       if (!this.grappleGfx) {
-        this.grappleGfx = sc.add.graphics().setDepth(RENDER_DEPTH.PROJECTILES - 0.5);
+        this.grappleGfx = sc.add.graphics().setDepth(RENDER_DEPTH.PROJECTILE - 0.5);
       }
       this.grappleGfx.clear();
       this.grappleGfx.lineStyle(2.4, 0x5c4632, 0.92);
@@ -731,7 +731,7 @@ export class ActionReplayController {
   _syncReplayRagdollPart(key, partSpec, x, y, angle) {
     let cont = this.ragdollPartSprites.get(key);
     if (!cont) {
-      cont = this.scene.add.container(x, y).setDepth(RENDER_DEPTH.SCRAPS);
+      cont = this.scene.add.container(x, y).setDepth(RENDER_DEPTH.SCRAP_RIG);
       for (const tk of partSpec.texKeys || []) {
         if (!this.scene.textures.exists(tk.key)) continue;
         const sp = this.scene.add

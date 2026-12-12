@@ -1,6 +1,6 @@
 'use strict';
 
-import { WATER_Y } from '../game/constants.js';
+import { WATER_Y, RENDER_DEPTH } from '../game/constants.js';
 import { createSeededRng } from '../game/terrainPhysics.js';
 import { EDITOR_PROP_KINDS } from '../game/customLevelStore.js';
 import { getPaperGrainCanvas } from './paperPrimitives.js';
@@ -2200,7 +2200,7 @@ export class TerrainArtRenderer {
         .setScale(scale / 1.5)
         .setFlipX(flipX)
         .setRotation(slope * 0.14)
-        .setDepth(21.4);
+        .setDepth(RENDER_DEPTH.FOREGROUND_LIGHTS);
 
       const fps = kind === 'tiki' ? 6.0 + rng() * 2.0 : 2.2 + rng() * 0.8;
       const anim = frames.length > 1 ? new ModularFrameAnimator(sp, frames, fps, true) : null;
