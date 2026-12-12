@@ -27,6 +27,57 @@ const WEAPON_SWITCH_DURATION_MS = 240;
 const WEAPON_RECOIL_OFFSET_PX = -11;
 const WEAPON_RECOIL_DURATION_MS = 220;
 
+export const WEAPON_STOW_CONFIG = Object.freeze({
+  STOW_DURATION_SEC: 0.14,
+  DRAW_DURATION_SEC: 0.16,
+  WALK_HOLD_GRACE_SEC: 0.06,
+  STEP_COUNT: 3,
+  MIN_VISIBLE_SCALE_FRAC: 0.28,
+  MIN_VISIBLE_ALPHA: 0.35,
+  STOW_ROT_RAD: -0.95,
+  STOW_PULL_IN_PX: 10,
+  STOW_DROP_Y_PX: 7,
+});
+
+/**
+ * Advances the stepped 3-frame paper-cutout weapon holster/draw state when a Scrap
+ * starts walking (stows away in 3 quick frames) or settles back to idle (draws back in 3 frames).
+ */
+export function stepWeaponHolsterState({
+  blend = 1,
+  graceTimer = 0,
+  dt = 0,
+  isWalking = false,
+  forceDrawn = false,
+}) {
+  const safeDt = Math.max(0, dt);
+  let nextGrace = graceTimer;
+  if (forceDrawn) {
+    nextGrace = 0;
+  } else if (isWalking) {
+    nextGrace = WEAPON_STOW_CONFIG.WALK_HOLD_GRACE_SEC;
+  } else {
+    nextGrace = Math.max(0, nextGrace - safeDt);
+  }
+
+  const wantsStowed = !forceDrawn && (isWalking || nextGrace > 0);
+  let nextBlend = blend;
+  if (wantsStowed) {
+    nextBlend = Math.max(0, nextBlend - safeDt / WEAPON_STOW_CONFIG.STOW_DURATION_SEC);
+  } else {
+    nextBlend = Math.min(1, nextBlend + safeDt / WEAPON_STOW_CONFIG.DRAW_DURATION_SEC);
+  }
+
+  const steps = WEAPON_STOW_CONFIG.STEP_COUNT;
+  const stepValue = Math.round(nextBlend * steps) / steps;
+  return {
+    blend: nextBlend,
+    graceTimer: nextGrace,
+    stepValue,
+    visible: stepValue > 0,
+  };
+}
+
 /**
  * Pure presentation layer for a Scrap character:
  * owns the modular SVG ScrapRig, held weapon sprite, floating cardstock nameplate/HP bar,
@@ -64,6 +115,9 @@ export class ScrapView {
     this.weaponRecoilOffset = 0;
     this.weaponSwitchScale = 1;
     this.weaponSwitchSpin = 0;
+    this.weaponHolsterBlend = 1.0;
+    this.weaponHolsterStep = 1.0;
+    this.walkHolsterGraceTimer = 0;
     this._switchTween = null;
 
     this.tagContainer = scene.add
@@ -117,6 +171,9 @@ export class ScrapView {
   playWeaponSwitchAnim(weapon) {
     this.syncWeaponTexture(weapon);
     this.weaponVisible = true;
+    this.weaponHolsterBlend = 1.0;
+    this.weaponHolsterStep = 1.0;
+    this.walkHolsterGraceTimer = 0;
     this.weaponSprite.setVisible(true);
 
     if (this._switchTween) {
@@ -358,7 +415,19 @@ export class ScrapView {
       yVisualOffset = -Math.abs(Math.sin(renderWalkPhase * Math.PI * 0.5)) * bounceAmp;
     }
 
-    const weaponAimActive = s.isActive && this.weaponVisible && !s.isKnocked && !s.isTumbling;
+    const holster = stepWeaponHolsterState({
+      blend: this.weaponHolsterBlend,
+      graceTimer: this.walkHolsterGraceTimer,
+      dt,
+      isWalking: mode === 'walk',
+      forceDrawn: s.isCharging || s.shootPoseTimer > 0,
+    });
+    this.weaponHolsterBlend = holster.blend;
+    this.walkHolsterGraceTimer = holster.graceTimer;
+    this.weaponHolsterStep = holster.stepValue;
+
+    const weaponAimActive =
+      s.isActive && this.weaponVisible && !s.isKnocked && !s.isTumbling && holster.visible;
     const terrainSitLift = this._computeQuadrupedTerrainSitLift(weaponAimActive);
     this.rig.updateVisuals(dt, {
       x: renderX,
@@ -431,7 +500,15 @@ export class ScrapView {
 
   updateHeldWeapon() {
     const s = this.scrap;
-    if (!s.isActive || !s.alive || !this.weaponVisible || s.isKnocked || s.isTumbling) {
+    const holsterStep = this.weaponHolsterStep ?? 1.0;
+    if (
+      !s.isActive ||
+      !s.alive ||
+      !this.weaponVisible ||
+      s.isKnocked ||
+      s.isTumbling ||
+      holsterStep <= 0
+    ) {
       this.weaponSprite.setVisible(false);
       return;
     }
@@ -441,19 +518,30 @@ export class ScrapView {
       return;
     }
     this.weaponSprite.setVisible(true);
+    const stowAmt = 1 - holsterStep;
     const worldAngle = s.getWorldAimAngle();
     const handPos = this.rig.getWeaponHandWorldPosition(this.weaponRecoilOffset, worldAngle);
-    this.weaponSprite.setPosition(handPos.x, handPos.y);
-    this.weaponSprite.setScale(FX_CONFIG.HELD_WEAPON_BASE_SCALE * this.weaponSwitchScale);
+    this.weaponSprite.setPosition(
+      handPos.x - s.facing * WEAPON_STOW_CONFIG.STOW_PULL_IN_PX * stowAmt,
+      handPos.y + WEAPON_STOW_CONFIG.STOW_DROP_Y_PX * stowAmt
+    );
+    const holsterScale =
+      WEAPON_STOW_CONFIG.MIN_VISIBLE_SCALE_FRAC +
+      (1 - WEAPON_STOW_CONFIG.MIN_VISIBLE_SCALE_FRAC) * holsterStep;
+    this.weaponSprite.setScale(FX_CONFIG.HELD_WEAPON_BASE_SCALE * this.weaponSwitchScale * holsterScale);
+    this.weaponSprite.setAlpha(
+      WEAPON_STOW_CONFIG.MIN_VISIBLE_ALPHA + (1 - WEAPON_STOW_CONFIG.MIN_VISIBLE_ALPHA) * holsterStep
+    );
 
+    const stowSpin = WEAPON_STOW_CONFIG.STOW_ROT_RAD * stowAmt * s.facing;
     if (w.targetMap || w.kind === 'mine') {
       this.weaponSprite.setFlipX(s.facing < 0);
       this.weaponSprite.setFlipY(false);
-      this.weaponSprite.setRotation(this.weaponSwitchSpin * s.facing);
+      this.weaponSprite.setRotation(this.weaponSwitchSpin * s.facing + stowSpin);
     } else {
       this.weaponSprite.setFlipX(false);
       this.weaponSprite.setFlipY(s.facing < 0);
-      this.weaponSprite.setRotation(worldAngle + this.weaponSwitchSpin * s.facing);
+      this.weaponSprite.setRotation(worldAngle + this.weaponSwitchSpin * s.facing + stowSpin);
     }
   }
 
@@ -615,7 +703,8 @@ export class ScrapView {
       yVisualOffset = -Math.abs(Math.sin(pose.walkPhase * Math.PI * 0.5)) * bounceAmp;
     }
 
-    const weaponAimActive = pose.isActive && pose.weaponVisible && !pose.isKnocked && !pose.isTumbling;
+    const weaponAimActive =
+      pose.isActive && pose.weaponVisible && !pose.isKnocked && !pose.isTumbling && !pose.isWalking;
     this.rig.updateVisuals(renderDt, {
       x: pose.x,
       y: pose.y + yVisualOffset,
@@ -642,6 +731,7 @@ export class ScrapView {
         const worldAim = pose.facing === 1 ? pose.aimAngle : Math.PI - pose.aimAngle;
         const hand = this.rig.getWeaponHandWorldPosition(0, worldAim);
         this.weaponSprite.setVisible(true);
+        this.weaponSprite.setAlpha(1);
         this.weaponSprite.setPosition(hand.x, hand.y);
         this.weaponSprite.setScale(FX_CONFIG.HELD_WEAPON_BASE_SCALE);
         this.weaponSprite.setFlipX(false);

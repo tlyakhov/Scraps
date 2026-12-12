@@ -60,6 +60,7 @@ import {
   scaleSvgDimensions,
   buildAssetManifestPlan,
 } from '../src/art/assetPixelUtils.js';
+import { stepWeaponHolsterState, WEAPON_STOW_CONFIG } from '../src/art/scrapView.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
 import {
   TRAINING_SCENARIOS,
@@ -2649,6 +2650,47 @@ test('Asset worker utilities crisply scale SVG dimensions and build complete man
   assert(treeJob?.measurePerch === true, 'Terrain props flagged for off-thread perch measurement');
   assert(birdPerchJob?.measureFoot === true, 'Perched bird sprites flagged for off-thread foot measurement');
   assert(frameBanks.some(([k, v]) => k === 'mod_acc_hat_crown_teamB' && v.length === 1), 'Per-team accessory banks generated');
+});
+
+// -----------------------------------------------------------------------------
+// 31. Stepped 3-Frame Walk Weapon Stow & Idle Draw Animation
+// -----------------------------------------------------------------------------
+test('Scraps stow held weapons in 3 crisp frames when walking and draw them back when returning to idle', () => {
+  let state = { blend: 1, graceTimer: 0, stepValue: 1, visible: true };
+  const stowSteps = new Set([state.stepValue]);
+
+  // Walk for 0.20s -> must step cleanly down through intermediate frames to hidden (0)
+  for (let i = 0; i < 12; i++) {
+    state = stepWeaponHolsterState({
+      blend: state.blend,
+      graceTimer: state.graceTimer,
+      dt: 1 / 60,
+      isWalking: true,
+    });
+    stowSteps.add(Number(state.stepValue.toFixed(2)));
+  }
+  assert(!state.visible && state.stepValue === 0, 'Weapon fully stowed/hidden while walking');
+  assert(
+    stowSteps.size >= WEAPON_STOW_CONFIG.STEP_COUNT + 1,
+    `Stow animation steps through 3 frames (saw ${stowSteps.size} states: ${[...stowSteps].join(', ')})`
+  );
+
+  // Stop walking -> after brief grace, draws back out in 3 frames to fully visible (1)
+  const drawSteps = new Set([state.stepValue]);
+  for (let i = 0; i < 18; i++) {
+    state = stepWeaponHolsterState({
+      blend: state.blend,
+      graceTimer: state.graceTimer,
+      dt: 1 / 60,
+      isWalking: false,
+    });
+    drawSteps.add(Number(state.stepValue.toFixed(2)));
+  }
+  assert(state.visible && state.stepValue === 1, 'Weapon fully drawn back when returning to idle');
+  assert(
+    drawSteps.size >= WEAPON_STOW_CONFIG.STEP_COUNT + 1,
+    `Draw animation steps through 3 frames (saw ${drawSteps.size} states: ${[...drawSteps].join(', ')})`
+  );
 });
 
 // -----------------------------------------------------------------------------
