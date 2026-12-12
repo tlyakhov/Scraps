@@ -228,7 +228,13 @@ export function buildDioramaBackdrop(scene, theme) {
   addMountainLayer('far', 'bg_mtn_far', theme.mountainFar, Math.round(710 * wyRatio), 155, 0.0034, 0.3, 5);
   addMountainLayer('mid', 'bg_mtn_mid', theme.mountainMid, Math.round(825 * wyRatio), 135, 0.0052, 0.48, 8);
 
-  // 8. Modular SVG hanging clouds suspended on twine!
+  // 8. Modular SVG hanging clouds suspended on lightweight pre-baked twine sprites (zero Graphics rebuild!)
+  if (!scene.textures.exists('bg_cloud_twine')) {
+    makeCanvasTexture(scene, 'bg_cloud_twine', 4, 64, (ctx) => {
+      ctx.fillStyle = 'rgba(141, 123, 107, 0.42)';
+      ctx.fillRect(1.3, 0, 1.4, 64);
+    });
+  }
   const cloudFrames = modularAssets.getFrames('mod_field_cloud');
   const cloudCount = Math.max(6, Math.round(8 * (W / WORLD_W)));
   for (let i = 0; i < cloudCount; i++) {
@@ -237,14 +243,19 @@ export function buildDioramaBackdrop(scene, theme) {
     const scale = (0.72 + Math.random() * 0.34) * 0.8;
     const scrollF = 0.35 + (i % 2) * 0.14;
     const cloudKey = cloudFrames[i % cloudFrames.length] || 'mod_field_cloud_0';
-    const stringGfx = scene.add.graphics().setScrollFactor(scrollF).setDepth(6);
+    const stringImg = scene.add
+      .image(cx, 0, 'bg_cloud_twine')
+      .setOrigin(0.5, 0)
+      .setDisplaySize(2, Math.max(12, cy - 22))
+      .setScrollFactor(scrollF)
+      .setDepth(6);
     const cloudImg = scene.add.image(cx, cy, cloudKey).setScale(scale).setScrollFactor(scrollF).setDepth(7);
-    bgObjects.push(stringGfx, cloudImg);
+    bgObjects.push(stringImg, cloudImg);
     hangingClouds.push({
       baseX: cx,
       baseY: cy,
       img: cloudImg,
-      stringGfx,
+      stringImg,
       phase: Math.random() * Math.PI * 2,
       amp: 6 + Math.random() * 6,
     });
@@ -253,6 +264,13 @@ export function buildDioramaBackdrop(scene, theme) {
   // Smooth Day/Night Lighting & Celestial Arc Controller
   // (Scraps emit ZERO light of their own; spatial night lighting & cast shadows
   //  are driven by LandscapeLightingSystem using Sun direction & landscape fixtures!)
+  let lastMtnTint = -1;
+  let lastCloudTint = -1;
+  let lastWaterTint = -1;
+  let starsHidden = false;
+  let lastSunsetAlpha = -1;
+  let lastNightAlpha = -1;
+
   const dayNight = {
     lastMeta: {
       ...getTimeOfDayMeta(0.06),
@@ -277,17 +295,40 @@ export function buildDioramaBackdrop(scene, theme) {
       const sunsetGlow = Math.exp(-Math.pow((p - 0.485) / 0.095, 2));
       const goldenWeight = clamp01(Math.max(dawnGlow, sunsetGlow));
 
-      // Sky overlays
-      sunsetSky.setAlpha(goldenWeight * 0.82);
-      nightSky.setAlpha(nightWeight * 0.94);
+      // Sky overlays (hide completely when alpha ~ 0 so daytime skips full-screen alpha quads!)
+      const nextSunsetA = goldenWeight * 0.82;
+      if (Math.abs(nextSunsetA - lastSunsetAlpha) > 0.002) {
+        lastSunsetAlpha = nextSunsetA;
+        const vis = nextSunsetA > 0.003;
+        sunsetSky.setVisible(vis);
+        if (vis) sunsetSky.setAlpha(nextSunsetA);
+      }
+      const nextNightA = nightWeight * 0.94;
+      if (Math.abs(nextNightA - lastNightAlpha) > 0.002) {
+        lastNightAlpha = nextNightA;
+        const vis = nextNightA > 0.003;
+        nightSky.setVisible(vis);
+        if (vis) nightSky.setAlpha(nextNightA);
+      }
 
-      // Stars fade in during dusk and fade out smoothly across dawn without wrap pop
+      // Stars fade in during dusk and hide cleanly in daytime (0 per-frame work during daytime!)
       const starBase = smoothstep(0.47, 0.62, pWrap) * (1 - smoothstep(0.89, 1.02, pWrap));
-      for (let i = 0; i < stars.length; i++) {
-        const st = stars[i];
-        if (starBase <= 0.005) {
-          st.sprite.setAlpha(0);
-        } else {
+      if (starBase <= 0.005) {
+        if (!starsHidden) {
+          starsHidden = true;
+          for (let i = 0; i < stars.length; i++) {
+            stars[i].sprite.setVisible(false);
+          }
+        }
+      } else {
+        if (starsHidden) {
+          starsHidden = false;
+          for (let i = 0; i < stars.length; i++) {
+            stars[i].sprite.setVisible(true);
+          }
+        }
+        for (let i = 0; i < stars.length; i++) {
+          const st = stars[i];
           const tw = 0.62 + 0.38 * Math.sin(timeSec * st.speed + st.phase);
           st.sprite.setAlpha(starBase * st.maxAlpha * tw);
         }
@@ -344,14 +385,21 @@ export function buildDioramaBackdrop(scene, theme) {
       };
 
       const mtnTint = tintWithCycle(0xffffff, 0xf2bf9e, 0x566992);
-      for (const mImg of mountainImgs) mImg.setTint(mtnTint);
+      if (mtnTint !== lastMtnTint) {
+        lastMtnTint = mtnTint;
+        for (let i = 0; i < mountainImgs.length; i++) mountainImgs[i].setTint(mtnTint);
+      }
 
       const cloudTint = tintWithCycle(0xffffff, 0xfad1b8, 0x7a8eb8);
-      for (const cl of hangingClouds) cl.img.setTint(cloudTint);
+      if (cloudTint !== lastCloudTint) {
+        lastCloudTint = cloudTint;
+        for (let i = 0; i < hangingClouds.length; i++) hangingClouds[i].img.setTint(cloudTint);
+      }
 
       const waterTint = tintWithCycle(0xffffff, 0xe4b59e, 0x546a94);
-      if (targets.waterLayers) {
-        for (const w of targets.waterLayers) w.img.setTint(waterTint);
+      if (waterTint !== lastWaterTint && targets.waterLayers) {
+        lastWaterTint = waterTint;
+        for (let i = 0; i < targets.waterLayers.length; i++) targets.waterLayers[i].img.setTint(waterTint);
       }
 
       // Terrain stays super legible even at midnight while feeling unmistakably moonlit!

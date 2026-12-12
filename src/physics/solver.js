@@ -1,6 +1,12 @@
 'use strict';
 
 import { clamp, crossVV } from './math2d.js';
+import { CAT_DEBRIS } from './body.js';
+
+const SOLVER_PERF_CONFIG = Object.freeze({
+  DEBRIS_REDUCED_ITERS: 4,
+  HIGH_MANIFOLD_THRESHOLD: 14,
+});
 
 /**
  * Erin Catto / Box2D-style Sequential Impulse (Projected Gauss-Seidel) Solver.
@@ -22,21 +28,26 @@ export class SequentialImpulseSolver {
     this.restitutionThreshold = opts.restitutionThreshold ?? 42;
     this.warmStartFactor = opts.warmStartFactor ?? 0.88;
 
-    // Persistent impulse cache keyed by `${bodyA.id}:${bodyB.id}:${featureId}`
+    // Ping-pong numeric-keyed impulse caches (zero string allocations or per-step Map churn!)
     this.impulseCache = new Map();
+    this._nextImpulseCache = new Map();
   }
 
   clearCache() {
     this.impulseCache.clear();
+    this._nextImpulseCache.clear();
   }
 
   _contactKey(m, c) {
-    return `${m.bodyA.id}:${m.bodyB.id}:${c.featureId}`;
+    // Exact 53-bit integer key safe for up to 1,000,000+ body IDs & 256 feature IDs
+    return (m.bodyA.id * 1048576 + m.bodyB.id) * 512 + (c.featureId & 511);
   }
 
   solve(manifolds, joints, dt) {
     const invDt = dt > 1e-6 ? 1 / dt : 60;
-    const nextCache = new Map();
+    const nextCache = this._nextImpulseCache;
+    nextCache.clear();
+    const reduceDebrisIters = manifolds.length >= SOLVER_PERF_CONFIG.HIGH_MANIFOLD_THRESHOLD;
 
     // 1. Pre-step all contact manifolds (effective mass, restitution bias, warm start)
     for (let i = 0; i < manifolds.length; i++) {
@@ -50,6 +61,9 @@ export class SequentialImpulseSolver {
 
       m._tx = tx;
       m._ty = ty;
+      m._isDebrisOnly =
+        reduceDebrisIters &&
+        ((a.category === CAT_DEBRIS || a.isStatic) && (b.category === CAT_DEBRIS || b.isStatic));
 
       for (let k = 0; k < m.contacts.length; k++) {
         const c = m.contacts[k];
@@ -134,6 +148,7 @@ export class SequentialImpulseSolver {
 
       for (let i = 0; i < manifolds.length; i++) {
         const m = manifolds[i];
+        if (m._isDebrisOnly && iter >= SOLVER_PERF_CONFIG.DEBRIS_REDUCED_ITERS) continue;
         const a = m.bodyA;
         const b = m.bodyB;
         const nx = m.normalX;
@@ -213,9 +228,18 @@ export class SequentialImpulseSolver {
       const m = manifolds[i];
       for (let k = 0; k < m.contacts.length; k++) {
         const c = m.contacts[k];
-        nextCache.set(this._contactKey(m, c), { jn: c.jn, jt: c.jt });
+        const key = this._contactKey(m, c);
+        const existing = this.impulseCache.get(key);
+        if (existing) {
+          existing.jn = c.jn;
+          existing.jt = c.jt;
+          nextCache.set(key, existing);
+        } else {
+          nextCache.set(key, { jn: c.jn, jt: c.jt });
+        }
       }
     }
+    this._nextImpulseCache = this.impulseCache;
     this.impulseCache = nextCache;
 
     for (let i = 0; i < joints.length; i++) {

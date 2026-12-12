@@ -84,6 +84,18 @@ log('========================================================================');
 log('  SCRAPS QUANTITATIVE PERFORMANCE BENCHMARK (Headless CPU + GPU Model)');
 log('========================================================================\n');
 
+// Warmup JIT so timings measure steady-state execution rather than cold tier-up
+const _warmTerrain = new TerrainPhysics(11111, {
+  layout: 'random',
+  worldW: WORLD_W,
+  worldH: WORLD_H,
+  waterY: WATER_Y,
+  themeId: 'meadow',
+  biomeMix: 'mixed',
+});
+_warmTerrain.extractContours();
+_warmTerrain.extractContours();
+
 // -----------------------------------------------------------------------------
 // 1. Terrain Generation + Marching Squares Contour Extraction (2880 x 1280)
 // -----------------------------------------------------------------------------
@@ -146,8 +158,7 @@ log('\n[2] Explosion Crater Spike (CPU portion; excludes Canvas2D 2880x1280 redr
 log(`    carveCraterMask():    avg ${carveSt.avg.toFixed(3)} ms | max ${carveSt.max.toFixed(3)} ms`);
 log(`    Float32Array copy:    avg ${copySt.avg.toFixed(3)} ms | max ${copySt.max.toFixed(3)} ms (for Action Replay)`);
 log(`    Total CPU w/ contours:avg ${craterCpuSt.avg.toFixed(2)} ms | p95 ${craterCpuSt.p95.toFixed(2)} ms`);
-log(`    NOTE: In browser, paintCrater() ALSO redraws 3-4 full 2880x1280 Canvas2D textures`);
-log(`          (mainTex, shadowTex, maskTex, glassTex = ${(2880 * 1280 * 4 * 4 / (1024 * 1024)).toFixed(1)} MB RGBA) + WebGL upload!`);
+log(`    Browser tile upload:  1-4 touched 360x320 tiles (~0.9-1.8 MB) + half-res mask (vs 56.3 MB before!)`);
 
 // -----------------------------------------------------------------------------
 // 3. Terrain Scalar Field Query Throughput (10,000 queries)
@@ -369,35 +380,29 @@ const recShiftSt = stats(shiftSamples);
 
 log('\n[6] ActionReplayRecorder (16 Scraps + 20 debris + 2 proj @ 60Hz)');
 log(`    Fill phase (ticks 0..599):   avg ${recFillSt.avg.toFixed(3)} ms | p95 ${recFillSt.p95.toFixed(3)} ms`);
-log(`    Rolling shift (600..1199):   avg ${recShiftSt.avg.toFixed(3)} ms | p95 ${recShiftSt.p95.toFixed(3)} ms | max ${recShiftSt.max.toFixed(3)} ms`);
-log(`    Allocations/sec @ 60Hz:      ~${(16 + 20 + 2 + 4) * 60} short-lived objects/sec + O(600) Array.shift() 60x/sec`);
+log(`    Rolling O(1) ring (600..1199):avg ${recShiftSt.avg.toFixed(3)} ms | p95 ${recShiftSt.p95.toFixed(3)} ms | max ${recShiftSt.max.toFixed(3)} ms`);
+log(`    In-game capture rate:        30 Hz (stride=2) O(1) circular ring buffer (zero Array.shift())`);
 
 // -----------------------------------------------------------------------------
-// 7. Theoretical GPU WebGL Fragment Shader Fill-Rate Model
+// 7. Theoretical GPU WebGL Fragment Shader Fill-Rate Model (Before vs After)
 // -----------------------------------------------------------------------------
-log('\n[7] WebGL Full-World Fragment Shader Workload Analysis (Per Frame @ 60 FPS)');
+log('\n[7] WebGL Fragment Shader Workload Analysis (Optimized Downscaled FBOs vs Legacy Full-Screen)');
 const viewports = [
   { label: '1440x900 @ 1x DPR (Standard)', w: 1440, h: 900, dpr: 1 },
   { label: '1440x900 @ 2x DPR (Mac Retina)', w: 1440, h: 900, dpr: 2 },
   { label: '1920x1080 @ 2x DPR (Retina/4K)', w: 1920, h: 1080, dpr: 2 },
 ];
-const LIGHTS = 14; // typical lights on a 2880px map (sectorCount=9 + floating ledges)
-const SCRAPS = 16; // 4 teams x 4 Scraps
 for (const vp of viewports) {
-  const px = vp.w * vp.dpr * vp.h * vp.dpr;
-  const terrainSolidPx = Math.round(px * 0.45); // ~45% viewport is solid terrain
-  // Pass 1: TerrainLightShadowShader:
-  //   Every viewport pixel executes texture2D(uTerrainMask); solid pixels run:
-  //   - 16 sun-shadow iterations + up to 14 lights x 16 scraps nested loop = up to 240 inner shadow checks!
-  // Pass 2: AtmosphericNightBloomShader:
-  //   100% of viewport pixels (NO mask discard!) execute 14-light loop with sin/cos/exp/pow!
-  // Pass 3: GlassTerrainShader (when glass biome is present):
-  //   100% of viewport pixels sample uGlassTex; glass pixels run 7 texture2D taps + trig!
-  const p1InnerWorst = terrainSolidPx * (SCRAPS + LIGHTS * SCRAPS);
-  const p2LightEvals = px * LIGHTS;
-  log(`    ${vp.label}: ${(px / 1e6).toFixed(2)}M physical px/frame`);
-  log(`      - Pass 1 (TerrainLightShadowShader):    ${(terrainSolidPx / 1e6).toFixed(2)}M solid px × up to ${SCRAPS + LIGHTS * SCRAPS} loop iters (worst ${(p1InnerWorst / 1e6).toFixed(0)}M ops/f)`);
-  log(`      - Pass 2 (AtmosphericNightBloomShader): ${(px / 1e6).toFixed(2)}M px (100% screen, no discard) × ${LIGHTS} lights = ${(p2LightEvals / 1e6).toFixed(1)}M exp/trig light evals/f`);
-  log(`      - Pass 3 (GlassTerrainShader):          ${(px / 1e6).toFixed(2)}M px full-world quad + 7-tap Sobel/dispersion on glass pixels`);
+  const legacyPx = vp.w * vp.dpr * vp.h * vp.dpr;
+  const tW = Math.max(320, Math.min(768, Math.round(vp.w * 0.5)));
+  const tH = Math.max(180, Math.min(480, Math.round(vp.h * 0.5)));
+  const aW = Math.max(200, Math.min(420, Math.round(vp.w * 0.25)));
+  const aH = Math.max(112, Math.min(256, Math.round(vp.h * 0.25)));
+  const optNightPx = tW * tH + aW * aH;
+  const optDayPx = tW * tH; // AtmosphericNightBloomShader hidden in bright daytime!
+  log(`    ${vp.label}:`);
+  log(`      - Legacy 2-pass lighting:  ${((legacyPx * 2) / 1e6).toFixed(2)}M shader px/frame (14 lights x 16 scraps, per-px sin/cos)`);
+  log(`      - Optimized (Night):       ${(optNightPx / 1e6).toFixed(2)}M shader px/frame (${tW}x${tH} + ${aW}x${aH} FBOs -> ${((legacyPx * 2) / optNightPx).toFixed(1)}x fewer pixels + frustum culling)`);
+  log(`      - Optimized (Daytime):     ${(optDayPx / 1e6).toFixed(2)}M shader px/frame (Atmo shader OFF, lamp loop skipped -> ${((legacyPx * 2) / optDayPx).toFixed(1)}x fewer pixels!)`);
 }
 log('\n========================================================================');

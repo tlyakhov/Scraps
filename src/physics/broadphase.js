@@ -11,10 +11,19 @@ export class SpatialHashGrid {
     this.cellSize = Math.max(16, cellSize);
     this.invCellSize = 1 / this.cellSize;
     this.cells = new Map();
+    this._usedBuckets = [];
+    this._bucketPool = [];
+    this._seenPairs = new Set();
     this._queryStamp = 1;
   }
 
   clear() {
+    for (let i = 0; i < this._usedBuckets.length; i++) {
+      const b = this._usedBuckets[i];
+      b.length = 0;
+      this._bucketPool.push(b);
+    }
+    this._usedBuckets.length = 0;
     this.cells.clear();
   }
 
@@ -35,8 +44,9 @@ export class SpatialHashGrid {
         const key = this._hash(cx, cy);
         let bucket = this.cells.get(key);
         if (!bucket) {
-          bucket = [];
+          bucket = this._bucketPool.length > 0 ? this._bucketPool.pop() : [];
           this.cells.set(key, bucket);
+          this._usedBuckets.push(bucket);
         }
         bucket.push(body);
       }
@@ -57,9 +67,11 @@ export class SpatialHashGrid {
    */
   getCandidatePairs() {
     const pairs = [];
-    const seen = new Set();
+    const seen = this._seenPairs;
+    seen.clear();
 
-    for (const bucket of this.cells.values()) {
+    for (let bi = 0; bi < this._usedBuckets.length; bi++) {
+      const bucket = this._usedBuckets[bi];
       const len = bucket.length;
       if (len < 2) continue;
       for (let i = 0; i < len; i++) {

@@ -35,6 +35,7 @@ varying vec2 outTexCoord;
 uniform sampler2D uGlassTex;
 uniform float uTime;
 uniform vec2 uResolution;
+uniform vec2 uGlassOffset;
 uniform vec3 uTint;
 
 #pragma phaserTemplate(outVariables)
@@ -50,7 +51,7 @@ void main ()
     }
 
     vec2 px = 1.0 / max(uResolution, vec2(1.0));
-    vec2 worldPos = uv * uResolution;
+    vec2 worldPos = uGlassOffset + uv * uResolution;
 
     // 1. Edge detection from glass alpha silhouette for automatic Fresnel rim & crater shatter glow!
     // Threshold ignores gentle biome/bedrock alpha crossfades while highlighting crisp edges & craters.
@@ -115,6 +116,14 @@ void main ()
  *  - Dedicated translucent Prismatic Glass layer with real-time WebGL GLSL refraction/shimmer shader!
  *  - Biome-matched modular SVG background scenery props behind the terrain rim (depth 17)
  */
+const TERRAIN_TILE_CONFIG = Object.freeze({
+  TILE_W: 360,
+  TILE_H: 320,
+  MASK_SCALE: 0.5,
+  CRATER_DIRTY_PAD_PX: 36,
+  GLASS_BOUNDS_PAD_PX: 72,
+});
+
 export class TerrainArtRenderer {
   constructor(scene, physics, theme) {
     this.scene = scene;
@@ -126,6 +135,14 @@ export class TerrainArtRenderer {
     this.maskTexKey = 'terrain_solid_mask';
     this.shadowSprite = null;
     this.mainSprite = null;
+    this.mainTiles = [];
+    this.shadowTiles = [];
+    this.mainCanvas = null;
+    this.shadowCanvas = null;
+    this.maskScale = TERRAIN_TILE_CONFIG.MASK_SCALE;
+    this.maskW = 0;
+    this.maskH = 0;
+    this.glassBounds = null;
     this.glassDisplay = null;
     this.glassIsShader = false;
     this.interiorCanvas = null;
@@ -144,6 +161,9 @@ export class TerrainArtRenderer {
     this.animators = [];
     this.elapsedTime = 0;
     this.lightingRgb = [1, 1, 1];
+    this._lastAppliedTintHex = -1;
+    this._lastLightsExtinguishedTint = null;
+    this._pendingDirtyRect = null;
 
     this._initCanvases();
   }
@@ -1286,6 +1306,110 @@ export class TerrainArtRenderer {
     return canvas;
   }
 
+  _computeGlassBounds(W, H) {
+    // Custom levels may paint glass anywhere interactively in the editor
+    if (this.physics.customLevel) {
+      return { x0: 0, y0: 0, x1: W, y1: H, w: W, h: H };
+    }
+    const pad = this.biomeBlendHalfW + TERRAIN_TILE_CONFIG.GLASS_BOUNDS_PAD_PX;
+    let minX = W;
+    let maxX = 0;
+    for (const z of this.physics.biomeZones || []) {
+      if (z.biome === 'glass') {
+        if (z.x0 - pad < minX) minX = z.x0 - pad;
+        if (z.x1 + pad > maxX) maxX = z.x1 + pad;
+      }
+    }
+    for (const l of this.physics.floatingLedges || []) {
+      if (l.biome === 'glass') {
+        if (l.lx - l.lw - pad < minX) minX = l.lx - l.lw - pad;
+        if (l.lx + l.lw + pad > maxX) maxX = l.lx + l.lw + pad;
+      }
+    }
+    for (const st of this.physics.customBiomeStamps || []) {
+      if (st.biome === 'glass') {
+        const span = st.shape === 'rect' ? Math.hypot(st.w, st.h) * 0.5 : st.r || 48;
+        if (st.x - span - pad < minX) minX = st.x - span - pad;
+        if (st.x + span + pad > maxX) maxX = st.x + span + pad;
+      }
+    }
+    const x0 = Math.max(0, Math.floor(minX));
+    const x1 = Math.min(W, Math.ceil(maxX));
+    if (x1 <= x0 + 8) {
+      return { x0: 0, y0: 0, x1: W, y1: H, w: W, h: H };
+    }
+    return { x0, y0: 0, x1, y1: H, w: x1 - x0, h: H };
+  }
+
+  _initTileGrid(W, H) {
+    const tw = TERRAIN_TILE_CONFIG.TILE_W;
+    const th = TERRAIN_TILE_CONFIG.TILE_H;
+    this.mainTiles = [];
+    this.shadowTiles = [];
+
+    let idx = 0;
+    for (let y = 0; y < H; y += th) {
+      const h = Math.min(th, H - y);
+      for (let x = 0; x < W; x += tw) {
+        const w = Math.min(tw, W - x);
+        const mKey = `${this.mainTexKey}_t_${idx}`;
+        const sKey = `${this.shadowTexKey}_t_${idx}`;
+        if (this.scene.textures.exists(mKey)) this.scene.textures.remove(mKey);
+        if (this.scene.textures.exists(sKey)) this.scene.textures.remove(sKey);
+
+        const mTex = this.scene.textures.createCanvas(mKey, w, h);
+        const sTex = this.scene.textures.createCanvas(sKey, w, h);
+        const mSprite = this.scene.add.image(x, y, mKey).setOrigin(0, 0).setDepth(20);
+        const sSprite = this.scene.add.image(x + 8, y + 10, sKey).setOrigin(0, 0).setDepth(18);
+
+        this.mainTiles.push({
+          key: mKey,
+          x,
+          y,
+          w,
+          h,
+          tex: mTex,
+          ctx: mTex.getContext(),
+          sprite: mSprite,
+        });
+        this.shadowTiles.push({
+          key: sKey,
+          x,
+          y,
+          w,
+          h,
+          tex: sTex,
+          ctx: sTex.getContext(),
+          sprite: sSprite,
+        });
+        idx++;
+      }
+    }
+  }
+
+  _syncTilesFromBackingCanvases(dirtyRect = null) {
+    const hasDirty = !!dirtyRect;
+    const dx0 = hasDirty ? dirtyRect.x0 : 0;
+    const dy0 = hasDirty ? dirtyRect.y0 : 0;
+    const dx1 = hasDirty ? dirtyRect.x1 : this.physics.width;
+    const dy1 = hasDirty ? dirtyRect.y1 : this.physics.height;
+
+    for (let i = 0; i < this.mainTiles.length; i++) {
+      const mt = this.mainTiles[i];
+      if (hasDirty && (mt.x + mt.w < dx0 || mt.x > dx1 || mt.y + mt.h < dy0 || mt.y > dy1)) {
+        continue;
+      }
+      mt.ctx.clearRect(0, 0, mt.w, mt.h);
+      mt.ctx.drawImage(this.mainCanvas, mt.x, mt.y, mt.w, mt.h, 0, 0, mt.w, mt.h);
+      mt.tex.refresh();
+
+      const st = this.shadowTiles[i];
+      st.ctx.clearRect(0, 0, st.w, st.h);
+      st.ctx.drawImage(this.shadowCanvas, st.x, st.y, st.w, st.h, 0, 0, st.w, st.h);
+      st.tex.refresh();
+    }
+  }
+
   _initCanvases() {
     const W = this.physics.width;
     const H = this.physics.height;
@@ -1295,23 +1419,41 @@ export class TerrainArtRenderer {
     if (this.scene.textures.exists(this.glassTexKey)) this.scene.textures.remove(this.glassTexKey);
     if (this.scene.textures.exists(this.maskTexKey)) this.scene.textures.remove(this.maskTexKey);
 
-    this.mainTex = this.scene.textures.createCanvas(this.mainTexKey, W, H);
-    this.shadowTex = this.scene.textures.createCanvas(this.shadowTexKey, W, H);
-    this.maskTex = this.scene.textures.createCanvas(this.maskTexKey, W, H);
-    this.mainCtx = this.mainTex.getContext();
-    this.shadowCtx = this.shadowTex.getContext();
+    // Offscreen backing canvases for clipped dirty-rect redraws + chunked WebGL tile uploads
+    this.mainCanvas = document.createElement('canvas');
+    this.mainCanvas.width = W;
+    this.mainCanvas.height = H;
+    this.mainCtx = this.mainCanvas.getContext('2d');
+
+    this.shadowCanvas = document.createElement('canvas');
+    this.shadowCanvas.width = W;
+    this.shadowCanvas.height = H;
+    this.shadowCtx = this.shadowCanvas.getContext('2d');
+
+    // Half-resolution terrain solid mask for the downscaled WebGL lighting/shadow shader (4x smaller upload!)
+    this.maskW = Math.max(64, Math.ceil(W * this.maskScale));
+    this.maskH = Math.max(64, Math.ceil(H * this.maskScale));
+    this.maskTex = this.scene.textures.createCanvas(this.maskTexKey, this.maskW, this.maskH);
     this.maskCtx = this.maskTex.getContext();
+
+    this._initTileGrid(W, H);
 
     this.bedrockMask = this._bakeBedrockMask();
     this._prepareBiomeBlendData();
 
     this.hasGlass = this.physics.hasGlassBiome();
     if (this.hasGlass) {
-      this.glassTex = this.scene.textures.createCanvas(this.glassTexKey, W, H);
+      this.glassBounds = this._computeGlassBounds(W, H);
+      this.glassTex = this.scene.textures.createCanvas(
+        this.glassTexKey,
+        this.glassBounds.w,
+        this.glassBounds.h
+      );
       this.glassCtx = this.glassTex.getContext();
       this.glassBaseCanvas = this._bakeGlassBaseCanvas();
       this.glassMaskCanvas = this._bakeGlassMaskCanvas();
     } else {
+      this.glassBounds = null;
       this.glassTex = null;
       this.glassCtx = null;
       this.glassBaseCanvas = null;
@@ -1336,13 +1478,10 @@ export class TerrainArtRenderer {
     }
 
     this.interiorCanvas = this._bakeInteriorCanvas();
-    this._redrawFromContours();
-
-    this.shadowSprite = this.scene.add.image(8, 10, this.shadowTexKey).setOrigin(0, 0).setDepth(18);
-    this.mainSprite = this.scene.add.image(0, 0, this.mainTexKey).setOrigin(0, 0).setDepth(20);
+    this._redrawFromContours(null);
 
     if (this.hasGlass) {
-      this._createGlassDisplay(W, H);
+      this._createGlassDisplay();
     }
 
     this._spawnBackgroundSceneryProps(createSeededRng(this.physics.seed + 1337));
@@ -1350,13 +1489,17 @@ export class TerrainArtRenderer {
   }
 
   /**
-   * Attaches the live WebGL Transparent Prismatic Glass Shader (with automatic Canvas fallback).
+   * Attaches the live WebGL Transparent Prismatic Glass Shader cropped strictly to the
+   * glass biome's world bounding box (with automatic Canvas fallback & camera frustum culling).
    */
-  _createGlassDisplay(W, H) {
+  _createGlassDisplay() {
+    const gb = this.glassBounds || { x0: 0, y0: 0, w: this.physics.width, h: this.physics.height };
     const isWebGL = this.scene.sys?.renderer?.type === Phaser.WEBGL;
     if (isWebGL && typeof this.scene.add.shader === 'function') {
       try {
         const self = this;
+        const resArr = [gb.w, gb.h];
+        const offArr = [gb.x0, gb.y0];
         const shader = this.scene.add.shader(
           {
             name: 'GlassTerrainShader',
@@ -1364,14 +1507,15 @@ export class TerrainArtRenderer {
             setupUniforms(setUniform) {
               setUniform('uGlassTex', 0);
               setUniform('uTime', self.elapsedTime);
-              setUniform('uResolution', [W, H]);
+              setUniform('uResolution', resArr);
+              setUniform('uGlassOffset', offArr);
               setUniform('uTint', self.lightingRgb);
             },
           },
-          0,
-          0,
-          W,
-          H,
+          gb.x0,
+          gb.y0,
+          gb.w,
+          gb.h,
           [this.glassTexKey]
         );
         shader.setOrigin(0, 0).setDepth(20.2);
@@ -1384,7 +1528,7 @@ export class TerrainArtRenderer {
     }
 
     this.glassDisplay = this.scene.add
-      .image(0, 0, this.glassTexKey)
+      .image(gb.x0, gb.y0, this.glassTexKey)
       .setOrigin(0, 0)
       .setAlpha(0.62)
       .setDepth(20.2);
@@ -1406,42 +1550,79 @@ export class TerrainArtRenderer {
     return null;
   }
 
-  _redrawFromContours() {
+  _redrawFromContours(dirtyRect = null) {
     const W = this.physics.width;
     const H = this.physics.height;
     const contours = this.physics.extractContours();
     const clipPath = this._buildSmoothContourPath(contours);
 
-    // 1. Anti-aliased cast shadow silhouette + unified solid-terrain mask for lighting/shadow shader!
+    // Clamp optional dirty rect to valid pixel bounds
+    let dRect = null;
+    if (dirtyRect) {
+      const x0 = Math.max(0, Math.floor(dirtyRect.x0));
+      const y0 = Math.max(0, Math.floor(dirtyRect.y0));
+      const x1 = Math.min(W, Math.ceil(dirtyRect.x1));
+      const y1 = Math.min(H, Math.ceil(dirtyRect.y1));
+      if (x1 <= x0 || y1 <= y0) return;
+      dRect = { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+    }
+
+    const rx0 = dRect ? dRect.x0 : 0;
+    const ry0 = dRect ? dRect.y0 : 0;
+    const rx1 = dRect ? dRect.x1 : W;
+    const ry1 = dRect ? dRect.y1 : H;
+    const rw = rx1 - rx0;
+    const rh = ry1 - ry0;
+
+    // 1. Half-resolution unified solid-terrain mask for the downscaled WebGL lighting/shadow shader!
     const mCtx = this.maskCtx;
-    mCtx.clearRect(0, 0, W, H);
+    const ms = this.maskScale;
+    const mx0 = Math.max(0, Math.floor(rx0 * ms) - 1);
+    const my0 = Math.max(0, Math.floor(ry0 * ms) - 1);
+    const mx1 = Math.min(this.maskW, Math.ceil(rx1 * ms) + 1);
+    const my1 = Math.min(this.maskH, Math.ceil(ry1 * ms) + 1);
     mCtx.save();
+    mCtx.beginPath();
+    mCtx.rect(mx0, my0, mx1 - mx0, my1 - my0);
+    mCtx.clip();
+    mCtx.clearRect(mx0, my0, mx1 - mx0, my1 - my0);
+    mCtx.scale(ms, ms);
     mCtx.fillStyle = '#FFFFFF';
     mCtx.fill(clipPath, 'nonzero');
     mCtx.restore();
     this.maskTex.refresh();
 
+    // 1b. Clipped anti-aliased cast shadow silhouette
     const sCtx = this.shadowCtx;
-    sCtx.clearRect(0, 0, W, H);
     sCtx.save();
+    if (dRect) {
+      sCtx.beginPath();
+      sCtx.rect(rx0, ry0, rw, rh);
+      sCtx.clip();
+    }
+    sCtx.clearRect(rx0, ry0, rw, rh);
     sCtx.fillStyle = 'rgba(34, 21, 13, 0.28)';
     sCtx.fill(clipPath, 'nonzero');
     if (this.glassMaskCanvas) {
       // Smoothly soften opaque cast shadow into a subtle translucent shadow under glass!
       sCtx.globalCompositeOperation = 'destination-out';
       sCtx.globalAlpha = 0.64;
-      sCtx.drawImage(this.glassMaskCanvas, 0, 0);
+      sCtx.drawImage(this.glassMaskCanvas, rx0, ry0, rw, rh, rx0, ry0, rw, rh);
     }
     sCtx.restore();
-    this.shadowTex.refresh();
 
-    // 2. Anti-aliased opaque multi-biome terrain clipped to smooth curved Marching-Squares Path2D!
+    // 2. Clipped anti-aliased opaque multi-biome terrain on backing canvas!
     const ctx = this.mainCtx;
-    ctx.clearRect(0, 0, W, H);
     ctx.save();
+    if (dRect) {
+      ctx.beginPath();
+      ctx.rect(rx0, ry0, rw, rh);
+      ctx.clip();
+    }
+    ctx.clearRect(rx0, ry0, rw, rh);
     ctx.clip(clipPath, 'nonzero');
 
-    ctx.drawImage(this.interiorCanvas, 0, 0);
+    ctx.drawImage(this.interiorCanvas, rx0, ry0, rw, rh, rx0, ry0, rw, rh);
 
     const isOnOutcrop = (x, y) => {
       for (const r of this.physics.solidOutcrops) {
@@ -1459,6 +1640,24 @@ export class TerrainArtRenderer {
     for (const loop of contours) {
       const n = loop.length;
       if (n < 4) continue;
+
+      // Skip contour loops completely outside the dirty rect on incremental crater redraws!
+      if (dRect) {
+        let lMinX = Infinity;
+        let lMaxX = -Infinity;
+        let lMinY = Infinity;
+        let lMaxY = -Infinity;
+        for (let i = 0; i < n; i++) {
+          const p = loop[i];
+          if (p.x < lMinX) lMinX = p.x;
+          if (p.x > lMaxX) lMaxX = p.x;
+          if (p.y < lMinY) lMinY = p.y;
+          if (p.y > lMaxY) lMaxY = p.y;
+        }
+        if (lMaxX < rx0 - 32 || lMinX > rx1 + 32 || lMaxY < ry0 - 32 || lMinY > ry1 + 32) {
+          continue;
+        }
+      }
 
       const flags = new Uint8Array(n); // 0 = cliff, 1 = untouched top surface, 2 = blasted crater
       const normals = new Array(n);
@@ -1608,31 +1807,40 @@ export class TerrainArtRenderer {
         const aCtx = this.ribbonAccumCtx;
         const sCtx = this.surfaceScratchCtx;
         const F = this.biomeBlendHalfW;
-        aCtx.clearRect(0, 0, W, H);
+        aCtx.clearRect(rx0, ry0, rw, rh);
 
         for (let zi = 0; zi < zones.length; zi++) {
           const z = zones[zi];
           if (zi === 0) {
             const rightEnd = Math.min(W, Math.ceil(z.x1 + F + 64));
+            if (dRect && rx0 > rightEnd) continue;
+            const clipX0 = Math.max(0, rx0);
+            const clipX1 = Math.min(rightEnd, rx1);
+            if (clipX1 <= clipX0) continue;
             aCtx.save();
             aCtx.beginPath();
-            aCtx.rect(0, 0, rightEnd, H);
+            aCtx.rect(clipX0, ry0, clipX1 - clipX0, rh);
             aCtx.clip();
             for (const run of mainTopRuns) {
-              if (run.minX <= rightEnd + 24) {
+              if (run.minX <= clipX1 + 24 && run.maxX >= clipX0 - 24) {
                 this._drawBiomeSurfaceRibbon(aCtx, run.pts, z.biome);
               }
             }
             aCtx.restore();
           } else {
             const { canvas: maskCanvas, offsetX, width } = z.leftMask;
-            sCtx.clearRect(offsetX, 0, width, H);
+            const ox0 = Math.max(offsetX, rx0);
+            const ox1 = Math.min(offsetX + width, rx1);
+            if (ox1 <= ox0) continue;
+            const ow = ox1 - ox0;
+
+            sCtx.clearRect(ox0, ry0, ow, rh);
             sCtx.save();
             sCtx.beginPath();
-            sCtx.rect(offsetX, 0, width, H);
+            sCtx.rect(ox0, ry0, ow, rh);
             sCtx.clip();
             for (const run of mainTopRuns) {
-              if (run.maxX >= offsetX - 24 && run.minX <= offsetX + width + 24) {
+              if (run.maxX >= ox0 - 24 && run.minX <= ox1 + 24) {
                 this._drawBiomeSurfaceRibbon(sCtx, run.pts, z.biome);
               }
             }
@@ -1641,23 +1849,23 @@ export class TerrainArtRenderer {
             // Pre-multiply new biome's surface ribbon by smoothstep t (0 -> 1)
             sCtx.save();
             sCtx.globalCompositeOperation = 'destination-in';
-            sCtx.drawImage(maskCanvas, offsetX, 0);
+            sCtx.drawImage(maskCanvas, ox0 - offsetX, ry0, ow, rh, ox0, ry0, ow, rh);
             sCtx.restore();
 
             // Fade out previous biome's surface ribbon by (1 - t) so thicker ribbons never poke under thinner ones!
             aCtx.save();
             aCtx.globalCompositeOperation = 'destination-out';
-            aCtx.drawImage(maskCanvas, offsetX, 0);
+            aCtx.drawImage(maskCanvas, ox0 - offsetX, ry0, ow, rh, ox0, ry0, ow, rh);
             aCtx.restore();
 
             // Exact premultiplied crossfade: (1 - t) * PrevRibbon + t * NextRibbon
             aCtx.save();
             aCtx.globalCompositeOperation = 'lighter';
-            aCtx.drawImage(this.surfaceScratchCanvas, offsetX, 0, width, H, offsetX, 0, width, H);
+            aCtx.drawImage(this.surfaceScratchCanvas, ox0, ry0, ow, rh, ox0, ry0, ow, rh);
             aCtx.restore();
           }
         }
-        ctx.drawImage(this.ribbonAccumCanvas, 0, 0);
+        ctx.drawImage(this.ribbonAccumCanvas, rx0, ry0, rw, rh, rx0, ry0, rw, rh);
       }
     }
 
@@ -1679,56 +1887,74 @@ export class TerrainArtRenderer {
     if (this.glassMaskCanvas) {
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.drawImage(this.glassMaskCanvas, 0, 0);
+      ctx.drawImage(this.glassMaskCanvas, rx0, ry0, rw, rh, rx0, ry0, rw, rh);
       ctx.restore();
     }
 
     ctx.restore();
-    this.mainTex.refresh();
 
-    // 7. Render smoothly feathered translucent Prismatic Glass mask canvas for our WebGL Glass Shader!
-    if (this.hasGlass && this.glassCtx && this.glassMaskCanvas) {
-      const gCtx = this.glassCtx;
-      gCtx.clearRect(0, 0, W, H);
-      gCtx.save();
-      gCtx.clip(clipPath, 'nonzero');
+    // Upload ONLY the 1-4 touched 360x320 terrain & shadow WebGL tiles instead of the entire 2880x1280 map!
+    this._syncTilesFromBackingCanvases(dRect);
 
-      gCtx.drawImage(this.glassBaseCanvas, 0, 0);
+    // 7. Render cropped translucent Prismatic Glass canvas ONLY when dirty rect intersects glass bounds!
+    if (this.hasGlass && this.glassCtx && this.glassMaskCanvas && this.glassBounds) {
+      const gb = this.glassBounds;
+      const gx0 = Math.max(gb.x0, rx0);
+      const gy0 = Math.max(gb.y0, ry0);
+      const gx1 = Math.min(gb.x1, rx1);
+      const gy1 = Math.min(gb.y1, ry1);
 
-      // Frosted crystalline thickness bevel along glass contours & fractured craters
-      gCtx.save();
-      gCtx.lineJoin = 'round';
-      gCtx.lineCap = 'round';
-      gCtx.strokeStyle = 'rgba(230, 252, 255, 0.62)';
-      gCtx.lineWidth = 6.0;
-      gCtx.stroke(clipPath);
-
-      gCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      gCtx.lineWidth = 2.0;
-      gCtx.stroke(clipPath);
-      gCtx.restore();
-
-      // Extra fractured crystalline white-cyan rim along freshly blasted craters in glass!
-      if (craterRuns.length > 0) {
+      if (gx1 > gx0 && gy1 > gy0) {
+        const gw = gx1 - gx0;
+        const gh = gy1 - gy0;
+        const lx0 = gx0 - gb.x0;
+        const ly0 = gy0 - gb.y0;
+        const gCtx = this.glassCtx;
         gCtx.save();
-        gCtx.lineCap = 'round';
+        gCtx.beginPath();
+        gCtx.rect(lx0, ly0, gw, gh);
+        gCtx.clip();
+        gCtx.clearRect(lx0, ly0, gw, gh);
+
+        gCtx.translate(-gb.x0, -gb.y0);
+        gCtx.clip(clipPath, 'nonzero');
+        gCtx.drawImage(this.glassBaseCanvas, gx0, gy0, gw, gh, gx0, gy0, gw, gh);
+
+        // Frosted crystalline thickness bevel along glass contours & fractured craters
+        gCtx.save();
         gCtx.lineJoin = 'round';
-        for (const run of craterRuns) {
-          gCtx.beginPath();
-          this._traceOpenCurve(gCtx, run, true);
-          gCtx.strokeStyle = 'rgba(245, 254, 255, 0.86)';
-          gCtx.lineWidth = 4.2;
-          gCtx.stroke();
-        }
+        gCtx.lineCap = 'round';
+        gCtx.strokeStyle = 'rgba(230, 252, 255, 0.62)';
+        gCtx.lineWidth = 6.0;
+        gCtx.stroke(clipPath);
+
+        gCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        gCtx.lineWidth = 2.0;
+        gCtx.stroke(clipPath);
         gCtx.restore();
+
+        // Extra fractured crystalline white-cyan rim along freshly blasted craters in glass!
+        if (craterRuns.length > 0) {
+          gCtx.save();
+          gCtx.lineCap = 'round';
+          gCtx.lineJoin = 'round';
+          for (const run of craterRuns) {
+            gCtx.beginPath();
+            this._traceOpenCurve(gCtx, run, true);
+            gCtx.strokeStyle = 'rgba(245, 254, 255, 0.86)';
+            gCtx.lineWidth = 4.2;
+            gCtx.stroke();
+          }
+          gCtx.restore();
+        }
+
+        // Apply smooth feathered glass mask (horizontal biome crossfades + vertical fade into bedrock!)
+        gCtx.globalCompositeOperation = 'destination-in';
+        gCtx.drawImage(this.glassMaskCanvas, gx0, gy0, gw, gh, gx0, gy0, gw, gh);
+
+        gCtx.restore();
+        this.glassTex.refresh();
       }
-
-      // Apply smooth feathered glass mask (horizontal biome crossfades + vertical fade into bedrock!)
-      gCtx.globalCompositeOperation = 'destination-in';
-      gCtx.drawImage(this.glassMaskCanvas, 0, 0);
-
-      gCtx.restore();
-      this.glassTex.refresh();
     }
   }
 
@@ -2351,11 +2577,6 @@ export class TerrainArtRenderer {
   }
 
   setLightingTint(tintHex, timeOfDayMeta = null) {
-    const tr = ((tintHex >> 16) & 0xff) / 255;
-    const tg = ((tintHex >> 8) & 0xff) / 255;
-    const tb = (tintHex & 0xff) / 255;
-    this.lightingRgb = [tr, tg, tb];
-
     if (timeOfDayMeta && typeof timeOfDayMeta.tone === 'string') {
       const shouldExtinguish = timeOfDayMeta.tone === 'day';
       const hadPrevState = this._hasAppliedTodState;
@@ -2363,8 +2584,25 @@ export class TerrainArtRenderer {
       this.setLightsExtinguished(shouldExtinguish, hadPrevState);
     }
 
-    if (this.mainSprite) {
-      this.mainSprite.setTint(tintHex);
+    // Dirty-check: skip touching 100+ terrain tiles, props, and lights when quantized tint is unchanged!
+    if (
+      tintHex === this._lastAppliedTintHex &&
+      this.lightsExtinguished === this._lastLightsExtinguishedTint
+    ) {
+      return;
+    }
+    this._lastAppliedTintHex = tintHex;
+    this._lastLightsExtinguishedTint = this.lightsExtinguished;
+
+    const tr = ((tintHex >> 16) & 0xff) / 255;
+    const tg = ((tintHex >> 8) & 0xff) / 255;
+    const tb = (tintHex & 0xff) / 255;
+    this.lightingRgb[0] = tr;
+    this.lightingRgb[1] = tg;
+    this.lightingRgb[2] = tb;
+
+    for (let i = 0; i < this.mainTiles.length; i++) {
+      this.mainTiles[i].sprite.setTint(tintHex);
     }
     if (this.glassDisplay && !this.glassIsShader && typeof this.glassDisplay.setTint === 'function') {
       this.glassDisplay.setTint(tintHex);
@@ -2380,7 +2618,8 @@ export class TerrainArtRenderer {
     const g = Math.round(((baseTint >> 8) & 0xff) * tg);
     const b = Math.round((baseTint & 0xff) * tb);
     const combined = (r << 16) | (g << 8) | b;
-    for (const d of this.decorations) {
+    for (let i = 0; i < this.decorations.length; i++) {
+      const d = this.decorations[i];
       if (!d.destroyed && d.sprite) {
         d.sprite.setTint(combined);
       }
@@ -2392,7 +2631,8 @@ export class TerrainArtRenderer {
       : (Math.round(255 * (0.72 + 0.28 * tr)) << 16) |
         (Math.round(255 * (0.72 + 0.28 * tg)) << 8) |
         Math.round(255 * (0.72 + 0.28 * tb));
-    for (const lt of this.lights) {
+    for (let i = 0; i < this.lights.length; i++) {
+      const lt = this.lights[i];
       if (!lt.destroyed && lt.sprite) {
         lt.sprite.setTint(lampTint);
       }
@@ -2444,12 +2684,22 @@ export class TerrainArtRenderer {
 
   update(dt) {
     this.elapsedTime += dt;
-    for (const anim of this.animators) {
-      anim.update(dt);
+    for (let i = 0; i < this.animators.length; i++) {
+      this.animators[i].update(dt);
     }
     if (!this.lightsExtinguished && this.lightAnimators) {
-      for (const anim of this.lightAnimators) {
-        anim.update(dt);
+      for (let i = 0; i < this.lightAnimators.length; i++) {
+        this.lightAnimators[i].update(dt);
+      }
+    }
+    // Frustum-cull the cropped GlassTerrainShader whenever the glass strip is off-screen
+    if (this.glassDisplay && this.glassBounds) {
+      const wv = this.scene.cameras?.main?.worldView;
+      if (wv && wv.width > 1) {
+        const vis = this.glassBounds.x1 >= wv.x - 16 && this.glassBounds.x0 <= wv.x + wv.width + 16;
+        if (this.glassDisplay.visible !== vis) {
+          this.glassDisplay.setVisible(vis);
+        }
       }
     }
   }
@@ -2532,7 +2782,13 @@ export class TerrainArtRenderer {
       gmCtx.restore();
     }
 
-    this._redrawFromContours();
+    const span = Math.hypot(hw, hh) + 28;
+    this._redrawFromContours({
+      x0: cx - span,
+      y0: cy - span,
+      x1: cx + span,
+      y1: cy + span,
+    });
   }
 
   /**
@@ -2540,6 +2796,14 @@ export class TerrainArtRenderer {
    */
   applyCustomStrokeVisual(stroke) {
     if (!stroke) return;
+    let dirty = null;
+    if (stroke.tool === 'rect') {
+      const span = Math.hypot(stroke.w || 160, stroke.h || 36) * 0.5 + 36;
+      dirty = { x0: stroke.x - span, y0: stroke.y - span, x1: stroke.x + span, y1: stroke.y + span };
+    } else {
+      const span = (stroke.r || 52) + 36;
+      dirty = { x0: stroke.x - span, y0: stroke.y - span, x1: stroke.x + span, y1: stroke.y + span };
+    }
     if (stroke.tool !== 'erase' && stroke.biome) {
       const stamp =
         stroke.tool === 'rect'
@@ -2567,18 +2831,45 @@ export class TerrainArtRenderer {
         gmCtx.restore();
       }
     }
-    this._redrawFromContours();
+    this._redrawFromContours(dirty);
   }
 
   /**
    * Re-renders the Marching Squares terrain contours & masks from the current `physics.field`.
    */
   refreshContours() {
-    this._redrawFromContours();
+    this._pendingDirtyRect = null;
+    this.physics?.rebuildColumnTopCache?.();
+    this._redrawFromContours(null);
+  }
+
+  /**
+   * Queues a dirty rectangle so multiple craters on the same tick (cluster bombs, shovel scoops)
+   * coalesce into ONE fast clipped redraw + minimal tile upload right before rendering!
+   */
+  queueDirtyRect(x0, y0, x1, y1) {
+    if (!this._pendingDirtyRect) {
+      this._pendingDirtyRect = { x0, y0, x1, y1 };
+    } else {
+      const d = this._pendingDirtyRect;
+      if (x0 < d.x0) d.x0 = x0;
+      if (y0 < d.y0) d.y0 = y0;
+      if (x1 > d.x1) d.x1 = x1;
+      if (y1 > d.y1) d.y1 = y1;
+    }
+  }
+
+  flushDirtyRedraw() {
+    if (!this._pendingDirtyRect) return false;
+    const dirty = this._pendingDirtyRect;
+    this._pendingDirtyRect = null;
+    this._redrawFromContours(dirty);
+    return true;
   }
 
   paintCrater({ cx, cy, r }) {
-    this._redrawFromContours();
+    const pad = Math.max(24, r * 1.25 + TERRAIN_TILE_CONFIG.CRATER_DIRTY_PAD_PX);
+    this.queueDirtyRect(cx - pad, cy - pad, cx + pad, cy + pad);
 
     for (const d of this.decorations) {
       if (d.destroyed) continue;
@@ -2621,8 +2912,23 @@ export class TerrainArtRenderer {
   }
 
   destroy() {
+    this._pendingDirtyRect = null;
     if (this.shadowSprite) this.shadowSprite.destroy();
     if (this.mainSprite) this.mainSprite.destroy();
+    for (let i = 0; i < this.mainTiles.length; i++) {
+      const mt = this.mainTiles[i];
+      mt.sprite?.destroy();
+      if (this.scene?.textures?.exists(mt.key)) this.scene.textures.remove(mt.key);
+    }
+    for (let i = 0; i < this.shadowTiles.length; i++) {
+      const st = this.shadowTiles[i];
+      st.sprite?.destroy();
+      if (this.scene?.textures?.exists(st.key)) this.scene.textures.remove(st.key);
+    }
+    this.mainTiles = [];
+    this.shadowTiles = [];
+    this.mainCanvas = null;
+    this.shadowCanvas = null;
     if (this.glassDisplay) this.glassDisplay.destroy();
     this.interiorCanvas = null;
     this.glassBaseCanvas = null;

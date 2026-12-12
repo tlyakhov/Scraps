@@ -2381,9 +2381,23 @@ export class BattleScene extends Phaser.Scene {
     if (!this.perf) return;
     const rendererType = this.sys?.renderer?.type === Phaser.WEBGL ? 'WebGL' : 'Canvas';
     const shaderNames = [];
-    if (this.landscapeLighting?.terrainShader) shaderNames.push('TerrainLightShadow');
-    if (this.landscapeLighting?.atmosphereShader) shaderNames.push('AtmosphericNightBloom');
-    if (this.terrainArt?.glassIsShader && this.terrainArt?.glassDisplay) shaderNames.push('GlassTerrain');
+    if (this.landscapeLighting?.terrainShader?.visible) {
+      const fboTag = this.landscapeLighting.usesDownscaledFbo
+        ? `(${this.landscapeLighting.terrainFboW}×${this.landscapeLighting.terrainFboH})`
+        : '';
+      shaderNames.push(`TerrainLightShadow${fboTag}`);
+    }
+    if (this.landscapeLighting?.atmosphereShader?.visible) {
+      const fboTag = this.landscapeLighting.usesDownscaledFbo
+        ? `(${this.landscapeLighting.atmoFboW}×${this.landscapeLighting.atmoFboH})`
+        : '';
+      shaderNames.push(`AtmosphericNightBloom${fboTag}`);
+    }
+    if (this.terrainArt?.glassIsShader && this.terrainArt?.glassDisplay?.visible) {
+      const gb = this.terrainArt.glassBounds;
+      const gTag = gb ? `(${gb.w}×${gb.h})` : '';
+      shaderNames.push(`GlassTerrain${gTag}`);
+    }
 
     const bodies = this.physicsWorld?.bodies || [];
     let awakeBodies = 0;
@@ -2419,7 +2433,7 @@ export class BattleScene extends Phaser.Scene {
       clouds: this.hangingClouds?.length || 0,
       birds: this.skyBirds?.birds?.length || 0,
       fish: this.marineLife?.fish?.length || 0,
-      replayFrames: this.actionReplay?.recorder?.frames?.length || 0,
+      replayFrames: this.actionReplay?.recorder?.frameCount ?? 0,
     });
   }
 
@@ -2548,6 +2562,13 @@ export class BattleScene extends Phaser.Scene {
    */
   _renderFrame(renderDt, alpha, time) {
     const perf = this.perf;
+    // Coalesce any craters blasted during this frame's simulation ticks into ONE dirty-rect redraw!
+    if (this.terrainArt?._pendingDirtyRect) {
+      const tFlush = perf?.markStart() || 0;
+      this.terrainArt.flushDirtyRedraw();
+      perf?.markEndSpike('terrain.flushDirtyRedraw', tFlush);
+    }
+
     if (this.terrainPhysics && this.physicsWorld) {
       perf?.begin('render.scraps');
       for (let i = 0; i < this.scraps.length; i++) {
@@ -2690,16 +2711,17 @@ export class BattleScene extends Phaser.Scene {
       w.img.y = w.baseY + Math.cos(t * Math.abs(w.speed) * 1.2) * 3;
     }
 
-    for (const cl of this.hangingClouds) {
+    for (let i = 0; i < this.hangingClouds.length; i++) {
+      const cl = this.hangingClouds[i];
       const x = cl.baseX + Math.sin(t * 0.7 + cl.phase) * cl.amp;
       const y = cl.baseY + Math.cos(t * 0.9 + cl.phase) * 2.5;
       cl.img.setPosition(x, y);
-      cl.stringGfx.clear();
-      cl.stringGfx.lineStyle(1.4, 0x8d7b6b, 0.42);
-      cl.stringGfx.beginPath();
-      cl.stringGfx.moveTo(cl.baseX, 0);
-      cl.stringGfx.lineTo(x, y - 22);
-      cl.stringGfx.strokePath();
+      if (cl.stringImg) {
+        const dx = x - cl.baseX;
+        const dy = Math.max(10, y - 22);
+        cl.stringImg.setDisplaySize(2, Math.hypot(dx, dy));
+        cl.stringImg.setRotation(-Math.atan2(dx, dy));
+      }
     }
 
     if (this.fx) {

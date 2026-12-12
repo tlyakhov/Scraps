@@ -8,6 +8,7 @@ import { scrapVoices } from '../audio/scrapVoices.js';
 export const REPLAY_CONFIG = Object.freeze({
   WINDOW_SEC: 10.0,
   FIXED_DT: FIXED_TIMESTEP_DT,
+  CAPTURE_TICK_STRIDE: 2, // Record at 30 Hz (smoothly interpolated at 60-144 FPS -> 2x lower GC pressure!)
   END_HOLD_SEC: 0.9,
   NORMAL_SPEED: 1.0,
   SLOWMO_SPEED: 0.5,
@@ -56,31 +57,51 @@ export class ActionReplayRecorder {
     this.windowSec = opts.windowSec ?? REPLAY_CONFIG.WINDOW_SEC;
     this.fixedDt = opts.fixedDt ?? REPLAY_CONFIG.FIXED_DT;
     this.maxFrames = Math.max(12, Math.round(this.windowSec / this.fixedDt));
+    this._ring = new Array(this.maxFrames);
     this.reset();
   }
 
+  get frameCount() {
+    return this._count;
+  }
+
   reset() {
-    this.frames = [];
+    this._ring.fill(null);
+    this._head = 0;
+    this._count = 0;
     this.events = [];
+    this._eventHead = 0;
     this.baseField = null;
     this.active = false;
   }
 
   beginTurn(terrainField = null) {
-    this.frames = [];
+    this._ring.fill(null);
+    this._head = 0;
+    this._count = 0;
     this.events = [];
+    this._eventHead = 0;
     this.baseField = terrainField ? new Float32Array(terrainField) : null;
     this.active = true;
   }
 
+  /**
+   * O(1) circular ring-buffer frame insertion (zero Array.shift() copies!).
+   */
   recordFrame(frame) {
     if (!this.active || !frame) return;
-    this.frames.push(frame);
-
-    if (this.frames.length > this.maxFrames) {
-      this.frames.shift();
-      const oldestTick = this.frames[0].tick;
-      this._pruneOldEvents(oldestTick);
+    if (this._count < this.maxFrames) {
+      const writeIdx = (this._head + this._count) % this.maxFrames;
+      this._ring[writeIdx] = frame;
+      this._count++;
+    } else {
+      // Overwrite oldest slot in O(1) and advance head pointer
+      this._ring[this._head] = frame;
+      this._head = (this._head + 1) % this.maxFrames;
+      const oldestFrame = this._ring[this._head];
+      if (oldestFrame) {
+        this._pruneOldEvents(oldestFrame.tick);
+      }
     }
   }
 
@@ -90,37 +111,49 @@ export class ActionReplayRecorder {
   }
 
   _pruneOldEvents(oldestTick) {
-    let removeCount = 0;
-    while (removeCount < this.events.length && this.events[removeCount].tick < oldestTick) {
-      const ev = this.events[removeCount];
+    const evs = this.events;
+    let h = this._eventHead;
+    const len = evs.length;
+    while (h < len && evs[h].tick < oldestTick) {
+      const ev = evs[h];
       if (ev.type === 'terrain' && ev.fieldAfter) {
         this.baseField = ev.fieldAfter;
       }
-      removeCount++;
+      evs[h] = null; // Release reference for GC immediately
+      h++;
     }
-    if (removeCount > 0) {
-      this.events.splice(0, removeCount);
+    this._eventHead = h;
+    // Periodically compact only when head drifts far (amortized O(1)!)
+    if (h >= 128 && h * 2 >= len) {
+      this.events = evs.slice(h);
+      this._eventHead = 0;
     }
   }
 
   hasPlayableClip() {
-    return this.frames.length >= REPLAY_CONFIG.MIN_CLIP_FRAMES;
+    return this._count >= REPLAY_CONFIG.MIN_CLIP_FRAMES;
   }
 
   /**
-   * Freezes the rolling buffer into a self-contained replay clip ready for playback.
+   * Freezes the rolling circular ring buffer into a self-contained replay clip ready for playback.
    */
   finalizeClip(finalTerrainField = null, meta = {}) {
     if (!this.hasPlayableClip()) return null;
-    const frames = this.frames.slice();
+    const n = this._count;
+    const frames = new Array(n);
+    const cap = this.maxFrames;
+    for (let i = 0; i < n; i++) {
+      frames[i] = this._ring[(this._head + i) % cap];
+    }
     const startTick = frames[0].tick;
-    const endTick = frames[frames.length - 1].tick;
+    const endTick = frames[n - 1].tick;
 
     // Ensure baseField reflects all terrain edits strictly prior to startTick
     let initialField = this.baseField ? new Float32Array(this.baseField) : null;
     const clipEvents = [];
-    for (let i = 0; i < this.events.length; i++) {
+    for (let i = this._eventHead; i < this.events.length; i++) {
       const ev = this.events[i];
+      if (!ev) continue;
       if (ev.tick < startTick) {
         if (ev.type === 'terrain' && ev.fieldAfter) {
           initialField = new Float32Array(ev.fieldAfter);
@@ -156,7 +189,12 @@ export class ActionReplayRecorder {
 export class ActionReplayController {
   constructor(scene) {
     this.scene = scene;
-    this.recorder = new ActionReplayRecorder();
+    this.captureStride = REPLAY_CONFIG.CAPTURE_TICK_STRIDE;
+    this.recorder = new ActionReplayRecorder({
+      windowSec: REPLAY_CONFIG.WINDOW_SEC,
+      fixedDt: REPLAY_CONFIG.FIXED_DT * this.captureStride,
+    });
+    this._tickCounter = 0;
     this.lastClip = null;
     this.isPlaying = false;
     this.elapsedSec = 0;
@@ -180,6 +218,7 @@ export class ActionReplayController {
 
   beginTurn() {
     if (this.isPlaying) return;
+    this._tickCounter = 0;
     const field = this.scene.terrainPhysics?.field || null;
     this.recorder.beginTurn(field);
   }
@@ -189,12 +228,15 @@ export class ActionReplayController {
   }
 
   /**
-   * Captures a compact, decoupled simulation snapshot at the end of one fixed 60 Hz tick.
+   * Captures a compact, decoupled simulation snapshot at 30 Hz (every 2nd 60 Hz tick)
+   * into the O(1) circular ring buffer for silky-smooth interpolated Action Replay!
    */
-  captureTick(tick, simTime) {
+  captureTick(tick, simTime, force = false) {
     if (this.isPlaying || !this.recorder.active) return;
     const sc = this.scene;
     if (!sc.matchRunning || sc.isTrainingMode || sc.isEditorMode) return;
+    const count = this._tickCounter++;
+    if (!force && this.captureStride > 1 && count % this.captureStride !== 0) return;
 
     const cam = sc.cameras?.main;
     const camCenterX = cam ? cam.scrollX + cam.width * 0.5 : 1440;
@@ -377,6 +419,9 @@ export class ActionReplayController {
   }
 
   finalizeWinningClip(meta = {}) {
+    if (this.recorder.active && !this.isPlaying) {
+      this.captureTick(this.scene.simLoop?.tickCount ?? 0, this.scene.simLoop?.simTime ?? 0, true);
+    }
     const finalField = this.scene.terrainPhysics?.field || null;
     this.lastClip = this.recorder.finalizeClip(finalField, meta);
     this.recorder.active = false;

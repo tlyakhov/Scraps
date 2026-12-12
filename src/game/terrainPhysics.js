@@ -88,6 +88,20 @@ export class TerrainPhysics {
     this.field = new Float32Array(this.cols * this.rows);
     this.initialField = null;
 
+    // Pre-allocated flat typed-array scratch buffers for zero-Map/Set Marching Squares extraction
+    const maxEdgeSlots = this.cols * this.rows * 2;
+    this._msNextEdge = new Int32Array(maxEdgeSlots);
+    this._msNextEdge.fill(-1);
+    this._msEdgePtX = new Float32Array(maxEdgeSlots);
+    this._msEdgePtY = new Float32Array(maxEdgeSlots);
+    this._msEdgeHasPt = new Uint8Array(maxEdgeSlots);
+    this._msEdgeVisited = new Uint8Array(maxEdgeSlots);
+    this._msActiveKeys = new Int32Array(Math.min(maxEdgeSlots, 32768));
+
+    // Per-column minimum solid Y cache for O(1) airborne broadphase early-out in physics
+    this.colTopY = new Int16Array(this.cols);
+    this.colTopY.fill(this.height + 64);
+
     this.solidOutcrops = [];
     this.floatingLedges = [];
     this.cavernPockets = [];
@@ -98,6 +112,7 @@ export class TerrainPhysics {
     this.biomeSeamPhase = 0;
     this.archetype = 'classic_hills';
     this._generateScalarField();
+    this.rebuildColumnTopCache();
     this._generateBiomeZones();
   }
 
@@ -959,6 +974,11 @@ export class TerrainPhysics {
 
     this._unionPolygonSdf(poly);
     this._enforceBorderAir();
+    const halfSpan = Math.hypot(hw, hh) + this.cellSize * 2;
+    this.rebuildColumnTopCache(
+      Math.floor((cx - halfSpan) / this.cellSize) + 1,
+      Math.ceil((cx + halfSpan) / this.cellSize) + 1
+    );
 
     const barrier = { cx, cy, angle, length, thickness, poly };
     this.woodBarriers.push(barrier);
@@ -1078,6 +1098,7 @@ export class TerrainPhysics {
       }
     }
     this._enforceBorderAir();
+    this.rebuildColumnTopCache();
   }
 
   addCustomBoulder({ x, y, rx = 28, ry = 22, variant = 0, seed = 101 }) {
@@ -1085,9 +1106,55 @@ export class TerrainPhysics {
     const poly = this._makeRockPolygon(x, y, rx, ry, rng);
     this._unionPolygonSdf(poly);
     this._enforceBorderAir();
+    this.rebuildColumnTopCache(
+      Math.floor((x - rx - 20) / this.cellSize) + 1,
+      Math.ceil((x + rx + 20) / this.cellSize) + 1
+    );
     const outcrop = { cx: x, cy: y, rx, ry, variant: variant % 3, poly };
     this.solidOutcrops.push(outcrop);
     return outcrop;
+  }
+
+  /**
+   * Recomputes the conservative minimum world Y of solid terrain for grid columns [gx0..gx1].
+   * Used by physics narrowphase for O(1) airborne early-out before per-vertex SDF probing.
+   */
+  rebuildColumnTopCache(gx0 = 0, gx1 = this.cols - 1) {
+    const c0 = Math.max(0, Math.min(this.cols - 1, gx0));
+    const c1 = Math.max(c0, Math.min(this.cols - 1, gx1));
+    const cols = this.cols;
+    const rows = this.rows;
+    const field = this.field;
+    const cs = this.cellSize;
+    const fallbackY = this.height + 64;
+
+    for (let gx = c0; gx <= c1; gx++) {
+      let topY = fallbackY;
+      for (let gy = 0; gy < rows; gy++) {
+        if (field[gy * cols + gx] >= 0) {
+          // Conservative 1-cell upward margin so bilinear interpolation is never skipped near surface
+          topY = Math.max(-cs, (gy - 2) * cs);
+          break;
+        }
+      }
+      this.colTopY[gx] = topY;
+    }
+  }
+
+  /**
+   * Returns a conservative minimum world Y where solid terrain could exist within [minX, maxX].
+   */
+  getColumnMinY(minX, maxX) {
+    const cs = this.cellSize;
+    const gx0 = Math.max(0, Math.floor(minX / cs));
+    const gx1 = Math.min(this.cols - 1, Math.ceil(maxX / cs) + 2);
+    let best = this.height + 64;
+    const topArr = this.colTopY;
+    for (let gx = gx0; gx <= gx1; gx++) {
+      const y = topArr[gx];
+      if (y < best) best = y;
+    }
+    return best;
   }
 
   commitInitialFieldSnapshot() {
@@ -1138,6 +1205,7 @@ export class TerrainPhysics {
       }
     }
 
+    this.rebuildColumnTopCache(gx0 - 1, gx1 + 1);
     return { cx, cy, r, steps, radii };
   }
 
@@ -1222,7 +1290,9 @@ export class TerrainPhysics {
   /**
    * Extracts all closed 2D Marching-Squares iso-contour loops (field == 0)
    * with consistent winding (solid on RIGHT: CW outer islands, CCW interior holes)
-   * and applies light Laplacian smoothing for silky C1 curved terrain edges!
+   * and applies light Taubin smoothing for silky C1 curved terrain edges.
+   *
+   * Uses pre-allocated flat typed arrays (zero Map/Set hashing or GC churn).
    */
   extractContours() {
     const cols = this.cols;
@@ -1230,54 +1300,66 @@ export class TerrainPhysics {
     const cs = this.cellSize;
     const field = this.field;
 
-    // Map from unique grid-edge ID -> { toEdge, x, y }
-    // Encode edge IDs as fast integer keys:
-    //   Horizontal edge (gx, gy): (gy * cols + gx) * 2
-    //   Vertical edge   (gx, gy): (gy * cols + gx) * 2 + 1
-    const nextEdge = new Map();
-    const edgePtX = new Map();
-    const edgePtY = new Map();
+    const nextEdge = this._msNextEdge;
+    const edgePtX = this._msEdgePtX;
+    const edgePtY = this._msEdgePtY;
+    const edgeHasPt = this._msEdgeHasPt;
+    const edgeVisited = this._msEdgeVisited;
+    let activeKeys = this._msActiveKeys;
+    let activeCount = 0;
 
-    const hKey = (gx, gy) => (gy * cols + gx) * 2;
-    const vKey = (gx, gy) => (gy * cols + gx) * 2 + 1;
-
-    const nz = (v) => (v === 0 ? 1e-5 : v);
+    const pushActive = (k) => {
+      if (activeCount >= activeKeys.length) {
+        const grown = new Int32Array(activeKeys.length * 2);
+        grown.set(activeKeys);
+        activeKeys = grown;
+        this._msActiveKeys = grown;
+      }
+      activeKeys[activeCount++] = k;
+    };
 
     const interpEdge = (edgeIdx, gx, gy, vTL, vTR, vBR, vBL) => {
-      const wx = (gx - 1) * cs;
-      const wy = (gy - 1) * cs;
+      let k;
       if (edgeIdx === 0) {
-        const k = hKey(gx, gy);
-        if (!edgePtX.has(k)) {
+        k = (gy * cols + gx) << 1;
+        if (edgeHasPt[k] === 0) {
+          edgeHasPt[k] = 1;
+          pushActive(k);
           const t = vTL / (vTL - vTR);
-          edgePtX.set(k, wx + t * cs);
-          edgePtY.set(k, wy);
+          edgePtX[k] = (gx - 1 + t) * cs;
+          edgePtY[k] = (gy - 1) * cs;
         }
         return k;
       }
       if (edgeIdx === 1) {
-        const k = vKey(gx + 1, gy);
-        if (!edgePtX.has(k)) {
+        k = ((gy * cols + gx + 1) << 1) | 1;
+        if (edgeHasPt[k] === 0) {
+          edgeHasPt[k] = 1;
+          pushActive(k);
           const t = vTR / (vTR - vBR);
-          edgePtX.set(k, wx + cs);
-          edgePtY.set(k, wy + t * cs);
+          edgePtX[k] = gx * cs;
+          edgePtY[k] = (gy - 1 + t) * cs;
         }
         return k;
       }
       if (edgeIdx === 2) {
-        const k = hKey(gx, gy + 1);
-        if (!edgePtX.has(k)) {
+        k = ((gy + 1) * cols + gx) << 1;
+        if (edgeHasPt[k] === 0) {
+          edgeHasPt[k] = 1;
+          pushActive(k);
           const t = vBL / (vBL - vBR);
-          edgePtX.set(k, wx + t * cs);
-          edgePtY.set(k, wy + cs);
+          edgePtX[k] = (gx - 1 + t) * cs;
+          edgePtY[k] = gy * cs;
         }
         return k;
       }
-      const k = vKey(gx, gy);
-      if (!edgePtX.has(k)) {
+      k = ((gy * cols + gx) << 1) | 1;
+      if (edgeHasPt[k] === 0) {
+        edgeHasPt[k] = 1;
+        pushActive(k);
         const t = vTL / (vTL - vBL);
-        edgePtX.set(k, wx);
-        edgePtY.set(k, wy + t * cs);
+        edgePtX[k] = (gx - 1) * cs;
+        edgePtY[k] = (gy - 1 + t) * cs;
       }
       return k;
     };
@@ -1285,17 +1367,28 @@ export class TerrainPhysics {
     const emitSeg = (fromE, toE, gx, gy, vTL, vTR, vBR, vBL) => {
       const kFrom = interpEdge(fromE, gx, gy, vTL, vTR, vBR, vBL);
       const kTo = interpEdge(toE, gx, gy, vTL, vTR, vBR, vBL);
-      nextEdge.set(kFrom, kTo);
+      nextEdge[kFrom] = kTo;
     };
 
-    for (let gy = 0; gy < rows - 1; gy++) {
+    const rowsM1 = rows - 1;
+    const colsM1 = cols - 1;
+    for (let gy = 0; gy < rowsM1; gy++) {
       const r0 = gy * cols;
-      const r1 = (gy + 1) * cols;
-      for (let gx = 0; gx < cols - 1; gx++) {
-        const vTL = nz(field[r0 + gx]);
-        const vTR = nz(field[r0 + gx + 1]);
-        const vBR = nz(field[r1 + gx + 1]);
-        const vBL = nz(field[r1 + gx]);
+      const r1 = r0 + cols;
+      for (let gx = 0; gx < colsM1; gx++) {
+        let vTL = field[r0 + gx];
+        let vTR = field[r0 + gx + 1];
+        let vBR = field[r1 + gx + 1];
+        let vBL = field[r1 + gx];
+
+        // Fast-path skip (97%+ of cells are completely air or completely solid!)
+        if (vTL > 0 && vTR > 0 && vBR > 0 && vBL > 0) continue;
+        if (vTL < 0 && vTR < 0 && vBR < 0 && vBL < 0) continue;
+
+        if (vTL === 0) vTL = 1e-5;
+        if (vTR === 0) vTR = 1e-5;
+        if (vBR === 0) vBR = 1e-5;
+        if (vBL === 0) vBL = 1e-5;
 
         const mask =
           (vTL > 0 ? 8 : 0) |
@@ -1344,19 +1437,18 @@ export class TerrainPhysics {
       }
     }
 
-    // Chain directed edge keys into clean closed loops
-    const visited = new Set();
+    // Chain directed edge keys into clean closed loops using flat arrays
     const rawLoops = [];
-
-    for (const startKey of nextEdge.keys()) {
-      if (visited.has(startKey)) continue;
+    for (let i = 0; i < activeCount; i++) {
+      const startKey = activeKeys[i];
+      if (edgeVisited[startKey] !== 0 || nextEdge[startKey] === -1) continue;
       const loop = [];
       let cur = startKey;
       let guard = 0;
-      while (cur !== undefined && !visited.has(cur) && guard < 20000) {
-        visited.add(cur);
-        loop.push({ x: edgePtX.get(cur), y: edgePtY.get(cur) });
-        cur = nextEdge.get(cur);
+      while (cur !== -1 && edgeVisited[cur] === 0 && guard < 20000) {
+        edgeVisited[cur] = 1;
+        loop.push({ x: edgePtX[cur], y: edgePtY[cur] });
+        cur = nextEdge[cur];
         guard++;
       }
       if (loop.length >= 4) {
@@ -1364,37 +1456,59 @@ export class TerrainPhysics {
       }
     }
 
-    // Light 2-pass Taubin-style smoothing (smooth + gentle inflate so volume never shrinks!)
+    // O(activeCount) clean reset of only the touched slots (~1,600 writes instead of 124,000!)
+    for (let i = 0; i < activeCount; i++) {
+      const k = activeKeys[i];
+      nextEdge[k] = -1;
+      edgeHasPt[k] = 0;
+      edgeVisited[k] = 0;
+    }
+
+    // Light 3-pass Taubin-style smoothing (in-place ping-pong float buffers -> fewer object allocs!)
+    const flatLimitY = this.height - 6;
     const smoothLoop = (pts) => {
       const n = pts.length;
-      let cur = pts;
-      const pass = (src, lambda) => {
-        const dst = new Array(n);
+      const ax = new Float32Array(n);
+      const ay = new Float32Array(n);
+      const bx = new Float32Array(n);
+      const by = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        ax[i] = pts[i].x;
+        ay[i] = pts[i].y;
+      }
+
+      const pass = (sx, sy, dx, dy, lambda) => {
         for (let i = 0; i < n; i++) {
-          const prev = src[(i - 1 + n) % n];
-          const p = src[i];
-          const next = src[(i + 1) % n];
-          // Keep submerged bottom boundary flat
-          if (p.y > this.height - 6) {
-            dst[i] = p;
+          const py = sy[i];
+          if (py > flatLimitY) {
+            dx[i] = sx[i];
+            dy[i] = py;
           } else {
-            const avgX = (prev.x + next.x) * 0.5;
-            const avgY = (prev.y + next.y) * 0.5;
-            dst[i] = {
-              x: p.x + (avgX - p.x) * lambda,
-              y: p.y + (avgY - p.y) * lambda,
-            };
+            const iPrev = i === 0 ? n - 1 : i - 1;
+            const iNext = i === n - 1 ? 0 : i + 1;
+            const avgX = (sx[iPrev] + sx[iNext]) * 0.5;
+            const avgY = (sy[iPrev] + sy[iNext]) * 0.5;
+            dx[i] = sx[i] + (avgX - sx[i]) * lambda;
+            dy[i] = py + (avgY - py) * lambda;
           }
         }
-        return dst;
       };
-      cur = pass(cur, 0.42);
-      cur = pass(cur, -0.26);
-      cur = pass(cur, 0.35);
-      return cur;
+
+      pass(ax, ay, bx, by, 0.42);
+      pass(bx, by, ax, ay, -0.26);
+      pass(ax, ay, bx, by, 0.35);
+
+      for (let i = 0; i < n; i++) {
+        pts[i].x = bx[i];
+        pts[i].y = by[i];
+      }
+      return pts;
     };
 
-    return rawLoops.map(smoothLoop);
+    for (let i = 0; i < rawLoops.length; i++) {
+      smoothLoop(rawLoops[i]);
+    }
+    return rawLoops;
   }
 
   findAllGroundSurfaces(x) {

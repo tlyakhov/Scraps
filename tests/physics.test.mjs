@@ -2731,6 +2731,32 @@ test('PerfProfiler tracks rolling frame metrics, subsystem rankings, and discret
 });
 
 // -----------------------------------------------------------------------------
+// 33. Terrain Column-Top Cache, Flat-Array Marching Squares & O(1) Replay Ring
+// -----------------------------------------------------------------------------
+test('Terrain column-top cache stays conservative across craters & barriers, and Marching Squares resets cleanly', () => {
+  const terrain = new TerrainPhysics(9090, { layout: 'flat_cliff', themeId: 'meadow' });
+  const x = 1200;
+  const topY = terrain.findTopGroundY(x);
+  assert(topY !== null, 'Found ground topY');
+  const cachedMin = terrain.getColumnMinY(x - 16, x + 16);
+  assert(cachedMin <= topY, `Column minY (${cachedMin}) is conservative <= actual topY (${topY})`);
+
+  // Add an elevated wooden barrier above the terrain -> column minY must move upward!
+  const barrierY = topY - 110;
+  terrain.addWoodenBarrier(x, barrierY, 0, 100, 20);
+  const afterBarrierMin = terrain.getColumnMinY(x - 16, x + 16);
+  assert(afterBarrierMin <= barrierY - 10, `Column minY updated upward for barrier (${afterBarrierMin} <= ${barrierY - 10})`);
+
+  // Consecutive extractContours calls must be 100% deterministic (zero stale flat-array residue!)
+  const loopsA = terrain.extractContours();
+  const loopsB = terrain.extractContours();
+  assert(loopsA.length === loopsB.length && loopsA.length > 0, 'Consecutive Marching Squares extractions match');
+  assert(loopsA[0].length === loopsB[0].length, 'Primary loop vertex count matches identically');
+  assertNear(loopsA[0][0].x, loopsB[0][0].x, 1e-4, 'Vertex X matches identically');
+  assertNear(loopsA[0][0].y, loopsB[0][0].y, 1e-4, 'Vertex Y matches identically');
+});
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 log(`\nResults: ${passed} passed, ${failed} failed.`);

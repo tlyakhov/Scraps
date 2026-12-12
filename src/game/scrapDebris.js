@@ -13,6 +13,7 @@ import {
 } from '../physics/index.js';
 
 const DESATURATION_DURATION = 30.0; // Seconds to transition smoothly from vibrant paper colors to lifeless greyscale
+const MAX_DEBRIS_PIECES = 48; // Bound cosmetic death debris so late-game 4-team chaos stays silky smooth
 
 /**
  * Generates (and caches once per texture key) a crisp monochrome greyscale twin
@@ -238,9 +239,30 @@ export class ScrapDebrisSystem {
       this._applyTintToPiece(piece, this.lightingTint);
       this.pieces.push(piece);
     }
+
+    this._enforceDebrisBudget();
+  }
+
+  _enforceDebrisBudget() {
+    while (this.pieces.length > MAX_DEBRIS_PIECES) {
+      // Prefer retiring the oldest already-sleeping or submerged piece first!
+      let pruneIdx = 0;
+      for (let i = 0; i < this.pieces.length; i++) {
+        const p = this.pieces[i];
+        if (p.body?.sleeping || p.inWater || p.desatDone) {
+          pruneIdx = i;
+          break;
+        }
+      }
+      const victim = this.pieces[pruneIdx];
+      if (this.world && victim.body) this.world.removeBody(victim.body);
+      victim.container?.destroy(true);
+      this.pieces.splice(pruneIdx, 1);
+    }
   }
 
   setLightingTint(tintHex) {
+    if (tintHex === this.lightingTint) return;
     this.lightingTint = tintHex;
     for (let i = 0; i < this.pieces.length; i++) {
       this._applyTintToPiece(this.pieces[i], tintHex);
@@ -313,9 +335,11 @@ export class ScrapDebrisSystem {
         }
       }
 
+      if (b.sleeping && p._renderedAsleep) continue;
       const pose = b.getInterpolatedTransform ? b.getInterpolatedTransform(alpha) : { x: b.x, y: b.y, angle: b.angle };
       p.container.setPosition(pose.x, pose.y);
       p.container.setRotation(pose.angle);
+      p._renderedAsleep = !!b.sleeping;
     }
   }
 

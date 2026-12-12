@@ -491,88 +491,158 @@ export function collideBodies(a, b) {
  * biome-adjusted friction & restitution so ice/glass slip, concrete bounces, and
  * boxes/polygons rest flat across curved slopes with ZERO jitter!
  */
+// Precomputed trigonometric offsets & zero-allocation scratch buffers for SDF terrain narrowphase
+const CIRCLE8_COS = new Float64Array(8);
+const CIRCLE8_SIN = new Float64Array(8);
+for (let i = 0; i < 8; i++) {
+  const ang = (i / 8) * Math.PI * 2;
+  CIRCLE8_COS[i] = Math.cos(ang);
+  CIRCLE8_SIN[i] = Math.sin(ang);
+}
+const CAPSULE6_DX = new Float64Array([0, 0, 1, -1, 0.70710678, -0.70710678]);
+const CAPSULE6_DY = new Float64Array([1, -1, 0, 0, 0.70710678, 0.70710678]);
+
+const TERRAIN_MAX_SAMPLES = 32;
+const _tSampleX = new Float64Array(TERRAIN_MAX_SAMPLES);
+const _tSampleY = new Float64Array(TERRAIN_MAX_SAMPLES);
+const _tSampleId = new Int32Array(TERRAIN_MAX_SAMPLES);
+
+const _tHitX = new Float64Array(TERRAIN_MAX_SAMPLES);
+const _tHitY = new Float64Array(TERRAIN_MAX_SAMPLES);
+const _tHitPen = new Float64Array(TERRAIN_MAX_SAMPLES);
+const _tHitNx = new Float64Array(TERRAIN_MAX_SAMPLES);
+const _tHitNy = new Float64Array(TERRAIN_MAX_SAMPLES);
+const _tHitId = new Int32Array(TERRAIN_MAX_SAMPLES);
+
 export function collideBodyWithTerrain(body, terrain, terrainBody) {
   if (!terrain || !body.collideTerrain || body.invMass === 0) return null;
 
+  // O(1) airborne broadphase early-out: skip SDF probing completely when above all solid terrain columns!
+  if (typeof terrain.getColumnMinY === 'function' && body.aabb) {
+    const aabb = body.aabb;
+    if (aabb.maxY < terrain.getColumnMinY(aabb.minX, aabb.maxX)) {
+      return null;
+    }
+  }
+
   const shape = body.shape;
-  const samplePts = [];
+  let sampleCount = 0;
 
   if (isPolyShape(shape)) {
     const verts = shape.getWorldVertices(body.x, body.y, body.cos, body.sin);
-    for (let i = 0; i < verts.length; i++) {
-      samplePts.push({ x: verts[i].x, y: verts[i].y, id: 100 + i });
+    const vLen = verts.length;
+    for (let i = 0; i < vLen && sampleCount < TERRAIN_MAX_SAMPLES; i++) {
+      _tSampleX[sampleCount] = verts[i].x;
+      _tSampleY[sampleCount] = verts[i].y;
+      _tSampleId[sampleCount] = 100 + i;
+      sampleCount++;
     }
     // Also sample edge midpoints for wide boxes resting over curved peaks
-    for (let i = 0; i < verts.length; i++) {
-      const next = verts[(i + 1) % verts.length];
-      samplePts.push({
-        x: (verts[i].x + next.x) * 0.5,
-        y: (verts[i].y + next.y) * 0.5,
-        id: 120 + i,
-      });
+    for (let i = 0; i < vLen && sampleCount < TERRAIN_MAX_SAMPLES; i++) {
+      const next = verts[(i + 1) % vLen];
+      _tSampleX[sampleCount] = (verts[i].x + next.x) * 0.5;
+      _tSampleY[sampleCount] = (verts[i].y + next.y) * 0.5;
+      _tSampleId[sampleCount] = 120 + i;
+      sampleCount++;
     }
   } else if (shape.type === SHAPE_CAPSULE) {
     const seg = shape.getWorldEndpoints(body.x, body.y, body.cos, body.sin);
     const r = shape.radius;
-    const dirs = [
-      [0, 1], [0, -1], [1, 0], [-1, 0],
-      [0.707, 0.707], [-0.707, 0.707],
-    ];
-    for (let d = 0; d < dirs.length; d++) {
-      samplePts.push({ x: seg.ax + dirs[d][0] * r, y: seg.ay + dirs[d][1] * r, id: 200 + d });
-      samplePts.push({ x: seg.bx + dirs[d][0] * r, y: seg.by + dirs[d][1] * r, id: 220 + d });
+    for (let d = 0; d < 6; d++) {
+      const ox = CAPSULE6_DX[d] * r;
+      const oy = CAPSULE6_DY[d] * r;
+      _tSampleX[sampleCount] = seg.ax + ox;
+      _tSampleY[sampleCount] = seg.ay + oy;
+      _tSampleId[sampleCount] = 200 + d;
+      sampleCount++;
+      _tSampleX[sampleCount] = seg.bx + ox;
+      _tSampleY[sampleCount] = seg.by + oy;
+      _tSampleId[sampleCount] = 220 + d;
+      sampleCount++;
     }
   } else {
-    // Circle: sample 8 perimeter points + center (fast & handles sharp peaks + flat ground cleanly!)
+    // Circle: sample 8 perimeter points + center (precomputed trig, zero allocations!)
     const r = shape.radius;
+    const bx = body.x;
+    const by = body.y;
     for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      samplePts.push({
-        x: body.x + Math.cos(ang) * r,
-        y: body.y + Math.sin(ang) * r,
-        id: 300 + i,
-      });
+      _tSampleX[sampleCount] = bx + CIRCLE8_COS[i] * r;
+      _tSampleY[sampleCount] = by + CIRCLE8_SIN[i] * r;
+      _tSampleId[sampleCount] = 300 + i;
+      sampleCount++;
     }
-    samplePts.push({ x: body.x, y: body.y, id: 320 });
+    _tSampleX[sampleCount] = bx;
+    _tSampleY[sampleCount] = by;
+    _tSampleId[sampleCount] = 320;
+    sampleCount++;
   }
 
-  const hits = [];
-  for (let i = 0; i < samplePts.length; i++) {
-    const pt = samplePts[i];
-    const sdf = terrain.sampleField(pt.x, pt.y);
+  let hitCount = 0;
+  let primaryIdx = 0;
+  let maxPen = -Infinity;
+  const hNorm = 3.5;
+
+  for (let i = 0; i < sampleCount; i++) {
+    const px = _tSampleX[i];
+    const py = _tSampleY[i];
+    const sdf = terrain.sampleField(px, py);
     if (sdf > 0) {
-      const n = terrain.getSurfaceNormal(pt.x, pt.y);
-      hits.push({
-        x: pt.x,
-        y: pt.y,
-        penetration: sdf,
-        nx: n.x,
-        ny: n.y,
-        featureId: pt.id,
-      });
+      // Inline outward surface normal without allocating a { x, y } object
+      const gx = terrain.sampleField(px + hNorm, py) - terrain.sampleField(px - hNorm, py);
+      const gy = terrain.sampleField(px, py + hNorm) - terrain.sampleField(px, py - hNorm);
+      const nLen = Math.hypot(-gx, -gy);
+      let nx = 0;
+      let ny = -1;
+      if (nLen >= 1e-4) {
+        nx = -gx / nLen;
+        ny = -gy / nLen;
+      }
+
+      _tHitX[hitCount] = px;
+      _tHitY[hitCount] = py;
+      _tHitPen[hitCount] = sdf;
+      _tHitNx[hitCount] = nx;
+      _tHitNy[hitCount] = ny;
+      _tHitId[hitCount] = _tSampleId[i];
+      if (sdf > maxPen) {
+        maxPen = sdf;
+        primaryIdx = hitCount;
+      }
+      hitCount++;
     }
   }
 
-  if (hits.length === 0) return null;
+  if (hitCount === 0) return null;
 
-  // Sort deepest first and build up to 2 well-spaced contact points for stable multi-point support!
-  hits.sort((u, v) => v.penetration - u.penetration);
-  const primary = hits[0];
-  const selected = [primary];
+  const pX = _tHitX[primaryIdx];
+  const pY = _tHitY[primaryIdx];
+  const pPen = _tHitPen[primaryIdx];
+  const pNx = _tHitNx[primaryIdx];
+  const pNy = _tHitNy[primaryIdx];
+  const pId = _tHitId[primaryIdx];
 
-  // Compute averaged outward normal from contacts pointing similarly to primary
-  let sumNx = primary.nx * (primary.penetration + 1);
-  let sumNy = primary.ny * (primary.penetration + 1);
+  // Compute averaged outward normal & pick deepest well-spaced secondary contact in O(hitCount)
+  let sumNx = pNx * (pPen + 1);
+  let sumNy = pNy * (pPen + 1);
+  const minSep = Math.max(3, (shape.boundingRadius || 8) * 0.35);
+  const minSepSq = minSep * minSep;
+  let secondIdx = -1;
+  let secondPen = -Infinity;
 
-  for (let i = 1; i < hits.length; i++) {
-    const h = hits[i];
-    if (dot(h.nx, h.ny, primary.nx, primary.ny) > 0.55) {
-      sumNx += h.nx * (h.penetration + 1);
-      sumNy += h.ny * (h.penetration + 1);
-      if (selected.length < 2) {
-        const dSep = Math.hypot(h.x - primary.x, h.y - primary.y);
-        if (dSep > Math.max(3, (shape.boundingRadius || 8) * 0.35)) {
-          selected.push(h);
+  for (let i = 0; i < hitCount; i++) {
+    if (i === primaryIdx) continue;
+    const hNx = _tHitNx[i];
+    const hNy = _tHitNy[i];
+    if (hNx * pNx + hNy * pNy > 0.55) {
+      const hPen = _tHitPen[i];
+      sumNx += hNx * (hPen + 1);
+      sumNy += hNy * (hPen + 1);
+      if (hPen > secondPen) {
+        const dx = _tHitX[i] - pX;
+        const dy = _tHitY[i] - pY;
+        if (dx * dx + dy * dy > minSepSq) {
+          secondPen = hPen;
+          secondIdx = i;
         }
       }
     }
@@ -583,7 +653,7 @@ export function collideBodyWithTerrain(body, terrain, terrainBody) {
   const normalY = sumNy / nLen;
 
   // Biome-driven surface friction & restitution!
-  const biome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(primary.x, primary.y + 2) : null;
+  const biome = terrain.getBiomeDefAt ? terrain.getBiomeDefAt(pX, pY + 2) : null;
   const biomeFric = biome?.friction ?? 0.9;
   const biomeBounce = biome?.bounceMult ?? 1.0;
 
@@ -591,18 +661,26 @@ export function collideBodyWithTerrain(body, terrain, terrainBody) {
   const dynamicFriction = Math.max(0.02, Math.sqrt(body.dynamicFriction * biomeFric) * 0.85);
   const restitution = Math.min(0.92, Math.max(0, body.restitution * biomeBounce));
 
+  const contacts =
+    secondIdx >= 0
+      ? [
+          { x: pX, y: pY, penetration: pPen, featureId: pId },
+          {
+            x: _tHitX[secondIdx],
+            y: _tHitY[secondIdx],
+            penetration: _tHitPen[secondIdx],
+            featureId: _tHitId[secondIdx],
+          },
+        ]
+      : [{ x: pX, y: pY, penetration: pPen, featureId: pId }];
+
   return {
     bodyA: terrainBody,
     bodyB: body,
     normalX,
     normalY,
     biome,
-    contacts: selected.map((c) => ({
-      x: c.x,
-      y: c.y,
-      penetration: c.penetration,
-      featureId: c.featureId,
-    })),
+    contacts,
     restitution,
     staticFriction,
     dynamicFriction,

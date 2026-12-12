@@ -515,8 +515,16 @@ export class PaperSkyBirds {
   }
 
   setLightingState({ nearTint = 0xffffff, midTint = 0xffffff, farTint = 0xffffff, nightWeight = 0, goldenWeight = 0 }) {
+    const prev = this.lighting;
+    const tintChanged =
+      !prev ||
+      prev.nearTint !== nearTint ||
+      prev.midTint !== midTint ||
+      prev.farTint !== farTint;
     this.lighting = { nearTint, midTint, farTint, nightWeight, goldenWeight };
-    for (const b of this.birds) {
+    if (!tintChanged) return;
+    for (let i = 0; i < this.birds.length; i++) {
+      const b = this.birds[i];
       const tint = b.stratum === 'far' ? farTint : b.stratum === 'mid' ? midTint : nearTint;
       b.sprite.setTint(tint);
     }
