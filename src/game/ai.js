@@ -377,7 +377,7 @@ export class AIController {
       bounces: !!weapon.bounces,
       restitution: weapon.restitution ?? 0.55,
       fuse: weapon.fuse,
-      maxTime: weapon.fuse ? weapon.fuse : 4.8,
+      maxTime: weapon.fuse ? weapon.fuse : 5.6,
       dt: 0.035,
       targetX: target.centerX,
       targetY: target.centerY,

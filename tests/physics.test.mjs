@@ -27,6 +27,8 @@ import {
   SCRAP_HULL_CONFIG,
   RETREAT_DURATION,
   TURN_CONFIG,
+  GRAVITY,
+  WORLD_W,
   stepDayNightPhase,
   SCRAP_JUMP_VX,
   SCRAP_JUMP_VY,
@@ -2068,6 +2070,38 @@ test('stepDayNightPhase advances identically across 15 FPS, 60 FPS, and 144 FPS 
     Math.abs(e15 - e60) < 1e-5 && Math.abs(e60 - e144) < 1e-5,
     `Editor preview blend is frame-rate invariant (15fps=${e15.toFixed(5)}, 60fps=${e60.toFixed(5)}, 144fps=${e144.toFixed(5)})`
   );
+});
+
+// -----------------------------------------------------------------------------
+// 23. Full-Power Charged Weapon Cross-Map Range
+// -----------------------------------------------------------------------------
+test('All charged offensive weapons exceed standard deathmatch map width (WORLD_W) at full power with zero wind', () => {
+  const seen = new Set();
+  let checked = 0;
+  for (const sp of ALL_SPECIES_IDS) {
+    for (const w of getWeaponsForSpecies(sp)) {
+      if (seen.has(w.id)) continue;
+      seen.add(w.id);
+      const isChargedOffensive =
+        !w.utility &&
+        !w.instantFire &&
+        !w.targetMap &&
+        w.kind !== 'mine' &&
+        w.kind !== 'melee' &&
+        w.kind !== 'walker' &&
+        Number.isFinite(w.maxSpeed);
+      if (!isChargedOffensive) continue;
+
+      const g = GRAVITY * (w.gravityFactor ?? 1.0);
+      const maxRange = (w.maxSpeed * w.maxSpeed) / g;
+      assert(
+        maxRange > WORLD_W,
+        `Charged weapon '${w.id}' full-power range (${Math.round(maxRange)}px) must exceed WORLD_W (${WORLD_W}px)`
+      );
+      checked++;
+    }
+  }
+  assert(checked >= 19, `Verified all ${checked} charged offensive weapons cover full map end-to-end`);
 });
 
 // -----------------------------------------------------------------------------
