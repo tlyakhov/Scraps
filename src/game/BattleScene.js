@@ -17,6 +17,7 @@ import {
   COMBAT_CONFIG,
   DAMAGE_CAUSE,
   UTILITY_CONFIG,
+  stepDayNightPhase,
   getAllWeaponDisplayNames,
 } from './constants.js';
 import {
@@ -260,6 +261,7 @@ export class BattleScene extends Phaser.Scene {
     this._pendingTrainingScenario = null;
     this.lastMatchSetup = null;
     this.matchTelemetry = null;
+    this.atmosphereTimeSec = 0;
     this.isEditorMode = false;
     this.editorLevel = null;
     this._pendingEditorLevel = null;
@@ -2384,9 +2386,11 @@ export class BattleScene extends Phaser.Scene {
 
   update(time, deltaMs) {
     if (!this.assetsReady || this.isPaused) return;
-    const dt = Math.min(TURN_CONFIG.MAX_FRAME_DT_SEC, deltaMs / 1000);
+    const rawDt = Math.min(TURN_CONFIG.MAX_CLOCK_DT_SEC, Math.max(0, deltaMs / 1000));
+    const dt = Math.min(TURN_CONFIG.MAX_FRAME_DT_SEC, rawDt);
+    this.atmosphereTimeSec += rawDt;
 
-    this._updateAtmosphere(time, dt);
+    this._updateAtmosphere(rawDt);
     for (const a of this.fieldAnimators) a.update(dt);
     if (this.terrainArt) this.terrainArt.update(dt);
     if (this.marineLife) this.marineLife.update(dt, time);
@@ -2484,33 +2488,27 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  _updateAtmosphere(time, dt) {
-    const t = time * 0.001;
+  _updateAtmosphere(rawDt) {
+    const t = this.atmosphereTimeSec;
 
-    // Smooth continuous Day/Night Cycle progression (configurable cycle turns; 0 = frozen time)
+    // Frame-rate-independent, constant-velocity Day/Night Cycle progression (0 = frozen time)
     if (this.dayNight) {
       const cycleTurns = this.rules?.dayCycleTurns ?? 4;
-      if (this.isEditorMode) {
-        const diff = (this.editorTool.dayPhase ?? 0.18) - this.dayPhase;
-        this.dayPhase += diff * Math.min(1, dt * 5.0);
-      } else if (this.matchRunning && this.turnNumber > 0) {
-        if (cycleTurns > 0) {
-          const step = 1 / cycleTurns;
-          const turnBase = this.dayCycleStartOffset + (this.turnNumber - 1) * step;
-          const dur = Math.max(1, this.turnDuration || TURN_DURATION);
-          const turnProgress = Phaser.Math.Clamp((dur - this.turnTimer) / dur, 0, 0.92);
-          const desired = turnBase + turnProgress * step;
-          if (desired > this.targetDayPhase) {
-            this.targetDayPhase = desired;
-          }
-        }
-        const diff = this.targetDayPhase - this.dayPhase;
-        this.dayPhase += diff * Math.min(1, dt * 1.6);
-      } else {
-        // Gentle scenic day/night drift on the Title Screen!
-        this.dayPhase += dt * 0.018;
-        this.targetDayPhase = this.dayPhase;
-      }
+      const stepped = stepDayNightPhase({
+        dayPhase: this.dayPhase,
+        targetDayPhase: this.targetDayPhase,
+        rawDt,
+        isEditorMode: this.isEditorMode,
+        editorTargetPhase: this.editorTool.dayPhase ?? 0.18,
+        matchRunning: this.matchRunning,
+        turnNumber: this.turnNumber,
+        cycleTurns,
+        dayCycleStartOffset: this.dayCycleStartOffset,
+        turnDuration: this.turnDuration || TURN_DURATION,
+        turnTimer: this.turnTimer,
+      });
+      this.dayPhase = stepped.dayPhase;
+      this.targetDayPhase = stepped.targetDayPhase;
 
       const meta = this.dayNight.applyPhase(this.dayPhase, t, {
         waterLayers: this.waterLayers,
@@ -2519,7 +2517,7 @@ export class BattleScene extends Phaser.Scene {
         skyBirds: this.skyBirds,
       });
       if (this.landscapeLighting) {
-        this.landscapeLighting.update(dt, meta, this.scraps);
+        this.landscapeLighting.update(rawDt, meta, this.scraps);
       }
       if (meta && meta.label !== this._lastTodLabel) {
         this._lastTodLabel = meta.label;
@@ -2527,9 +2525,10 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    // Smooth Sudden Death rising tide!
+    // Smooth frame-rate-independent Sudden Death rising tide!
     if (Math.abs(this.targetWaterY - this.waterY) > 0.25) {
-      this.waterY += (this.targetWaterY - this.waterY) * Math.min(1, dt * 2.5);
+      const waterBlend = 1 - Math.exp(-TURN_CONFIG.WATER_RISE_LERP_RATE * rawDt);
+      this.waterY += (this.targetWaterY - this.waterY) * waterBlend;
       if (this.terrainPhysics) this.terrainPhysics.waterY = this.waterY;
     }
 
@@ -2552,7 +2551,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (this.fx) {
-      this.fx.updateWindLeaves(dt, t, this.wind, this.worldW || WORLD_W);
+      this.fx.updateWindLeaves(rawDt, t, this.wind, this.worldW || WORLD_W);
     }
   }
 

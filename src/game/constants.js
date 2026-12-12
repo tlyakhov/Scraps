@@ -127,6 +127,7 @@ export const CAMERA_CONFIG = Object.freeze({
  */
 export const TURN_CONFIG = Object.freeze({
   MAX_FRAME_DT_SEC: 0.04,
+  MAX_CLOCK_DT_SEC: 0.25,
   INTRO_DURATION_SEC: 1.15,
   TEST_CASE_INTRO_SEC: 0.55,
   SETTLE_AFTER_SKIP_SEC: 0.55,
@@ -145,12 +146,66 @@ export const TURN_CONFIG = Object.freeze({
   SUDDEN_DEATH_RISE_STEP_PX: 26,
   SUDDEN_DEATH_MIN_WATER_Y_FRAC: 0.28,
   WATER_RISE_LERP_RATE: 2.5,
-  DAY_PHASE_LERP_RATE: 1.6,
+  DAY_PHASE_MAX_SPEED: 0.085,
+  EDITOR_DAY_PHASE_LERP_RATE: 6.0,
   TITLE_DAY_DRIFT_RATE: 0.018,
   VICTORY_VOICE_BASE_DELAY_SEC: 0.32,
   VICTORY_VOICE_STAGGER_SEC: 0.22,
   TURN_START_VOICE_DELAY_SEC: 0.17,
 });
+
+/**
+ * Pure, frame-rate-independent Day/Night phase stepper.
+ * Ensures constant, predictable sun/moon motion across any display refresh rate (15–240+ FPS)
+ * without sudden lurches on turn switches or exponential speed drift.
+ */
+export function stepDayNightPhase({
+  dayPhase = 0.18,
+  targetDayPhase = 0.18,
+  rawDt = 0,
+  isEditorMode = false,
+  editorTargetPhase = 0.18,
+  matchRunning = false,
+  turnNumber = 0,
+  cycleTurns = 4,
+  dayCycleStartOffset = 0.12,
+  turnDuration = TURN_DURATION,
+  turnTimer = TURN_DURATION,
+}) {
+  const dt = Math.max(0, rawDt);
+  if (isEditorMode) {
+    const blend = 1 - Math.exp(-TURN_CONFIG.EDITOR_DAY_PHASE_LERP_RATE * dt);
+    const nextPhase = dayPhase + (editorTargetPhase - dayPhase) * blend;
+    return { dayPhase: nextPhase, targetDayPhase: editorTargetPhase };
+  }
+
+  if (matchRunning && turnNumber > 0) {
+    let nextTarget = targetDayPhase;
+    if (cycleTurns > 0) {
+      const step = 1 / cycleTurns;
+      const turnBase = dayCycleStartOffset + (turnNumber - 1) * step;
+      const dur = Math.max(1, turnDuration || TURN_DURATION);
+      const turnProgress = Math.max(0, Math.min(1, (dur - turnTimer) / dur));
+      const desired = turnBase + turnProgress * step;
+      if (desired > nextTarget) {
+        nextTarget = desired;
+      }
+    }
+    const diff = nextTarget - dayPhase;
+    const maxStep = TURN_CONFIG.DAY_PHASE_MAX_SPEED * dt;
+    let nextPhase = dayPhase;
+    if (Math.abs(diff) <= maxStep) {
+      nextPhase = nextTarget;
+    } else {
+      nextPhase = dayPhase + Math.sign(diff) * maxStep;
+    }
+    return { dayPhase: nextPhase, targetDayPhase: nextTarget };
+  }
+
+  // Title Screen: strictly constant wall-clock drift!
+  const nextPhase = dayPhase + dt * TURN_CONFIG.TITLE_DAY_DRIFT_RATE;
+  return { dayPhase: nextPhase, targetDayPhase: nextPhase };
+}
 
 /**
  * Explosion, collision bonk, and combat tuning constants.

@@ -25,6 +25,8 @@ import {
   COMBAT_CONFIG,
   RAGDOLL_CONFIG,
   SCRAP_HULL_CONFIG,
+  TURN_CONFIG,
+  stepDayNightPhase,
   SCRAP_JUMP_VX,
   SCRAP_JUMP_VY,
   SCRAP_BACKFLIP_VX,
@@ -1999,6 +2001,65 @@ test('Walking ignores small sharp terrain bumps and only blocks sustained hull-w
   assert(
     ch.x < 495,
     `Character is cleanly blocked by sustained hull-width 54° slope starting at x=470 (stopped at x=${ch.x.toFixed(1)})`
+  );
+});
+
+// -----------------------------------------------------------------------------
+// 22. Frame-Rate-Independent Day/Night Cycle Timing
+// -----------------------------------------------------------------------------
+test('stepDayNightPhase advances identically across 15 FPS, 60 FPS, and 144 FPS with constant bounded speed', () => {
+  const simulate = (fps, totalSec, opts) => {
+    const dt = 1 / fps;
+    const steps = Math.round(totalSec * fps);
+    let state = { dayPhase: opts.startPhase, targetDayPhase: opts.targetPhase };
+    for (let i = 0; i < steps; i++) {
+      state = stepDayNightPhase({
+        ...opts,
+        dayPhase: state.dayPhase,
+        targetDayPhase: state.targetDayPhase,
+        rawDt: dt,
+      });
+    }
+    return state.dayPhase;
+  };
+
+  // 1. Title screen drift over 5 seconds: identical at 15, 60, and 144 FPS
+  const title15 = simulate(15, 5, { startPhase: 0.12, targetPhase: 0.12, matchRunning: false });
+  const title60 = simulate(60, 5, { startPhase: 0.12, targetPhase: 0.12, matchRunning: false });
+  const title144 = simulate(144, 5, { startPhase: 0.12, targetPhase: 0.12, matchRunning: false });
+  assert(
+    Math.abs(title15 - title60) < 1e-6 && Math.abs(title60 - title144) < 1e-6,
+    `Title drift is frame-rate invariant (15fps=${title15.toFixed(5)}, 60fps=${title60.toFixed(5)}, 144fps=${title144.toFixed(5)})`
+  );
+
+  // 2. Match turn transition catch-up over 2.0 seconds: identical constant velocity at 15, 60, and 144 FPS
+  const matchOpts = {
+    startPhase: 0.15,
+    targetPhase: 0.40,
+    matchRunning: true,
+    turnNumber: 2,
+    cycleTurns: 4,
+    dayCycleStartOffset: 0.15,
+    turnDuration: 45,
+    turnTimer: 45,
+  };
+  const m15 = simulate(15, 2.0, matchOpts);
+  const m60 = simulate(60, 2.0, matchOpts);
+  const m144 = simulate(144, 2.0, matchOpts);
+  const expected = 0.15 + TURN_CONFIG.DAY_PHASE_MAX_SPEED * 2.0;
+  assert(
+    Math.abs(m15 - expected) < 1e-4 && Math.abs(m60 - expected) < 1e-4 && Math.abs(m144 - expected) < 1e-4,
+    `Match catch-up moves at constant frame-rate-independent velocity (m15=${m15.toFixed(4)}, m60=${m60.toFixed(4)}, m144=${m144.toFixed(4)}, exp=${expected.toFixed(4)})`
+  );
+
+  // 3. Editor preview exponential blend: identical at 15, 60, and 144 FPS
+  const edOpts = { startPhase: 0.18, targetPhase: 0.76, isEditorMode: true, editorTargetPhase: 0.76 };
+  const e15 = simulate(15, 1.0, edOpts);
+  const e60 = simulate(60, 1.0, edOpts);
+  const e144 = simulate(144, 1.0, edOpts);
+  assert(
+    Math.abs(e15 - e60) < 1e-5 && Math.abs(e60 - e144) < 1e-5,
+    `Editor preview blend is frame-rate invariant (15fps=${e15.toFixed(5)}, 60fps=${e60.toFixed(5)}, 144fps=${e144.toFixed(5)})`
   );
 });
 
