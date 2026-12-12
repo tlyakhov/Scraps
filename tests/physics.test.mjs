@@ -1071,7 +1071,7 @@ test('All species receive 8 weapons including Shovel, Grappling Hook, and Wooden
       `${sp} slots 6-8 are utility tools (got ${utilIds.join(', ')})`
     );
     for (const u of weapons.slice(5)) {
-      assert(u.utility === true && u.shared === true && u.keepTurn === true, `${u.id} flagged as shared keepTurn utility`);
+      assert(u.utility === true && u.shared === true && u.keepTurn === false, `${u.id} flagged as shared turn-ending utility`);
     }
   }
 });

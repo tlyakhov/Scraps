@@ -96,12 +96,12 @@ export const TRAINING_SCENARIOS = [
     dummy: { species: 'cat', name: 'Target Dummy', x: 1640, facing: -1, hp: 100 },
     guide: {
       howToUse:
-        'Aim straight ahead, diagonally down, or upward with ↑/↓ — watch the dotted scoop rings — then press Space to carve a 3-scoop tunnel without ending your turn!',
+        'Aim straight ahead, diagonally down, or upward with ↑/↓ — watch the dotted scoop rings — then press Space to carve a 3-scoop tunnel (ends your turn).',
       aimingTips:
-        'Walk right up to the earthen mound and dig horizontally through it to open a firing lane, or angle downward to carve a protective foxhole before ending your turn.',
+        'Walk right up to the earthen mound and dig horizontally through it to open a firing lane for your team, or angle downward to carve a protective foxhole.',
       whenToUse:
-        'Use to escape deep craters, tunnel underneath enemy cover, or drop an enemy standing on a thin bridge—then immediately switch to an attack weapon on the same turn!',
-      alsoCovers: 'Shared Utility Tool for all Scraps (Slot 6 • Keeps Turn).',
+        'Use to escape deep craters, tunnel underneath enemy cover, or drop an enemy standing on a thin bridge into the water below.',
+      alsoCovers: 'Shared Utility Tool for all Scraps (Slot 6 • Ends Turn).',
     },
   },
   {
@@ -126,8 +126,8 @@ export const TRAINING_SCENARIOS = [
       aimingTips:
         'Aim slightly above the cliff edge so the parabolic curve arcs over the rim and hooks the top surface. Grappling ignores wind and never deals landing fall damage.',
       whenToUse:
-        'Use to claim high-ground firing angles, escape low trenches near rising water, or close in for melee slams—without spending your turn!',
-      alsoCovers: 'Shared Utility Tool for all Scraps (Slot 7 • Keeps Turn).',
+        'Use to claim high-ground firing angles for your next turn, escape low trenches near rising water, or reposition safely onto distant peaks.',
+      alsoCovers: 'Shared Utility Tool for all Scraps (Slot 7 • Ends Turn).',
     },
   },
   {
@@ -152,8 +152,8 @@ export const TRAINING_SCENARIOS = [
       aimingTips:
         'Rotate vertical (90°) for a rocket shield wall, horizontal (0°) for an overhead roof against airstrikes, or angled (~30°) for a walkable ramp. Red preview means too far or overlapping a Scrap.',
       whenToUse:
-        'Build cover right before finishing a turn, plug a dangerous cliff drop-off so you cannot be knocked into water, or create a mid-air anchor to grapple onto!',
-      alsoCovers: 'Shared Utility Tool for all Scraps (Slot 8 • Keeps Turn).',
+        'Build cover to protect your squad from incoming fire, plug a dangerous cliff drop-off so you cannot be knocked into water, or create a mid-air bridge for your team!',
+      alsoCovers: 'Shared Utility Tool for all Scraps (Slot 8 • Ends Turn).',
     },
   },
 

@@ -180,12 +180,12 @@ export class WeaponSystem {
       case 'shovel':
         this._executeShovelDig(scrap, weapon, angle);
         scrap.consumeSelectedAmmo();
-        return { fired: true, keepTurn: !!weapon.keepTurn, asyncAction: false };
+        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: false, asyncAction: false };
 
       case 'grapple':
         this._launchGrapplingHook(scrap, weapon, angle, powerRatio);
         scrap.consumeSelectedAmmo();
-        return { fired: true, keepTurn: !!weapon.keepTurn, asyncAction: true };
+        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: false, asyncAction: true };
 
       case 'barrier': {
         if (!targetPoint) return { fired: false };
@@ -195,7 +195,7 @@ export class WeaponSystem {
           return { fired: false };
         }
         scrap.consumeSelectedAmmo();
-        return { fired: true, keepTurn: !!weapon.keepTurn, asyncAction: false };
+        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: false, asyncAction: false };
       }
 
       case 'melee':
