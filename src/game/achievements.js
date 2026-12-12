@@ -90,7 +90,7 @@ export const ACHIEVEMENT_CONFIG = Object.freeze({
 const BOUNCING_WEAPON_IDS = new Set([
   'grenade',
   'yuzu_cluster',
-  'coconut_cluster',
+  'pouch_cluster',
   'honeycomb_cluster',
   'yarn_bomb',
   'moss_boulder',

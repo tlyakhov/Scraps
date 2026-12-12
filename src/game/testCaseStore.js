@@ -19,7 +19,7 @@ export const BUILTIN_TEST_CASES = [
     builtin: true,
     name: 'Bipedal vs Quadruped Aiming Lab',
     description:
-      'Flat testing plateau with bipedal (Orangutan, Bear) and quadruped (Capybara, Giraffe) Scraps to inspect hand/paw aiming and weapon impacts.',
+      'Flat testing plateau with bipedal (Kangaroo, Bear) and quadruped (Capybara, Giraffe) Scraps to inspect hand/paw aiming and weapon impacts.',
     themeId: 'meadow',
     layout: 'flat_cliff',
     seed: 1024,
@@ -43,8 +43,8 @@ export const BUILTIN_TEST_CASES = [
       {
         teamId: 'teamA',
         isAI: false,
-        species: 'orangutan',
-        name: 'Mango',
+        species: 'kangaroo',
+        name: 'Joey',
         x: 1120,
         y: 800,
         snapToGround: true,
@@ -234,8 +234,8 @@ export const BUILTIN_TEST_CASES = [
       {
         teamId: 'teamA',
         isAI: false,
-        species: 'orangutan',
-        name: 'Mango',
+        species: 'kangaroo',
+        name: 'Joey',
         x: 1040,
         y: 530,
         snapToGround: true,
@@ -418,8 +418,8 @@ class TestCaseStore {
           {
             teamId: 'teamB',
             isAI: false,
-            species: 'orangutan',
-            name: 'Mango',
+            species: 'kangaroo',
+            name: 'Joey',
             x: 1620,
             y: 800,
             snapToGround: true,

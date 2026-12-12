@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 86 52" width="86" height="52">
+  <defs><linearGradient id="kbody" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#E2B57E"/><stop offset="52%" stop-color="#C98C52"/><stop offset="100%" stop-color="#A56C3B"/></linearGradient></defs>
+  <g transform="translate(1.8,2.4)" opacity="0.22">
+    <polygon points="26,5 43,3 60,5 75,20 77,39 63,48 23,48 9,39 11,20" fill="#26170E"/>
+  </g>
+  <polygon points="26,5 43,3 60,5 75,20 77,39 63,48 23,48 9,39 11,20" fill="url(#kbody)"/>
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+    <polygon points="26,5 43,3 60,5 75,20 77,39 63,48 23,48 9,39 11,20" fill="none"/>
+  </g>
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+    <polygon points="26,5 43,3 60,5 75,20 77,39 63,48 23,48 9,39 11,20" fill="none"/>
+  </g>
+  <polygon points="26,5 43,3 43,48 9,39 11,20" fill="#FFFDF6" opacity="0.18"/>
+  <polygon points="43,3 60,5 75,20 77,39 43,48" fill="#2C180C" opacity="0.12"/>
+  <line x1="43" y1="4" x2="43" y2="47" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.4"/>
+  <defs><linearGradient id="kbelly" x1="15%" y1="10%" x2="85%" y2="90%"><stop offset="0%" stop-color="#FAF0DC"/><stop offset="100%" stop-color="#E8D0AC"/></linearGradient></defs>
+  <ellipse cx="46" cy="28" rx="21" ry="15" fill="url(#kbelly)"/>
+  <!-- Iconic stitched paper Kangaroo Pouch -->
+  <path d="M29,28 Q46,32 63,28" fill="none" stroke="#5E3A20" stroke-width="2.6" stroke-linecap="round" opacity="0.55"/>
+  <defs><linearGradient id="kpouch" x1="15%" y1="10%" x2="85%" y2="92%"><stop offset="0%" stop-color="#D7A068"/><stop offset="100%" stop-color="#B57A44"/></linearGradient></defs>
+  <path d="M28,28 Q46,32 64,28 Q62,43 46,45 Q30,43 28,28 Z" fill="url(#kpouch)" stroke="#362217" stroke-width="1.2" stroke-opacity="0.42" stroke-linejoin="round"/>
+  <path d="M31,31 Q46,34.5 61,31" fill="none" stroke="#FAF0DC" stroke-width="1.2" stroke-dasharray="2.8,2.2" stroke-linecap="round" opacity="0.78"/>
+  <path d="M32,36 Q46,42.5 60,36" fill="none" stroke="#FAF0DC" stroke-width="1.1" stroke-dasharray="2.8,2.4" stroke-linecap="round" opacity="0.65"/>
+</svg>

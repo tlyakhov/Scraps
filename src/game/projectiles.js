@@ -54,9 +54,9 @@ const WEAPON_TEX_MAP = {
   triple_claw: 'proj_claw',
   catnip_napalm: 'proj_napalm',
   ember: 'proj_ember',
-  // New species weapon projectiles
-  coconut_cluster: 'proj_coconut',
-  bananarang: 'proj_banana',
+  // Species weapon projectiles
+  pouch_cluster: 'proj_pouch_cluster',
+  outback_boomerang: 'proj_outback_boomerang',
   moss_boulder: 'proj_boulder',
   canopy_mortar: 'proj_melon',
   moss_mine: 'proj_mine',

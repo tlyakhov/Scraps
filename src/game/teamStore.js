@@ -28,12 +28,17 @@ function createEmptyStats() {
 }
 
 function makeScrapMember(species, name, accessories = null) {
-  const sp = SPECIES_CONFIG[species] ? species : 'capybara';
+  const migratedSpecies = species === 'orangutan' ? 'kangaroo' : species;
+  const sp = SPECIES_CONFIG[migratedSpecies] ? migratedSpecies : 'capybara';
   const rawAcc = accessories || {};
   const extraVal = rawAcc.extra === 'yuzu' ? 'none' : (rawAcc.extra ?? getDefaultAccessories(sp).extra);
+  const resolvedName =
+    species === 'orangutan' && (!name || name === 'Mango')
+      ? SPECIES_CONFIG[sp].defaultName
+      : name || SPECIES_CONFIG[sp].defaultName;
   return {
     species: sp,
-    name: (name || SPECIES_CONFIG[sp].defaultName).trim().slice(0, 14),
+    name: resolvedName.trim().slice(0, 14),
     accessories: {
       ...getDefaultAccessories(sp),
       hat: rawAcc.hat ?? getDefaultAccessories(sp).hat,
@@ -78,7 +83,7 @@ function getDefaultTeams() {
       type: 'cpu',
       aiSkill: 'hard',
       scraps: [
-        makeScrapMember('orangutan', 'Mango', { hat: 'crown', outfit: 'vest', neckwear: 'cape', extra: 'none' }),
+        makeScrapMember('kangaroo', 'Joey', { hat: 'crown', outfit: 'vest', neckwear: 'cape', extra: 'none' }),
         makeScrapMember('sloth', 'Dozy', { hat: 'tophat', outfit: 'hoodie', neckwear: 'bowtie', extra: 'none' }),
         makeScrapMember('fox', 'Ember', { hat: 'beret', outfit: 'belt', neckwear: 'knit_scarf', extra: 'wings' }),
         makeScrapMember('bear', 'Timber', { hat: 'chef_hat', outfit: 'overalls', neckwear: 'medal', extra: 'bandaid' }),

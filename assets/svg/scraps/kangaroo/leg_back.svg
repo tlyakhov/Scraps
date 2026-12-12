@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 44" width="42" height="44">
+  <defs><linearGradient id="klegB" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#CA9660"/><stop offset="55%" stop-color="#AE7540"/><stop offset="100%" stop-color="#8E5A2F"/></linearGradient></defs>
+  <g transform="translate(1.6,2.2)" opacity="0.22">
+    <path d="M12,4 Q24,3 25,16 L24,31 L36,33 Q40,35 38,39 L12,40 Q8,39 9,33 L10,14 Q10,6 12,4 Z" fill="#26170E"/>
+  </g>
+  <path d="M12,4 Q24,3 25,16 L24,31 L36,33 Q40,35 38,39 L12,40 Q8,39 9,33 L10,14 Q10,6 12,4 Z" fill="url(#klegB)"/>
+  <path d="M12,4 Q24,3 25,16 L24,31 L36,33 Q40,35 38,39 L12,40 Q8,39 9,33 L10,14 Q10,6 12,4 Z" fill="none" stroke="#362217" stroke-width="1.45" stroke-opacity="0.46" stroke-linejoin="round"/>
+  <path d="M28,33 L36,33 Q40,35 38,39 L28,39.5 Z" fill="#563620" opacity="0.85"/>
+</svg>

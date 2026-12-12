@@ -11,7 +11,7 @@ import {
 /**
  * Modular multi-component Paper-Cutout Scrap Rig.
  * Supports distinct species proportions and TWO locomotion models:
- *  - BIPEDAL (Orangutan, Sloth, Bear): upright body + articulated legs + opposing swinging arms!
+ *  - BIPEDAL (Kangaroo, Sloth, Bear): upright body + articulated legs + opposing swinging arms!
  *  - QUADRUPED (Capybara, Giraffe, Dog, Cat, Zebra, Armadillo, Fox): 4 articulated legs + species gait!
  *
  * Also drives:
@@ -468,7 +468,7 @@ export class ScrapRig {
     if (this.locomotion === 'bipedal') {
       this.sitBlend = 0;
       let legF = 0, legB = 0, armF = 0, armB = 0;
-      const isOrangutan = this.gait === 'knuckle_swing';
+      const isKangaroo = this.gait === 'roo_hop';
       const isSloth = this.gait === 'slow_waddle';
       const isBear = this.gait === 'stomp';
 
@@ -493,11 +493,11 @@ export class ScrapRig {
           hatBounce = -3.8;
           break;
         case 'walk': {
-          const freq = isSloth ? 0.68 : isBear ? 0.85 : 1.0;
+          const freq = isSloth ? 0.68 : isBear ? 0.85 : isKangaroo ? 1.1 : 1.0;
           const stride = Math.sin(walkPhase * Math.PI * freq);
-          const legAmp = isSloth ? 0.44 : isBear ? 0.56 : 0.62;
-          const armAmp = isOrangutan ? 0.92 : isSloth ? 0.62 : 0.58;
-          const armBias = isSloth ? -0.45 : isOrangutan ? -0.22 : -0.08;
+          const legAmp = isSloth ? 0.44 : isBear ? 0.56 : isKangaroo ? 0.68 : 0.62;
+          const armAmp = isKangaroo ? 0.68 : isSloth ? 0.62 : 0.58;
+          const armBias = isSloth ? -0.45 : isKangaroo ? -0.28 : -0.08;
           // Opposite-phase bipedal swing: legFront (x≈79) & armBack (x≈98) share the forward side,
           // while legBack (x≈45) & armFront (x≈26) share the trailing side — swing each arm
           // opposite its same-side leg (and in phase with the contralateral leg)!
@@ -505,9 +505,10 @@ export class ScrapRig {
           legB = -stride * legAmp;
           armF = armBias + stride * armAmp;
           armB = armBias - stride * armAmp;
-          headRot = stride * (isOrangutan ? 0.08 : 0.05);
-          extraBodyTilt = stride * (isOrangutan ? 0.09 : isBear ? 0.07 : 0.06);
-          hatBounce = -Math.abs(stride) * (isBear ? 2.8 : 2.0);
+          headRot = stride * (isKangaroo ? 0.07 : 0.05);
+          extraBodyTilt = stride * (isKangaroo ? 0.08 : isBear ? 0.07 : 0.06);
+          tailRot = isKangaroo ? -stride * 0.24 : 0;
+          hatBounce = -Math.abs(stride) * (isBear ? 2.8 : isKangaroo ? 2.6 : 2.0);
           break;
         }
         case 'shoot':
@@ -519,11 +520,11 @@ export class ScrapRig {
           hatBounce = -2.0;
           break;
         default: {
-          const armIdleBias = isSloth ? -0.35 : isOrangutan ? -0.12 : 0.0;
-          armF = armIdleBias + idleBreath * (isOrangutan ? 0.16 : 0.1);
+          const armIdleBias = isSloth ? -0.35 : isKangaroo ? -0.24 : 0.0;
+          armF = armIdleBias + idleBreath * (isKangaroo ? 0.12 : 0.1);
           armB = armIdleBias - idleBreath * 0.09;
           headRot = idleBreath * 0.048;
-          tailRot = idleTailWave * 0.14;
+          tailRot = idleTailWave * (isKangaroo ? 0.12 : 0.14);
           break;
         }
       }

@@ -361,36 +361,36 @@
         "headLift": -3
       }
     },
-    "orangutan": {
+    "kangaroo": {
       "locomotion": "bipedal",
-      "gait": "knuckle_swing",
+      "gait": "roo_hop",
       "rigScale": 0.49,
       "parts": {
-        "body": "assets/svg/scraps/orangutan/body.svg",
-        "head": "assets/svg/scraps/orangutan/head.svg",
-        "legBack": "assets/svg/scraps/orangutan/leg_back.svg",
-        "legFront": "assets/svg/scraps/orangutan/leg_front.svg",
-        "armBack": "assets/svg/scraps/orangutan/arm_back.svg",
-        "armFront": "assets/svg/scraps/orangutan/arm_front.svg",
-        "tail": null
+        "body": "assets/svg/scraps/kangaroo/body.svg",
+        "head": "assets/svg/scraps/kangaroo/head.svg",
+        "legBack": "assets/svg/scraps/kangaroo/leg_back.svg",
+        "legFront": "assets/svg/scraps/kangaroo/leg_front.svg",
+        "armBack": "assets/svg/scraps/kangaroo/arm_back.svg",
+        "armFront": "assets/svg/scraps/kangaroo/arm_front.svg",
+        "tail": "assets/svg/scraps/kangaroo/tail.svg"
       },
       "faces": {
         "idle": [
-          "assets/svg/scraps/orangutan/face_idle_0.svg",
-          "assets/svg/scraps/orangutan/face_idle_1.svg"
+          "assets/svg/scraps/kangaroo/face_idle_0.svg",
+          "assets/svg/scraps/kangaroo/face_idle_1.svg"
         ],
         "shoot": [
-          "assets/svg/scraps/orangutan/face_shoot_0.svg",
-          "assets/svg/scraps/orangutan/face_shoot_1.svg"
+          "assets/svg/scraps/kangaroo/face_shoot_0.svg",
+          "assets/svg/scraps/kangaroo/face_shoot_1.svg"
         ],
         "shock": [
-          "assets/svg/scraps/orangutan/face_shock_0.svg",
-          "assets/svg/scraps/orangutan/face_shock_1.svg"
+          "assets/svg/scraps/kangaroo/face_shock_0.svg",
+          "assets/svg/scraps/kangaroo/face_shock_1.svg"
         ],
         "hurt": [
-          "assets/svg/scraps/orangutan/face_hurt_0.svg",
-          "assets/svg/scraps/orangutan/face_hurt_1.svg",
-          "assets/svg/scraps/orangutan/face_hurt_2.svg"
+          "assets/svg/scraps/kangaroo/face_hurt_0.svg",
+          "assets/svg/scraps/kangaroo/face_hurt_1.svg",
+          "assets/svg/scraps/kangaroo/face_hurt_2.svg"
         ]
       },
       "rig": {
@@ -399,8 +399,16 @@
           78
         ],
         "headPos": [
-          64,
-          49
+          65,
+          44
+        ],
+        "tailPos": [
+          32,
+          90
+        ],
+        "tailOrigin": [
+          0.88,
+          0.44
         ],
         "faceOffset": [
           0,
@@ -409,22 +417,22 @@
         "faceScale": 1.0,
         "legs": {
           "back": [
-            45,
-            95
+            47,
+            96
           ],
           "front": [
-            79,
-            95
+            77,
+            96
           ]
         },
         "arms": {
           "back": [
-            98,
-            65
+            94,
+            66
           ],
           "front": [
-            26,
-            65
+            30,
+            66
           ]
         },
         "anchors": {
@@ -442,7 +450,7 @@
           ],
           "hat": [
             -2,
-            -23
+            -16
           ]
         },
         "headScale": 1.18,

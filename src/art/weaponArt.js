@@ -173,6 +173,57 @@ export function generateWeaponAndProjectileTextures(scene) {
     });
   });
 
+  makeCanvasTexture(scene, 'held_outback_boomerang', 56, 44, (ctx) => {
+    fillPaperShape(
+      ctx,
+      (c) => {
+        c.moveTo(12, 31);
+        c.quadraticCurveTo(28, 7, 49, 17);
+        c.quadraticCurveTo(33, 21, 20, 35);
+        c.closePath();
+      },
+      '#C47D44',
+      { shadowBlur: 3 }
+    );
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 28, 14, 7, 5, 1.5), '#F4E5C8', {
+      shadow: false,
+      bevel: false,
+    });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 36, 15, 6, 4.5, 1.5), '#D65A47', {
+      shadow: false,
+      bevel: false,
+    });
+  });
+
+  makeCanvasTexture(scene, 'held_pouch_cluster', 48, 48, (ctx) => {
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 13, 15, 24, 22, 6), '#CFA46E', { shadowBlur: 3 });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 22, 15, 5, 22, 1), '#D65A47', {
+      shadow: false,
+      bevel: false,
+    });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 13, 24, 24, 4.5, 1), '#D65A47', {
+      shadow: false,
+      bevel: false,
+    });
+    fillPaperShape(ctx, (c) => ellipsePath(c, 24.5, 14, 5, 3), '#F2B44E', {
+      shadow: false,
+      bevel: false,
+    });
+  });
+
+  makeCanvasTexture(scene, 'held_roo_uppercut', 54, 44, (ctx) => {
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 12, 17, 13, 12, 3), '#F5E9D4', { shadowBlur: 2 });
+    fillPaperShape(ctx, (c) => ellipsePath(c, 33, 22, 14, 12), '#D6483B', { shadowBlur: 3 });
+    fillPaperShape(ctx, (c) => ellipsePath(c, 29, 30, 6.5, 4.5), '#BF3A2F', {
+      shadow: false,
+      bevel: false,
+    });
+    fillPaperShape(ctx, (c) => ellipsePath(c, 36, 17, 5.5, 3), '#F28F7E', {
+      shadow: false,
+      bevel: false,
+    });
+  });
+
   // Extra held cutouts for new species' themed weapons!
   makeCanvasTexture(scene, 'held_bananarang', 56, 44, (ctx) => {
     fillPaperShape(
@@ -403,6 +454,40 @@ export function generateWeaponAndProjectileTextures(scene) {
     }
   });
 
+  makeCanvasTexture(scene, 'proj_outback_boomerang', 40, 28, (ctx) => {
+    fillPaperShape(
+      ctx,
+      (c) => {
+        c.moveTo(5, 21);
+        c.quadraticCurveTo(19, 3, 35, 11);
+        c.quadraticCurveTo(22, 14, 12, 24);
+        c.closePath();
+      },
+      '#C47D44',
+      { shadowBlur: 2 }
+    );
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 18, 9, 5, 4, 1), '#FAF0DC', {
+      shadow: false,
+      bevel: false,
+    });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 24, 10, 4.5, 3.8, 1), '#D65A47', {
+      shadow: false,
+      bevel: false,
+    });
+  });
+
+  makeCanvasTexture(scene, 'proj_pouch_cluster', 34, 34, (ctx) => {
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 6, 7, 22, 20, 5), '#CFA46E', { shadowBlur: 2 });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 15, 7, 4, 20, 1), '#D65A47', {
+      shadow: false,
+      bevel: false,
+    });
+    fillPaperShape(ctx, (c) => roundedRectPath(c, 6, 15, 22, 4, 1), '#D65A47', {
+      shadow: false,
+      bevel: false,
+    });
+  });
+
   makeCanvasTexture(scene, 'proj_banana', 38, 26, (ctx) => {
     fillPaperShape(
       ctx,
@@ -537,9 +622,9 @@ export function getHeldWeaponTextureKey(weaponId) {
     yarn_bomb: 'held_yarn_bomb',
     triple_claw: 'held_triple_claw',
     catnip_napalm: 'held_catnip_napalm',
-    coconut_cluster: 'held_coconut_cluster',
-    vine_slam: 'held_neck_whip',
-    bananarang: 'held_bananarang',
+    pouch_cluster: 'held_pouch_cluster',
+    roo_uppercut: 'held_roo_uppercut',
+    outback_boomerang: 'held_outback_boomerang',
     moss_boulder: 'held_moss_boulder',
     canopy_mortar: 'held_melon_mortar',
     moss_mine: 'held_squeaky_mine',
@@ -569,15 +654,30 @@ export function getWeaponIconSvg(weaponId) {
   const wrap = (body) =>
     `<svg viewBox="0 0 36 36" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
 
-  // Map new species weapon aliases to themed icons
-  if (weaponId === 'coconut_cluster' || weaponId === 'pinecone_mortar') {
+  // Map species weapon aliases to themed icons
+  if (weaponId === 'pouch_cluster') {
+    return wrap(
+      `<rect x="7" y="10" width="22" height="20" rx="4" fill="#CFA46E"/><rect x="16" y="10" width="4" height="20" fill="#D65A47"/><rect x="7" y="18" width="22" height="4" fill="#D65A47"/><ellipse cx="18" cy="9" rx="5" ry="2.8" fill="#F2B44E"/>`
+    );
+  }
+  if (weaponId === 'outback_boomerang') {
+    return wrap(
+      `<path d="M6 25 Q18 5 31 13 Q20 17 11 28 Z" fill="#C47D44"/><rect x="17" y="11" width="4" height="4" rx="1" fill="#FAF0DC"/><rect x="22" y="12" width="4" height="3.5" rx="1" fill="#D65A47"/>`
+    );
+  }
+  if (weaponId === 'roo_uppercut') {
+    return wrap(
+      `<rect x="6" y="14" width="8" height="10" rx="2" fill="#F5E9D4"/><ellipse cx="21" cy="18" rx="10" ry="9" fill="#D6483B"/><ellipse cx="17" cy="24" rx="4.5" ry="3.2" fill="#B53328"/><ellipse cx="23" cy="14" rx="3.8" ry="2" fill="#F28F7E"/>`
+    );
+  }
+  if (weaponId === 'pinecone_mortar') {
     return wrap(
       `<circle cx="18" cy="19" r="11" fill="#7D5135"/><circle cx="15" cy="16" r="2" fill="#472D1D"/><circle cx="21" cy="16" r="2" fill="#472D1D"/><circle cx="18" cy="22" r="2" fill="#472D1D"/>`
     );
   }
-  if (weaponId === 'bananarang' || weaponId === 'leaf_boomerang') {
+  if (weaponId === 'leaf_boomerang') {
     return wrap(
-      `<path d="M8 25 Q18 6 30 14 Q20 17 12 28 Z" fill="${weaponId === 'bananarang' ? '#F2CB4E' : '#DE7B42'}"/>`
+      `<path d="M8 25 Q18 6 30 14 Q20 17 12 28 Z" fill="#DE7B42"/>`
     );
   }
   if (weaponId === 'moss_boulder' || weaponId === 'shell_ricochet' || weaponId === 'burrow_mortar') {
@@ -592,7 +692,6 @@ export function getWeaponIconSvg(weaponId) {
   }
 
   const aliasMap = {
-    vine_slam: 'neck_whip',
     hoof_kick: 'neck_whip',
     canopy_mortar: 'melon_mortar',
     moss_mine: 'squeaky_mine',

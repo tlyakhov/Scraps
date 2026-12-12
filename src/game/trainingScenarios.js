@@ -112,8 +112,8 @@ export const TRAINING_SCENARIOS = [
     title: 'Grappling Hook',
     subtitle: 'Parabolic cliff climbing & high ground',
     weaponId: 'grappling_hook',
-    species: 'orangutan',
-    scrapName: 'Mango',
+    species: 'kangaroo',
+    scrapName: 'Joey',
     themeId: 'coastal',
     biomeMix: 'meadow_classic',
     layout: 'training_cliff',
@@ -183,7 +183,7 @@ export const TRAINING_SCENARIOS = [
         'Aim so the main shell comes to rest right beside or slightly above your target—tight detonation maximizes overlapping bomblet hits!',
       whenToUse:
         'Devastating against clustered enemies, wide flat ledges, or foes dug into shallow craters where bomblets rain right back in.',
-      alsoCovers: 'Also covers: Honeycomb Cluster (Bear) & Coconut Cluster (Orangutan).',
+      alsoCovers: 'Also covers: Honeycomb Cluster (Bear) & Pouch Poppers (Kangaroo).',
     },
   },
   {
@@ -279,7 +279,7 @@ export const TRAINING_SCENARIOS = [
     wind: 0,
     dayPhase: 0.16,
     player: { x: 1160, facing: 1 },
-    dummy: { species: 'orangutan', name: 'Target Dummy', x: 1640, facing: -1, hp: 100 },
+    dummy: { species: 'kangaroo', name: 'Target Dummy', x: 1640, facing: -1, hp: 100 },
     guide: {
       howToUse:
         'Move your mouse reticle directly over the target on the battlefield and Left-Click (or press Space) to call in a folded paper airplane dropping 5 bombs!',
@@ -313,7 +313,7 @@ export const TRAINING_SCENARIOS = [
         'Melee has a ~70px reach and launches enemies along your aim angle plus strong upward lift. Pair it with the Grappling Hook to close distance fast!',
       whenToUse:
         'Safest close-quarters finisher—zero risk of blowing yourself up, and an effortless way to bat cliffside enemies straight into the water.',
-      alsoCovers: 'Also covers: Vine Slam (Orangutan) & Hoof Kick (Zebra).',
+      alsoCovers: 'Also covers: Boxing Uppercut (Kangaroo) & Hoof Kick (Zebra).',
     },
   },
   {
@@ -339,7 +339,7 @@ export const TRAINING_SCENARIOS = [
         'Throw slightly PAST the target with extra charge—as it decelerates and reverses horizontally, it drops right behind cover onto the target’s back.',
       whenToUse:
         'Great for striking foes tucked tightly behind overhangs, vertical walls, or wooden barriers where straight shots cannot reach.',
-      alsoCovers: 'Also covers: Bananarang (Orangutan) & Autumn Leaf Boomerang (Fox).',
+      alsoCovers: 'Also covers: Outback Boomerang (Kangaroo) & Autumn Leaf Boomerang (Fox).',
     },
   },
   {
