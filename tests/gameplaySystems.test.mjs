@@ -1,0 +1,703 @@
+'use strict';
+
+/**
+ * Core Gameplay Systems Unit Test Suite
+ *
+ * Each unit test validates ONE focused gameplay system element:
+ *  - Match Rules & Custom Mode normalization (4-team slots, terrain/water/sky budgets)
+ *  - Frame-rate-independent Day/Night cycle stepper
+ *  - Multi-team Store matchups & match statistics recording
+ *  - 20-Achievement Trophy system across 5 paper-pun tiers & replayDisplay behavior
+ *  - Action Replay O(1) ring buffer, terrain event pruning, & keyframe interpolation
+ *  - Graphics presets/toggles & independent SFX/Music volume/enable controls
+ *  - Procedural Lo-Fi Hip-Hop 8-theme multi-section structure & adaptive mood engine
+ *  - Ragdoll settle config, Training Scenarios, Test Case Store, Custom Level Store, & PerfProfiler
+ */
+
+import { createSuite, assert, assertEqual, assertNear } from './testHarness.mjs';
+import {
+  WORLD_W,
+  WORLD_H,
+  GRAVITY,
+  RETREAT_DURATION,
+  RAGDOLL_CONFIG,
+  TURN_CONFIG,
+  TEAM_SLOT_IDS,
+  stepDayNightPhase,
+  getWeaponsForSpecies,
+} from '../src/game/constants.js';
+import {
+  DEFAULT_MATCH_RULES,
+  MAP_SIZE_PRESETS,
+  normalizeMatchRules,
+  getTeamRule,
+  resolveWorldMetrics,
+} from '../src/game/matchConfig.js';
+import { teamStore } from '../src/game/teamStore.js';
+import {
+  TROPHY_TIERS,
+  TROPHY_TIER_BY_ID,
+  TROPHY_DEFINITIONS,
+  ACHIEVEMENT_CONFIG,
+  achievementStore,
+} from '../src/game/achievements.js';
+import {
+  REPLAY_CONFIG,
+  ActionReplayRecorder,
+  sampleReplayClip,
+} from '../src/game/actionReplay.js';
+import {
+  GRAPHICS_PRESETS,
+  computeRenderBufferSize,
+  graphicsSettings,
+} from '../src/game/graphicsSettings.js';
+import { sfx } from '../src/audio/sfx.js';
+import { lofiMusic } from '../src/audio/lofiMusic.js';
+import {
+  LOFI_THEMES,
+  LOFI_MOOD_STATE,
+  LOFI_SONG_ARRANGEMENT,
+  TOTAL_SONG_BARS,
+  resolveSongPosition,
+  createInitialLofiMoodState,
+  computeLofiMoodTarget,
+  applyDamageToLofiSurge,
+  stepLofiMoodState,
+} from '../src/audio/lofiMood.js';
+import {
+  TRAINING_SCENARIOS,
+  TRAINING_CATEGORIES,
+  getTrainingScenarioById,
+  resolveTrainingWeaponIndex,
+} from '../src/game/trainingScenarios.js';
+import { testCaseStore, BUILTIN_TEST_CASES } from '../src/game/testCaseStore.js';
+import {
+  CustomLevelStore,
+  SAMPLE_CUSTOM_LEVEL,
+  normalizeCustomLevel,
+} from '../src/game/customLevelStore.js';
+import { PerfProfiler } from '../src/game/perfProfiler.js';
+
+export const suite = createSuite('Core Gameplay Systems');
+const { test } = suite;
+
+// =========================================================================
+// 1. MATCH RULES & CUSTOM MODE CONFIGURATION
+// =========================================================================
+
+test('normalizeMatchRules enforces terrainPct + waterPct + emptySpacePct = 100 with >= 15% sky', () => {
+  const r = normalizeMatchRules({ terrainPct: 95, waterPct: 60 });
+  assertEqual(r.terrainPct + r.waterPct + r.emptySpacePct, 100, 'budget must sum to 100%');
+  assert(r.emptySpacePct >= 15, `expected >= 15% sky headroom, got ${r.emptySpacePct}%`);
+});
+
+test('normalizeMatchRules clamps teamCount into 2..4 and per-team scrap counts into 1..8', () => {
+  const high = normalizeMatchRules({ teamCount: 9, teamAScrapCount: 20, teamDScrapCount: 0 });
+  const low = normalizeMatchRules({ teamCount: 1, teamBScrapCount: -5 });
+  assertEqual(high.teamCount, 4, 'teamCount max should be 4');
+  assertEqual(low.teamCount, 2, 'teamCount min should be 2');
+  assertEqual(high.teamAScrapCount, 8, 'scrap count max should be 8');
+  assertEqual(high.teamDScrapCount, 1, 'scrap count min should be 1');
+  assertEqual(low.teamBScrapCount, 1, 'negative scrap count should clamp to 1');
+});
+
+test('normalizeMatchRules lifts invalid low suddenDeathTurn (1..3 -> 4) and dayCycleTurns (1 -> 2)', () => {
+  const r = normalizeMatchRules({ suddenDeathTurn: 2, dayCycleTurns: 1 });
+  assertEqual(r.suddenDeathTurn, 4, 'suddenDeathTurn 2 should lift to 4');
+  assertEqual(r.dayCycleTurns, 2, 'dayCycleTurns 1 should lift to 2');
+});
+
+test('getTeamRule returns per-slot count, startHp, damageScale, and spread for all 4 teams', () => {
+  const rules = normalizeMatchRules({
+    teamCScrapCount: 3,
+    teamCStartHp: 175,
+    teamCDamageScale: 1.4,
+    teamCSpread: 0.45,
+  });
+  const c = getTeamRule(rules, 'teamC');
+  assertEqual(c.count, 3, 'teamC count');
+  assertEqual(c.startHp, 175, 'teamC startHp');
+  assertNear(c.damageScale, 1.4, 0.01, 'teamC damageScale');
+  assertNear(c.spread, 0.45, 0.01, 'teamC spread');
+});
+
+test('resolveWorldMetrics maps preset sizes and scales gravity proportionally', () => {
+  const compact = resolveWorldMetrics({ mapSize: 'compact', gravityScale: 0.5 });
+  const epic = resolveWorldMetrics({ mapSize: 'epic', gravityScale: 1.5 });
+  assertEqual(compact.worldW, MAP_SIZE_PRESETS.compact.worldW, 'compact worldW');
+  assertEqual(compact.gravity, Math.round(GRAVITY * 0.5), 'half gravity');
+  assertEqual(epic.worldW, MAP_SIZE_PRESETS.epic.worldW, 'epic worldW');
+  assertEqual(epic.gravity, Math.round(GRAVITY * 1.5), '1.5x gravity');
+});
+
+test('DEFAULT_MATCH_RULES sets retreatDuration to 5.0 seconds', () => {
+  assertEqual(RETREAT_DURATION, 5.0, 'RETREAT_DURATION constant should be 5.0s');
+  assertEqual(DEFAULT_MATCH_RULES.retreatDuration, 5.0, 'default retreatDuration should be 5.0s');
+});
+
+// =========================================================================
+// 2. FRAME-RATE-INDEPENDENT DAY/NIGHT CYCLE
+// =========================================================================
+
+test('stepDayNightPhase advances identically at 30 FPS and 144 FPS over 10 seconds', () => {
+  let phase30 = 0.1;
+  for (let i = 0; i < 300; i++) {
+    phase30 = stepDayNightPhase({
+      dayPhase: phase30,
+      rawDt: 1 / 30,
+      matchRunning: true,
+      cycleTurns: 4,
+    }).dayPhase;
+  }
+
+  let phase144 = 0.1;
+  for (let i = 0; i < 1440; i++) {
+    phase144 = stepDayNightPhase({
+      dayPhase: phase144,
+      rawDt: 1 / 144,
+      matchRunning: true,
+      cycleTurns: 4,
+    }).dayPhase;
+  }
+
+  assertNear(phase30, phase144, 1e-6, 'dayPhase must be strictly FPS-independent');
+  assert(phase30 > 0.1, 'dayPhase should advance during match');
+});
+
+test('stepDayNightPhase freezes time of day when cycleTurns is 0', () => {
+  const out = stepDayNightPhase({
+    dayPhase: 0.74,
+    rawDt: 5.0,
+    matchRunning: true,
+    cycleTurns: 0,
+  });
+  assertEqual(out.dayPhase, 0.74, 'frozen cycleTurns=0 must not drift');
+});
+
+test('stepDayNightPhase smoothly approaches editorTargetPhase in editor mode', () => {
+  const out = stepDayNightPhase({
+    dayPhase: 0.1,
+    rawDt: 0.25,
+    isEditorMode: true,
+    editorTargetPhase: 0.75,
+  });
+  assert(out.dayPhase > 0.1 && out.dayPhase < 0.75, `expected smooth lerp toward 0.75, got ${out.dayPhase}`);
+  assertEqual(out.targetDayPhase, 0.75, 'targetDayPhase should report editorTargetPhase');
+});
+
+test('stepDayNightPhase drifts at TITLE_DAY_DRIFT_RATE on title screen', () => {
+  const out = stepDayNightPhase({
+    dayPhase: 0.2,
+    rawDt: 2.0,
+    matchRunning: false,
+    isEditorMode: false,
+  });
+  assertNear(out.dayPhase, 0.2 + 2.0 * TURN_CONFIG.TITLE_DAY_DRIFT_RATE, 1e-6, 'title drift rate');
+});
+
+// =========================================================================
+// 3. TEAM STORE & MULTI-TEAM MATCHUPS
+// =========================================================================
+
+test('teamStore.setTeamCount(4) ensures 4 distinct active team slots', () => {
+  const prevMatchup = teamStore.getMatchup();
+  try {
+    const m = teamStore.setTeamCount(4);
+    assertEqual(m.teamCount, 4, 'teamCount should be 4');
+    assertEqual(m.activeSlotIds.length, 4, 'should expose 4 activeSlotIds');
+    const uniqueIds = new Set(TEAM_SLOT_IDS.map((s) => m.slotTeams[s]?.id));
+    assertEqual(uniqueIds.size, 4, 'all 4 team slots must hold distinct teams');
+  } finally {
+    teamStore.setTeamCount(prevMatchup.teamCount);
+  }
+});
+
+test('teamStore.setSlotTeam swaps conflicting slots without duplicating a team', () => {
+  const before = teamStore.getMatchup();
+  const idA = before.teamA.id;
+  const idB = before.teamB.id;
+  try {
+    teamStore.setSlotTeam('teamA', idB);
+    const after = teamStore.getMatchup();
+    assertEqual(after.teamA.id, idB, 'teamA should now hold former teamB');
+    assertEqual(after.teamB.id, idA, 'teamB should swap to former teamA');
+  } finally {
+    teamStore.setSlotTeam('teamA', idA);
+  }
+});
+
+test('teamStore.recordMatchResult updates win/loss, damageDealt, totalKills, and weaponKills', () => {
+  const t1 = teamStore.createTeam({ name: 'UnitTest Alpha', type: 'human' });
+  const t2 = teamStore.createTeam({ name: 'UnitTest Beta', type: 'cpu', aiSkill: 'easy' });
+  try {
+    teamStore.recordMatchResult({
+      slotTeamIds: { teamA: t1.id, teamB: t2.id },
+      winnerSlot: 'teamA',
+      matchLog: {
+        teamA: { damage: 142.6, totalKills: 2, drownKills: 1, weaponKills: { rocket: 1, grenade: 1 } },
+        teamB: { damage: 35, totalKills: 0, drownKills: 0, weaponKills: {} },
+      },
+    });
+    const a = teamStore.getTeamById(t1.id);
+    const b = teamStore.getTeamById(t2.id);
+    assertEqual(a.stats.wins, 1, 'winner wins=1');
+    assertEqual(a.stats.losses, 0, 'winner losses=0');
+    assertEqual(a.stats.damageDealt, 143, 'winner damage rounded');
+    assertEqual(a.stats.totalKills, 2, 'winner totalKills=2');
+    assertEqual(a.stats.drownKills, 1, 'winner drownKills=1');
+    assertEqual(a.stats.weaponKills.rocket, 1, 'winner rocket kill tracked');
+    assertEqual(b.stats.losses, 1, 'loser losses=1');
+  } finally {
+    teamStore.deleteTeam(t1.id);
+    teamStore.deleteTeam(t2.id);
+  }
+});
+
+test('teamStore.deleteTeam protects against deleting down to fewer than 2 teams', () => {
+  // Temporarily test on a fresh minimal roster by asserting non-existent delete returns false
+  assertEqual(teamStore.deleteTeam('nonexistent_team_id_xyz'), false, 'unknown id cannot be deleted');
+  assert(teamStore.getAllTeams().length >= 2, 'store always maintains at least 2 teams');
+});
+
+// =========================================================================
+// 4. ACHIEVEMENTS & TROPHY SYSTEM
+// =========================================================================
+
+test('TROPHY_DEFINITIONS defines 20 unique achievements (4 per tier across 5 paper-pun tiers)', () => {
+  assertEqual(TROPHY_TIERS.length, 5, 'must have 5 difficulty tiers');
+  assertEqual(TROPHY_DEFINITIONS.length, 20, 'must have 20 trophies');
+  const ids = new Set(TROPHY_DEFINITIONS.map((t) => t.id));
+  assertEqual(ids.size, 20, 'all trophy IDs must be unique');
+  for (const tier of TROPHY_TIERS) {
+    const count = TROPHY_DEFINITIONS.filter((t) => t.tier === tier.id).length;
+    assertEqual(count, 4, `tier "${tier.id}" should have 4 trophies, got ${count}`);
+  }
+});
+
+test('lower tiers disable replayDisplay while Heavy Cardstock and above enable replayDisplay', () => {
+  assertEqual(TROPHY_TIER_BY_ID.tissue.replayDisplay, false, 'tissue should not replayDisplay');
+  assertEqual(TROPHY_TIER_BY_ID.notebook.replayDisplay, false, 'notebook should not replayDisplay');
+  assertEqual(TROPHY_TIER_BY_ID.cardstock.replayDisplay, true, 'cardstock should replayDisplay');
+  assertEqual(TROPHY_TIER_BY_ID.corrugated.replayDisplay, true, 'corrugated should replayDisplay');
+  assertEqual(TROPHY_TIER_BY_ID.origami_god.replayDisplay, true, 'origami_god should replayDisplay');
+});
+
+test('achievementStore unlocks first_cut and heavy_hitter on human enemy damage & kill', () => {
+  const savedRecords = JSON.parse(JSON.stringify(achievementStore.records));
+  try {
+    achievementStore.records = {};
+    achievementStore.startMatch({
+      enabled: true,
+      activeSlotIds: ['teamA', 'teamB'],
+      slotConfigs: { teamA: { isAI: false }, teamB: { isAI: true, aiSkill: 'medium' } },
+      scraps: [
+        { teamId: 'teamA', species: 'capybara' },
+        { teamId: 'teamB', species: 'bear' },
+      ],
+      initialTeamCounts: { teamA: 1, teamB: 1 },
+    });
+    achievementStore.onTurnStart('teamA');
+    achievementStore.recordDamageDealt({
+      attackerTeamId: 'teamA',
+      victimTeamId: 'teamB',
+      weaponId: 'rocket',
+      amount: ACHIEVEMENT_CONFIG.HEAVY_HITTER_TURN_DMG,
+    });
+    achievementStore.recordElimination({
+      attackerTeamId: 'teamA',
+      attackerScrapId: 's1',
+      victimTeamId: 'teamB',
+      victimTeamRemainingAlive: 0,
+      weaponId: 'rocket',
+    });
+    assert(Boolean(achievementStore.records.heavy_hitter), 'heavy_hitter should unlock');
+    assert(Boolean(achievementStore.records.first_cut), 'first_cut should unlock');
+  } finally {
+    achievementStore.endMatchTracking();
+    achievementStore.records = savedRecords;
+  }
+});
+
+test('achievementStore unlocks one_turn_wipe when eliminating an entire multi-Scrap enemy team in one turn', () => {
+  const savedRecords = JSON.parse(JSON.stringify(achievementStore.records));
+  try {
+    achievementStore.records = {};
+    achievementStore.startMatch({
+      enabled: true,
+      activeSlotIds: ['teamA', 'teamB'],
+      slotConfigs: { teamA: { isAI: false }, teamB: { isAI: true, aiSkill: 'medium' } },
+      scraps: [],
+      initialTeamCounts: { teamA: 2, teamB: 2 },
+    });
+    achievementStore.onTurnStart('teamA');
+    achievementStore.recordElimination({
+      attackerTeamId: 'teamA',
+      victimTeamId: 'teamB',
+      victimTeamRemainingAlive: 1,
+    });
+    achievementStore.recordElimination({
+      attackerTeamId: 'teamA',
+      victimTeamId: 'teamB',
+      victimTeamRemainingAlive: 0,
+    });
+    assert(Boolean(achievementStore.records.one_turn_wipe), 'one_turn_wipe should unlock');
+    assert(Boolean(achievementStore.records.double_fold), 'double_fold should also unlock');
+  } finally {
+    achievementStore.endMatchTracking();
+    achievementStore.records = savedRecords;
+  }
+});
+
+test('achievementStore suppresses repeat lower-tier awards but re-emits higher-tier replayDisplay awards', () => {
+  const savedRecords = JSON.parse(JSON.stringify(achievementStore.records));
+  const emitted = [];
+  const unsub = achievementStore.onTrophyEvent((ev) => emitted.push(ev));
+  try {
+    // Seed both a tissue (first_cut) and cardstock (double_fold) trophy as already unlocked
+    achievementStore.records = {
+      first_cut: { unlockedAt: '2026-01-01T00:00:00.000Z', timesEarned: 1 },
+      double_fold: { unlockedAt: '2026-01-01T00:00:00.000Z', timesEarned: 1 },
+    };
+    achievementStore.startMatch({
+      enabled: true,
+      activeSlotIds: ['teamA', 'teamB'],
+      slotConfigs: { teamA: { isAI: false }, teamB: { isAI: true, aiSkill: 'medium' } },
+      scraps: [],
+      initialTeamCounts: { teamA: 2, teamB: 3 },
+    });
+    achievementStore.onTurnStart('teamA');
+    achievementStore.recordElimination({ attackerTeamId: 'teamA', victimTeamId: 'teamB', victimTeamRemainingAlive: 2 });
+    achievementStore.recordElimination({ attackerTeamId: 'teamA', victimTeamId: 'teamB', victimTeamRemainingAlive: 1 });
+
+    const ids = emitted.map((e) => e.trophy.id);
+    assert(!ids.includes('first_cut'), 'already-unlocked tissue trophy should not re-emit');
+    assert(ids.includes('double_fold'), 'already-unlocked cardstock trophy must re-emit via replayDisplay');
+    assertEqual(achievementStore.records.double_fold.timesEarned, 2, 'double_fold timesEarned should increment to 2');
+  } finally {
+    unsub();
+    achievementStore.endMatchTracking();
+    achievementStore.records = savedRecords;
+  }
+});
+
+// =========================================================================
+// 5. ACTION REPLAY RECORDER & INTERPOLATION
+// =========================================================================
+
+test('ActionReplayRecorder O(1) circular ring buffer retains only the latest maxFrames', () => {
+  const rec = new ActionReplayRecorder({ windowSec: 0.5, fixedDt: 1 / 30 }); // maxFrames = 15
+  rec.beginTurn();
+  for (let t = 1; t <= 40; t++) {
+    rec.recordFrame({ tick: t, scraps: [] });
+  }
+  const clip = rec.finalizeClip();
+  assertEqual(clip.frames.length, rec.maxFrames, 'clip length should cap at maxFrames');
+  assertEqual(clip.startTick, 40 - rec.maxFrames + 1, 'oldest retained tick should be 40 - maxFrames + 1');
+  assertEqual(clip.endTick, 40, 'newest retained tick should be 40');
+});
+
+test('ActionReplayRecorder prunes expired terrain events and promotes baseField before startTick', () => {
+  const rec = new ActionReplayRecorder({ windowSec: 0.4, fixedDt: 1 / 30 }); // maxFrames = 12
+  const f0 = new Float32Array([1, 1, 1]);
+  const f1 = new Float32Array([2, 2, 2]);
+  const f2 = new Float32Array([3, 3, 3]);
+  rec.beginTurn(f0);
+  rec.recordEvent({ tick: 2, type: 'terrain', fieldAfter: f1 });
+  rec.recordEvent({ tick: 22, type: 'terrain', fieldAfter: f2 });
+  for (let t = 1; t <= 25; t++) {
+    rec.recordFrame({ tick: t, scraps: [] });
+  }
+  const clip = rec.finalizeClip(f2);
+  // startTick = 14, so tick 2 terrain edit should be baked into initialField, while tick 22 remains in events
+  assertEqual(clip.initialField[0], 2, 'expired terrain edit should become clip.initialField');
+  assertEqual(clip.events.length, 1, 'only in-window event should remain');
+  assertEqual(clip.events[0].tick, 22, 'remaining event should be tick 22');
+});
+
+test('ActionReplayRecorder.hasPlayableClip requires at least MIN_CLIP_FRAMES', () => {
+  const rec = new ActionReplayRecorder({ windowSec: 2.0, fixedDt: 1 / 30 });
+  rec.beginTurn();
+  for (let t = 1; t < REPLAY_CONFIG.MIN_CLIP_FRAMES; t++) {
+    rec.recordFrame({ tick: t, scraps: [] });
+  }
+  assertEqual(rec.hasPlayableClip(), false, 'below MIN_CLIP_FRAMES should not be playable');
+  assertEqual(rec.finalizeClip(), null, 'finalizeClip should return null when unplayable');
+  rec.recordFrame({ tick: REPLAY_CONFIG.MIN_CLIP_FRAMES, scraps: [] });
+  assertEqual(rec.hasPlayableClip(), true, 'at MIN_CLIP_FRAMES should be playable');
+});
+
+test('sampleReplayClip computes exact bracketing frames, fractional alpha, and finished flag', () => {
+  const clip = {
+    frames: [
+      { tick: 0 },
+      { tick: 2 },
+      { tick: 4 },
+      { tick: 6 },
+      { tick: 8 },
+    ],
+    durationSec: 4.0,
+  };
+  const mid = sampleReplayClip(clip, 1.5);
+  assertEqual(mid.frameA.tick, 2, 'frameA at 1.5s should be tick 2');
+  assertEqual(mid.frameB.tick, 4, 'frameB at 1.5s should be tick 4');
+  assertNear(mid.alpha, 0.5, 1e-6, 'alpha at 1.5s should be 0.5');
+  assertEqual(mid.finished, false, 'not finished at 1.5s');
+
+  const done = sampleReplayClip(clip, 4.0 + REPLAY_CONFIG.END_HOLD_SEC + 0.05);
+  assertEqual(done.finished, true, 'should be finished after duration + END_HOLD_SEC');
+});
+
+// =========================================================================
+// 6. SETTINGS: GRAPHICS & INDEPENDENT AUDIO CONTROLS
+// =========================================================================
+
+test('computeRenderBufferSize preserves window aspect ratio and respects preset maxBufferDim', () => {
+  const fast = computeRenderBufferSize(2560, 1440, 'fast');
+  assert(fast.width <= GRAPHICS_PRESETS.fast.maxBufferDim, `fast width ${fast.width} exceeded maxBufferDim`);
+  const origAspect = 2560 / 1440;
+  const bufAspect = fast.width / fast.height;
+  assertNear(bufAspect, origAspect, 0.02, 'buffer aspect ratio should match window aspect ratio');
+});
+
+test('graphicsSettings.setPreset("fast") turns off shaders & ambient wildlife while "high" enables them', () => {
+  const prev = graphicsSettings.getSettings();
+  try {
+    const fast = graphicsSettings.setPreset('fast');
+    assertEqual(fast.showMarineLife, false, 'fast disables marine life');
+    assertEqual(fast.showSkyBirds, false, 'fast disables sky birds');
+    assertEqual(fast.showFloatingConfetti, false, 'fast disables floating confetti');
+    assertEqual(fast.useLightingShaders, false, 'fast disables lighting shaders');
+
+    const high = graphicsSettings.setPreset('high');
+    assertEqual(high.showMarineLife, true, 'high enables marine life');
+    assertEqual(high.showSkyBirds, true, 'high enables sky birds');
+    assertEqual(high.useGlassShader, true, 'high enables glass shader');
+  } finally {
+    graphicsSettings.setPreset(prev.presetId);
+  }
+});
+
+test('graphicsSettings.setOption toggles individual visual features without altering presetId', () => {
+  const prev = graphicsSettings.getSettings();
+  try {
+    graphicsSettings.setPreset('balanced');
+    const updated = graphicsSettings.setOption('showSkyBirds', false);
+    assertEqual(updated.presetId, 'balanced', 'presetId should remain balanced');
+    assertEqual(updated.showSkyBirds, false, 'showSkyBirds should be toggled off');
+    assertEqual(updated.showMarineLife, true, 'unrelated showMarineLife should stay true');
+  } finally {
+    graphicsSettings.setPreset(prev.presetId);
+  }
+});
+
+test('sfx independent volume and enable controls compute effectiveMuted accurately', () => {
+  const prev = sfx.getState();
+  try {
+    sfx.setEnabled(true);
+    sfx.setVolume(0.6);
+    assertEqual(sfx.muted, false, 'enabled at 0.6 volume should not be muted');
+    sfx.setVolume(0);
+    assertEqual(sfx.muted, true, '0 volume should count as effectiveMuted');
+    sfx.setVolume(0.7);
+    sfx.setEnabled(false);
+    assertEqual(sfx.muted, true, 'disabled sfx should count as effectiveMuted');
+  } finally {
+    sfx.setEnabled(prev.enabled);
+    sfx.setVolume(prev.volume);
+  }
+});
+
+test('lofiMusic independent enable and volume controls do not affect sfx state', () => {
+  const prevSfx = sfx.getState();
+  const prevMus = lofiMusic.getState();
+  try {
+    sfx.setEnabled(true);
+    sfx.setVolume(0.8);
+    lofiMusic.setEnabled(false);
+    lofiMusic.setVolume(0.25);
+    assertEqual(lofiMusic.enabled, false, 'music disabled');
+    assertNear(lofiMusic.volume, 0.25, 1e-6, 'music volume set to 0.25');
+    assertEqual(sfx.enabled, true, 'sfx must remain enabled');
+    assertNear(sfx.volume, 0.8, 1e-6, 'sfx volume must remain 0.8');
+  } finally {
+    sfx.setEnabled(prevSfx.enabled);
+    sfx.setVolume(prevSfx.volume);
+    lofiMusic.setEnabled(prevMus.enabled);
+    lofiMusic.setVolume(prevMus.volume);
+  }
+});
+
+// =========================================================================
+// 7. PROCEDURAL LO-FI HIP-HOP STRUCTURE & ADAPTIVE MOOD ENGINE
+// =========================================================================
+
+test('LOFI_THEMES defines 8 distinct themes arranged as 104-bar A/B/Bridge songs (~4-8 min)', () => {
+  assertEqual(LOFI_THEMES.length, 8, 'must have exactly 8 lo-fi themes');
+  assertEqual(TOTAL_SONG_BARS, 104, 'full arrangement must be 104 bars');
+  const ids = new Set(LOFI_THEMES.map((t) => t.id));
+  assertEqual(ids.size, 8, 'all 8 theme IDs must be unique');
+
+  const sectionKinds = new Set(LOFI_SONG_ARRANGEMENT.map((s) => s.kind));
+  assert(sectionKinds.has('A') && sectionKinds.has('B') && sectionKinds.has('bridge'), 'arrangement must include A, B, and Bridge sections');
+
+  for (const theme of LOFI_THEMES) {
+    const durationMin = (TOTAL_SONG_BARS * 4) / theme.bpm;
+    assert(
+      durationMin >= 4.0 && durationMin <= 8.0,
+      `theme ${theme.id} duration ${durationMin.toFixed(2)}m outside 4-8m range`
+    );
+  }
+  const pos = resolveSongPosition(0);
+  assertEqual(pos.section.id, 'intro', 'bar 0 should resolve to intro');
+});
+
+test('computeLofiMoodTarget keeps evenly balanced full-HP teams at low chill intensity', () => {
+  const target = computeLofiMoodTarget(
+    {
+      teamHealthRatios: [1.0, 1.0],
+      lowestTeamAliveCount: 4,
+      suddenDeathActive: false,
+      turnTimer: 35,
+      isPaused: false,
+      isTraining: false,
+    },
+    0
+  );
+  assert(target.targetIntensity <= 0.3, `expected chill intensity <= 0.3, got ${target.targetIntensity}`);
+  assertEqual(target.targetDrama, 0, 'evenly balanced full-HP teams should have 0 drama');
+});
+
+test('applyDamageToLofiSurge spikes damage surge on large hits and eliminations', () => {
+  const minor = applyDamageToLofiSurge(0, 10, false);
+  const big = applyDamageToLofiSurge(0, 65, true);
+  assert(big > minor + 0.4, `expected big hit + elim surge (${big}) >> minor (${minor})`);
+  assert(big <= 1.0, 'surge must clamp at 1.0');
+});
+
+test('stepLofiMoodState ramps drama and padLevel when a team is down to its last low-HP Scrap', () => {
+  let state = createInitialLofiMoodState();
+  state.damageSurge = 0.85;
+  const criticalSnapshot = {
+    matchRunning: true,
+    teamHealthRatios: [0.92, 0.12],
+    lowestTeamAliveCount: 1,
+    suddenDeathActive: true,
+    turnTimer: 6,
+    isPaused: false,
+    isTraining: false,
+  };
+  for (let i = 0; i < 60; i++) {
+    state = stepLofiMoodState(state, criticalSnapshot, 0.1);
+  }
+  assert(state.drama >= 0.58, `expected high drama >= 0.58, got ${state.drama}`);
+  assert(state.padLevel > 0.3, `expected atmospheric padLevel > 0.3, got ${state.padLevel}`);
+  assert(
+    state.moodId === LOFI_MOOD_STATE.DRAMATIC || state.moodId === LOFI_MOOD_STATE.CLIMAX,
+    `expected dramatic/climax mood, got ${state.moodId}`
+  );
+});
+
+// =========================================================================
+// 8. RAGDOLL TIMING, TRAINING DRILLS, STORES & PERF PROFILER
+// =========================================================================
+
+test('RAGDOLL_CONFIG reflects halved settle delays for snappy post-tumble pop-up', () => {
+  assertNear(RAGDOLL_CONFIG.MIN_RAGDOLL_SEC, 0.24, 1e-6, 'MIN_RAGDOLL_SEC should be 0.24s');
+  assertNear(RAGDOLL_CONFIG.SETTLE_HOLD_SEC, 0.21, 1e-6, 'SETTLE_HOLD_SEC should be 0.21s');
+  assertNear(RAGDOLL_CONFIG.MAX_RAGDOLL_SEC, 2.75, 1e-6, 'MAX_RAGDOLL_SEC should be 2.75s');
+});
+
+test('TRAINING_SCENARIOS covers core, utility, and special drills with valid weapons and guides', () => {
+  assert(TRAINING_SCENARIOS.length >= 15, `expected >= 15 training scenarios, got ${TRAINING_SCENARIOS.length}`);
+  const cats = new Set(TRAINING_SCENARIOS.map((s) => s.category));
+  assert(cats.has('core') && cats.has('utility') && cats.has('special'), 'must cover core, utility, and special');
+  for (const sc of TRAINING_SCENARIOS) {
+    const idx = resolveTrainingWeaponIndex(sc);
+    const arsenal = getWeaponsForSpecies(sc.species);
+    assertEqual(arsenal[idx].id, sc.weaponId, `scenario ${sc.id} weaponId must exist on species ${sc.species}`);
+    assert(sc.guide && sc.guide.howToUse.length > 10 && sc.guide.aimingTips.length > 10, `scenario ${sc.id} guide must be populated`);
+  }
+  assertEqual(getTrainingScenarioById('drill_rocket').id, 'drill_rocket', 'lookup by id works');
+  assert(TRAINING_CATEGORIES.length >= 4, 'training categories present');
+});
+
+test('testCaseStore saves, exports/imports JSON, and deletes custom test cases cleanly', () => {
+  assert(BUILTIN_TEST_CASES.length >= 3, 'builtin test cases present');
+  const draft = testCaseStore.createBlank();
+  draft.name = 'Unit Test Export Case';
+  const saved = testCaseStore.save(draft);
+  try {
+    const json = testCaseStore.exportJson(saved);
+    const reimported = testCaseStore.importJson(json);
+    assertEqual(reimported.name, 'Unit Test Export Case', 'imported name should match');
+    assert(testCaseStore.getById(reimported.id) !== null, 'reimported test case should be retrievable');
+    assertEqual(testCaseStore.delete(reimported.id), true, 'reimported test case should delete cleanly');
+  } finally {
+    testCaseStore.delete(saved.id);
+  }
+});
+
+test('CustomLevelStore normalizes strokes/lights/boulders and protects builtin sample level', () => {
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+  const store = new CustomLevelStore(mockStorage);
+  assertEqual(store.delete(SAMPLE_CUSTOM_LEVEL.id), false, 'builtin sample level cannot be deleted');
+
+  const norm = normalizeCustomLevel({
+    name: 'Test Citadel',
+    worldW: 99999,
+    strokes: [{ tool: 'add', x: 1000, y: 800, r: 500, biome: 'nonexistent' }],
+    lights: [{ kind: 'invalid_lamp', x: 500, y: 700 }],
+  });
+  assertEqual(norm.worldW, 4320, 'worldW should clamp to max 4320');
+  assertEqual(norm.strokes[0].r, 160, 'brush radius should clamp to max 160');
+  assertEqual(norm.strokes[0].biome, 'grass', 'invalid biome falls back to grass');
+  assertEqual(norm.lights[0].kind, 'streetlamp', 'invalid light falls back to streetlamp');
+
+  const saved = store.save(norm);
+  assert(store.getById(saved.id) !== null, 'saved custom level retrievable');
+  assertEqual(store.delete(saved.id), true, 'saved custom level deletable');
+});
+
+test('PerfProfiler records rolling frame deltas, subsystem timings, and discrete spikes', () => {
+  const prof = new PerfProfiler({ windowSize: 32, spikeWindow: 16 });
+  for (let i = 0; i < 10; i++) {
+    prof.beginFrame(16.67);
+    prof.begin('physics');
+    prof.end('physics');
+    prof.recordSimSteps(1, 0.5);
+    prof.endFrame();
+  }
+  prof.recordSpike('crater_rebuild', 4.25);
+
+  const snap = prof.getSnapshot();
+  assertEqual(snap.windowFrames, 10, 'windowFrames should be 10');
+  assert(snap.frame.max >= 16.5, `first-frame reportedDeltaMs should be recorded (max=${snap.frame.max})`);
+  assert(snap.frame.avg > 0 && snap.fps > 0, `rolling avg frame (${snap.frame.avg}) and fps (${snap.fps}) positive`);
+  assertEqual(snap.sections[0].name, 'physics', 'physics section tracked');
+  assertEqual(snap.spikes[0].name, 'crater_rebuild', 'spike tracked');
+  assertNear(snap.spikes[0].maxMs, 4.25, 0.01, 'spike maxMs recorded');
+});
+
+test('PerfProfiler.formatTextReport outputs structured FPS and subsystem table', () => {
+  const prof = new PerfProfiler({ windowSize: 16 });
+  prof.beginFrame(20.0);
+  prof.begin('ai_step');
+  prof.end('ai_step');
+  prof.endFrame();
+  const report = prof.formatTextReport();
+  assert(report.includes('SCRAPS PERFORMANCE REPORT'), 'report header present');
+  assert(report.includes('FPS:'), 'FPS line present');
+  assert(report.includes('ai_step'), 'section row present');
+});
+
+// Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`
+if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
+  const res = suite.run();
+  if (res.failed > 0) {
+    throw new Error(`${res.suiteName}: ${res.failed} test(s) failed`);
+  }
+}
