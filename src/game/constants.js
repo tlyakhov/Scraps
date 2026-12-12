@@ -319,7 +319,80 @@ export const RAGDOLL_CONFIG = Object.freeze({
   DOMINO_SPEED_TRIGGER: 135,
   STRAIGHT_FALL_FLOP_VX: 48,
   STRAIGHT_FALL_FLOP_OMEGA: 4.2,
+  RECOVERY_DURATION_SEC: 0.44,
+  RECOVERY_HOP_ARC_PX: 9.5,
+  RECOVERY_FACE_IDLE_FRAC: 0.52,
+  RECOVERY_PART_TIMING: Object.freeze({
+    leg: Object.freeze({ start: 0.0, end: 0.72, hopScale: 0.25 }),
+    body: Object.freeze({ start: 0.08, end: 0.90, hopScale: 1.0 }),
+    arm: Object.freeze({ start: 0.14, end: 0.94, hopScale: 0.85 }),
+    head: Object.freeze({ start: 0.20, end: 1.0, hopScale: 0.95 }),
+    tail: Object.freeze({ start: 0.18, end: 1.0, hopScale: 0.65 }),
+  }),
 });
+
+/**
+ * Resolves the staggered timing profile for a ragdoll part during the get-up animation:
+ * legs tuck & plant first, torso pops upright next, and arms/head/tail follow through.
+ */
+export function getRagdollRecoveryPartTiming(partName) {
+  switch (partName) {
+    case 'legBack':
+    case 'legFront':
+    case 'bBackLeg':
+    case 'bFrontLeg':
+    case 'fBackLeg':
+    case 'fFrontLeg':
+      return RAGDOLL_CONFIG.RECOVERY_PART_TIMING.leg;
+    case 'armBack':
+    case 'armFront':
+      return RAGDOLL_CONFIG.RECOVERY_PART_TIMING.arm;
+    case 'head':
+      return RAGDOLL_CONFIG.RECOVERY_PART_TIMING.head;
+    case 'tail':
+      return RAGDOLL_CONFIG.RECOVERY_PART_TIMING.tail;
+    default:
+      return RAGDOLL_CONFIG.RECOVERY_PART_TIMING.body;
+  }
+}
+
+/**
+ * Computes the interpolated world-space `{ x, y, angle }` for a single ragdoll part
+ * transitioning smoothly from its slumped ragdoll pose (`fromPose`) into its exact
+ * upright standing idle pose (`toPose`), using shortest-arc rotation, staggered part
+ * timing, a gentle upward stand-up hop arc, and a subtle paper-craft easeOutBack settle.
+ */
+export function computeRagdollRecoveryPartPose(fromPose, toPose, partName, globalProgress) {
+  const p = Math.max(0, Math.min(1, globalProgress || 0));
+  if (p <= 0) {
+    return { x: fromPose.x, y: fromPose.y, angle: fromPose.angle };
+  }
+  if (p >= 1) {
+    return { x: toPose.x, y: toPose.y, angle: toPose.angle };
+  }
+
+  const timing = getRagdollRecoveryPartTiming(partName);
+  const span = Math.max(0.01, timing.end - timing.start);
+  const u = Math.max(0, Math.min(1, (p - timing.start) / span));
+
+  // Smooth cubic ease-out for position + gentle parabolic stand-up hop arc
+  const inv = 1 - u;
+  const posEase = 1 - inv * inv * inv;
+  const hopLift = Math.sin(u * Math.PI) * RAGDOLL_CONFIG.RECOVERY_HOP_ARC_PX * timing.hopScale;
+
+  // Shortest signed angular path with subtle paper-craft spring overshoot on stand-up
+  const rawDelta = toPose.angle - fromPose.angle;
+  const shortDelta = Math.atan2(Math.sin(rawDelta), Math.cos(rawDelta));
+  const backS = 0.85;
+  const u1 = u - 1;
+  const rotEase = 1 + (backS + 1) * (u1 * u1 * u1) + backS * (u1 * u1);
+
+  return {
+    x: fromPose.x + (toPose.x - fromPose.x) * posEase,
+    y: fromPose.y + (toPose.y - fromPose.y) * posEase - hopLift,
+    angle: fromPose.angle + shortDelta * rotEase,
+  };
+}
 
 /**
  * Canonical causes of damage for turn-end reporting and combat feedback.

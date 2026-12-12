@@ -1,6 +1,10 @@
 'use strict';
 
-import { RENDER_DEPTH } from '../game/constants.js';
+import {
+  RENDER_DEPTH,
+  RAGDOLL_CONFIG,
+  computeRagdollRecoveryPartPose,
+} from '../game/constants.js';
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 
 const RAGDOLL_DEPTH_STEP = 0.04;
@@ -28,6 +32,7 @@ export class ScrapRagdollView {
     this.currentFaceState = '';
     this.hitFlashTimer = 0;
     this._isFlashingWhite = false;
+    this.recovery = null;
 
     const baseDepth = RENDER_DEPTH.SCRAP_RIG;
 
@@ -139,8 +144,94 @@ export class ScrapRagdollView {
     if (!this.faceAnimator || this.currentFaceState === state) return;
     this.currentFaceState = state;
     const bankId = `mod_scrap_${this.species}_face_${state}`;
-    const fps = state === 'hurt' ? HURT_FACE_FPS : SHOCK_FACE_FPS;
+    const fps = state === 'hurt' ? HURT_FACE_FPS : state === 'shock' ? SHOCK_FACE_FPS : 0;
     this.faceAnimator.setBank(bankId, fps, true);
+  }
+
+  isRecovering() {
+    return this.recovery !== null;
+  }
+
+  /**
+   * Begins a smooth articulated get-up animation from each ragdoll part's exact current
+   * world-space transform to the upright standing idle transforms in `targetBlueprint`.
+   */
+  beginRecovery(targetBlueprint, durationSec = RAGDOLL_CONFIG.RECOVERY_DURATION_SEC) {
+    if (!targetBlueprint || !Array.isArray(targetBlueprint.parts)) return false;
+    const targetByName = new Map();
+    for (let i = 0; i < targetBlueprint.parts.length; i++) {
+      const tp = targetBlueprint.parts[i];
+      targetByName.set(tp.name, tp);
+    }
+
+    const entries = [];
+    for (let i = 0; i < this.partViews.length; i++) {
+      const pv = this.partViews[i];
+      const target = targetByName.get(pv.name);
+      if (!target) continue;
+      const fromPose = {
+        x: pv.body ? pv.body.x : pv.container.x,
+        y: pv.body ? pv.body.y : pv.container.y,
+        angle: pv.body ? pv.body.angle : pv.container.rotation,
+      };
+      const toPose = {
+        x: target.x,
+        y: target.y,
+        angle: target.rotation,
+      };
+      // Detach from destroyed physics bodies during recovery interpolation
+      pv.body = null;
+      entries.push({ pv, fromPose, toPose });
+    }
+
+    if (entries.length === 0) return false;
+    this.recovery = {
+      elapsed: 0,
+      duration: Math.max(0.08, durationSec),
+      entries,
+    };
+    return true;
+  }
+
+  /**
+   * Advances the ragdoll-to-idle get-up transition. Returns `true` when complete.
+   */
+  updateRecovery(dt, { hurtActive = false } = {}) {
+    if (!this.recovery) return true;
+
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer -= dt;
+      if (this.hitFlashTimer <= 0) {
+        this.hitFlashTimer = 0;
+        this._applyWhiteFlash(false);
+      }
+    }
+
+    this.recovery.elapsed += dt;
+    const progress = Math.min(1, this.recovery.elapsed / this.recovery.duration);
+
+    if (progress >= RAGDOLL_CONFIG.RECOVERY_FACE_IDLE_FRAC && !hurtActive) {
+      this.setFaceState('idle');
+    } else {
+      this.setFaceState(hurtActive ? 'hurt' : 'shock');
+      if (this.faceAnimator) {
+        this.faceAnimator.update(dt);
+      }
+    }
+
+    const entries = this.recovery.entries;
+    for (let i = 0; i < entries.length; i++) {
+      const { pv, fromPose, toPose } = entries[i];
+      const pose = computeRagdollRecoveryPartPose(fromPose, toPose, pv.name, progress);
+      pv.container.setPosition(pose.x, pose.y);
+      pv.container.setRotation(pose.angle);
+      if (pv.backContainer) {
+        pv.backContainer.setPosition(pose.x, pose.y);
+        pv.backContainer.setRotation(pose.angle);
+      }
+    }
+
+    return progress >= 1;
   }
 
   update(dt, { hurtActive = false } = {}) {

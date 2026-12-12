@@ -26,6 +26,8 @@ import {
   SPECIES_CONFIG,
   COMBAT_CONFIG,
   RAGDOLL_CONFIG,
+  getRagdollRecoveryPartTiming,
+  computeRagdollRecoveryPartPose,
   SCRAP_HULL_CONFIG,
   QUADRUPED_SIT_CONFIG,
   computeGroundedRigCenterY,
@@ -2297,6 +2299,52 @@ test('Procedural lo-fi music defines 8 chill themes and morphs subtly on balance
   assert(
     paused.filterHz < 900 && paused.pauseDuck > 0.9,
     `Pause smoothly muffles filter (filterHz=${Math.round(paused.filterHz)}Hz)`
+  );
+});
+
+// -----------------------------------------------------------------------------
+// 26. Ragdoll-to-Idle Get-Up Recovery Animation Interpolation
+// -----------------------------------------------------------------------------
+test('Ragdoll-to-idle recovery smoothly staggers limbs, uses shortest-arc unroll, and lands snap-free', () => {
+  const from = { x: 420, y: 506, angle: Math.PI * 2 + 1.4 }; // Spun 1 full turn + 80° slumped
+  const to = { x: 426, y: 486, angle: 0.08 }; // Standing upright on gentle slope
+
+  // 1. Exact snap-free endpoints at progress=0 and progress=1
+  const p0 = computeRagdollRecoveryPartPose(from, to, 'body', 0);
+  const p1 = computeRagdollRecoveryPartPose(from, to, 'body', 1);
+  assertNear(p0.x, from.x, 1e-6, 'Start X matches exact slumped ragdoll part X');
+  assertNear(p0.y, from.y, 1e-6, 'Start Y matches exact slumped ragdoll part Y');
+  assertNear(p0.angle, from.angle, 1e-6, 'Start angle matches exact slumped ragdoll part angle');
+  assertNear(p1.x, to.x, 1e-6, 'End X matches exact standing idle rig X');
+  assertNear(p1.y, to.y, 1e-6, 'End Y matches exact standing idle rig Y');
+  assertNear(p1.angle, to.angle, 1e-6, 'End angle matches exact standing idle rig angle');
+
+  // 2. Shortest-arc rotation never helicopter-spins across wrapped multiples of 2π
+  const midBody = computeRagdollRecoveryPartPose(from, to, 'body', 0.45);
+  assert(
+    Math.abs(midBody.angle - from.angle) < Math.PI,
+    `Mid-recovery rotates along shortest arc (delta=${Math.abs(midBody.angle - from.angle).toFixed(2)} rad)`
+  );
+
+  // 3. Upward paper-pop hop lifts torso above straight linear chord mid-standup
+  const linearMidY = (from.y + to.y) * 0.5;
+  assert(
+    midBody.y < linearMidY,
+    `Torso rises with upward stand-up hop arc (midY=${midBody.y.toFixed(1)} < linear=${linearMidY.toFixed(1)})`
+  );
+
+  // 4. Staggered choreography: legs plant earlier than head follow-through
+  const legTiming = getRagdollRecoveryPartTiming('fBackLeg');
+  const headTiming = getRagdollRecoveryPartTiming('head');
+  assert(
+    legTiming.start < headTiming.start && legTiming.end < headTiming.end,
+    'Legs tuck and plant ahead of head follow-through'
+  );
+  const earlyLeg = computeRagdollRecoveryPartPose(from, to, 'legFront', 0.15);
+  const earlyHead = computeRagdollRecoveryPartPose(from, to, 'head', 0.15);
+  assert(
+    earlyLeg.x > from.x + 1.0 && Math.abs(earlyHead.x - from.x) < 1e-6,
+    'At 15% progress, legs are already moving into stance while head trails cleanly'
   );
 });
 

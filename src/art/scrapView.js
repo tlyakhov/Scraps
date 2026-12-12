@@ -181,14 +181,57 @@ export class ScrapView {
     }
   }
 
-  exitRagdoll() {
+  isRecoveringFromRagdoll() {
+    return !!(this.ragdollView && this.ragdollView.isRecovering());
+  }
+
+  exitRagdoll(timeNow = 0) {
+    const s = this.scrap;
+    if (this.ragdollView && s.alive) {
+      // Position the hidden upright rig at the exact target idle pose so we can
+      // smoothly animate every ragdoll body part straight into its resting spot!
+      this.rig.squashX = 1;
+      this.rig.squashY = 1;
+      this.rig.sitBlend = 0;
+      this.rig.updateVisuals(0, {
+        x: s.x,
+        y: s.y,
+        facing: s.facing,
+        rot: s.groundAngle || 0,
+        mode: 'idle',
+        walkPhase: s.walkAnimTimer,
+        tumblePhase: 0,
+        hurtActive: s.hurtTimer > 0,
+        grounded: s.grounded,
+        groundAngle: s.groundAngle || 0,
+        time: timeNow,
+        weaponAimActive: false,
+        aimAngle: s.aimAngle,
+        terrainSitLift: 0,
+      });
+      const targetBlueprint = this.rig.exportRagdollBlueprint();
+      if (targetBlueprint && this.ragdollView.beginRecovery(targetBlueprint)) {
+        this.rig.setVisible(false);
+        this.weaponSprite.setVisible(false);
+        this.aimGfx.clear();
+        return true;
+      }
+    }
+
+    this.finishRagdollRecovery(true);
+    return false;
+  }
+
+  finishRagdollRecovery(withPop = true) {
     if (this.ragdollView) {
       this.ragdollView.destroy();
       this.ragdollView = null;
     }
     if (this.scrap.alive) {
       this.rig.setVisible(true);
-      this.playSquash(1.18, 0.82, 130, 'Back.easeOut');
+      if (withPop) {
+        this.playSquash(1.12, 0.88, 105, 'Quad.easeOut');
+      }
     }
   }
 
@@ -253,6 +296,31 @@ export class ScrapView {
         this.pointer.setVisible(false);
       }
       return;
+    }
+
+    // Articulated ragdoll -> standing idle get-up transition!
+    if (this.ragdollView && this.ragdollView.isRecovering()) {
+      const interrupted =
+        !s.grounded || s.isWalkingNow || s.isGrappling || s.isKnocked || s.isTumbling;
+      if (interrupted) {
+        this.finishRagdollRecovery(false);
+      } else {
+        const done = this.ragdollView.updateRecovery(dt, { hurtActive: s.hurtTimer > 0 });
+        this.weaponSprite.setVisible(false);
+        this.aimGfx.clear();
+        this.tagContainer.setPosition(s.x, s.y - this.headTagOffset);
+        if (s.isActive) {
+          this.pointer.setVisible(true);
+          this.pointer.setPosition(
+            s.x,
+            s.y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
+          );
+        } else {
+          this.pointer.setVisible(false);
+        }
+        if (!done) return;
+        this.finishRagdollRecovery(true);
+      }
     }
 
     // Resolve animation mode cleanly

@@ -87,6 +87,7 @@ export class Scrap {
     this.ragdoll = null;
     this.ragdollAge = 0;
     this.ragdollSettleTimer = 0;
+    this.ragdollRecoveryTimer = 0;
     this.ragdollPeakY = opts.y;
     this.ragdollImpactSfxCd = 0;
     this.ragdollFallDmgCd = 0;
@@ -374,6 +375,7 @@ export class Scrap {
       this.ragdoll = null;
     }
     this.isRagdoll = false;
+    this.ragdollRecoveryTimer = 0;
     this.ragdollCanDomino = false;
 
     if (fromWater) {
@@ -398,6 +400,7 @@ export class Scrap {
     return (
       this.grounded &&
       !this.isRagdoll &&
+      this.ragdollRecoveryTimer <= 0 &&
       !this.isGrappling &&
       !this.isTumbling &&
       !this.isSliding &&
@@ -420,6 +423,12 @@ export class Scrap {
     canDomino = false,
   } = {}) {
     if (!this.alive || this.isRagdoll || !this.scene.physicsWorld) return false;
+
+    // If knocked into a fresh ragdoll mid-recovery, snap cleanly before sampling transforms
+    if (this.view.isRecoveringFromRagdoll()) {
+      this.view.finishRagdollRecovery(false);
+      this.ragdollRecoveryTimer = 0;
+    }
 
     // Ensure rig container sits at the exact collision pose before sampling world transforms!
     this.view.syncVisuals(0, this.scene.time?.now || 0);
@@ -648,7 +657,8 @@ export class Scrap {
     this.fallStartY = this.y;
     this.currentRotation = this.groundAngle || 0;
 
-    this.view.exitRagdoll();
+    const startedRecovery = this.view.exitRagdoll(this.scene.time?.now || 0);
+    this.ragdollRecoveryTimer = startedRecovery ? RAGDOLL_CONFIG.RECOVERY_DURATION_SEC : 0;
     if (this.alive) {
       this.scene.spawnSmokePuff(this.x, this.y, 0.28, getBiomePuffTint(this.currentBiomeId));
     }
@@ -660,6 +670,9 @@ export class Scrap {
     if (this.launchGraceTimer > 0) this.launchGraceTimer = Math.max(0, this.launchGraceTimer - dt);
     if (this.shootPoseTimer > 0) this.shootPoseTimer = Math.max(0, this.shootPoseTimer - dt);
     if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
+    if (this.ragdollRecoveryTimer > 0) {
+      this.ragdollRecoveryTimer = Math.max(0, this.ragdollRecoveryTimer - dt);
+    }
     if (this.surfaceSplashCd > 0) this.surfaceSplashCd = Math.max(0, this.surfaceSplashCd - dt);
     if (this.tumbleVoiceCd > 0) this.tumbleVoiceCd = Math.max(0, this.tumbleVoiceCd - dt);
     if (this.scrapCollisionCooldown > 0) {
