@@ -35,6 +35,10 @@ const SKY_BIRD_CONFIG = Object.freeze({
   VFORM_INITIAL_SPAN_SEC: 6.0,
   VFORM_RESPAWN_MIN_SEC: 26.0,
   VFORM_RESPAWN_SPAN_SEC: 18.0,
+  FLY_ORIGIN_Y: 0.5,
+  PERCH_BREATHE_RATE: 3.2,
+  PERCH_BREATHE_SCALE_AMP: 0.038,
+  PERCH_LIGHT_DEPTH_OFFSET: 0.1,
 });
 
 function clamp(v, lo, hi) {
@@ -136,11 +140,13 @@ export class PaperSkyBirds {
     if (!flyFrames.length) return null;
 
     const cfg = BIRD_STRATUM_CONFIG[stratum] || BIRD_STRATUM_CONFIG.near;
+    const perchFrame = perchFrames[0] || flyFrames[1] || flyFrames[0];
+    const perchOriginY = modularAssets.getTextureFootOriginY(perchFrame);
 
     const scale = (cfg.scaleMin + Math.random() * cfg.scaleSpan) / 1.5;
     const sprite = this.scene.add
       .image(x, y, flyFrames[0])
-      .setOrigin(0.5, 0.88)
+      .setOrigin(0.5, SKY_BIRD_CONFIG.FLY_ORIGIN_Y)
       .setScale(scale)
       .setScrollFactor(cfg.scroll)
       .setDepth(cfg.depth)
@@ -154,7 +160,10 @@ export class PaperSkyBirds {
       species,
       sprite,
       flyFrames,
-      perchFrame: perchFrames[0] || flyFrames[1] || flyFrames[0],
+      perchFrame,
+      perchOriginY,
+      baseDepth: cfg.depth,
+      isPerchedPose: false,
       x,
       y,
       vx: dir * speed,
@@ -190,6 +199,33 @@ export class PaperSkyBirds {
       lookTimer: 1.5 + Math.random() * 2.5,
       hopPhase: Math.random() * Math.PI * 2,
     };
+  }
+
+  _applyPerchedPose(b, perch) {
+    b.isPerchedPose = true;
+    b.x = perch.x;
+    b.y = perch.y;
+    b.vx = 0;
+    b.vy = 0;
+    b.sprite.setTexture(b.perchFrame);
+    b.sprite.setOrigin(0.5, b.perchOriginY);
+    b.sprite.setScale(b.scale, b.scale);
+    b.sprite.setRotation(0);
+    b.sprite.setDepth(
+      perch.isLight ? perch.depth + SKY_BIRD_CONFIG.PERCH_LIGHT_DEPTH_OFFSET : b.baseDepth
+    );
+    b.sprite.setPosition(b.x, b.y);
+  }
+
+  _applyFlightPose(b) {
+    if (!b.isPerchedPose) return;
+    b.isPerchedPose = false;
+    const bodyShiftY = (b.perchOriginY - SKY_BIRD_CONFIG.FLY_ORIGIN_Y) * b.sprite.displayHeight;
+    b.y -= bodyShiftY;
+    b.sprite.setOrigin(0.5, SKY_BIRD_CONFIG.FLY_ORIGIN_Y);
+    b.sprite.setScale(b.scale, b.scale);
+    b.sprite.setDepth(b.baseDepth);
+    b.sprite.setPosition(b.x, b.y);
   }
 
   _spawnInitialBirds() {
@@ -256,12 +292,9 @@ export class PaperSkyBirds {
       if (perch) {
         this.reservedPerchIds.add(perch.id);
         b.perch = perch;
-        b.state = 'perched';
+        b.state = BIRD_STATE.PERCHED;
         b.stateTimer = 2.5 + Math.random() * 6.5;
-        b.vx = 0;
-        b.vy = 0;
-        b.sprite.setTexture(b.perchFrame);
-        b.sprite.setRotation(0);
+        this._applyPerchedPose(b, perch);
       } else {
         this._enterCircle(b);
       }
@@ -320,6 +353,7 @@ export class PaperSkyBirds {
   }
 
   _enterTakeoff(b, startled = false, awayFromX = null) {
+    this._applyFlightPose(b);
     this._releasePerch(b);
     b.state = 'takeoff';
     b.stateTimer = startled ? 0.95 + Math.random() * 0.45 : 0.7 + Math.random() * 0.45;
@@ -584,17 +618,20 @@ export class PaperSkyBirds {
           this._enterTakeoff(b, true);
           return;
         }
-        b.hopPhase += dt * 3.2;
+        b.hopPhase += dt * SKY_BIRD_CONFIG.PERCH_BREATHE_RATE;
         b.lookTimer -= dt;
         if (b.lookTimer <= 0) {
           b.lookTimer = 1.2 + Math.random() * 2.6;
           b.facing = -b.facing;
         }
-        const gentleBob = Math.sin(b.hopPhase) > 0.85 ? -1.4 : 0;
+        // Keep toes planted directly on the perch point; animate subtle breathing via scaleY
+        const breatheScaleY =
+          b.scale * (1 + Math.sin(b.hopPhase) * SKY_BIRD_CONFIG.PERCH_BREATHE_SCALE_AMP);
         b.x = b.perch.x;
-        b.y = b.perch.y + gentleBob;
+        b.y = b.perch.y;
         b.sprite.setTexture(b.perchFrame);
         b.sprite.setFlipX(b.facing < 0);
+        b.sprite.setScale(b.scale, breatheScaleY);
         b.sprite.setRotation(0);
         b.sprite.setPosition(b.x, b.y);
 
@@ -624,19 +661,15 @@ export class PaperSkyBirds {
           this._enterCircle(b);
           break;
         }
+        const targetY =
+          b.perch.y - (b.perchOriginY - SKY_BIRD_CONFIG.FLY_ORIGIN_Y) * b.sprite.displayHeight;
         const dx = b.perch.x - b.x;
-        const dy = b.perch.y - b.y;
+        const dy = targetY - b.y;
         const dist = Math.hypot(dx, dy);
         if (dist < SKY_BIRD_CONFIG.LANDING_TOUCHDOWN_DIST_PX) {
-          b.x = b.perch.x;
-          b.y = b.perch.y;
-          b.vx = 0;
-          b.vy = 0;
           b.state = BIRD_STATE.PERCHED;
           b.stateTimer = 3.5 + Math.random() * 6.5;
-          b.sprite.setTexture(b.perchFrame);
-          b.sprite.setRotation(0);
-          b.sprite.setPosition(b.x, b.y);
+          this._applyPerchedPose(b, b.perch);
           return;
         }
         const approachOffset = dist > 55 ? -26 : -dist * 0.25;

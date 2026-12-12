@@ -10,6 +10,99 @@ import { getPaperGrainCanvas } from './paperPrimitives.js';
  * extracts exact per-species pixel collision hulls from the real art assets,
  * and registers crisp textures into Phaser 4 + HTML preview cache.
  */
+const PERCH_SOLID_ALPHA_MIN = 135;
+const PERCH_MIN_SPAN_FRAC = 0.14;
+const PERCH_MIN_SPAN_PX = 7;
+const PERCH_SURFACE_TUCK_PX = 2;
+const DEFAULT_PERCH_POINT = Object.freeze({ normX: 0.5, normY: 0.14 });
+const DEFAULT_BIRD_FOOT_ORIGIN_Y = 0.935;
+
+/**
+ * Scans a rasterized RGBA buffer from the top down to find the highest visually solid
+ * horizontal span wide enough for a perched bird's feet, ignoring faint drop shadows.
+ */
+export function measurePerchPointFromPixels(data, w, h) {
+  if (!data || w <= 0 || h <= 0) return { ...DEFAULT_PERCH_POINT };
+  const minSpan = Math.max(PERCH_MIN_SPAN_PX, Math.round(w * PERCH_MIN_SPAN_FRAC));
+  const centerX = w * 0.5;
+  let fallback = null;
+
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w;
+    let runStart = -1;
+    let bestSpanMid = -1;
+    let bestCenterDist = Infinity;
+
+    for (let x = 0; x <= w; x++) {
+      const solid = x < w && data[(rowOff + x) * 4 + 3] >= PERCH_SOLID_ALPHA_MIN;
+      if (solid && runStart === -1) {
+        runStart = x;
+      } else if (!solid && runStart !== -1) {
+        const runEnd = x - 1;
+        const runLen = runEnd - runStart + 1;
+        const midX = (runStart + runEnd + 1) * 0.5;
+        if (!fallback) {
+          fallback = {
+            normX: midX / w,
+            normY: Math.min(0.95, (y + PERCH_SURFACE_TUCK_PX) / h),
+          };
+        }
+        if (runLen >= minSpan) {
+          const dist = Math.abs(midX - centerX);
+          if (dist < bestCenterDist) {
+            bestCenterDist = dist;
+            bestSpanMid = midX;
+          }
+        }
+        runStart = -1;
+      }
+    }
+
+    if (bestSpanMid >= 0) {
+      return {
+        normX: bestSpanMid / w,
+        normY: Math.min(0.95, (y + PERCH_SURFACE_TUCK_PX) / h),
+      };
+    }
+  }
+
+  return fallback || { ...DEFAULT_PERCH_POINT };
+}
+
+/**
+ * Scans a rasterized RGBA buffer from the bottom up to find the exact normalized Y
+ * of the lowest solid foot pixels (for planting perched bird feet flush on surfaces).
+ */
+export function measureFootOriginYFromPixels(data, w, h) {
+  if (!data || w <= 0 || h <= 0) return DEFAULT_BIRD_FOOT_ORIGIN_Y;
+  for (let y = h - 1; y >= 0; y--) {
+    const rowOff = y * w;
+    for (let x = 0; x < w; x++) {
+      if (data[(rowOff + x) * 4 + 3] >= PERCH_SOLID_ALPHA_MIN) {
+        return Math.max(0.5, Math.min(1, y / h));
+      }
+    }
+  }
+  return DEFAULT_BIRD_FOOT_ORIGIN_Y;
+}
+
+/**
+ * Transforms a normalized texture coordinate (normX, normY in [0, 1]) on a sprite
+ * into world coordinates, accounting for origin, display size, flipX, and rotation.
+ */
+export function computeSpriteWorldPoint(sprite, normX, normY) {
+  const effectiveNormX = sprite.flipX ? 1 - normX : normX;
+  const localX = (effectiveNormX - sprite.originX) * sprite.displayWidth;
+  const localY = (normY - sprite.originY) * sprite.displayHeight;
+  const rot = sprite.rotation || 0;
+  const cos = Math.cos(rot);
+  const sin = Math.sin(rot);
+  return {
+    x: sprite.x + localX * cos - localY * sin,
+    y: sprite.y + localX * sin + localY * cos,
+  };
+}
+
 class ModularAssetRegistry {
   constructor() {
     this.manifest = null;
@@ -19,6 +112,8 @@ class ModularAssetRegistry {
     this.svgTextCache = new Map(); // url -> raw svg string
     this.frameBanks = new Map(); // bankId -> [texKey0, texKey1, ...]
     this.scrapCollisions = new Map(); // species -> exact pixel-derived hull in rig units
+    this.perchPoints = new Map(); // texKey -> { normX, normY }
+    this.footOrigins = new Map(); // texKey -> normalized bottom foot Y
     this.registeredInScene = new WeakSet();
   }
 
@@ -466,6 +561,38 @@ class ModularAssetRegistry {
 
   getFrames(bankId) {
     return this.frameBanks.get(bankId) || [];
+  }
+
+  /**
+   * Returns the exact pixel-measured normalized perch spot { normX, normY } on a
+   * terrain prop or light fixture texture so perched birds touch solid art.
+   */
+  getTexturePerchPoint(texKey) {
+    if (!texKey) return { ...DEFAULT_PERCH_POINT };
+    if (this.perchPoints.has(texKey)) return this.perchPoints.get(texKey);
+    const canvas = this.canvasCache.get(texKey);
+    if (!canvas) return { ...DEFAULT_PERCH_POINT };
+    const ctx = canvas.getContext('2d');
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const pt = measurePerchPointFromPixels(imgData.data, canvas.width, canvas.height);
+    this.perchPoints.set(texKey, pt);
+    return pt;
+  }
+
+  /**
+   * Returns the exact normalized Y of the bottom of a perched bird's feet so its
+   * sprite origin locks its toes directly onto the perch point.
+   */
+  getTextureFootOriginY(texKey) {
+    if (!texKey) return DEFAULT_BIRD_FOOT_ORIGIN_Y;
+    if (this.footOrigins.has(texKey)) return this.footOrigins.get(texKey);
+    const canvas = this.canvasCache.get(texKey);
+    if (!canvas) return DEFAULT_BIRD_FOOT_ORIGIN_Y;
+    const ctx = canvas.getContext('2d');
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const oy = measureFootOriginYFromPixels(imgData.data, canvas.width, canvas.height);
+    this.footOrigins.set(texKey, oy);
+    return oy;
   }
 
   getCanvas(texKey) {

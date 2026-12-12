@@ -45,6 +45,11 @@ import {
   getWeaponsForSpecies,
 } from '../src/game/constants.js';
 import { WeaponSystem } from '../src/game/projectiles.js';
+import {
+  measurePerchPointFromPixels,
+  measureFootOriginYFromPixels,
+  computeSpriteWorldPoint,
+} from '../src/art/modularAssetLoader.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
 import {
   TRAINING_SCENARIOS,
@@ -2397,6 +2402,87 @@ test('Ragdoll-to-idle recovery smoothly staggers limbs, uses shortest-arc unroll
     earlyLeg.x > from.x + 1.0 && Math.abs(earlyHead.x - from.x) < 1e-6,
     'At 15% progress, legs are already moving into stance while head trails cleanly'
   );
+});
+
+// -----------------------------------------------------------------------------
+// 27. Sky Bird Perch Contact & World-Space Sprite Transform
+// -----------------------------------------------------------------------------
+test('Sky bird perch measurement locates solid prop tops, ignores shadows/tips, and aligns feet flush', () => {
+  const makeRgba = (w, h, fillFn) => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const alpha = fillFn(x, y);
+        if (alpha > 0) {
+          const i = (y * w + x) * 4;
+          data[i] = 180;
+          data[i + 1] = 140;
+          data[i + 2] = 100;
+          data[i + 3] = alpha;
+        }
+      }
+    }
+    return data;
+  };
+
+  // 1. Low flat stump (top starts at y=20 of 48px height, with faint drop shadow above at y=16)
+  const stumpW = 66;
+  const stumpH = 48;
+  const stumpBuf = makeRgba(stumpW, stumpH, (x, y) => {
+    if (y >= 16 && y < 20 && x >= 15 && x <= 50) return 40; // faint shadow ignored
+    if (y >= 20 && y <= 45 && x >= 16 && x <= 49) return 255; // solid wood stump
+    return 0;
+  });
+  const stumpPt = measurePerchPointFromPixels(stumpBuf, stumpW, stumpH);
+  assertNear(stumpPt.normX, 0.5, 0.03, 'Stump perch X centered on flat rim');
+  assertNear(stumpPt.normY, (20 + 2) / stumpH, 0.02, 'Stump perch Y touches actual stump top (not floating)');
+
+  // 2. Asymmetric streetlamp with lamp roof shifted right (x=36..56, y=10..20)
+  const lampW = 66;
+  const lampH = 132;
+  const lampBuf = makeRgba(lampW, lampH, (x, y) => {
+    if (y >= 10 && y <= 20 && x >= 36 && x <= 56) return 255; // right-shifted lamp cap
+    if (y >= 20 && y <= 126 && x >= 28 && x <= 36) return 255; // pole
+    return 0;
+  });
+  const lampPt = measurePerchPointFromPixels(lampBuf, lampW, lampH);
+  assert(lampPt.normX > 0.65, `Asymmetric lamp perch X tracks lamp cap (normX=${lampPt.normX.toFixed(2)})`);
+  assertNear(lampPt.normY, (10 + 2) / lampH, 0.02, 'Lamp perch Y touches cap');
+
+  // 3. Bird perch sprite bottom toe measurement
+  const birdW = 66;
+  const birdH = 51;
+  const birdBuf = makeRgba(birdW, birdH, (x, y) => {
+    if (y >= 10 && y <= 38 && x >= 22 && x <= 46) return 255; // body
+    if (y >= 39 && y <= 47 && (x === 31 || x === 39)) return 255; // legs
+    if (y === 48 && ((x >= 28 && x <= 34) || (x >= 36 && x <= 42))) return 255; // toes at y=48
+    return 0;
+  });
+  const footOy = measureFootOriginYFromPixels(birdBuf, birdW, birdH);
+  assertNear(footOy, 48 / birdH, 1e-4, 'Bird foot origin locks directly to lowest solid toe row');
+
+  // 4. World transform respects flipX and rotation accurately
+  const unflipped = computeSpriteWorldPoint(
+    { x: 500, y: 700, originX: 0.5, originY: 0.94, displayWidth: 44, displayHeight: 88, flipX: false, rotation: 0 },
+    lampPt.normX,
+    lampPt.normY
+  );
+  const flipped = computeSpriteWorldPoint(
+    { x: 500, y: 700, originX: 0.5, originY: 0.94, displayWidth: 44, displayHeight: 88, flipX: true, rotation: 0 },
+    lampPt.normX,
+    lampPt.normY
+  );
+  assertNear(unflipped.x - 500, -(flipped.x - 500), 1e-6, 'flipX mirrors asymmetric perch X symmetrically');
+  assertNear(unflipped.y, flipped.y, 1e-6, 'flipX preserves perch Y');
+
+  const tilted = computeSpriteWorldPoint(
+    { x: 500, y: 700, originX: 0.5, originY: 0.94, displayWidth: 60, displayHeight: 90, flipX: false, rotation: 0.25 },
+    0.5,
+    0.1
+  );
+  const expectedDy = (0.1 - 0.94) * 90;
+  assertNear(tilted.x, 500 - expectedDy * Math.sin(0.25), 1e-6, 'Positive tilt shifts elevated perch right');
+  assertNear(tilted.y, 700 + expectedDy * Math.cos(0.25), 1e-6, 'Positive tilt adjusts elevated perch Y');
 });
 
 // -----------------------------------------------------------------------------

@@ -4,7 +4,11 @@ import { WATER_Y } from '../game/constants.js';
 import { createSeededRng } from '../game/terrainPhysics.js';
 import { EDITOR_PROP_KINDS } from '../game/customLevelStore.js';
 import { getPaperGrainCanvas } from './paperPrimitives.js';
-import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
+import {
+  modularAssets,
+  ModularFrameAnimator,
+  computeSpriteWorldPoint,
+} from './modularAssetLoader.js';
 
 /**
  * Custom Phaser 4 WebGL GLSL Fragment Shader for Translucent Prismatic Glass Terrain!
@@ -1978,12 +1982,14 @@ export class TerrainArtRenderer {
         anim = new ModularFrameAnimator(sp, frames, fps, true);
         this.animators.push(anim);
       }
-      const perchOffset = Math.max(18, (sp.displayHeight || 42) * 0.86);
+      const perchNorm = modularAssets.getTexturePerchPoint(texKey);
+      const perchPt = computeSpriteWorldPoint(sp, perchNorm.normX, perchNorm.normY);
       this.decorations.push({
         x,
         y,
         texKey,
-        perchY: y + 6 - perchOffset,
+        perchX: perchPt.x,
+        perchY: perchPt.y,
         sprite: sp,
         anim,
         destroyed: false,
@@ -2405,24 +2411,31 @@ export class TerrainArtRenderer {
       const d = this.decorations[i];
       if (d.destroyed || !d.sprite || !d.texKey || !perchablePattern.test(d.texKey)) continue;
       // Only perch if the landing spot above the prop is clear air (not buried under an overhang)
+      const px = d.perchX ?? d.x;
       const py = d.perchY ?? d.y - 36;
-      if (this.physics.isSolid(d.x, py - 6)) continue;
+      if (this.physics.isSolid(px, py - 6)) continue;
       perches.push({
         id: `dec_${i}`,
-        x: d.x,
+        x: px,
         y: py,
+        depth: d.sprite.depth,
+        isLight: false,
         ref: d,
       });
     }
     for (let i = 0; i < this.lights.length; i++) {
       const lt = this.lights[i];
       if (lt.destroyed || !lt.sprite || lt.kind === 'tiki') continue;
-      const py = lt.y + 6 - Math.max(24, (lt.sprite.displayHeight || 56) * 0.9);
-      if (this.physics.isSolid(lt.x, py - 6)) continue;
+      const texKey = lt.litFrames?.[0] || lt.sprite.texture?.key;
+      const perchNorm = modularAssets.getTexturePerchPoint(texKey);
+      const perchPt = computeSpriteWorldPoint(lt.sprite, perchNorm.normX, perchNorm.normY);
+      if (this.physics.isSolid(perchPt.x, perchPt.y - 6)) continue;
       perches.push({
         id: `light_${i}`,
-        x: lt.x,
-        y: py,
+        x: perchPt.x,
+        y: perchPt.y,
+        depth: lt.sprite.depth,
+        isLight: true,
         ref: lt,
       });
     }
