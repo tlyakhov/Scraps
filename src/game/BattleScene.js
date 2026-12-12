@@ -730,7 +730,7 @@ export class BattleScene extends Phaser.Scene {
       ...DEFAULT_MATCH_RULES,
       ammoMode: 'unlimited',
       dayCycleTurns: 0,
-      retreatDuration: 1.2,
+      retreatDuration: RETREAT_DURATION,
       suddenDeathTurn: 0,
     });
     this.worldW = WORLD_W;

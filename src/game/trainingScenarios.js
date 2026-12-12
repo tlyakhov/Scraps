@@ -386,7 +386,7 @@ export const TRAINING_SCENARIOS = [
       howToUse:
         'Walk close to the target and tap Space to toss a proximity mine right at your feet, then immediately walk away during your retreat!',
       aimingTips:
-        'Mines arm after ~1.8 seconds and blink rapidly whenever any Scrap is within trigger range—then detonate 1.25 seconds later.',
+        'Mines arm right as your retreat window ends (5 seconds by default) and blink rapidly whenever any Scrap is within trigger range—then detonate 1.25 seconds later.',
       whenToUse:
         'Drop next to trapped enemies, guard narrow ledges/bridges, or plant beside your cover to punish melee rushers.',
       alsoCovers: 'Also covers: Moss Proximity Mine (Sloth).',

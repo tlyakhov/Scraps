@@ -25,6 +25,7 @@ import {
   COMBAT_CONFIG,
   RAGDOLL_CONFIG,
   SCRAP_HULL_CONFIG,
+  RETREAT_DURATION,
   TURN_CONFIG,
   stepDayNightPhase,
   SCRAP_JUMP_VX,
@@ -1605,9 +1606,15 @@ test('All 29 splash-damage weapons hurt the firing Scrap when detonated at close
     const targetPoint = weapon.kind === 'airstrike' ? { x: shooter.x, y: shooter.y } : null;
     const res = ws.fireWeapon(shooter, weapon.bounces ? 0.08 : 0.5, targetPoint);
     assert(res.fired, `${weapon.id} failed to fire`);
+    if (weapon.kind === 'mine') {
+      assert(
+        RETREAT_DURATION === 5.0 && ws.mines[0] && ws.mines[0].armTimer === RETREAT_DURATION,
+        `Mine arm timer matches ${RETREAT_DURATION}s retreat window (got ${ws.mines[0]?.armTimer})`
+      );
+    }
 
     let triggeredWalker = false;
-    for (let step = 0; step < 390; step++) {
+    for (let step = 0; step < 450; step++) {
       world.stepFixed(1 / 60);
       ws.update(1 / 60, terrain, 0);
       if (weapon.kind === 'walker' && !triggeredWalker && step >= 18) {

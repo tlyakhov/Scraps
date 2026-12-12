@@ -1,4 +1,4 @@
-import { WORLD_W, WATER_Y, SCRAP_RADIUS, UTILITY_CONFIG } from './constants.js';
+import { WORLD_W, WATER_Y, SCRAP_RADIUS, RETREAT_DURATION, UTILITY_CONFIG } from './constants.js';
 import { getTeamRule } from './matchConfig.js';
 import { WeaponEffectsPresenter } from '../art/weaponEffects.js';
 import {
@@ -21,7 +21,7 @@ const WEAPON_CONFIG = Object.freeze({
   AIRSTRIKE_SPEED: 560,
   AIRSTRIKE_BOMB_SPACING: 46,
   AIRSTRIKE_EXIT_MARGIN_X: 160,
-  MINE_ARM_TIME_SEC: 1.8,
+  MINE_ARM_TIME_SEC: RETREAT_DURATION,
   MINE_TRIGGER_FUSE_SEC: 1.25,
   WALKER_MIN_DETONATE_AGE_SEC: 0.25,
   WALKER_RUN_SPEED: 155,
@@ -777,6 +777,11 @@ export class WeaponSystem {
     const my = dropPos.y;
     const { sprite, indicator } = this.fx.createMineView('proj_mine', mx, my);
 
+    const retreatArmSec =
+      Number.isFinite(this.scene.retreatDuration) && this.scene.retreatDuration > 0
+        ? this.scene.retreatDuration
+        : WEAPON_CONFIG.MINE_ARM_TIME_SEC;
+
     const mine = {
       owner: scrap,
       weapon,
@@ -785,7 +790,7 @@ export class WeaponSystem {
       body: null,
       x: mx,
       y: my,
-      armTimer: WEAPON_CONFIG.MINE_ARM_TIME_SEC,
+      armTimer: retreatArmSec,
       armed: false,
       triggered: false,
       triggerFuse: WEAPON_CONFIG.MINE_TRIGGER_FUSE_SEC,
