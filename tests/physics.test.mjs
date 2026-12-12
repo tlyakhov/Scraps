@@ -2775,6 +2775,27 @@ test('computeRenderBufferSize preserves aspect ratio while capping GPU pixels ac
 });
 
 // -----------------------------------------------------------------------------
+// 35. Bipedal 3/4 Perspective Leg Z-Order & Shading Alignment
+// -----------------------------------------------------------------------------
+test('Bipedal species place unshaded front leg on player-left (near side) and shaded back leg on player-right (far side)', () => {
+  const manifest = JSON.parse(read('assets/manifest.json'));
+  const bipeds = Object.entries(manifest.scraps).filter(
+    ([, sp]) => (sp.locomotion || sp.rig?.locomotion) === 'bipedal'
+  );
+  assert(bipeds.length === 3, `Expected 3 bipedal species (got ${bipeds.length})`);
+  for (const [id, sp] of bipeds) {
+    assert(
+      sp.rig.legs.front[0] < sp.rig.legs.back[0],
+      `${id}: front (in-front, unshaded) leg x=${sp.rig.legs.front[0]} must be left of back (behind, shaded) leg x=${sp.rig.legs.back[0]}`
+    );
+    assert(
+      sp.rig.arms.front[0] < sp.rig.arms.back[0],
+      `${id}: front arm x=${sp.rig.arms.front[0]} matches near side left of back arm x=${sp.rig.arms.back[0]}`
+    );
+  }
+});
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 log(`\nResults: ${passed} passed, ${failed} failed.`);

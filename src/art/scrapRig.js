@@ -498,13 +498,13 @@ export class ScrapRig {
           const legAmp = isSloth ? 0.44 : isBear ? 0.56 : isKangaroo ? 0.68 : 0.62;
           const armAmp = isKangaroo ? 0.68 : isSloth ? 0.62 : 0.58;
           const armBias = isSloth ? -0.45 : isKangaroo ? -0.28 : -0.08;
-          // Opposite-phase bipedal swing: legFront (x≈79) & armBack (x≈98) share the forward side,
-          // while legBack (x≈45) & armFront (x≈26) share the trailing side — swing each arm
+          // Opposite-phase bipedal swing: legFront (x≈45) & armFront (x≈28) share the near (left) side,
+          // while legBack (x≈79) & armBack (x≈96) share the far (right) side — swing each arm
           // opposite its same-side leg (and in phase with the contralateral leg)!
           legF = stride * legAmp;
           legB = -stride * legAmp;
-          armF = armBias + stride * armAmp;
-          armB = armBias - stride * armAmp;
+          armF = armBias - stride * armAmp;
+          armB = armBias + stride * armAmp;
           headRot = stride * (isKangaroo ? 0.07 : 0.05);
           extraBodyTilt = stride * (isKangaroo ? 0.08 : isBear ? 0.07 : 0.06);
           tailRot = isKangaroo ? -stride * 0.24 : 0;
