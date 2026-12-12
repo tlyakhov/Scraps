@@ -352,15 +352,22 @@ export function measureScrapCollisionHullOnContext(ctx, species, spec, getImageS
   };
 
   if (spec.locomotion === 'bipedal') {
+    const elbowOff = rig.arms?.elbowOffset ?? 14;
     if (spec.parts.armBack && rig.arms?.back) {
-      drawPart(`mod_scrap_${species}_armBack`, rig.arms.back[0], rig.arms.back[1], 0.5, 0.12);
+      drawPart(`mod_scrap_${species}_armBack`, rig.arms.back[0], rig.arms.back[1], 0.5, 0.22);
+      if (spec.parts.forearmBack) {
+        drawPart(`mod_scrap_${species}_forearmBack`, rig.arms.back[0], rig.arms.back[1] + elbowOff, 0.5, 0.19);
+      }
     }
     drawPart(`mod_scrap_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14);
     drawPart(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
     drawPart(`mod_scrap_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14);
     drawPart(`mod_scrap_${species}_head`, rig.headPos[0], rig.headPos[1] + headLift, 0.5, 0.5, headScale);
     if (spec.parts.armFront && rig.arms?.front) {
-      drawPart(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1], 0.5, 0.12);
+      drawPart(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1], 0.5, 0.22);
+      if (spec.parts.forearmFront) {
+        drawPart(`mod_scrap_${species}_forearmFront`, rig.arms.front[0], rig.arms.front[1] + elbowOff, 0.5, 0.19);
+      }
     }
   } else {
     drawPart(`mod_scrap_${species}_legBack`, rig.legs.bBack[0], rig.legs.bBack[1], 0.5, 0.14);

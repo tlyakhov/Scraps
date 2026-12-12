@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 30" width="34" height="30">
+  <defs>
+    <linearGradient id="bfB1" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#896C58"/><stop offset="52%" stop-color="#68442E"/><stop offset="100%" stop-color="#593926"/></linearGradient>
+    <linearGradient id="bfB2" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#BA967A"/><stop offset="52%" stop-color="#A67A5A"/><stop offset="100%" stop-color="#886247"/></linearGradient>
+  </defs>
+  <g transform="translate(1.5,2.0)" opacity="0.22">
+    <path d="M10.2,6.2 Q17.0,2.4 23.8,6.2 L23.0,18.0 Q17.0,21.0 11.0,18.0 Z" fill="#26170E"/>
+    <ellipse cx="17.8" cy="20.5" rx="9.2" ry="7.6" fill="#26170E"/>
+  </g>
+  <path d="M10.2,6.2 Q17.0,2.4 23.8,6.2 L23.0,18.0 Q17.0,21.0 11.0,18.0 Z" fill="url(#bfB1)"/>
+  <path d="M10.2,6.2 Q17.0,2.4 23.8,6.2 L23.0,18.0 Q17.0,21.0 11.0,18.0 Z" fill="none" stroke="#362217" stroke-width="1.4" opacity="0.46" stroke-linejoin="round"/>
+  <ellipse cx="17.8" cy="20.5" rx="9.2" ry="7.6" fill="url(#bfB2)"/>
+  <ellipse cx="17.8" cy="20.5" rx="9.2" ry="7.6" fill="none" stroke="#362217" stroke-width="1.4" opacity="0.46"/>
+  <circle cx="17.0" cy="6.4" r="1.55" fill="#C9A870" stroke="#4D331B" stroke-width="0.85" opacity="0.78"/>
+</svg>

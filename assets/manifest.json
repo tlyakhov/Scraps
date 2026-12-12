@@ -372,6 +372,8 @@
         "legFront": "assets/svg/scraps/kangaroo/leg_front.svg",
         "armBack": "assets/svg/scraps/kangaroo/arm_back.svg",
         "armFront": "assets/svg/scraps/kangaroo/arm_front.svg",
+        "forearmBack": "assets/svg/scraps/kangaroo/forearm_back.svg",
+        "forearmFront": "assets/svg/scraps/kangaroo/forearm_front.svg",
         "tail": "assets/svg/scraps/kangaroo/tail.svg"
       },
       "faces": {
@@ -427,13 +429,15 @@
         },
         "arms": {
           "back": [
-            94,
-            66
+            81,
+            68
           ],
           "front": [
-            30,
-            66
-          ]
+            43,
+            68
+          ],
+          "elbowOffset": 13,
+          "handOffset": 14
         },
         "anchors": {
           "back": [
@@ -468,6 +472,8 @@
         "legFront": "assets/svg/scraps/sloth/leg_front.svg",
         "armBack": "assets/svg/scraps/sloth/arm_back.svg",
         "armFront": "assets/svg/scraps/sloth/arm_front.svg",
+        "forearmBack": "assets/svg/scraps/sloth/forearm_back.svg",
+        "forearmFront": "assets/svg/scraps/sloth/forearm_front.svg",
         "tail": null
       },
       "faces": {
@@ -515,13 +521,15 @@
         },
         "arms": {
           "back": [
-            95,
-            65
+            81,
+            68
           ],
           "front": [
-            29,
-            65
-          ]
+            43,
+            68
+          ],
+          "elbowOffset": 16,
+          "handOffset": 18
         },
         "anchors": {
           "back": [
@@ -832,6 +840,8 @@
         "legFront": "assets/svg/scraps/bear/leg_front.svg",
         "armBack": "assets/svg/scraps/bear/arm_back.svg",
         "armFront": "assets/svg/scraps/bear/arm_front.svg",
+        "forearmBack": "assets/svg/scraps/bear/forearm_back.svg",
+        "forearmFront": "assets/svg/scraps/bear/forearm_front.svg",
         "tail": "assets/svg/scraps/bear/tail.svg"
       },
       "faces": {
@@ -887,13 +897,15 @@
         },
         "arms": {
           "back": [
-            99,
-            65
+            83,
+            69
           ],
           "front": [
-            25,
-            65
-          ]
+            41,
+            69
+          ],
+          "elbowOffset": 14,
+          "handOffset": 16
         },
         "anchors": {
           "back": [

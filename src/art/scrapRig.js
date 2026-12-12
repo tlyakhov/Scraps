@@ -109,8 +109,14 @@ export class ScrapRig {
     }
 
     // 3. Limbs + Body (separate layering for BIPEDAL vs QUADRUPED!)
+    this.armBackGroup = null;
     this.armBack = null;
+    this.forearmBack = null;
+    this.armFrontGroup = null;
     this.armFront = null;
+    this.forearmFront = null;
+    this.armElbowOffset = this.rig.arms?.elbowOffset ?? 14;
+    this.armHandOffset = this.rig.arms?.handOffset ?? 16;
     this.legBack = null;
     this.legFront = null;
     this.bBackLeg = null;
@@ -119,16 +125,27 @@ export class ScrapRig {
     this.fFrontLeg = null;
 
     if (this.locomotion === 'bipedal') {
-      // Back arm behind torso
+      // Back arm behind torso (articulated 2-segment shoulder -> elbow -> forearm/paw!)
       if (this.spec.parts.armBack && this.rig.arms?.back) {
-        this.armBack = makePart(
-          `mod_scrap_${species}_armBack`,
-          this.rig.arms.back[0],
-          this.rig.arms.back[1],
-          0.5,
-          0.12
-        );
-        if (this.armBack) this.container.add(this.armBack);
+        const bx = this.rig.arms.back[0] - this.pivotX;
+        const by = this.rig.arms.back[1] - this.pivotY;
+        this.armBackGroup = scene.add.container(bx, by);
+        const upperKey = `mod_scrap_${species}_armBack`;
+        if (scene.textures.exists(upperKey)) {
+          this.armBack = scene.add.image(0, 0, upperKey).setOrigin(0.5, 0.22).setScale(0.5);
+          this.allSprites.push(this.armBack);
+          this.armBackGroup.add(this.armBack);
+        }
+        const foreKey = `mod_scrap_${species}_forearmBack`;
+        if (this.spec.parts.forearmBack && scene.textures.exists(foreKey)) {
+          this.forearmBack = scene.add
+            .image(0, this.armElbowOffset, foreKey)
+            .setOrigin(0.5, 0.19)
+            .setScale(0.5);
+          this.allSprites.push(this.forearmBack);
+          this.armBackGroup.add(this.forearmBack);
+        }
+        this.container.add(this.armBackGroup);
       }
       // Back leg
       this.legBack = makePart(
@@ -300,21 +317,30 @@ export class ScrapRig {
       }
     }
 
-    // 6. Bipedal front arm rendered cleanly over torso & neckwear!
-    this.armBackBaseY = this.armBack ? this.armBack.y : 0;
+    // 6. Bipedal front arm (articulated 2-segment shoulder -> elbow -> forearm/paw over torso!)
+    this.armBackBaseY = this.armBackGroup ? this.armBackGroup.y : 0;
     this.armFrontBaseY = 0;
     if (this.locomotion === 'bipedal' && this.spec.parts.armFront && this.rig.arms?.front) {
-      this.armFront = makePart(
-        `mod_scrap_${species}_armFront`,
-        this.rig.arms.front[0],
-        this.rig.arms.front[1],
-        0.5,
-        0.12
-      );
-      if (this.armFront) {
-        this.armFrontBaseY = this.armFront.y;
-        this.container.add(this.armFront);
+      const fx = this.rig.arms.front[0] - this.pivotX;
+      const fy = this.rig.arms.front[1] - this.pivotY;
+      this.armFrontGroup = scene.add.container(fx, fy);
+      this.armFrontBaseY = fy;
+      const upperKey = `mod_scrap_${species}_armFront`;
+      if (scene.textures.exists(upperKey)) {
+        this.armFront = scene.add.image(0, 0, upperKey).setOrigin(0.5, 0.22).setScale(0.5);
+        this.allSprites.push(this.armFront);
+        this.armFrontGroup.add(this.armFront);
       }
+      const foreKey = `mod_scrap_${species}_forearmFront`;
+      if (this.spec.parts.forearmFront && scene.textures.exists(foreKey)) {
+        this.forearmFront = scene.add
+          .image(0, this.armElbowOffset, foreKey)
+          .setOrigin(0.5, 0.19)
+          .setScale(0.5);
+        this.allSprites.push(this.forearmFront);
+        this.armFrontGroup.add(this.forearmFront);
+      }
+      this.container.add(this.armFrontGroup);
     }
 
     this.squashX = 1;
@@ -468,6 +494,7 @@ export class ScrapRig {
     if (this.locomotion === 'bipedal') {
       this.sitBlend = 0;
       let legF = 0, legB = 0, armF = 0, armB = 0;
+      let elbowF = -0.55, elbowB = -0.5;
       const isKangaroo = this.gait === 'roo_hop';
       const isSloth = this.gait === 'slow_waddle';
       const isBear = this.gait === 'stomp';
@@ -478,8 +505,10 @@ export class ScrapRig {
           const c = Math.cos(tumblePhase * Math.PI);
           legF = -0.95 + s * 0.45;
           legB = 0.95 - s * 0.45;
-          armF = -2.35 + c * 0.65;
-          armB = -1.85 - c * 0.65;
+          armF = -2.1 + c * 0.6;
+          armB = -1.65 - c * 0.6;
+          elbowF = -0.65 - s * 0.28;
+          elbowB = -0.58 + s * 0.28;
           headRot = s * 0.22;
           hatBounce = -5.5;
           break;
@@ -487,8 +516,10 @@ export class ScrapRig {
         case 'jump':
           legF = -0.58;
           legB = 0.66;
-          armF = isSloth ? -1.45 : -2.15;
-          armB = isSloth ? -1.15 : -1.75;
+          armF = isSloth ? -1.25 : -1.85;
+          armB = isSloth ? -0.95 : -1.48;
+          elbowF = isKangaroo ? -0.78 : -0.52;
+          elbowB = isKangaroo ? -0.72 : -0.46;
           headRot = -0.09;
           hatBounce = -3.8;
           break;
@@ -496,67 +527,95 @@ export class ScrapRig {
           const freq = isSloth ? 0.68 : isBear ? 0.85 : isKangaroo ? 1.1 : 1.0;
           const stride = Math.sin(walkPhase * Math.PI * freq);
           const legAmp = isSloth ? 0.44 : isBear ? 0.56 : isKangaroo ? 0.68 : 0.62;
-          const armAmp = isKangaroo ? 0.68 : isSloth ? 0.62 : 0.58;
-          const armBias = isSloth ? -0.45 : isKangaroo ? -0.28 : -0.08;
-          // Opposite-phase bipedal swing: legFront (x≈45) & armFront (x≈28) share the near (left) side,
-          // while legBack (x≈79) & armBack (x≈96) share the far (right) side — swing each arm
-          // opposite its same-side leg (and in phase with the contralateral leg)!
+          const armAmp = isKangaroo ? 0.64 : isSloth ? 0.56 : 0.54;
+          const armBias = isSloth ? -0.18 : isKangaroo ? 0.08 : 0.12;
+          const baseBend = isKangaroo ? 0.82 : isSloth ? 0.34 : 0.46;
+          // Opposite-phase bipedal swing: legFront (x≈45) & armFront (x≈42) share the near (left) side,
+          // while legBack (x≈79) & armBack (x≈82) share the far (right) side — swing each arm
+          // opposite its same-side leg with natural forward elbow flexion!
           legF = stride * legAmp;
           legB = -stride * legAmp;
           armF = armBias - stride * armAmp;
           armB = armBias + stride * armAmp;
+          elbowF = -(baseBend + Math.max(0, stride) * 0.42);
+          elbowB = -(baseBend + Math.max(0, -stride) * 0.42);
           headRot = stride * (isKangaroo ? 0.07 : 0.05);
           extraBodyTilt = stride * (isKangaroo ? 0.08 : isBear ? 0.07 : 0.06);
           tailRot = isKangaroo ? -stride * 0.24 : 0;
           hatBounce = -Math.abs(stride) * (isBear ? 2.8 : isKangaroo ? 2.6 : 2.0);
           break;
         }
-        case 'shoot':
+        case 'shoot': {
+          const targetArm = aimAngle - Math.PI * 0.5;
           legF = -0.28;
           legB = 0.34;
-          armF = aimAngle - Math.PI * 0.5 - 0.14;
-          armB = aimAngle - Math.PI * 0.5 + 0.08;
+          armF = targetArm + 0.14;
+          elbowF = -0.30;
+          armB = targetArm + 0.32;
+          elbowB = -0.28;
           headRot = aimAngle * 0.25 - 0.08;
           hatBounce = -2.0;
           break;
+        }
         default: {
-          const armIdleBias = isSloth ? -0.35 : isKangaroo ? -0.24 : 0.0;
-          armF = armIdleBias + idleBreath * (isKangaroo ? 0.12 : 0.1);
-          armB = armIdleBias - idleBreath * 0.09;
+          const armIdleBias = isSloth ? -0.14 : isKangaroo ? 0.16 : 0.18;
+          const elbowIdleBias = isKangaroo ? -1.04 : isSloth ? -0.44 : -0.60;
+          armF = armIdleBias + idleBreath * (isKangaroo ? 0.09 : 0.08);
+          armB = armIdleBias - 0.22 - idleBreath * 0.07;
+          elbowF = elbowIdleBias - idleBreath * 0.06;
+          elbowB = elbowIdleBias + 0.08 + idleBreath * 0.05;
           headRot = idleBreath * 0.048;
           tailRot = idleTailWave * (isKangaroo ? 0.12 : 0.14);
           break;
         }
       }
 
-      // Bipedal aiming: smoothly point front & supporting arms along aimAngle!
+      // Bipedal aiming: smoothly articulate upper arm + forearm along aimAngle!
       if (canAimPosture && mode !== 'walk') {
         const targetArm = aimAngle - Math.PI * 0.5;
-        armF = targetArm + (mode === 'shoot' ? -0.15 : 0);
-        armB = targetArm + 0.22;
+        const shoulderLag = mode === 'shoot' ? 0.14 : 0.24;
+        armF = targetArm + shoulderLag;
+        elbowF = -shoulderLag - (mode === 'shoot' ? 0.16 : 0.02);
+        armB = targetArm + 0.38;
+        elbowB = -0.32;
         headRot = aimAngle * 0.25 + idleBreath * 0.025;
       }
 
       if (hurtActive && grounded) {
+        const wave = Math.sin(time * 0.05) * 0.24;
         headRot += Math.sin(time * 0.045) * 0.15;
-        armF = -1.1 + Math.sin(time * 0.05) * 0.25;
-        armB = -0.9 - Math.sin(time * 0.05) * 0.25;
+        armF = -0.95 + wave;
+        elbowF = -0.78;
+        armB = -0.78 - wave;
+        elbowB = -0.72;
         hatBounce -= 2.5;
       }
 
       if (this.legFront) this.legFront.rotation = legF;
       if (this.legBack) this.legBack.rotation = legB;
-      if (this.armFront) {
-        this.armFront.rotation = armF;
-        this.armFront.y = this.armFrontBaseY + idleBreath * 1.1;
-        // Exact hand tip position in container-local coordinates!
-        const armReach = (this.armFront.height * 0.5) * 0.72;
-        this.aimHandLocal.x = this.armFront.x - Math.sin(armF) * armReach;
-        this.aimHandLocal.y = this.armFront.y + Math.cos(armF) * armReach;
+      if (this.armFrontGroup) {
+        this.armFrontGroup.rotation = armF;
+        this.armFrontGroup.y = this.armFrontBaseY + idleBreath * 1.1;
+        if (this.forearmFront) {
+          this.forearmFront.rotation = elbowF;
+          // Exact 2-segment forward kinematics for front paw world grip!
+          const elbowX = this.armFrontGroup.x - Math.sin(armF) * this.armElbowOffset;
+          const elbowY = this.armFrontGroup.y + Math.cos(armF) * this.armElbowOffset;
+          const totalAng = armF + elbowF;
+          this.aimHandLocal.x = elbowX - Math.sin(totalAng) * this.armHandOffset;
+          this.aimHandLocal.y = elbowY + Math.cos(totalAng) * this.armHandOffset;
+        } else if (this.armFront) {
+          const armReach = (this.armFront.height * 0.5) * 0.72;
+          this.aimHandLocal.x = this.armFrontGroup.x - Math.sin(armF) * armReach;
+          this.aimHandLocal.y = this.armFrontGroup.y + Math.cos(armF) * armReach;
+        }
       }
-      if (this.armBack) {
-        this.armBack.rotation = armB;
-        this.armBack.y = this.armBackBaseY + idleBreath * 1.1;
+      if (this.armBackGroup) {
+        this.armBackGroup.rotation = armB;
+        this.armBackGroup.y = this.armBackBaseY + idleBreath * 1.1;
+        if (this.forearmBack) {
+          this.forearmBack.rotation = elbowB;
+        }
       }
       if (this.tailSprite) this.tailSprite.rotation = tailRot;
     } else {
@@ -785,7 +844,8 @@ export class ScrapRig {
     let z = 0;
     for (const bp of this.backParts) pushSprite(bp, 'accessory', 0.72, z++);
     pushSprite(this.tailSprite, 'tail', 0.68, z++);
-    pushSprite(this.armBack, 'limb', 0.85, z++);
+    pushSprite(this.armBack, 'limb', 0.55, z++);
+    pushSprite(this.forearmBack, 'limb', 0.52, z++);
     pushSprite(this.legBack, 'limb', 0.90, z++);
     pushSprite(this.bBackLeg, 'limb', 0.88, z++);
     pushSprite(this.bFrontLeg, 'limb', 0.88, z++);
@@ -803,7 +863,8 @@ export class ScrapRig {
     });
     pushSprite(this.headExtraSprite, 'extra', 0.55, z++);
     pushSprite(this.hatSprite, 'hat', 0.62, z++);
-    pushSprite(this.armFront, 'limb', 0.88, z++);
+    pushSprite(this.armFront, 'limb', 0.58, z++);
+    pushSprite(this.forearmFront, 'limb', 0.55, z++);
 
     return pieces;
   }
@@ -909,7 +970,16 @@ export class ScrapRig {
     });
 
     // Helper for adding jointed articulated parts
-    const addJointedPart = (name, sprite, kind, mass, zOrder, jointKind, anchorOverride = null) => {
+    const addJointedPart = (
+      name,
+      sprite,
+      kind,
+      mass,
+      zOrder,
+      jointKind,
+      anchorOverride = null,
+      parentName = 'body'
+    ) => {
       const pw = readSpriteWorld(sprite);
       if (!pw) return null;
       const partObj = {
@@ -922,7 +992,7 @@ export class ScrapRig {
       };
       parts.push(partObj);
       joints.push({
-        bodyA: 'body',
+        bodyA: parentName,
         bodyB: name,
         kind: jointKind,
         worldAnchor: anchorOverride || { x: pw.pivotX, y: pw.pivotY },
@@ -933,12 +1003,18 @@ export class ScrapRig {
     // Tail jointed at its exact rear body anchor
     addJointedPart('tail', this.tailSprite, 'tail', 0.58, 1, 'tail');
 
-    // Bipedal or Quadruped limbs jointed at their exact shoulder/hip origins
+    // Bipedal (with articulated elbows!) or Quadruped limbs jointed at their exact pivots
     if (this.locomotion === 'bipedal') {
-      addJointedPart('armBack', this.armBack, 'limb', 0.72, 2, 'limb');
+      const ab = addJointedPart('armBack', this.armBack, 'limb', 0.48, 2, 'limb');
+      if (this.forearmBack) {
+        addJointedPart('forearmBack', this.forearmBack, 'limb', 0.42, 2.5, 'limb', null, ab ? 'armBack' : 'body');
+      }
       addJointedPart('legBack', this.legBack, 'limb', 0.85, 3, 'limb');
       addJointedPart('legFront', this.legFront, 'limb', 0.88, 7, 'limb');
-      addJointedPart('armFront', this.armFront, 'limb', 0.75, 11, 'limb');
+      const af = addJointedPart('armFront', this.armFront, 'limb', 0.50, 11, 'limb');
+      if (this.forearmFront) {
+        addJointedPart('forearmFront', this.forearmFront, 'limb', 0.44, 11.5, 'limb', null, af ? 'armFront' : 'body');
+      }
     } else {
       addJointedPart('bBackLeg', this.bBackLeg, 'limb', 0.82, 2, 'limb');
       addJointedPart('bFrontLeg', this.bFrontLeg, 'limb', 0.82, 3, 'limb');

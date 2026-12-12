@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 36" width="28" height="36">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 24" width="28" height="24">
   <defs><linearGradient id="karmB" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#CA9660"/><stop offset="55%" stop-color="#AE7540"/><stop offset="100%" stop-color="#8E5A2F"/></linearGradient></defs>
-  <g transform="translate(1.4,2.0)" opacity="0.22">
-    <path d="M10,3 Q18,3 19,12 L21,27 Q20,33 14,33 Q8,33 7,26 L8,11 Q8,5 10,3 Z" fill="#26170E"/>
+  <g transform="translate(1.4,1.9)" opacity="0.22">
+    <path d="M7.6,5.8 Q14.0,2.0 20.4,5.8 L19.4,18.2 Q14.0,22.2 8.6,18.2 Z" fill="#26170E"/>
   </g>
-  <path d="M10,3 Q18,3 19,12 L21,27 Q20,33 14,33 Q8,33 7,26 L8,11 Q8,5 10,3 Z" fill="url(#karmB)"/>
-  <path d="M10,3 Q18,3 19,12 L21,27 Q20,33 14,33 Q8,33 7,26 L8,11 Q8,5 10,3 Z" fill="none" stroke="#362217" stroke-width="1.4" stroke-opacity="0.46" stroke-linejoin="round"/>
-  <ellipse cx="14.5" cy="29.5" rx="5.2" ry="3.6" fill="#563620" opacity="0.86"/>
+  <path d="M7.6,5.8 Q14.0,2.0 20.4,5.8 L19.4,18.2 Q14.0,22.2 8.6,18.2 Z" fill="url(#karmB)"/>
+  <path d="M7.6,5.8 Q14.0,2.0 20.4,5.8 L19.4,18.2 Q14.0,22.2 8.6,18.2 Z" fill="none" stroke="#362217" stroke-width="1.4" stroke-opacity="0.46" stroke-linejoin="round"/>
+  <circle cx="14.0" cy="5.8" r="1.65" fill="#C9A870" stroke="#4D331B" stroke-width="0.85" opacity="0.78"/>
 </svg>

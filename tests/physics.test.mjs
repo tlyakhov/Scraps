@@ -2796,6 +2796,36 @@ test('Bipedal species place unshaded front leg on player-left (near side) and sh
 });
 
 // -----------------------------------------------------------------------------
+// 36. Bipedal Inward Shoulder Anchors & 2-Segment Articulated Forearms
+// -----------------------------------------------------------------------------
+test('Bipedal species tuck shoulder anchors inside torso bounds and provide 2-segment forearm SVGs', () => {
+  const manifest = JSON.parse(read('assets/manifest.json'));
+  const bipeds = Object.entries(manifest.scraps).filter(
+    ([, sp]) => (sp.locomotion || sp.rig?.locomotion) === 'bipedal'
+  );
+  for (const [id, sp] of bipeds) {
+    const bodyX = sp.rig.bodyPos[0];
+    const fDist = Math.abs(sp.rig.arms.front[0] - bodyX);
+    const bDist = Math.abs(sp.rig.arms.back[0] - bodyX);
+    assert(
+      fDist <= 23 && bDist <= 23,
+      `${id}: shoulders tucked inside torso (front dist=${fDist}, back dist=${bDist})`
+    );
+    assert(
+      sp.rig.arms.elbowOffset > 0 && sp.rig.arms.handOffset > 0,
+      `${id}: defines elbowOffset (${sp.rig.arms.elbowOffset}) and handOffset (${sp.rig.arms.handOffset})`
+    );
+    assert(
+      typeof sp.parts.forearmFront === 'string' && typeof sp.parts.forearmBack === 'string',
+      `${id}: registers forearmFront & forearmBack SVGs`
+    );
+    const ffSvg = read(sp.parts.forearmFront);
+    const fbSvg = read(sp.parts.forearmBack);
+    assert(ffSvg.includes('<svg') && fbSvg.includes('<svg'), `${id}: forearm SVG assets exist & parse`);
+  }
+});
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 log(`\nResults: ${passed} passed, ${failed} failed.`);

@@ -42,6 +42,7 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   let capeSway = Math.sin(t * 3.8) * 0.05;
 
   let legF = 0, legB = 0, armF = 0, armB = 0;
+  let elbowF = -0.55, elbowB = -0.5;
   let bBack = 0, bFront = 0, fBack = 0, fFront = 0;
 
   const isHurt = mode === 'hurt';
@@ -60,8 +61,10 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
         const c = Math.cos(tumblePhase * Math.PI);
         legF = -0.95 + s * 0.45;
         legB = 0.95 - s * 0.45;
-        armF = -2.35 + c * 0.65;
-        armB = -1.85 - c * 0.65;
+        armF = -2.1 + c * 0.6;
+        armB = -1.65 - c * 0.6;
+        elbowF = -0.65 - s * 0.28;
+        elbowB = -0.58 + s * 0.28;
         headRot = s * 0.22;
         hatBounce = -5.5;
         bodyTilt = t * 5.2;
@@ -71,8 +74,10 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
       case 'jump':
         legF = -0.58;
         legB = 0.66;
-        armF = isSloth ? -1.45 : -2.15;
-        armB = isSloth ? -1.15 : -1.75;
+        armF = isSloth ? -1.25 : -1.85;
+        armB = isSloth ? -0.95 : -1.48;
+        elbowF = isKangaroo ? -0.78 : -0.52;
+        elbowB = isKangaroo ? -0.72 : -0.46;
         headRot = -0.09;
         hatBounce = -3.8;
         bodyBobY = -Math.abs(Math.sin(t * 3.6)) * 18;
@@ -82,15 +87,16 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
         const freq = isSloth ? 0.68 : isBear ? 0.85 : isKangaroo ? 1.1 : 1.0;
         const stride = Math.sin(walkPhase * Math.PI * freq);
         const legAmp = isSloth ? 0.44 : isBear ? 0.56 : isKangaroo ? 0.68 : 0.62;
-        const armAmp = isKangaroo ? 0.68 : isSloth ? 0.62 : 0.58;
-        const armBias = isSloth ? -0.45 : isKangaroo ? -0.28 : -0.08;
-        // Opposite-phase bipedal swing: legFront (x≈45) & armFront (x≈28) share the near (left) side,
-        // while legBack (x≈79) & armBack (x≈96) share the far (right) side — swing each arm
-        // opposite its same-side leg (and in phase with the contralateral leg)!
+        const armAmp = isKangaroo ? 0.64 : isSloth ? 0.56 : 0.54;
+        const armBias = isSloth ? -0.18 : isKangaroo ? 0.08 : 0.12;
+        const baseBend = isKangaroo ? 0.82 : isSloth ? 0.34 : 0.46;
+        // Opposite-phase bipedal swing with dynamic forward elbow bend
         legF = stride * legAmp;
         legB = -stride * legAmp;
         armF = armBias - stride * armAmp;
         armB = armBias + stride * armAmp;
+        elbowF = -(baseBend + Math.max(0, stride) * 0.42);
+        elbowB = -(baseBend + Math.max(0, -stride) * 0.42);
         headRot = stride * (isKangaroo ? 0.07 : 0.05);
         bodyTilt = stride * (isKangaroo ? 0.08 : isBear ? 0.07 : 0.06);
         tailRot = isKangaroo ? -stride * 0.24 : 0;
@@ -101,25 +107,33 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
       }
       case 'shoot': {
         const aimSweep = -0.35 + Math.sin(t * 2.2) * 0.55;
+        const targetArm = aimSweep - Math.PI * 0.5;
         legF = -0.18;
         legB = 0.22;
-        armF = aimSweep - Math.PI * 0.5;
-        armB = aimSweep - Math.PI * 0.5 + 0.2;
+        armF = targetArm + 0.22;
+        elbowF = -0.24;
+        armB = targetArm + 0.36;
+        elbowB = -0.30;
         headRot = aimSweep * 0.25;
         hatBounce = -1.5;
         break;
       }
       case 'hurt':
         headRot = Math.sin(t * 28) * 0.15;
-        armF = -1.1 + Math.sin(t * 32) * 0.25;
-        armB = -0.9 - Math.sin(t * 32) * 0.25;
+        armF = -0.95 + Math.sin(t * 32) * 0.24;
+        elbowF = -0.78;
+        armB = -0.78 - Math.sin(t * 32) * 0.24;
+        elbowB = -0.72;
         hatBounce = -3.0;
         bodyTilt = Math.sin(t * 22) * 0.08;
         break;
       default: {
-        const armIdleBias = isSloth ? -0.35 : isKangaroo ? -0.24 : 0.0;
-        armF = armIdleBias + idleBreath * (isKangaroo ? 0.12 : 0.1);
-        armB = armIdleBias - idleBreath * 0.09;
+        const armIdleBias = isSloth ? -0.14 : isKangaroo ? 0.16 : 0.18;
+        const elbowIdleBias = isKangaroo ? -1.04 : isSloth ? -0.44 : -0.60;
+        armF = armIdleBias + idleBreath * (isKangaroo ? 0.09 : 0.08);
+        armB = armIdleBias - 0.22 - idleBreath * 0.07;
+        elbowF = elbowIdleBias - idleBreath * 0.06;
+        elbowB = elbowIdleBias + 0.08 + idleBreath * 0.05;
         headRot = idleBreath * 0.048;
         tailRot = idleTailWave * (isKangaroo ? 0.12 : 0.14);
         bodyBobY = 0;
@@ -287,12 +301,31 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
     drawKey(`mod_scrap_${species}_tail`, rig.tailPos[0], rig.tailPos[1], to[0], to[1], 1, 1, tailRot);
   }
 
+  const drawBipedArm = (upperKey, foreKey, sx, sy, upperRot, elbowRot) => {
+    const elbowOff = rig.arms?.elbowOffset ?? 14;
+    targetCtx.save();
+    targetCtx.translate(sx, sy);
+    if (upperRot) targetCtx.rotate(upperRot);
+    drawKey(upperKey, 0, 0, 0.5, 0.22, 1, 1, 0);
+    if (foreKey) {
+      drawKey(foreKey, 0, elbowOff, 0.5, 0.19, 1, 1, elbowRot);
+    }
+    targetCtx.restore();
+  };
+
   // 3. Limbs + Body (Bipedal vs Quadruped — legs stay planted during idle breathing!)
   const bodyScaleX = 1 + idleBreath * 0.018;
   const bodyScaleY = 1 - idleBreath * 0.024;
   if (locomotion === 'bipedal') {
     if (spec.parts.armBack && rig.arms?.back) {
-      drawKey(`mod_scrap_${species}_armBack`, rig.arms.back[0], rig.arms.back[1] + idleBreath * 1.1, 0.5, 0.12, 1, 1, armB);
+      drawBipedArm(
+        `mod_scrap_${species}_armBack`,
+        spec.parts.forearmBack ? `mod_scrap_${species}_forearmBack` : null,
+        rig.arms.back[0],
+        rig.arms.back[1] + idleBreath * 1.1,
+        armB,
+        elbowB
+      );
     }
     drawKey(`mod_scrap_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14, 1, 1, legB);
     drawKey(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1] + idleBreath * 1.1, 0.5, 0.5, bodyScaleX, bodyScaleY);
@@ -343,9 +376,16 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   }
   targetCtx.restore();
 
-  // 6. Bipedal front arm over torso
+  // 6. Bipedal articulated 2-segment front arm over torso
   if (locomotion === 'bipedal' && spec.parts.armFront && rig.arms?.front) {
-    drawKey(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1] + idleBreath * 1.1, 0.5, 0.12, 1, 1, armF);
+    drawBipedArm(
+      `mod_scrap_${species}_armFront`,
+      spec.parts.forearmFront ? `mod_scrap_${species}_forearmFront` : null,
+      rig.arms.front[0],
+      rig.arms.front[1] + idleBreath * 1.1,
+      armF,
+      elbowF
+    );
   }
 
   targetCtx.restore();

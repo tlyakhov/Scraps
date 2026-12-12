@@ -330,6 +330,8 @@ export function getRagdollRecoveryPartTiming(partName) {
       return RAGDOLL_CONFIG.RECOVERY_PART_TIMING.leg;
     case 'armBack':
     case 'armFront':
+    case 'forearmBack':
+    case 'forearmFront':
       return RAGDOLL_CONFIG.RECOVERY_PART_TIMING.arm;
     case 'head':
       return RAGDOLL_CONFIG.RECOVERY_PART_TIMING.head;
