@@ -4,8 +4,10 @@ import { sfx } from './sfx.js';
 import {
   LOFI_THEMES,
   LOFI_MOOD_CONFIG,
+  TOTAL_SONG_BARS,
   getLofiThemeById,
   midiToFreq,
+  resolveSongPosition,
   createInitialLofiMoodState,
   applyDamageToLofiSurge,
   stepLofiMoodState,
@@ -18,7 +20,6 @@ const SEQUENCER_CONFIG = Object.freeze({
   SCHEDULER_INTERVAL_MS: 25,
   LOOKAHEAD_SEC: 0.13,
   STEPS_PER_BAR: 16,
-  BARS_PER_PHRASE: 4,
   DEFAULT_VOLUME: 0.44,
   PAUSED_VOLUME_SCALE: 0.42,
   SNARE_LAIDBACK_OFFSET_SEC: 0.007,
@@ -26,9 +27,9 @@ const SEQUENCER_CONFIG = Object.freeze({
   CHORD_STRUM_STEP_SEC: 0.015,
   VINYL_BUFFER_SEC: 4.0,
   NOISE_BUFFER_SEC: 0.4,
-  DELAY_FEEDBACK: 0.24,
+  DELAY_FEEDBACK: 0.26,
   DELAY_FILTER_HZ: 1450,
-  DELAY_WET_GAIN: 0.22,
+  DELAY_WET_GAIN: 0.24,
 });
 
 /**
@@ -36,12 +37,11 @@ const SEQUENCER_CONFIG = Object.freeze({
  * Shares `sfx.ctx` so audio unlocks cleanly on first user interaction.
  *
  * Features:
- *  - 8 distinct chill lo-fi hip-hop themes (Rhodes, Wurlitzer, felt piano, nylon guitar, vibraphone)
- *  - Analog tape saturation, warm dynamic low-pass filter, vinyl crackle bed & tape echo
- *  - Smooth, subtle procedural morphing driven by match state:
- *      * Balanced healthy teams -> relaxed, low-intensity groove
- *      * High turn damage / KO  -> subtle rhythmic & melodic lift that decays organically
- *      * Low-HP team drama      -> modal chord substitutions, velvety tape strings & dark heartbeat tom
+ *  - 8 distinct chill lo-fi hip-hop themes, each arranged as a full 104-bar (~5–6 minute)
+ *    multi-section song (Intro, Verse A, Verse A2, Chorus B, Breakdown, Bridge Solo, Finale, Outro)
+ *  - Distinct 8-bar chord progressions & multi-bar composed melodies for A, B, and 16-bar Bridge
+ *  - Section-evolving instrumentation (drums dropping in/out, counter-melody sparkle, secondary solo voice)
+ *  - Smooth, subtle procedural adaptive morphing driven by match balance, turn damage, and low-HP drama
  */
 class LofiMusicEngine {
   constructor() {
@@ -59,8 +59,8 @@ class LofiMusicEngine {
     this._timerId = null;
     this._nextStepTime = 0;
     this._stepInBar = 0;
-    this._barInPhrase = 0;
-    this._phraseCount = 0;
+    this._songBar = 0;
+    this._currentSectionLabel = resolveSongPosition(0).section.label;
     this._listeners = new Set();
 
     // Web Audio nodes (lazily created once sfx.ctx is available)
@@ -143,6 +143,7 @@ class LofiMusicEngine {
       themeName: this.theme.name,
       themeVibe: this.theme.vibe,
       themes: LOFI_THEMES,
+      sectionLabel: this._currentSectionLabel,
       moodId: this.mood.moodId,
       moodLabel: this.mood.moodLabel,
       intensity: this.mood.intensity,
@@ -150,9 +151,6 @@ class LofiMusicEngine {
     };
   }
 
-  /**
-   * Unlocks the shared AudioContext and starts the lookahead lo-fi scheduler.
-   */
   unlockAndStart() {
     sfx.unlock();
     const ctx = sfx.ctx;
@@ -214,16 +212,12 @@ class LofiMusicEngine {
     delayFilter.connect(this._delayWet);
     this._delayWet.connect(this._saturator);
 
-    // Master chain: instruments -> saturator -> filter -> compressor -> masterGain -> destination
     this._saturator.connect(this._masterFilter);
     this._masterFilter.connect(this._compressor);
     this._compressor.connect(this._masterGain);
     this._masterGain.connect(ctx.destination);
 
-    // Reusable noise buffer for brushed hats & snare
     this._shortNoiseBuffer = this._createNoiseBuffer(ctx, SEQUENCER_CONFIG.NOISE_BUFFER_SEC);
-
-    // Continuous cozy vinyl crackle & subtle warm tape hiss bed
     this._startVinylBed(ctx);
   }
 
@@ -252,7 +246,6 @@ class LofiMusicEngine {
     const buf = ctx.createBuffer(1, len, sr);
     const ch = buf.getChannelData(0);
 
-    // Soft pink-ish tape warmth + sparse gentle vinyl micro-pops
     let b0 = 0;
     let b1 = 0;
     let b2 = 0;
@@ -263,7 +256,6 @@ class LofiMusicEngine {
       b2 = 0.950 * b2 + white * 0.048;
       let sample = (b0 + b1 + b2) * 0.16;
 
-      // Occasional warm vinyl dust tick
       const r = Math.random();
       if (r < 0.00028) {
         sample += (Math.random() * 2 - 1) * 0.65;
@@ -301,7 +293,7 @@ class LofiMusicEngine {
 
   _getDelayTimeSec() {
     const beatSec = 60 / this._getEffectiveBpm();
-    return Math.min(0.95, beatSec * 0.75); // dotted-eighth chill tape echo
+    return Math.min(0.95, beatSec * 0.75);
   }
 
   _syncMasterAudioParams() {
@@ -368,9 +360,12 @@ class LofiMusicEngine {
     this.isPaused = !!paused;
   }
 
-  /**
-   * Switches immediately to a specific theme ID (or `'auto'` to re-enable per-match shuffle).
-   */
+  _resetSongPointer() {
+    this._songBar = 0;
+    this._stepInBar = 0;
+    this._currentSectionLabel = resolveSongPosition(0).section.label;
+  }
+
   setTheme(themeIdOrAuto) {
     if (themeIdOrAuto === 'auto') {
       this.autoTheme = true;
@@ -384,6 +379,7 @@ class LofiMusicEngine {
       this.autoTheme = false;
       this.themeIndex = idx;
       this.theme = LOFI_THEMES[idx];
+      this._resetSongPointer();
       this._savePrefs();
       this._syncMasterAudioParams();
       this._emitState();
@@ -391,13 +387,11 @@ class LofiMusicEngine {
     return this.theme;
   }
 
-  /**
-   * Cycles manually to the next theme among all 8 chill lo-fi themes.
-   */
   nextTheme() {
     this.themeIndex = (this.themeIndex + 1) % LOFI_THEMES.length;
     this.theme = LOFI_THEMES[this.themeIndex];
     this.autoTheme = false;
+    this._resetSongPointer();
     this._savePrefs();
     this.unlockAndStart();
     this._syncMasterAudioParams();
@@ -405,29 +399,21 @@ class LofiMusicEngine {
     return this.theme;
   }
 
-  /**
-   * Automatically selects a fresh theme when starting a new match (if Auto Shuffle is enabled).
-   */
   selectMatchTheme() {
     if (!this.autoTheme) {
       this._syncMasterAudioParams();
       return this.theme;
     }
-    // Rotate to a different theme than the currently playing one so every match feels fresh
     const step = 1 + Math.floor(Math.random() * (LOFI_THEMES.length - 1));
     this.themeIndex = (this.themeIndex + step) % LOFI_THEMES.length;
     this.theme = LOFI_THEMES[this.themeIndex];
-    this._barInPhrase = 0;
-    this._stepInBar = 0;
+    this._resetSongPointer();
     this.mood.damageSurge = 0;
     this._syncMasterAudioParams();
     this._emitState();
     return this.theme;
   }
 
-  /**
-   * Called whenever damage is dealt during a turn. Large bursts gently elevate the beat.
-   */
   notifyDamage(amount, { isElimination = false } = {}) {
     if (amount <= 0 && !isElimination) return;
     this.mood.damageSurge = applyDamageToLofiSurge(
@@ -441,9 +427,6 @@ class LofiMusicEngine {
     this.mood.damageSurge = applyDamageToLofiSurge(this.mood.damageSurge, 0, true);
   }
 
-  /**
-   * Updates smooth procedural mood state from the current game snapshot.
-   */
   update(dt, snapshot = {}) {
     const prevMoodId = this.mood.moodId;
     this.mood = stepLofiMoodState(
@@ -458,7 +441,7 @@ class LofiMusicEngine {
   }
 
   // ---------------------------------------------------------------------------
-  // High-Precision Web Audio Lookahead Sequencer
+  // High-Precision 104-Bar Multi-Section Lookahead Sequencer
   // ---------------------------------------------------------------------------
 
   _schedulerTick() {
@@ -469,112 +452,253 @@ class LofiMusicEngine {
       return;
     }
 
-    // Recover cleanly if tab was backgrounded
     if (this._nextStepTime < ctx.currentTime - 0.35) {
       this._nextStepTime = ctx.currentTime + 0.05;
     }
 
-    const stepDur = 60 / this._getEffectiveBpm() / 4; // 16th-note duration
+    const stepDur = 60 / this._getEffectiveBpm() / 4;
     while (this._nextStepTime < ctx.currentTime + SEQUENCER_CONFIG.LOOKAHEAD_SEC) {
-      this._scheduleStep(this._stepInBar, this._barInPhrase, this._nextStepTime, stepDur);
+      this._scheduleStep(this._stepInBar, this._songBar, this._nextStepTime, stepDur);
 
       this._nextStepTime += stepDur;
       this._stepInBar++;
       if (this._stepInBar >= SEQUENCER_CONFIG.STEPS_PER_BAR) {
         this._stepInBar = 0;
-        this._barInPhrase = (this._barInPhrase + 1) % SEQUENCER_CONFIG.BARS_PER_PHRASE;
-        if (this._barInPhrase === 0) {
-          this._phraseCount++;
+        this._songBar++;
+        if (this._songBar >= TOTAL_SONG_BARS) {
+          this._songBar = 0;
+          // At the end of a full ~5-6 minute song, gently advance to a new theme in Auto mode!
+          if (this.autoTheme) {
+            this.themeIndex = (this.themeIndex + 1) % LOFI_THEMES.length;
+            this.theme = LOFI_THEMES[this.themeIndex];
+            this._syncMasterAudioParams();
+          }
+          this._emitState();
         }
       }
     }
   }
 
-  _scheduleStep(step, bar, baseTime, stepDur) {
+  _scheduleStep(step, songBar, baseTime, stepDur) {
     const ctx = sfx.ctx;
     const theme = this.theme;
     const mood = this.mood;
+    const pos = resolveSongPosition(songBar);
+    const section = pos.section;
+    const barInSec = pos.barInSection;
 
-    // Apply authentic chill lo-fi swing on odd 16th steps + micro-humanization
+    if (step === 0 && section.label !== this._currentSectionLabel) {
+      this._currentSectionLabel = section.label;
+      this._emitState();
+    }
+
     const swingOffset = step % 2 === 1 ? stepDur * (theme.swing || 0.14) : 0;
     const humanize = (Math.random() - 0.5) * SEQUENCER_CONFIG.HUMANIZE_MAX_SEC;
     const t = Math.max(ctx.currentTime + 0.005, baseTime + swingOffset + humanize);
 
-    const chord = selectChordForBar(theme, bar, mood.drama);
+    const chord = selectChordForBar(theme, barInSec, mood.drama, section.part);
+    const nextChord = selectChordForBar(theme, barInSec + 1, mood.drama, section.part);
+    const secData = theme.sections[section.part] || theme.sections.A;
 
-    // 1. Warm Lo-Fi Chords (downbeat of each bar + gentle syncopated comping on higher intensity)
+    // 1. Warm Lo-Fi Chords & Velvet Pad (varies texture smoothly across sections!)
     if (step === 0) {
-      this._playChord(ctx, chord.notes, t, stepDur * 14.5, 0.24 + mood.intensity * 0.05);
-      // Velvet dramatic tape string pad blooms subtly when a team is low on HP
-      if (mood.padLevel > 0.03) {
-        this._playDramaticPad(ctx, chord, t, stepDur * 16.5, mood.padLevel * 0.16);
+      const chordVol =
+        section.drumMode === 'breakdown' || section.drumMode === 'outro_fade'
+          ? 0.27
+          : 0.23 + mood.intensity * 0.05;
+      // Subtle voicing lift on Finale B & Bridge for organic harmonic freshness
+      const chordNotes =
+        section.id === 'B3' && barInSec >= 8
+          ? chord.notes.map((n, idx) => (idx === 0 ? n + 12 : n))
+          : chord.notes;
+      this._playChord(ctx, chordNotes, t, stepDur * 15.0, chordVol);
+
+      const padAmt = Math.max(section.padFloor * 0.55, mood.padLevel);
+      if (padAmt > 0.03) {
+        this._playDramaticPad(ctx, chord, t, stepDur * 16.5, padAmt * 0.15);
       }
-    } else if (step === 10 && mood.intensity > 0.42) {
-      // Soft off-beat Rhodes ghost comping when the match heats up
-      this._playChord(ctx, chord.notes.slice(1), t, stepDur * 4.5, 0.11 * mood.intensity);
+    } else if (step === 10 && (section.chordComp || mood.intensity > 0.42)) {
+      const compGain = 0.085 + mood.intensity * 0.05;
+      this._playChord(ctx, chord.notes.slice(1), t, stepDur * 4.5, compGain);
     }
 
-    // 2. Warm Bassline (root on downbeat; subtle passing / octave pickups as bassMotion rises)
-    if (step === 0) {
-      this._playBass(ctx, chord.bass, t, stepDur * 7.5, 0.34);
-    } else if (step === 10 && mood.bassMotion > 0.28) {
-      const pickupMidi = mood.drama > 0.48 ? chord.bass + 7 : chord.bass + 12;
-      this._playBass(ctx, pickupMidi, t, stepDur * 4.2, 0.22 + mood.bassMotion * 0.08);
-    } else if (step === 14 && mood.bassMotion > 0.52) {
-      // Tasteful half-step or fifth lead-in to next bar's chord root
-      const nextChord = selectChordForBar(theme, bar + 1, mood.drama);
-      const approach = nextChord.bass > chord.bass ? nextChord.bass - 2 : nextChord.bass + 2;
-      this._playBass(ctx, approach, t, stepDur * 2.1, 0.18 + mood.bassMotion * 0.07);
-    }
-
-    // 3. Dusty Boom-Bap Drums
-    const kickVel = theme.drums.kick[step] || 0;
-    if (kickVel > 0) {
-      // Secondary kicks soften when ultra-chill, gain subtle weight with intensity
-      const scale = step === 0 ? 1.0 : 0.68 + mood.drumDensity * 0.32;
-      this._playKick(ctx, t, kickVel * scale * 0.44);
-    }
-
-    const snareVel = theme.drums.snare[step] || 0;
-    if (snareVel > 0) {
-      // Keep main backbeats (4, 12) always present; ghost snares emerge as intensity lifts
-      const isGhost = step !== 4 && step !== 12;
-      if (!isGhost || mood.drumDensity > 0.46) {
-        const vel = snareVel * (isGhost ? 0.55 * mood.drumDensity : 0.85 + mood.intensity * 0.15);
-        this._playSnare(ctx, t + SEQUENCER_CONFIG.SNARE_LAIDBACK_OFFSET_SEC, vel * 0.28);
+    // 2. Warm Bassline (root anchor + tasteful section & mood walking/passing notes)
+    const bassLevel = section.bassLevel;
+    if (bassLevel > 0.01) {
+      const outroMuteBass = section.drumMode === 'outro_fade' && barInSec >= 6;
+      if (!outroMuteBass) {
+        if (step === 0) {
+          this._playBass(ctx, chord.bass, t, stepDur * 7.8, 0.34 * bassLevel);
+        } else if (step === 8 && (section.drumMode === 'chorus' || section.drumMode === 'halftime')) {
+          this._playBass(ctx, chord.bass + 7, t, stepDur * 4.0, 0.2 * bassLevel);
+        } else if (step === 10 && (mood.bassMotion > 0.28 || section.part === 'B')) {
+          const pickupMidi = mood.drama > 0.48 ? chord.bass + 7 : chord.bass + 12;
+          this._playBass(ctx, pickupMidi, t, stepDur * 4.2, (0.2 + mood.bassMotion * 0.07) * bassLevel);
+        } else if (step === 14 && (mood.bassMotion > 0.45 || barInSec % 4 === 3)) {
+          const approach = nextChord.bass > chord.bass ? nextChord.bass - 2 : nextChord.bass + 2;
+          this._playBass(ctx, approach, t, stepDur * 2.1, (0.17 + mood.bassMotion * 0.06) * bassLevel);
+        }
       }
     }
 
-    const hatVel = theme.drums.hat[step] || 0;
-    if (hatVel > 0) {
-      this._playHat(ctx, t, hatVel * (0.09 + mood.drumDensity * 0.06), false);
+    // 3. Section-Aware Dusty Boom-Bap Drums
+    this._scheduleSectionDrums(ctx, theme, section, barInSec, step, t, chord, mood);
+
+    // 4. Multi-Bar Composed Melody (8-bar A, 8-bar B, 16-bar Bridge Solo!)
+    const patternBars = section.part === 'bridge' ? 16 : 8;
+    const melBar = barInSec % patternBars;
+    const melVoice = section.useSecondaryLead ? theme.secondaryLeadVoice : theme.leadVoice;
+
+    for (let i = 0; i < secData.melody.length; i++) {
+      const m = secData.melody[i];
+      if (m.bar !== melBar || m.step !== step) continue;
+
+      let shouldPlay = true;
+      let notePitch = m.note;
+      let noteVol = (0.155 + mood.leadDensity * 0.055) * (m.vel || 0.85);
+
+      switch (section.leadMode) {
+        case 'sparse':
+          // Intro / Breakdown / Outro: let melody float in gently on select bars
+          shouldPlay =
+            (section.id === 'intro' && barInSec >= 4 && i % 2 === 0) ||
+            (section.id === 'breakdown' && i % 2 === 0) ||
+            (section.id === 'outro' && barInSec < 5 && i % 2 === 0);
+          noteVol *= 0.78;
+          break;
+        case 'ornament':
+          // Verse A3: playful subtle octave lift on tail phrases
+          if (barInSec >= 4 && i % 4 === 0 && mood.intensity > 0.32) {
+            notePitch += 12;
+            noteVol *= 0.82;
+          }
+          break;
+        case 'solo':
+          // 16-bar Bridge Solo: expressive full phrasing on secondary lead voice
+          noteVol *= 1.06;
+          break;
+        default:
+          // Main A/B chorus & verse melody (play reliably so listener hears the full 8-bar tune!)
+          if (section.id === 'B3' && barInSec >= 8 && i % 5 === 0) {
+            notePitch += 12;
+            noteVol *= 0.85;
+          }
+          break;
+      }
+
+      if (shouldPlay) {
+        this._playLead(ctx, notePitch, t, stepDur * (m.dur + 0.9), noteVol, melVoice);
+      }
     }
 
-    const ghostHatVel = theme.drums.ghostHat[step] || 0;
-    if (ghostHatVel > 0 && mood.drumDensity > 0.34) {
-      const ghostAmt = (mood.drumDensity - 0.34) / 0.66;
-      this._playHat(ctx, t, ghostHatVel * ghostAmt * 0.12, true);
+    // 5. Delicate Counter-Melody Sparkle Layer (joins in A2, B1, Breakdown, B2, Bridge, Finale B)
+    const counterAmt = section.counterLevel * (0.65 + mood.intensity * 0.35);
+    if (counterAmt > 0.05 && secData.counter) {
+      const cBar = barInSec % 8;
+      for (let i = 0; i < secData.counter.length; i++) {
+        const c = secData.counter[i];
+        if (c.bar !== cBar || c.step !== step) continue;
+        this._playLead(
+          ctx,
+          c.note,
+          t,
+          stepDur * (c.dur + 1.0),
+          0.11 * counterAmt * (c.vel || 0.5),
+          theme.counterVoice
+        );
+      }
+    }
+  }
+
+  _scheduleSectionDrums(ctx, theme, section, barInSec, step, t, chord, mood) {
+    const mode = section.drumMode;
+    let playKick = true;
+    let playSnare = true;
+    let playHat = true;
+    let useChorusKick = false;
+    let halfTime = false;
+    let drumGainScale = 1.0;
+
+    switch (mode) {
+      case 'intro_build':
+        playKick = false;
+        playSnare = barInSec === 7 && (step === 12 || step === 14);
+        playHat = barInSec >= 4;
+        drumGainScale = 0.72;
+        break;
+      case 'breakdown':
+        playKick = barInSec >= 6 && step === 0;
+        playSnare = barInSec === 7 && (step === 12 || step === 14 || step === 15);
+        playHat = barInSec >= 4;
+        drumGainScale = 0.7;
+        break;
+      case 'halftime':
+        halfTime = true;
+        drumGainScale = 0.84;
+        break;
+      case 'reentry':
+        playKick = true;
+        playSnare = barInSec >= 4;
+        playHat = true;
+        drumGainScale = barInSec < 4 ? 0.8 : 1.0;
+        break;
+      case 'outro_fade':
+        playKick = barInSec < 4;
+        playSnare = barInSec < 4;
+        playHat = barInSec < 6;
+        drumGainScale = Math.max(0.35, 1 - barInSec * 0.1);
+        break;
+      case 'chorus':
+        useChorusKick = true;
+        drumGainScale = 1.06;
+        break;
+      default: // 'full'
+        break;
     }
 
-    // Subtle dark muffled heartbeat tom pickup on dramatic turns (bar 1 & 3, step 14)
-    if (mood.drama >= 0.38 && step === 14 && (bar === 1 || bar === 3)) {
+    if (playKick) {
+      const kickArr = useChorusKick && theme.drums.chorusKick ? theme.drums.chorusKick : theme.drums.kick;
+      const kickVel = halfTime ? (step === 0 ? 0.95 : step === 10 ? 0.55 : 0) : kickArr[step] || 0;
+      if (kickVel > 0) {
+        const scale = step === 0 ? 1.0 : 0.68 + mood.drumDensity * 0.32;
+        this._playKick(ctx, t, kickVel * scale * 0.44 * drumGainScale);
+      }
+    }
+
+    if (playSnare) {
+      let snareVel = 0;
+      if (halfTime) {
+        snareVel = step === 8 ? 0.84 : step === 15 ? 0.22 : 0;
+      } else if (mode === 'intro_build' || mode === 'breakdown') {
+        snareVel = step === 12 ? 0.65 : 0.42;
+      } else {
+        snareVel = theme.drums.snare[step] || 0;
+      }
+      if (snareVel > 0) {
+        const isGhost = !halfTime && step !== 4 && step !== 12 && mode !== 'intro_build' && mode !== 'breakdown';
+        if (!isGhost || mood.drumDensity > 0.44 || mode === 'chorus') {
+          const vel = snareVel * (isGhost ? 0.55 * mood.drumDensity : 0.85 + mood.intensity * 0.15);
+          this._playSnare(ctx, t + SEQUENCER_CONFIG.SNARE_LAIDBACK_OFFSET_SEC, vel * 0.28 * drumGainScale);
+        }
+      }
+    }
+
+    if (playHat) {
+      const hatVel = theme.drums.hat[step] || 0;
+      if (hatVel > 0) {
+        this._playHat(ctx, t, hatVel * (0.085 + mood.drumDensity * 0.06) * drumGainScale, false);
+      }
+
+      const ghostHatVel = theme.drums.ghostHat[step] || 0;
+      if (ghostHatVel > 0 && (mood.drumDensity > 0.34 || mode === 'chorus')) {
+        const ghostAmt = Math.max(mode === 'chorus' ? 0.35 : 0, (mood.drumDensity - 0.34) / 0.66);
+        this._playHat(ctx, t, ghostHatVel * ghostAmt * 0.115 * drumGainScale, true);
+      }
+    }
+
+    // Subtle dark muffled heartbeat tom pickup on dramatic turns or section turnarounds
+    if (mood.drama >= 0.38 && step === 14 && barInSec % 2 === 1) {
       this._playDramaticTom(ctx, t, chord.bass + 5, 0.18 * mood.drama);
-    }
-
-    // 4. Sparse Chill Lead Motif (breathes across bars so it never feels busy!)
-    const motif =
-      mood.drama >= LOFI_MOOD_CONFIG.DRAMATIC_CHORD_PARTIAL_THRESHOLD
-        ? theme.dramaticMelodySteps
-        : theme.melodySteps;
-    const hit = motif.find((m) => m.step === step);
-    if (hit) {
-      // Rest some bars when chill; play more phrases gently as leadDensity rises
-      const barWindow = (bar + this._phraseCount) % 2 === 0;
-      const playChance = barWindow ? 0.42 + mood.leadDensity * 0.52 : 0.12 + mood.leadDensity * 0.58;
-      if (Math.random() < playChance) {
-        const octShift = mood.intensity > 0.68 && bar === 3 ? 0 : 0;
-        this._playLead(ctx, hit.note + octShift, t, stepDur * (hit.dur + 0.8), 0.15 + mood.leadDensity * 0.06);
-      }
     }
   }
 
@@ -704,9 +828,9 @@ class LofiMusicEngine {
     osc.stop(t + duration + 0.03);
   }
 
-  _playLead(ctx, midi, t, duration, volume) {
+  _playLead(ctx, midi, t, duration, volume, voiceOverride = null) {
     const freq = midiToFreq(midi);
-    const voice = this.theme.leadVoice;
+    const voice = voiceOverride || this.theme.leadVoice;
     const wobble = (this.theme.tapeWobbleCents || 6) * 1.1;
 
     const osc = ctx.createOscillator();
@@ -758,9 +882,6 @@ class LofiMusicEngine {
     osc.stop(t + duration + 0.04);
   }
 
-  /**
-   * Velvety, low-passed warm tape string pad that blooms subtly when a team is low on HP.
-   */
   _playDramaticPad(ctx, chord, t, duration, volume) {
     const padNotes = [chord.notes[0], chord.notes[1], chord.notes[3] || chord.notes[2]];
     const perGain = volume / padNotes.length;
@@ -812,7 +933,6 @@ class LofiMusicEngine {
   }
 
   _playSnare(ctx, t, volume) {
-    // Dusty brushed noise snap
     if (this._shortNoiseBuffer) {
       const src = ctx.createBufferSource();
       src.buffer = this._shortNoiseBuffer;
@@ -830,7 +950,6 @@ class LofiMusicEngine {
       src.stop(t + 0.15);
     }
 
-    // Warm woody rimshot/snare body
     const body = ctx.createOscillator();
     const bg = ctx.createGain();
     body.type = 'triangle';

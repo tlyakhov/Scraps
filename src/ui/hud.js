@@ -1158,12 +1158,15 @@ export class PaperHUD {
     if (this.els.btnTitleMusicToggle) {
       this.els.btnTitleMusicToggle.textContent = st.enabled ? '♪ On' : '♪ Off';
     }
+    const sectionSuffix = st.sectionLabel ? ` • ${st.sectionLabel}` : '';
     if (this.els.btnMusicTheme) {
       this.els.btnMusicTheme.textContent = `♪ ${st.themeName}`;
-      this.els.btnMusicTheme.title = `${st.themeName} (${st.themeVibe}) • ${st.moodLabel} — click for next beat`;
+      this.els.btnMusicTheme.title = `${st.themeName} (${st.themeVibe}) • ${st.moodLabel}${sectionSuffix} — click for next beat`;
     }
     if (this.els.titleMusicName) this.els.titleMusicName.textContent = st.themeName;
-    if (this.els.titleMusicVibe) this.els.titleMusicVibe.textContent = st.themeVibe;
+    if (this.els.titleMusicVibe) {
+      this.els.titleMusicVibe.textContent = `${st.themeVibe}${sectionSuffix}`;
+    }
     if (this.els.pauseMusicTheme) {
       this.els.pauseMusicTheme.value = st.autoTheme ? 'auto' : st.themeId;
     }
@@ -1171,7 +1174,7 @@ export class PaperHUD {
       this.els.pauseMusicVol.value = String(Math.round((st.volume ?? 0.44) * 100));
     }
     if (this.els.pauseMusicMood) {
-      this.els.pauseMusicMood.textContent = st.moodLabel;
+      this.els.pauseMusicMood.textContent = `${st.moodLabel}${sectionSuffix}`;
       this.els.pauseMusicMood.className = `pause-music-mood mood-${st.moodId}`;
     }
   }

@@ -53,6 +53,10 @@ import {
 import {
   LOFI_THEMES,
   LOFI_MOOD_CONFIG,
+  LOFI_SONG_ARRANGEMENT,
+  TOTAL_SONG_BARS,
+  getLofiSongDurationSec,
+  resolveSongPosition,
   createInitialLofiMoodState,
   applyDamageToLofiSurge,
   stepLofiMoodState,
@@ -2213,22 +2217,53 @@ test('Sitting aiming quadrupeds never overlap flat or sloped terrain for either 
 // 25. Procedural Lo-Fi Hip-Hop Music Themes & Subtle Adaptive Mood Morphing
 // -----------------------------------------------------------------------------
 test('Procedural lo-fi music defines 8 chill themes and morphs subtly on balance, big damage, and low HP', () => {
-  // 1. Validate all 8 chill lo-fi themes
+  // 1. Validate all 8 full-length multi-section lo-fi themes (A, B, Bridge — ~5 to 6.5 min each!)
   assert(LOFI_THEMES.length === 8, `Expected 8 distinct lo-fi themes, got ${LOFI_THEMES.length}`);
+  assert(
+    TOTAL_SONG_BARS >= 96 && LOFI_SONG_ARRANGEMENT.some((s) => s.part === 'A') &&
+      LOFI_SONG_ARRANGEMENT.some((s) => s.part === 'B') &&
+      LOFI_SONG_ARRANGEMENT.some((s) => s.part === 'bridge'),
+    `Song arrangement spans ${TOTAL_SONG_BARS} bars across A, B, and Bridge sections`
+  );
+  const posBridge = resolveSongPosition(56);
+  assert(posBridge.section.part === 'bridge', `Bar 56 resolves into Bridge section (got ${posBridge.section.id})`);
+
   const ids = new Set();
   for (const th of LOFI_THEMES) {
     assert(!ids.has(th.id), `Duplicate theme id: ${th.id}`);
     ids.add(th.id);
     assert(th.bpm >= 66 && th.bpm <= 86, `Theme ${th.id} BPM (${th.bpm}) stays in chill lo-fi range`);
-    assert(th.chords.length === 4 && th.dramaticChords.length === 4, `Theme ${th.id} has 4-bar standard & dramatic progressions`);
+    const durSec = getLofiSongDurationSec(th);
+    assert(
+      durSec >= 240 && durSec <= 480,
+      `Theme ${th.id} full arrangement duration (${(durSec / 60).toFixed(1)} min) sits in 4–8 minute target range`
+    );
+    for (const partKey of ['A', 'B', 'bridge']) {
+      const sec = th.sections[partKey];
+      assert(
+        sec && sec.chords.length === 8 && sec.dramaticChords.length === 8,
+        `Theme ${th.id}.${partKey} has 8-bar standard & dramatic chord progressions`
+      );
+      const uniqueBars = new Set(sec.melody.map((m) => m.bar));
+      const minBars = partKey === 'bridge' ? 14 : 7;
+      assert(
+        uniqueBars.size >= minBars,
+        `Theme ${th.id}.${partKey} melody spans across ${uniqueBars.size} bars (non-repetitive multi-bar phrase)`
+      );
+    }
+    assert(
+      th.sections.A.chords[0].bass !== th.sections.B.chords[0].bass ||
+        th.sections.A.chords[0].notes.join(',') !== th.sections.B.chords[0].notes.join(','),
+      `Theme ${th.id} varies chord progression between A and B sections`
+    );
     assert(
       th.drums.kick.length === 16 &&
+        th.drums.chorusKick.length === 16 &&
         th.drums.snare.length === 16 &&
         th.drums.hat.length === 16 &&
         th.drums.ghostHat.length === 16,
-      `Theme ${th.id} defines 16-step drum grids`
+      `Theme ${th.id} defines 16-step verse & chorus drum grids`
     );
-    assert(th.melodySteps.length >= 3 && th.dramaticMelodySteps.length >= 3, `Theme ${th.id} defines chill & dramatic motifs`);
   }
 
   const runMood = (startState, snapshot, seconds) => {
@@ -2288,9 +2323,11 @@ test('Procedural lo-fi music defines 8 chill themes and morphs subtly on balance
   );
   const th0 = LOFI_THEMES[0];
   assert(
-    selectChordForBar(th0, 0, balanced.drama) === th0.chords[0] &&
-      selectChordForBar(th0, 0, dramatic.drama) === th0.dramaticChords[0],
-    'Harmonic progression morphs seamlessly into dramatic chord voicings at high drama'
+    selectChordForBar(th0, 0, balanced.drama, 'A') === th0.sections.A.chords[0] &&
+      selectChordForBar(th0, 0, dramatic.drama, 'A') === th0.sections.A.dramaticChords[0] &&
+      selectChordForBar(th0, 0, balanced.drama, 'B') === th0.sections.B.chords[0] &&
+      selectChordForBar(th0, 0, balanced.drama, 'bridge') === th0.sections.bridge.chords[0],
+    'Harmonic progression varies across A, B, and Bridge and morphs into dramatic voicings at high drama'
   );
 
   // 5. Pause gently muffles filter cutoff for warm next-room lo-fi pause feel
