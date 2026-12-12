@@ -639,11 +639,13 @@ export class ScrapView {
         if (this.weaponSprite.texture?.key !== texKey) {
           this.weaponSprite.setTexture(texKey);
         }
-        const hand = this.rig.getHandWorldPos();
+        const worldAim = pose.facing === 1 ? pose.aimAngle : Math.PI - pose.aimAngle;
+        const hand = this.rig.getWeaponHandWorldPosition(0, worldAim);
         this.weaponSprite.setVisible(true);
         this.weaponSprite.setPosition(hand.x, hand.y);
+        this.weaponSprite.setScale(FX_CONFIG.HELD_WEAPON_BASE_SCALE);
+        this.weaponSprite.setFlipX(false);
         this.weaponSprite.setFlipY(pose.facing < 0);
-        const worldAim = pose.facing === 1 ? pose.aimAngle : Math.PI - pose.aimAngle;
         this.weaponSprite.setRotation(worldAim);
       } else {
         this.weaponSprite.setVisible(false);
