@@ -87,9 +87,6 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
-    // Generate shared weapon & projectile textures once at boot
-    generateWeaponAndProjectileTextures(this);
-
     this.assetsReady = false;
     this._pendingStartOptions = null;
     this._pendingTestCase = null;
@@ -171,9 +168,26 @@ export class BattleScene extends Phaser.Scene {
     this._trainingDummyRespawnEvent = null;
     this._trainingPlayerRespawnEvent = null;
 
+    const emitLoad = (info) => this.hudCallbacks?.onLoadProgress?.(info);
+    const nextPaint = () =>
+      new Promise((resolve) => {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => resolve());
+        } else {
+          setTimeout(resolve, 0);
+        }
+      });
+
     modularAssets
-      .ensureLoaded(this)
-      .then(() => {
+      .ensureLoaded(this, emitLoad)
+      .then(async () => {
+        emitLoad({ pct: 0.96, stage: 'weapons', label: 'Crafting paper arsenal…' });
+        await nextPaint();
+        generateWeaponAndProjectileTextures(this);
+
+        emitLoad({ pct: 0.98, stage: 'diorama', label: 'Building paper diorama…' });
+        await nextPaint();
+
         this.assetsReady = true;
         if (this._pendingEditorLevel !== null) {
           const lvl = this._pendingEditorLevel;
@@ -194,9 +208,12 @@ export class BattleScene extends Phaser.Scene {
         } else {
           this._setupMatch('random', false);
         }
+
+        emitLoad({ pct: 1.0, stage: 'ready', label: 'Diorama ready!', done: true });
       })
       .catch((err) => {
         console.error('Failed to load modular SVG/PNG assets:', err);
+        emitLoad({ pct: 1.0, stage: 'error', label: 'Failed to load assets.', done: true });
       });
   }
 

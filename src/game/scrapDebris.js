@@ -32,7 +32,7 @@ function ensureGrayscaleTexture(scene, texKey) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(srcImg, 0, 0, w, h);
 
   try {

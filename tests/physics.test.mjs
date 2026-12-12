@@ -55,6 +55,11 @@ import {
   measureFootOriginYFromPixels,
   computeSpriteWorldPoint,
 } from '../src/art/modularAssetLoader.js';
+import {
+  parseSvgSize,
+  scaleSvgDimensions,
+  buildAssetManifestPlan,
+} from '../src/art/assetPixelUtils.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
 import {
   TRAINING_SCENARIOS,
@@ -2599,6 +2604,51 @@ test('ActionReplayRecorder keeps the last ~10 seconds of the winning turn with l
 
   const endSample = sampleReplayClip(clip, clip.durationSec + REPLAY_CONFIG.END_HOLD_SEC + 0.05);
   assert(endSample.finished, 'Replay finishes cleanly after end-hold freeze beat');
+});
+
+// -----------------------------------------------------------------------------
+// 30. Off-Thread Asset Worker Utilities: SVG Scaling & Manifest Plan Generation
+// -----------------------------------------------------------------------------
+test('Asset worker utilities crisply scale SVG dimensions and build complete manifest job plans', () => {
+  const sampleSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 82" width="68" height="82"><rect/></svg>';
+  const parsed = parseSvgSize(sampleSvg);
+  assert(parsed.width === 68 && parsed.height === 82, 'parseSvgSize reads root width/height');
+
+  const scaled = scaleSvgDimensions(sampleSvg, 1.5);
+  assert(scaled.width === 102 && scaled.height === 123, 'scaleSvgDimensions computes 1.5x dimensions');
+  assert(
+    scaled.svgText.includes('viewBox="0 0 68 82"') && scaled.svgText.includes('width="102" height="123"'),
+    'scaleSvgDimensions preserves viewBox while scaling output width/height'
+  );
+
+  const mockManifest = {
+    scraps: {
+      capybara: {
+        parts: { body: 'a.svg', head: 'b.svg' },
+        faces: { idle: ['f0.svg', 'f1.svg'] },
+      },
+    },
+    accessories: {
+      hat: { crown: ['h.svg'] },
+    },
+    field: {
+      sun: ['s.svg'],
+      terrain: { tree_round: ['t.svg'] },
+      sky: { bird_cream_perch: ['bp.svg'], bird_cream_fly: ['bf.svg'] },
+      fx: { confetti: ['c.svg'] },
+    },
+  };
+  const mockTeams = {
+    teamA: { color: '#D65A47', colorDark: '#9E3525' },
+    teamB: { color: '#467C7E', colorDark: '#2C5456' },
+  };
+  const { frameBanks, jobs } = buildAssetManifestPlan(mockManifest, mockTeams);
+  assert(jobs.length === 11, `Built exact job count for manifest plan (got ${jobs.length})`);
+  const treeJob = jobs.find((j) => j.key === 'mod_terrain_tree_round_0');
+  const birdPerchJob = jobs.find((j) => j.key === 'mod_sky_bird_cream_perch_0');
+  assert(treeJob?.measurePerch === true, 'Terrain props flagged for off-thread perch measurement');
+  assert(birdPerchJob?.measureFoot === true, 'Perched bird sprites flagged for off-thread foot measurement');
+  assert(frameBanks.some(([k, v]) => k === 'mod_acc_hat_crown_teamB' && v.length === 1), 'Per-team accessory banks generated');
 });
 
 // -----------------------------------------------------------------------------
