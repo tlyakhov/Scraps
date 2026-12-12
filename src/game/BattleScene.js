@@ -46,6 +46,7 @@ import { TerrainPhysics } from './terrainPhysics.js';
 import { Scrap } from './scrap.js';
 import { WeaponSystem } from './projectiles.js';
 import { AIController } from './ai.js';
+import { BattleInputController } from './inputController.js';
 import { PaperMarineLife } from './marineLife.js';
 import { PaperSkyBirds } from './skyBirds.js';
 import { ScrapDebrisSystem } from './scrapDebris.js';
@@ -113,134 +114,15 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
     this.cameras.main.setBackgroundColor('#E8E4DA');
 
-    // Keyboard controls (enableCapture = false so HTML inputs work natively!)
-    this.keys = this.input.keyboard.addKeys(
-      {
-        left: Phaser.Input.Keyboard.KeyCodes.LEFT,
-        right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
-        up: Phaser.Input.Keyboard.KeyCodes.UP,
-        down: Phaser.Input.Keyboard.KeyCodes.DOWN,
-        a: Phaser.Input.Keyboard.KeyCodes.A,
-        d: Phaser.Input.Keyboard.KeyCodes.D,
-        w: Phaser.Input.Keyboard.KeyCodes.W,
-        s: Phaser.Input.Keyboard.KeyCodes.S,
-        space: Phaser.Input.Keyboard.KeyCodes.SPACE,
-        enter: Phaser.Input.Keyboard.KeyCodes.ENTER,
-        backspace: Phaser.Input.Keyboard.KeyCodes.BACKSPACE,
-        q: Phaser.Input.Keyboard.KeyCodes.Q,
-        tab: Phaser.Input.Keyboard.KeyCodes.TAB,
-        one: Phaser.Input.Keyboard.KeyCodes.ONE,
-        two: Phaser.Input.Keyboard.KeyCodes.TWO,
-        three: Phaser.Input.Keyboard.KeyCodes.THREE,
-        four: Phaser.Input.Keyboard.KeyCodes.FOUR,
-        five: Phaser.Input.Keyboard.KeyCodes.FIVE,
-        six: Phaser.Input.Keyboard.KeyCodes.SIX,
-        seven: Phaser.Input.Keyboard.KeyCodes.SEVEN,
-        eight: Phaser.Input.Keyboard.KeyCodes.EIGHT,
-        esc: Phaser.Input.Keyboard.KeyCodes.ESC,
-      },
-      false
-    );
-
     this.isPaused = false;
-    this.input.keyboard.on('keydown-ESC', () => {
-      if (this.matchRunning && this.phase !== BATTLE_PHASE.TITLE && this.phase !== BATTLE_PHASE.GAME_OVER) {
-        this.togglePause();
-      }
-    });
-
-    window.addEventListener('focusin', (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) {
-        this.input.keyboard.enabled = false;
-      }
-    });
-    window.addEventListener('focusout', (e) => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) {
-        this.input.keyboard.enabled = true;
-      }
-    });
-
-    window.addEventListener('keydown', (e) => {
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (
-        ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'].includes(
-          e.code
-        )
-      ) {
-        e.preventDefault();
-      }
-    });
-
-    this.isDraggingCam = false;
-    this.dragMoved = false;
     this.manualCamTimer = 0;
     this.camTargetX = WORLD_W / 2;
     this.camTargetY = 740;
     this.targetZoom = 1.05;
 
-    this.input.mouse?.disableContextMenu();
-
-    this.input.on('pointerdown', (pointer) => {
-      sfx.unlock();
-      lofiMusic.unlockAndStart();
-      if (this.isPaused) return;
-      if (this.isEditorMode) {
-        this._handleEditorPointerDown(pointer);
-        return;
-      }
-      this.isDraggingCam = true;
-      this.dragMoved = false;
-      this.dragStartX = pointer.x;
-      this.dragStartY = pointer.y;
-      this.camStartScrollX = this.cameras.main.scrollX;
-      this.camStartScrollY = this.cameras.main.scrollY;
-    });
-
-    this.input.on('pointermove', (pointer) => {
-      if (this.isEditorMode) {
-        this._handleEditorPointerMove(pointer);
-        return;
-      }
-      if (this.isDraggingCam && pointer.isDown) {
-        const dx = pointer.x - this.dragStartX;
-        const dy = pointer.y - this.dragStartY;
-        if (Math.hypot(dx, dy) > CAMERA_CONFIG.DRAG_START_THRESHOLD_PX) {
-          this.dragMoved = true;
-          this.manualCamTimer = CAMERA_CONFIG.MANUAL_PAN_HOLD_SEC;
-          const zoom = this.cameras.main.zoom || 1;
-          this.cameras.main.scrollX = this.camStartScrollX - dx / zoom;
-          this.cameras.main.scrollY = this.camStartScrollY - dy / zoom;
-        }
-      }
-    });
-
-    this.input.on('pointerup', (pointer) => {
-      if (this.isEditorMode) {
-        this._handleEditorPointerUp(pointer);
-        return;
-      }
-      const wasClick = this.isDraggingCam && !this.dragMoved;
-      this.isDraggingCam = false;
-      if (wasClick && this.matchRunning && !this.isPaused) {
-        this._handleCanvasClick(pointer);
-      }
-    });
-
-    this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
-      if (this.isPaused) return;
-      const cam = this.cameras.main;
-      const minZoom = Math.max(
-        CAMERA_CONFIG.MIN_ZOOM_FLOOR,
-        cam.width / (this.worldW || WORLD_W),
-        cam.height / (this.worldH || WORLD_H)
-      );
-      this.targetZoom = Phaser.Math.Clamp(
-        this.targetZoom - dy * CAMERA_CONFIG.WHEEL_ZOOM_SENSITIVITY,
-        minZoom,
-        CAMERA_CONFIG.MAX_ZOOM
-      );
-    });
+    this.inputController = new BattleInputController(this);
+    this.events.once('shutdown', () => this.inputController?.destroy());
+    this.events.once('destroy', () => this.inputController?.destroy());
 
     this.scale.on('resize', () => this._updateDefaultZoom());
 
@@ -270,8 +152,6 @@ export class BattleScene extends Phaser.Scene {
     this.editorLevel = null;
     this._pendingEditorLevel = null;
     this.editorUndoStack = [];
-    this.editorPainting = false;
-    this.editorLastPaintPt = null;
     this.editorTool = {
       tool: 'add',
       radius: 54,
@@ -350,7 +230,7 @@ export class BattleScene extends Phaser.Scene {
     this.isTrainingMode = false;
     this.activeTrainingScenario = null;
     this.isEditorMode = false;
-    this.editorPainting = false;
+    this.inputController?.resetDragAndPaint();
     this.isCustomMode = false;
     this._testCaseFixedWind = null;
     if (!this.assetsReady) return;
@@ -366,7 +246,7 @@ export class BattleScene extends Phaser.Scene {
     this.isTrainingMode = false;
     this.activeTrainingScenario = null;
     this.isEditorMode = false;
-    this.editorPainting = false;
+    this.inputController?.resetDragAndPaint();
     this._testCaseFixedWind = null;
     if (!this.assetsReady) {
       this._pendingStartOptions = options;
@@ -959,8 +839,7 @@ export class BattleScene extends Phaser.Scene {
     this.isCustomMode = false;
     this.matchRunning = false;
     this.isEditorMode = true;
-    this.editorPainting = false;
-    this.editorLastPaintPt = null;
+    this.inputController?.resetDragAndPaint();
     this.editorUndoStack = [];
     this.editorLevel = level
       ? normalizeCustomLevel(JSON.parse(JSON.stringify(level)))
@@ -972,7 +851,7 @@ export class BattleScene extends Phaser.Scene {
 
   exitLevelEditor() {
     this.isEditorMode = false;
-    this.editorPainting = false;
+    this.inputController?.resetDragAndPaint();
     this.fx?.clearAirstrikeReticle();
     this.returnToTitle();
   }
@@ -1156,37 +1035,27 @@ export class BattleScene extends Phaser.Scene {
     this._notifyEditorState();
   }
 
-  _handleEditorPointerDown(pointer) {
-    const isPanMode = this.editorTool.tool === 'pan' || pointer.rightButtonDown() || pointer.middleButtonDown();
-    if (isPanMode) {
-      this.isDraggingCam = true;
-      this.dragMoved = false;
-      this.dragStartX = pointer.x;
-      this.dragStartY = pointer.y;
-      this.camStartScrollX = this.cameras.main.scrollX;
-      this.camStartScrollY = this.cameras.main.scrollY;
-      return;
-    }
-
-    const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+  /**
+   * Executes the active level-editor tool at world coordinates `(wx, wy)`.
+   * Returns `true` when the tool begins a continuous brush stroke (add / erase).
+   */
+  handleEditorToolDown(wx, wy) {
     const t = this.editorTool;
 
     switch (t.tool) {
       case 'add':
       case 'erase':
         this._pushEditorUndo();
-        this.editorPainting = true;
-        this.editorLastPaintPt = { x: wp.x, y: wp.y };
-        this._applyEditorBrushPoint(wp.x, wp.y);
+        this._applyEditorBrushPoint(wx, wy);
         sfx.playBounce(0.5);
-        break;
+        return true;
 
       case 'rect':
         this._pushEditorUndo();
         this.editorLevel.strokes.push({
           tool: 'rect',
-          x: Math.round(wp.x),
-          y: Math.round(wp.y),
+          x: Math.round(wx),
+          y: Math.round(wy),
           w: Math.round(t.rectW || 180),
           h: Math.round(t.rectH || 34),
           angle: ((t.rectAngle || 0) * Math.PI) / 180,
@@ -1195,15 +1064,15 @@ export class BattleScene extends Phaser.Scene {
         this._rebuildEditorScene(true);
         sfx.playWoodBuild();
         this._notifyEditorState();
-        break;
+        return false;
 
       case 'boulder': {
         this._pushEditorUndo();
         const rx = Math.round(t.boulderSize || 28);
         const ry = Math.round(rx * 0.78);
         this.editorLevel.boulders.push({
-          x: Math.round(wp.x),
-          y: Math.round(wp.y),
+          x: Math.round(wx),
+          y: Math.round(wy),
           rx,
           ry,
           variant: this.editorLevel.boulders.length % 3,
@@ -1212,34 +1081,34 @@ export class BattleScene extends Phaser.Scene {
         this._rebuildEditorScene(true);
         sfx.playBounce(0.8);
         this._notifyEditorState();
-        break;
+        return false;
       }
 
       case 'light': {
         this._pushEditorUndo();
-        const sy = this._snapEditorSurfaceY(wp.x, wp.y);
+        const sy = this._snapEditorSurfaceY(wx, wy);
         if (this.editorLevel.lights.length >= 16) {
           this.editorLevel.lights.shift();
         }
         this.editorLevel.lights.push({
           kind: t.lightKind || 'streetlamp',
-          x: Math.round(wp.x),
+          x: Math.round(wx),
           y: sy,
           flipX: Math.random() < 0.5,
         });
         this._rebuildEditorScene(true);
         sfx.playWeaponSwitch();
         this._notifyEditorState();
-        break;
+        return false;
       }
 
       case 'prop': {
         this._pushEditorUndo();
-        const sy = this._snapEditorSurfaceY(wp.x, wp.y);
+        const sy = this._snapEditorSurfaceY(wx, wy);
         const def = EDITOR_PROP_KINDS.find((k) => k.id === t.propId) || EDITOR_PROP_KINDS[0];
         this.editorLevel.props.push({
           propId: def.id,
-          x: Math.round(wp.x),
+          x: Math.round(wx),
           y: sy,
           scale: def.scale || 0.9,
           flipX: Math.random() < 0.5,
@@ -1247,7 +1116,7 @@ export class BattleScene extends Phaser.Scene {
         this._rebuildEditorScene(true);
         sfx.playWeaponSwitch();
         this._notifyEditorState();
-        break;
+        return false;
       }
 
       case 'remove': {
@@ -1258,7 +1127,7 @@ export class BattleScene extends Phaser.Scene {
 
         const scan = (arr, type) => {
           arr.forEach((it, idx) => {
-            const d = Math.hypot(it.x - wp.x, it.y - wp.y);
+            const d = Math.hypot(it.x - wx, it.y - wy);
             if (d < bestDist) {
               bestDist = d;
               bestType = type;
@@ -1277,43 +1146,16 @@ export class BattleScene extends Phaser.Scene {
           sfx.playDig();
           this._notifyEditorState();
         }
-        break;
+        return false;
       }
 
       default:
-        break;
+        return false;
     }
   }
 
-  _handleEditorPointerMove(pointer) {
-    const wp = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-    this.fx?.drawEditorCursor(wp.x, wp.y, this.editorTool);
-
-    if (this.isDraggingCam && pointer.isDown) {
-      const dx = pointer.x - this.dragStartX;
-      const dy = pointer.y - this.dragStartY;
-      const zoom = this.cameras.main.zoom || 1;
-      this.cameras.main.scrollX = this.camStartScrollX - dx / zoom;
-      this.cameras.main.scrollY = this.camStartScrollY - dy / zoom;
-      return;
-    }
-
-    if (this.editorPainting && pointer.isDown) {
-      const minStep = Math.max(12, (this.editorTool.radius || 54) * 0.38);
-      if (
-        !this.editorLastPaintPt ||
-        Math.hypot(wp.x - this.editorLastPaintPt.x, wp.y - this.editorLastPaintPt.y) >= minStep
-      ) {
-        this.editorLastPaintPt = { x: wp.x, y: wp.y };
-        this._applyEditorBrushPoint(wp.x, wp.y);
-      }
-    }
-  }
-
-  _handleEditorPointerUp() {
-    this.isDraggingCam = false;
-    this.editorPainting = false;
-    this.editorLastPaintPt = null;
+  handleEditorBrushDrag(wx, wy) {
+    this._applyEditorBrushPoint(wx, wy);
   }
 
   captureLiveTestCase(customName = '') {
@@ -1810,16 +1652,6 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.emitHudState();
-  }
-
-  _handleCanvasClick(pointer) {
-    if (this.phase !== 'PLAYING' || !this.activeScrap || this.activeScrap.isAI) return;
-    const weapon = this.activeScrap.getSelectedWeapon();
-    if (!weapon) return;
-    if (weapon.targetMap) {
-      const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      this.fireActiveWeapon(1.0, { x: worldPt.x, y: worldPt.y });
-    }
   }
 
   recordTeamDamage(attackerSlot, amount) {
@@ -2663,7 +2495,7 @@ export class BattleScene extends Phaser.Scene {
         }
 
         if (!this.activeScrap.isAI) {
-          this._handleHumanControls(dt, true);
+          this.inputController.handleHumanControls(dt, true);
         } else {
           this.ai.update(dt);
         }
@@ -2673,15 +2505,7 @@ export class BattleScene extends Phaser.Scene {
       }
 
       case BATTLE_PHASE.FIRING:
-        if (
-          this.activeScrap &&
-          !this.activeScrap.isAI &&
-          Phaser.Input.Keyboard.JustDown(this.keys.space)
-        ) {
-          if (!this.weapons.releaseActiveGrapple()) {
-            this.weapons.triggerActiveWalker();
-          }
-        }
+        this.inputController.handleFiringInput();
 
         if (!this.weapons.hasActiveProjectiles()) {
           if (this._resumePlayingAfterShot && this.activeScrap?.alive && this.turnTimer > 1) {
@@ -2710,7 +2534,7 @@ export class BattleScene extends Phaser.Scene {
       case BATTLE_PHASE.RETREAT:
         this.retreatTimer -= dt;
         if (this.activeScrap?.alive && !this.activeScrap.isAI) {
-          this._handleHumanControls(dt, false);
+          this.inputController.handleHumanControls(dt, false);
         }
         if (this.retreatTimer <= 0 || !this.activeScrap?.alive) {
           this.phase = BATTLE_PHASE.SETTLING;
@@ -2738,123 +2562,12 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  _handleHumanControls(dt, allowWeapons) {
-    const s = this.activeScrap;
-    if (!s || !s.alive || s.isRagdoll) {
-      if (s?.isRagdoll) this.fx?.clearAirstrikeReticle();
-      return;
-    }
-
-    if (allowWeapons && !s.isCharging) {
-      if (Phaser.Input.Keyboard.JustDown(this.keys.one)) this.selectActiveWeapon(0);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.two)) this.selectActiveWeapon(1);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.three)) this.selectActiveWeapon(2);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.four)) this.selectActiveWeapon(3);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.five)) this.selectActiveWeapon(4);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.six)) this.selectActiveWeapon(5);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.seven)) this.selectActiveWeapon(6);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.eight)) this.selectActiveWeapon(7);
-      if (Phaser.Input.Keyboard.JustDown(this.keys.tab)) {
-        this.endTurnEarly();
-        return;
-      }
-    }
-
-    if (!s.isCharging) {
-      const moveLeft = this.keys.left.isDown || this.keys.a.isDown;
-      const moveRight = this.keys.right.isDown || this.keys.d.isDown;
-      if (moveLeft && !moveRight) {
-        s.walk(-1, dt, this.terrainPhysics);
-        this.manualCamTimer = 0;
-      } else if (moveRight && !moveLeft) {
-        s.walk(1, dt, this.terrainPhysics);
-        this.manualCamTimer = 0;
-      }
-
-      if (Phaser.Input.Keyboard.JustDown(this.keys.enter)) {
-        s.jump(false);
-        this.manualCamTimer = 0;
-      } else if (
-        Phaser.Input.Keyboard.JustDown(this.keys.backspace) ||
-        Phaser.Input.Keyboard.JustDown(this.keys.q)
-      ) {
-        s.jump(true);
-        this.manualCamTimer = 0;
-      }
-    }
-
-    if (!allowWeapons) {
-      this.fx?.clearAirstrikeReticle();
-      return;
-    }
-
-    const aimUp = this.keys.up.isDown || this.keys.w.isDown;
-    const aimDown = this.keys.down.isDown || this.keys.s.isDown;
-    if (aimUp) s.adjustAim(-TURN_CONFIG.AIM_RATE_RAD_PER_SEC * dt);
-    if (aimDown) s.adjustAim(TURN_CONFIG.AIM_RATE_RAD_PER_SEC * dt);
-
-    const weapon = s.getSelectedWeapon();
-    this.fx?.clearAirstrikeReticle();
-    if (weapon && weapon.targetMap) {
-      const ptr = this.input.activePointer;
-      const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
-      switch (weapon.kind) {
-        case 'barrier': {
-          const angle = s.getWorldAimAngle();
-          const len = weapon.barrierLength || UTILITY_CONFIG.BARRIER_LENGTH_PX;
-          const thick = weapon.barrierThickness || UTILITY_CONFIG.BARRIER_THICKNESS_PX;
-          const range = weapon.buildRange || UTILITY_CONFIG.BARRIER_BUILD_RANGE_PX;
-          const isValid = this.weapons.canPlaceBarrier(s, weapon, wp.x, wp.y, angle);
-          this.fx?.drawBarrierPreview(wp.x, wp.y, angle, len, thick, s.centerX, s.centerY, range, isValid);
-          break;
-        }
-        default:
-          this.fx?.drawAirstrikeReticle(wp.x, wp.y);
-          break;
-      }
-
-      if (Phaser.Input.Keyboard.JustDown(this.keys.space)) {
-        this.fireActiveWeapon(1.0, { x: wp.x, y: wp.y });
-      }
-      return;
-    }
-
-    if (weapon.instantFire) {
-      if (Phaser.Input.Keyboard.JustDown(this.keys.space)) {
-        this.fireActiveWeapon(1.0);
-      }
-    } else {
-      if (this.keys.space.isDown) {
-        if (!s.isCharging) {
-          s.isCharging = true;
-          s.chargeRatio = TURN_CONFIG.CHARGE_START_RATIO;
-        } else {
-          s.chargeRatio = Math.min(1.0, s.chargeRatio + dt * TURN_CONFIG.CHARGE_RATE_PER_SEC);
-          if (s.chargeRatio >= 1.0) {
-            s.isCharging = false;
-            s.chargeRatio = 0;
-            this.fireActiveWeapon(1.0);
-          }
-        }
-      } else if (s.isCharging) {
-        const power = s.chargeRatio;
-        s.isCharging = false;
-        s.chargeRatio = 0;
-        this.fireActiveWeapon(power);
-      }
-    }
-  }
-
   _updateCamera(dt) {
     const cam = this.cameras.main;
     cam.zoom += (this.targetZoom - cam.zoom) * Math.min(1, dt * CAMERA_CONFIG.ZOOM_LERP_RATE);
 
     if (this.isEditorMode) {
-      const panSpeed = 620 / Math.max(0.45, cam.zoom || 1);
-      if (this.keys.left.isDown || this.keys.a.isDown) cam.scrollX -= panSpeed * dt;
-      if (this.keys.right.isDown || this.keys.d.isDown) cam.scrollX += panSpeed * dt;
-      if (this.keys.up.isDown || this.keys.w.isDown) cam.scrollY -= panSpeed * dt;
-      if (this.keys.down.isDown || this.keys.s.isDown) cam.scrollY += panSpeed * dt;
+      this.inputController.updateEditorCameraPan(dt);
       return;
     }
 
