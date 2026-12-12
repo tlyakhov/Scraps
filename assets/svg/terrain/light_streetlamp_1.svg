@@ -1,38 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 108" width="56" height="108">
-  <defs><linearGradient id="pg205" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#686D71"/><stop offset="52%" stop-color="#3E464E"/><stop offset="100%" stop-color="#393B3E"/></linearGradient></defs>
-  <g transform="translate(1.8,2.4)" opacity="0.22">
-    <rect x="17" y="96" width="22" height="9" rx="3" fill="#26170E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 216" width="56" height="108">
+  <defs>
+    <linearGradient id="slSlateL1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6B757E"/>
+      <stop offset="100%" stop-color="#4A545E"/>
+    </linearGradient>
+    <linearGradient id="slSlateR1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#454F59"/>
+      <stop offset="100%" stop-color="#303840"/>
+    </linearGradient>
+    <linearGradient id="slGlowC1" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#FFFDF0"/>
+      <stop offset="55%" stop-color="#FFECAB"/>
+      <stop offset="100%" stop-color="#F7C968"/>
+    </linearGradient>
+    <linearGradient id="slGlowS1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFEDA8"/>
+      <stop offset="100%" stop-color="#EBB24F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Folded tapered cardstock post -->
+  <g transform="translate(3,4)" opacity="0.2">
+    <polygon points="48,66 64,66 66,188 46,188" fill="#26170E"/>
   </g>
-  <rect x="17" y="96" width="22" height="9" rx="3" fill="url(#pg205)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <rect x="17" y="96" width="22" height="9" rx="3" fill="none"/>
+  <polygon points="48,66 56,66 56,188 46,188" fill="url(#slSlateL1)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="56,66 64,66 66,188 56,188" fill="url(#slSlateR1)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
+
+  <!-- Stepped folded-cardstock pedestal base -->
+  <g transform="translate(3,3.5)" opacity="0.2">
+    <polygon points="36,182 76,182 82,208 30,208" fill="#26170E"/>
   </g>
-  <defs><linearGradient id="pg206" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#72787D"/><stop offset="52%" stop-color="#4A545E"/><stop offset="100%" stop-color="#42454A"/></linearGradient></defs>
-  <g transform="translate(1.8,2.4)" opacity="0.22">
-    <rect x="24.5" y="28" width="7" height="70" rx="2.5" fill="#26170E"/>
+  <polygon points="36,182 56,182 56,208 30,208" fill="url(#slSlateL1)" stroke="#261C15" stroke-opacity="0.54" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="56,182 76,182 82,208 56,208" fill="url(#slSlateR1)" stroke="#261C15" stroke-opacity="0.54" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="41,173 71,173 75,184 37,184" fill="url(#slSlateL1)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="56,173 71,173 75,184 56,184" fill="#2B323A" opacity="0.34"/>
+  <circle cx="56" cy="178.5" r="2.6" fill="#E6B964" stroke="#4D3316" stroke-width="1.2"/>
+
+  <!-- Mid-post paper sleeve ring -->
+  <polygon points="44,116 68,116 67,125 45,125" fill="url(#slSlateL1)" stroke="#261C15" stroke-opacity="0.5" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="56,116 68,116 67,125 56,125" fill="#2B323A" opacity="0.34"/>
+
+  <!-- Cut-paper scrollwork crossbar bracket -->
+  <g transform="translate(2.5,3)" opacity="0.2">
+    <path d="M31,73 L40,65 L72,65 L81,73 L74,77 L66,72 L46,72 L38,77 Z" fill="#26170E"/>
   </g>
-  <rect x="24.5" y="28" width="7" height="70" rx="2.5" fill="url(#pg206)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <rect x="24.5" y="28" width="7" height="70" rx="2.5" fill="none"/>
+  <path d="M31,73 L40,65 L72,65 L81,73 L74,77 L66,72 L46,72 L38,77 Z" fill="url(#slSlateL1)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
+  <circle cx="38" cy="71" r="2.2" fill="#E6B964" stroke="#4D3316" stroke-width="1"/>
+  <circle cx="74" cy="71" r="2.2" fill="#E6B964" stroke="#4D3316" stroke-width="1"/>
+
+  <!-- Layered 3-facet glowing vellum lantern box (frame 1 warmer flicker) -->
+  <g transform="translate(3,4)" opacity="0.22">
+    <polygon points="29,29 83,29 74,67 38,67" fill="#26170E"/>
   </g>
-  <path d="M20,36 Q28,28 36,36" fill="none" stroke="#4A545E" stroke-width="2.8" stroke-linecap="round"/>
-  <g transform="translate(1.8,2.4)" opacity="0.22">
-    <polygon points="16,14 40,14 36,32 20,32" fill="#26170E"/>
+  <polygon points="29,29 44,29 46,67 38,67" fill="url(#slGlowS1)" stroke="#3B2718" stroke-opacity="0.5" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="68,29 83,29 74,67 66,67" fill="url(#slGlowS1)" stroke="#3B2718" stroke-opacity="0.5" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="44,29 68,29 66,67 46,67" fill="url(#slGlowC1)" stroke="#3B2718" stroke-opacity="0.5" stroke-width="1.8" stroke-linejoin="round"/>
+  <!-- Slightly brighter pulsing cut-tissue diamond flame -->
+  <polygon points="56,34 65,48 56,62 47,48" fill="#FFD66E" opacity="0.92"/>
+  <polygon points="56,39 62,49 56,59 50,49" fill="#FFFFFF"/>
+  <polygon points="35,64 77,64 74,70 38,70" fill="url(#slSlateR1)" stroke="#261C15" stroke-opacity="0.54" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="44" y1="29" x2="46" y2="65" stroke="#363F48" stroke-width="2.6"/>
+  <line x1="68" y1="29" x2="66" y2="65" stroke="#363F48" stroke-width="2.6"/>
+
+  <!-- 2-tier folded origami pagoda roof -->
+  <g transform="translate(3,4)" opacity="0.22">
+    <polygon points="20,31 56,12 92,31 85,35 27,35" fill="#26170E"/>
   </g>
-  <polygon points="16,14 40,14 36,32 20,32" fill="#FFDE82"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <polygon points="16,14 40,14 36,32 20,32" fill="none"/>
-  </g>
-  <ellipse cx="28" cy="22.5" rx="7" ry="7.2" fill="#FFFDF4"/>
-  <line x1="23" y1="14" x2="24" y2="32" stroke="#424A52" stroke-width="1.4"/>
-  <line x1="33" y1="14" x2="32" y2="32" stroke="#424A52" stroke-width="1.4"/>
-  <defs><linearGradient id="pg207" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#666B6E"/><stop offset="52%" stop-color="#3B434B"/><stop offset="100%" stop-color="#37383C"/></linearGradient></defs>
-  <g transform="translate(1.8,2.4)" opacity="0.22">
-    <polygon points="12,15 28,3 44,15" fill="#26170E"/>
-  </g>
-  <polygon points="12,15 28,3 44,15" fill="url(#pg207)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <polygon points="12,15 28,3 44,15" fill="none"/>
-  </g>
-  <circle cx="28" cy="3" r="2.4" fill="#E6B862"/>
+  <polygon points="20,31 56,12 56,33 25,33" fill="url(#slSlateL1)" stroke="#261C15" stroke-opacity="0.55" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="56,12 92,31 87,33 56,33" fill="url(#slSlateR1)" stroke="#261C15" stroke-opacity="0.55" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="42,17 56,6 56,18 42,18" fill="#7D8892" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="56,6 70,17 70,18 56,18" fill="#3D4650" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="56,2 60,7 56,11 52,7" fill="#F0C772" stroke="#4D3316" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M25,29 L54,14 M49,72 L48,170" fill="none" stroke="#B6C2CC" stroke-opacity="0.45" stroke-width="1.6" stroke-linecap="round"/>
 </svg>

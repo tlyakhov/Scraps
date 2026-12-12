@@ -1,24 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 88" width="44" height="88">
-  <defs><linearGradient id="pg208_off" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#B39069"/><stop offset="52%" stop-color="#9E7344"/><stop offset="100%" stop-color="#825D37"/></linearGradient></defs>
-  <g transform="translate(1.8,2.4)" opacity="0.22">
-    <rect x="19" y="34" width="6" height="52" rx="2.5" fill="#26170E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 176" width="44" height="88">
+  <defs>
+    <linearGradient id="tkPoleLO" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C39D6E"/>
+      <stop offset="100%" stop-color="#9E7446"/>
+    </linearGradient>
+    <linearGradient id="tkPoleRO" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#946B3E"/>
+      <stop offset="100%" stop-color="#704D29"/>
+    </linearGradient>
+    <linearGradient id="tkCupLO" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DDB480"/>
+      <stop offset="100%" stop-color="#BA884F"/>
+    </linearGradient>
+    <linearGradient id="tkCupRO" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B07E47"/>
+      <stop offset="100%" stop-color="#875C30"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Segmented folded-cardstock bamboo shaft -->
+  <g transform="translate(3,3.5)" opacity="0.2">
+    <polygon points="37,80 51,80 53,170 35,170" fill="#26170E"/>
   </g>
-  <rect x="19" y="34" width="6" height="52" rx="2.5" fill="url(#pg208_off)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <rect x="19" y="34" width="6" height="52" rx="2.5" fill="none"/>
+  <polygon points="37,80 44,80 44,170 35,170" fill="url(#tkPoleLO)" stroke="#362217" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="44,80 51,80 53,170 44,170" fill="url(#tkPoleRO)" stroke="#362217" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="35,104 53,103 53,109 35,110" fill="#D4AE7C" stroke="#362217" stroke-opacity="0.5" stroke-width="1.7" stroke-linejoin="round"/>
+  <polygon points="34,137 54,138 54,144 34,143" fill="#D4AE7C" stroke="#362217" stroke-opacity="0.5" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M36,105 L52,108 M36,139 L53,142" fill="none" stroke="#6E4926" stroke-width="1.6"/>
+
+  <!-- Extinguished folded charcoal-paper wick stub -->
+  <polygon points="38,52 50,52 47,36 41,36" fill="#5C493D" stroke="#2D2018" stroke-opacity="0.55" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="44,36 47,36 50,52 44,52" fill="#3B2E26" opacity="0.6"/>
+  <polygon points="41,37 47,37 44,30" fill="#2E231C"/>
+
+  <!-- Woven folded-cardstock tiki basket head -->
+  <g transform="translate(3,4)" opacity="0.2">
+    <polygon points="23,53 65,53 56,87 32,87" fill="#26170E"/>
   </g>
-  <line x1="19" y1="50" x2="25" y2="50" stroke="#6B4A28" stroke-width="2"/>
-  <line x1="19" y1="68" x2="25" y2="68" stroke="#6B4A28" stroke-width="2"/>
-  <defs><linearGradient id="pg209_off" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#D1A674"/><stop offset="52%" stop-color="#C48F52"/><stop offset="100%" stop-color="#9F7241"/></linearGradient></defs>
-  <g transform="translate(1.8,2.4)" opacity="0.22">
-    <polygon points="13,26 31,26 27,42 17,42" fill="#26170E"/>
-  </g>
-  <polygon points="13,26 31,26 27,42 17,42" fill="url(#pg209_off)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <polygon points="13,26 31,26 27,42 17,42" fill="none"/>
-  </g>
-  <path d="M15,31 L29,31 M16,36 L28,36" stroke="#7A5229" stroke-width="1.5"/>
-  <!-- Extinguished charred wick stub inside basket -->
-  <polygon points="19,26 25,26 23.5,19 20.5,19" fill="#524136"/>
-  <polygon points="20.5,20 23.5,20 22,16.5" fill="#3B2E26"/>
+  <polygon points="23,53 44,53 44,87 32,87" fill="url(#tkCupLO)" stroke="#362217" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="44,53 65,53 56,87 44,87" fill="url(#tkCupRO)" stroke="#362217" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M26,62 L62,62 M29,72 L59,72 M32,80 L56,80" fill="none" stroke="#6B4622" stroke-opacity="0.72" stroke-width="2.1"/>
+  <path d="M34,54 L39,86 M54,54 L49,86" fill="none" stroke="#6B4622" stroke-opacity="0.55" stroke-width="1.8"/>
+  <polygon points="21,50 67,50 65,58 23,58" fill="#E3BE8D" stroke="#362217" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="44,50 67,50 65,58 44,58" fill="#8C5E30" opacity="0.26"/>
+  <polygon points="30,83 58,83 56,90 32,90" fill="#B5824B" stroke="#362217" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
 </svg>

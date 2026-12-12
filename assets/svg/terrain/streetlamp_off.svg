@@ -1,29 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 88" width="44" height="88">
-  <defs><linearGradient id="pg193_off" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#787E81"/><stop offset="52%" stop-color="#525B63"/><stop offset="100%" stop-color="#484B4E"/></linearGradient></defs>
-  <g transform="translate(1.5,2)" opacity="0.14">
-    <rect x="19" y="22" width="5.5" height="64" rx="2" fill="#26170E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 176" width="44" height="88">
+  <defs>
+    <linearGradient id="bgSlLO" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#768089"/>
+      <stop offset="100%" stop-color="#515B64"/>
+    </linearGradient>
+    <linearGradient id="bgSlRO" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4A535C"/>
+      <stop offset="100%" stop-color="#353D45"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(2.5,3)" opacity="0.18">
+    <path d="M38,44 C38,24 46,16 64,18 L64,26 C51,25 46,31 46,44 Z" fill="#26170E"/>
   </g>
-  <rect x="19" y="22" width="5.5" height="64" rx="2" fill="url(#pg193_off)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <rect x="19" y="22" width="5.5" height="64" rx="2" fill="none"/>
+  <path d="M38,44 C38,24 46,16 64,18 L64,26 C51,25 46,31 46,44 Z" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="44,44 57,26 60,29 45,50" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.48" stroke-width="1.5" stroke-linejoin="round"/>
+
+  <g transform="translate(2.5,3)" opacity="0.18">
+    <polygon points="37,40 48,40 50,160 35,160" fill="#26170E"/>
   </g>
-  <defs><linearGradient id="pg194_off" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#6F7477"/><stop offset="52%" stop-color="#464E56"/><stop offset="100%" stop-color="#3F4144"/></linearGradient></defs>
-  <g transform="translate(1.2,1.5)" opacity="0.14">
-    <rect x="14" y="78" width="15.5" height="8" rx="2.5" fill="#26170E"/>
+  <polygon points="37,40 42.5,40 42.5,160 35,160" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="42.5,40 48,40 50,160 42.5,160" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="34,98 51,98 50,106 35,106" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.5" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="27,154 58,154 62,170 23,170" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="42.5,154 58,154 62,170 42.5,170" fill="#2A3138" opacity="0.34"/>
+  <circle cx="42.5" cy="161" r="2.2" fill="#B89B62" stroke="#4D3316" stroke-width="1"/>
+
+  <!-- Unlit matte pale-vellum lantern box -->
+  <g transform="translate(2.5,3)" opacity="0.16">
+    <polygon points="49,25 77,25 71,48 55,48" fill="#26170E"/>
   </g>
-  <rect x="14" y="78" width="15.5" height="8" rx="2.5" fill="url(#pg194_off)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <rect x="14" y="78" width="15.5" height="8" rx="2.5" fill="none"/>
-  </g>
-  <path d="M21.8,24 Q22,12 31,12" fill="none" stroke="#525B63" stroke-width="3.6" stroke-linecap="round"/>
-  <g transform="translate(1,1.2)" opacity="0.12">
-    <polygon points="24,12 38,12 35,23 27,23" fill="#26170E"/>
-  </g>
-  <polygon points="24,12 38,12 35,23 27,23" fill="#CFDCE2"/>
-  <polygon points="26,13 31,13 30,21 27.5,21" fill="#EBF3F7" opacity="0.7"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
-    <polygon points="24,12 38,12 35,23 27,23" fill="none"/>
-  </g>
-  <path d="M23,12 L39,12 L31,6 Z" fill="#464E56"/>
-  <rect x="26" y="22" width="10" height="2.4" rx="1" fill="#464E56"/>
+  <polygon points="49,25 77,25 71,48 55,48" fill="#CEDCE3" stroke="#3B2718" stroke-opacity="0.48" stroke-width="1.7" stroke-linejoin="round"/>
+  <polygon points="53,27 61,27 59,44 55,44" fill="#EEF5F9" opacity="0.68"/>
+  <line x1="57" y1="25" x2="59" y2="48" stroke="#3B444D" stroke-width="2"/>
+  <line x1="69" y1="25" x2="67" y2="48" stroke="#3B444D" stroke-width="2"/>
+  <polygon points="53,46 73,46 71,51 55,51" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.6" stroke-linejoin="round"/>
+
+  <polygon points="44,26 63,11 63,27 45,27" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.54" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="63,11 82,26 81,27 63,27" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.54" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="63,7 66,11 63,14 60,11" fill="#B89B62" stroke="#4D3316" stroke-width="1.1"/>
 </svg>
