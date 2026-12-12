@@ -831,7 +831,6 @@ export class BattleScene extends Phaser.Scene {
       fresh.setActive(true);
     }
     this.emitHudState();
-    this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
 
   reloadActiveTrainingScenario() {
@@ -1586,7 +1585,6 @@ export class BattleScene extends Phaser.Scene {
       });
     }
     this.emitHudState();
-    this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
 
   selectActiveWeapon(index) {
@@ -1676,7 +1674,6 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this.emitHudState();
-    this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
 
   recordTeamDamage(attackerSlot, amount) {
@@ -1843,7 +1840,6 @@ export class BattleScene extends Phaser.Scene {
       this.hudCallbacks.onTurnEndNotice(notice);
     }
     this.emitHudState();
-    this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
 
   recordScrapElimination(victim, fromWater) {
