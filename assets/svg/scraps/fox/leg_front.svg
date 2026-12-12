@@ -12,8 +12,6 @@
   </g>
   <polygon points="8.8,6.0 13.0,4.0 13.0,21.0 9.8,20.0" fill="#FFFDF6" opacity="0.22"/>
   <polygon points="13.0,4.0 17.2,6.0 16.2,20.0 13.0,21.0" fill="#2C180C" opacity="0.14"/>
-  <line x1="13.0" y1="5.5" x2="13.0" y2="19.0" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.38"/>
-  <line x1="13.8" y1="6.5" x2="13.8" y2="20.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.16"/>
   <circle cx="13.0" cy="7.5" r="1.8" fill="#E8C688" stroke="#5A3D22" stroke-width="0.9" opacity="0.82"/>
   <path d="M8.3,14.5 L17.7,14.5 L17.2,20.5 Q13.0,23.0 8.8,20.5 Z" fill="#423632" stroke="#382418" stroke-width="1.1" stroke-opacity="0.4"/>
 </svg>

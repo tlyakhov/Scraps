@@ -20,8 +20,6 @@
     <polygon points="8,36 14,21 32,16 50,21 56,35 49,49 32,54 15,49" fill="none"/>
   </g>
   <polygon points="14,21 32,16 50,21 54,32 10,32" fill="#FFFDF6" opacity="0.26"/>
-  <line x1="32" y1="16" x2="32" y2="52" stroke="#FFFBF0" stroke-width="1.35" stroke-linecap="round" opacity="0.35"/>
-  <line x1="32.8" y1="17.0" x2="32.8" y2="53.0" stroke="#331E12" stroke-width="1.0" stroke-linecap="round" opacity="0.15"/>
   <polygon points="11,29 30,17 35,29 15,36" fill="#DE9A6B"/>
   <path d="M14,34 L34,28" fill="none" stroke="#FAF2E4" stroke-width="1.25" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.55"/>
   <path d="M35,19 L34,25 M40,19 L40,26 M45,20 L46,25" stroke="#5C565B" stroke-width="2.1" stroke-linecap="round" opacity="0.6"/>

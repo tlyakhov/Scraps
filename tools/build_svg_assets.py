@@ -91,13 +91,8 @@ def origami_facet(points, shade="light", opacity=None):
 
 
 def origami_crease(x1, y1, x2, y2, opacity=0.45):
-    """Crisp folded-paper mountain crease (bright paper ridge paired with subtle valley shadow)."""
-    return (
-        f'  <line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="#FFFBF0" '
-        f'stroke-width="1.35" stroke-linecap="round" opacity="{opacity}"/>\n'
-        f'  <line x1="{x1 + 0.8}" y1="{y1 + 1.0}" x2="{x2 + 0.8}" y2="{y2 + 1.0}" stroke="#331E12" '
-        f'stroke-width="1.0" stroke-linecap="round" opacity="{opacity * 0.42:.2f}"/>'
-    )
+    """Disabled: undashed straight fold lines look harsh at far zoom levels; shading planes carry depth cleanly."""
+    return ""
 
 
 def paper_shape(el, bevel=True, shadow=True, sdx=1.8, sdy=2.4, sop=0.22, outline=True, origami_grad=True):

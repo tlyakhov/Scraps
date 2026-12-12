@@ -17,8 +17,6 @@
   <path d="M12,38 Q13,22 30,19 Q46,19 52,32 L59,41 Q61,49 54,54 Q40,59 24,57 Q12,52 12,38 Z" fill="none" stroke="#FFFDF5" stroke-width="1.35" stroke-opacity="0.46" transform="translate(0.65,0.65)"/>
   <path d="M12,38 Q13,22 30,19 Q46,19 52,32 L59,41 Q61,49 54,54 Q40,59 24,57 Q12,52 12,38 Z" fill="none" stroke="#362217" stroke-width="1.45" stroke-opacity="0.46" stroke-linejoin="round"/>
   <path d="M16,29 Q30,20 46,24 L50,33 L14,34 Z" fill="#FFFDF6" opacity="0.20"/>
-  <line x1="32" y1="20" x2="30" y2="55" stroke="#FFFBF0" stroke-width="1.3" stroke-linecap="round" opacity="0.34"/>
-  <line x1="32.8" y1="21" x2="30.8" y2="56" stroke="#331E12" stroke-width="0.95" stroke-linecap="round" opacity="0.14"/>
 
   <!-- Tall upright front kangaroo ear -->
   <defs><linearGradient id="kearF" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#E7BC89"/><stop offset="55%" stop-color="#CF935A"/><stop offset="100%" stop-color="#B07642"/></linearGradient></defs>
