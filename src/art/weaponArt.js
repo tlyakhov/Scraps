@@ -1,3 +1,5 @@
+'use strict';
+
 import {
   fillPaperShape,
   roundedRectPath,

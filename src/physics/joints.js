@@ -1,3 +1,5 @@
+'use strict';
+
 import { clamp, crossVV, normalizeAngle, EPSILON } from './math2d.js';
 
 let nextJointId = 1;

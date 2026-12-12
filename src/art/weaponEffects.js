@@ -1,3 +1,5 @@
+'use strict';
+
 import { RENDER_DEPTH } from '../game/constants.js';
 
 const MELEE_OUTER_RADIUS = 38;

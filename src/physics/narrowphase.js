@@ -1,3 +1,5 @@
+'use strict';
+
 import {
   SHAPE_CIRCLE,
   SHAPE_BOX,

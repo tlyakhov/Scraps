@@ -1,3 +1,5 @@
+'use strict';
+
 import { getWeaponIconSvg } from '../art/weaponArt.js';
 import { ACCESSORY_CATALOG, getDefaultAccessories } from '../art/accessories.js';
 import { modularAssets } from '../art/modularAssetLoader.js';

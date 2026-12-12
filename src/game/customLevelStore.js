@@ -1,3 +1,5 @@
+'use strict';
+
 import { WORLD_W, WORLD_H, WATER_Y, MAP_THEMES } from './constants.js';
 import { BIOME_DEFINITIONS } from './biomes.js';
 

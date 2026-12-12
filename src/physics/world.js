@@ -1,3 +1,5 @@
+'use strict';
+
 import { RigidBody, CAT_TERRAIN, CAT_ALL } from './body.js';
 import { CircleShape } from './shapes.js';
 import { SpatialHashGrid } from './broadphase.js';

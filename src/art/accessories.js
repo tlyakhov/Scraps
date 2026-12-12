@@ -1,3 +1,5 @@
+'use strict';
+
 export const ACCESSORY_CATALOG = {
   hat: [
     { id: 'none', label: 'No Hat' },

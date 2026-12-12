@@ -1,3 +1,5 @@
+'use strict';
+
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 import { getDefaultAccessories } from './accessories.js';
 import {

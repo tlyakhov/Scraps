@@ -1,3 +1,5 @@
+'use strict';
+
 /**
  * Shader-Based Landscape Lighting & Cast Shadow System for Scraps (Phaser 4 WebGL).
  *

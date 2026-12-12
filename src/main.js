@@ -1,3 +1,5 @@
+'use strict';
+
 import { BattleScene } from './game/BattleScene.js';
 import { PaperHUD } from './ui/hud.js';
 

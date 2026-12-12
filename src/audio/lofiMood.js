@@ -1,3 +1,5 @@
+'use strict';
+
 /**
  * Pure Procedural Lo-Fi Hip-Hop Theme Catalog & Adaptive Mood Engine.
  * Zero DOM / Web Audio dependencies so every theme, chord voicing, drum pocket,

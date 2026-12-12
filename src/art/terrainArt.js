@@ -1,3 +1,5 @@
+'use strict';
+
 import { WATER_Y } from '../game/constants.js';
 import { createSeededRng } from '../game/terrainPhysics.js';
 import { EDITOR_PROP_KINDS } from '../game/customLevelStore.js';

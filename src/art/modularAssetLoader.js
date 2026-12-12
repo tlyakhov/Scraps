@@ -1,3 +1,5 @@
+'use strict';
+
 import { TEAMS, QUADRUPED_SIT_CONFIG } from '../game/constants.js';
 import { getPaperGrainCanvas } from './paperPrimitives.js';
 

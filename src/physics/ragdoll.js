@@ -1,3 +1,5 @@
+'use strict';
+
 import { RigidBody, CAT_RAGDOLL, CAT_TERRAIN, CAT_DEBRIS, CAT_ALL } from './body.js';
 import { CircleShape, BoxShape, CapsuleShape } from './shapes.js';
 import { RevoluteJoint } from './joints.js';

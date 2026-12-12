@@ -1,3 +1,5 @@
+'use strict';
+
 /**
  * Procedural Web Audio synthesizer tailored to tactile paper-craft artillery SFX.
  * Zero external audio assets required.

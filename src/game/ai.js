@@ -1,3 +1,5 @@
+'use strict';
+
 import { GRAVITY, WATER_Y, WORLD_W } from './constants.js';
 
 export const AI_DIFFICULTY_PROFILES = {

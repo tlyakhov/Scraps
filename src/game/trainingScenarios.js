@@ -1,3 +1,5 @@
+'use strict';
+
 import { getWeaponsForSpecies } from './constants.js';
 
 export const TRAINING_CONFIG = Object.freeze({

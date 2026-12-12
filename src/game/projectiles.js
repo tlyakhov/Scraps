@@ -1,3 +1,5 @@
+'use strict';
+
 import { WORLD_W, WATER_Y, SCRAP_RADIUS, RETREAT_DURATION, UTILITY_CONFIG } from './constants.js';
 import { getTeamRule } from './matchConfig.js';
 import { WeaponEffectsPresenter } from '../art/weaponEffects.js';

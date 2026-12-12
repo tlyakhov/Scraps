@@ -1,3 +1,5 @@
+'use strict';
+
 export * from './math2d.js';
 export {
   SHAPE_CIRCLE,

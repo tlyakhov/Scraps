@@ -1,3 +1,5 @@
+'use strict';
+
 import { WORLD_W, WORLD_H, WATER_Y } from './constants.js';
 import { getBiomeDef, pickBiomePaletteForMap } from './biomes.js';
 

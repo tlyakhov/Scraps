@@ -1,3 +1,5 @@
+'use strict';
+
 import { CircleShape } from './shapes.js';
 import { EPSILON, crossVV } from './math2d.js';
 

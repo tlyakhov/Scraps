@@ -1,3 +1,5 @@
+'use strict';
+
 import { clamp } from './math2d.js';
 
 /**

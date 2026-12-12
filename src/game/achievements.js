@@ -1,3 +1,5 @@
+'use strict';
+
 import { getWeaponsForSpecies } from './constants.js';
 
 const STORAGE_KEY = 'scraps_trophies_v1';

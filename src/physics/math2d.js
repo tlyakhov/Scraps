@@ -1,3 +1,5 @@
+'use strict';
+
 /**
  * Pure 2D Vector, Matrix, AABB & Inertia math helpers for the Scraps Physics Engine.
  */

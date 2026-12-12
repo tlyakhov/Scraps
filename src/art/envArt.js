@@ -1,3 +1,5 @@
+'use strict';
+
 import { makeCanvasTexture, getPaperGrainCanvas } from './paperPrimitives.js';
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 import { WORLD_W, WORLD_H, WATER_Y } from '../game/constants.js';

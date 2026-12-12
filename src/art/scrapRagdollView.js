@@ -1,3 +1,5 @@
+'use strict';
+
 import { RENDER_DEPTH } from '../game/constants.js';
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 

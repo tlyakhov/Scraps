@@ -1,3 +1,5 @@
+'use strict';
+
 import { WORLD_W, WORLD_H, WATER_Y, RENDER_DEPTH, BIRD_STATE } from './constants.js';
 import { modularAssets } from '../art/modularAssetLoader.js';
 

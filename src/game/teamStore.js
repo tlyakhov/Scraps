@@ -1,3 +1,5 @@
+'use strict';
+
 import {
   SPECIES_CONFIG,
   ALL_SPECIES_IDS,

@@ -1,3 +1,5 @@
+'use strict';
+
 import { modularAssets } from './modularAssetLoader.js';
 import { getDefaultAccessories } from './accessories.js';
 import { QUADRUPED_SIT_CONFIG } from '../game/constants.js';

@@ -1,3 +1,5 @@
+'use strict';
+
 import { clamp, crossVV } from './math2d.js';
 
 /**

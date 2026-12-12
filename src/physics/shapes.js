@@ -1,3 +1,5 @@
+'use strict';
+
 import { EPSILON, crossVV } from './math2d.js';
 
 export const SHAPE_CIRCLE = 'circle';

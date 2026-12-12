@@ -1,3 +1,5 @@
+'use strict';
+
 import { aabbOverlaps } from './math2d.js';
 
 /**

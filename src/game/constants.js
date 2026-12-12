@@ -1,3 +1,5 @@
+'use strict';
+
 export const WORLD_W = 2880;
 export const WORLD_H = 1340;
 export const WATER_Y = 1212;

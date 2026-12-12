@@ -1,3 +1,5 @@
+'use strict';
+
 import {
   WORLD_W,
   WORLD_H,

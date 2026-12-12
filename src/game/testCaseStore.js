@@ -1,3 +1,5 @@
+'use strict';
+
 import { ALL_SPECIES_IDS, MAP_THEMES, SPECIES_CONFIG, WORLD_W } from './constants.js';
 import { getDefaultAccessories, sanitizeAccessories } from '../art/accessories.js';
 

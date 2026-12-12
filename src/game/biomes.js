@@ -1,3 +1,5 @@
+'use strict';
+
 /**
  * Multi-Biome Surface Catalog & Gameplay Physics Modifiers for Scraps.
  *

@@ -1,3 +1,5 @@
+'use strict';
+
 import { sfx } from './sfx.js';
 import {
   LOFI_THEMES,
