@@ -91,6 +91,7 @@ export class DebugShowcaseUI {
 
   open() {
     this.nav.hideTitleModal();
+    scrapVoices.preloadAll();
     this.els.modal?.classList.remove('hidden');
 
     const startShowcase = () => {

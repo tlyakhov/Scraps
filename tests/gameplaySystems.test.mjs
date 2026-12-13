@@ -60,6 +60,13 @@ import {
   graphicsSettings,
 } from '../src/game/graphicsSettings.js';
 import { sfx } from '../src/audio/sfx.js';
+import {
+  scrapVoices,
+  VOICE_EVENTS,
+  ALL_VOICE_SPECIES,
+  getVoiceClipUrls,
+  selectVoiceClipUrl,
+} from '../src/audio/scrapVoices.js';
 import { lofiMusic, LOFI_MIX_CONFIG } from '../src/audio/lofiMusic.js';
 import {
   LOFI_THEMES,
@@ -1534,6 +1541,111 @@ test('Training mode rules disable retreat completely for instant repeat firing',
   });
   assertEqual(trainingRules.retreatDuration, 0, 'training mode retreatDuration must be 0');
   assertEqual(trainingRules.ammoMode, 'unlimited', 'training mode keeps unlimited ammo');
+});
+
+test('scrapVoices resolves species-specific human voice clips, alternates variants, and plays AudioBuffers cleanly', () => {
+  assertEqual(ALL_VOICE_SPECIES.length, 10, 'all 10 Scrap species registered in voice bank');
+  assertEqual(VOICE_EVENTS.length, 10, 'all 10 gameplay voice events registered');
+
+  for (const sp of ALL_VOICE_SPECIES) {
+    for (const ev of VOICE_EVENTS) {
+      const urls = getVoiceClipUrls(null, sp, ev.id);
+      assert(urls.length >= 1, `${sp}/${ev.id} has at least one voice clip URL`);
+      assert(urls[0].endsWith('.m4a'), `${sp}/${ev.id} uses compact AAC .m4a voice clip`);
+    }
+  }
+
+  // Variant selection avoids immediate back-to-back repeats
+  const first = selectVoiceClipUrl(null, 'kangaroo', 'turnStart', -1, () => 0.1);
+  const second = selectVoiceClipUrl(null, 'kangaroo', 'turnStart', first.index, () => 0.1);
+  assert(first.url !== second.url, 'multi-variant events alternate rather than repeating back-to-back');
+
+  // Verify Web Audio buffer playback + drown underwater filter + per-entity voice stealing
+  const prevCtx = sfx.ctx;
+  const prevMuted = sfx.muted;
+  const prevDecodedCtx = scrapVoices._decodedCtx;
+  const prevBufCache = new Map(scrapVoices.bufferCache);
+  const prevActive = new Map(scrapVoices.activeSourceByEntity);
+
+  const startedSources = [];
+  let createdLowpass = 0;
+  const mockParam = () => ({
+    value: 1,
+    setValueAtTime() {},
+    linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+    cancelScheduledValues() {},
+  });
+  const mockNode = () => ({
+    gain: mockParam(),
+    frequency: mockParam(),
+    Q: mockParam(),
+    type: 'lowpass',
+    connect(dest) {
+      return dest;
+    },
+    start() {},
+    stop() {},
+  });
+  const mockCtx = {
+    state: 'running',
+    currentTime: 10.0,
+    destination: {},
+    createGain: () => mockNode(),
+    createOscillator: () => mockNode(),
+    createBiquadFilter: () => {
+      createdLowpass += 1;
+      return mockNode();
+    },
+    createBufferSource: () => {
+      const src = {
+        buffer: null,
+        playbackRate: mockParam(),
+        stopped: false,
+        startedAt: null,
+        connect(dest) {
+          return dest;
+        },
+        start(t) {
+          this.startedAt = t;
+          startedSources.push(this);
+        },
+        stop() {
+          this.stopped = true;
+        },
+      };
+      return src;
+    },
+  };
+
+  try {
+    sfx.ctx = mockCtx;
+    sfx.muted = false;
+    scrapVoices._decodedCtx = mockCtx;
+    const dummyBuf = { duration: 0.65 };
+    for (const u of getVoiceClipUrls(null, 'kangaroo', 'turnStart')) {
+      scrapVoices.bufferCache.set(u, dummyBuf);
+    }
+    for (const u of getVoiceClipUrls(null, 'kangaroo', 'drown')) {
+      scrapVoices.bufferCache.set(u, dummyBuf);
+    }
+
+    const ok1 = scrapVoices.play('kangaroo', 'turnStart', { entityId: 'test_roo', force: true });
+    assertEqual(ok1, true, 'turnStart voice clip plays immediately from decoded AudioBuffer');
+    assertEqual(startedSources.length, 1, 'first AudioBufferSourceNode started');
+
+    const ok2 = scrapVoices.play('kangaroo', 'drown', { entityId: 'test_roo', force: true });
+    assertEqual(ok2, true, 'drown voice clip plays immediately');
+    assertEqual(startedSources.length, 2, 'second AudioBufferSourceNode started');
+    assertEqual(startedSources[0].stopped, true, 'previous voice on same entity cleanly stopped (no self-overlap)');
+    assert(createdLowpass >= 1, 'drown event routes through playful underwater lowpass filter');
+  } finally {
+    sfx.ctx = prevCtx;
+    sfx.muted = prevMuted;
+    scrapVoices._decodedCtx = prevDecodedCtx;
+    scrapVoices.bufferCache = prevBufCache;
+    scrapVoices.activeSourceByEntity = prevActive;
+  }
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`

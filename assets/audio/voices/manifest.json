@@ -1,0 +1,415 @@
+{
+  "version": 1,
+  "species": {
+    "capybara": {
+      "voice": "Rishi",
+      "pitch": 1.44,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/capybara/turnStart_0.m4a",
+          "assets/audio/voices/capybara/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/capybara/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/capybara/jump_0.m4a",
+          "assets/audio/voices/capybara/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/capybara/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/capybara/shoot_0.m4a",
+          "assets/audio/voices/capybara/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/capybara/hurt_0.m4a",
+          "assets/audio/voices/capybara/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/capybara/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/capybara/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/capybara/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/capybara/victory_0.m4a",
+          "assets/audio/voices/capybara/victory_1.m4a"
+        ]
+      }
+    },
+    "giraffe": {
+      "voice": "Daniel",
+      "pitch": 1.52,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/giraffe/turnStart_0.m4a",
+          "assets/audio/voices/giraffe/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/giraffe/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/giraffe/jump_0.m4a",
+          "assets/audio/voices/giraffe/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/giraffe/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/giraffe/shoot_0.m4a",
+          "assets/audio/voices/giraffe/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/giraffe/hurt_0.m4a",
+          "assets/audio/voices/giraffe/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/giraffe/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/giraffe/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/giraffe/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/giraffe/victory_0.m4a",
+          "assets/audio/voices/giraffe/victory_1.m4a"
+        ]
+      }
+    },
+    "dog": {
+      "voice": "Samantha",
+      "pitch": 1.54,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/dog/turnStart_0.m4a",
+          "assets/audio/voices/dog/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/dog/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/dog/jump_0.m4a",
+          "assets/audio/voices/dog/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/dog/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/dog/shoot_0.m4a",
+          "assets/audio/voices/dog/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/dog/hurt_0.m4a",
+          "assets/audio/voices/dog/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/dog/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/dog/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/dog/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/dog/victory_0.m4a",
+          "assets/audio/voices/dog/victory_1.m4a"
+        ]
+      }
+    },
+    "cat": {
+      "voice": "Thomas",
+      "pitch": 1.48,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/cat/turnStart_0.m4a",
+          "assets/audio/voices/cat/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/cat/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/cat/jump_0.m4a",
+          "assets/audio/voices/cat/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/cat/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/cat/shoot_0.m4a",
+          "assets/audio/voices/cat/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/cat/hurt_0.m4a",
+          "assets/audio/voices/cat/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/cat/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/cat/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/cat/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/cat/victory_0.m4a",
+          "assets/audio/voices/cat/victory_1.m4a"
+        ]
+      }
+    },
+    "kangaroo": {
+      "voice": "Karen",
+      "pitch": 1.48,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/kangaroo/turnStart_0.m4a",
+          "assets/audio/voices/kangaroo/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/kangaroo/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/kangaroo/jump_0.m4a",
+          "assets/audio/voices/kangaroo/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/kangaroo/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/kangaroo/shoot_0.m4a",
+          "assets/audio/voices/kangaroo/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/kangaroo/hurt_0.m4a",
+          "assets/audio/voices/kangaroo/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/kangaroo/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/kangaroo/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/kangaroo/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/kangaroo/victory_0.m4a",
+          "assets/audio/voices/kangaroo/victory_1.m4a"
+        ]
+      }
+    },
+    "sloth": {
+      "voice": "Samantha",
+      "pitch": 1.28,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/sloth/turnStart_0.m4a",
+          "assets/audio/voices/sloth/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/sloth/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/sloth/jump_0.m4a",
+          "assets/audio/voices/sloth/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/sloth/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/sloth/shoot_0.m4a",
+          "assets/audio/voices/sloth/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/sloth/hurt_0.m4a",
+          "assets/audio/voices/sloth/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/sloth/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/sloth/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/sloth/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/sloth/victory_0.m4a",
+          "assets/audio/voices/sloth/victory_1.m4a"
+        ]
+      }
+    },
+    "zebra": {
+      "voice": "Tessa",
+      "pitch": 1.48,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/zebra/turnStart_0.m4a",
+          "assets/audio/voices/zebra/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/zebra/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/zebra/jump_0.m4a",
+          "assets/audio/voices/zebra/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/zebra/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/zebra/shoot_0.m4a",
+          "assets/audio/voices/zebra/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/zebra/hurt_0.m4a",
+          "assets/audio/voices/zebra/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/zebra/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/zebra/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/zebra/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/zebra/victory_0.m4a",
+          "assets/audio/voices/zebra/victory_1.m4a"
+        ]
+      }
+    },
+    "armadillo": {
+      "voice": "Paulina",
+      "pitch": 1.48,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/armadillo/turnStart_0.m4a",
+          "assets/audio/voices/armadillo/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/armadillo/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/armadillo/jump_0.m4a",
+          "assets/audio/voices/armadillo/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/armadillo/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/armadillo/shoot_0.m4a",
+          "assets/audio/voices/armadillo/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/armadillo/hurt_0.m4a",
+          "assets/audio/voices/armadillo/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/armadillo/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/armadillo/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/armadillo/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/armadillo/victory_0.m4a",
+          "assets/audio/voices/armadillo/victory_1.m4a"
+        ]
+      }
+    },
+    "fox": {
+      "voice": "Moira",
+      "pitch": 1.52,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/fox/turnStart_0.m4a",
+          "assets/audio/voices/fox/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/fox/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/fox/jump_0.m4a",
+          "assets/audio/voices/fox/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/fox/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/fox/shoot_0.m4a",
+          "assets/audio/voices/fox/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/fox/hurt_0.m4a",
+          "assets/audio/voices/fox/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/fox/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/fox/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/fox/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/fox/victory_0.m4a",
+          "assets/audio/voices/fox/victory_1.m4a"
+        ]
+      }
+    },
+    "bear": {
+      "voice": "Daniel",
+      "pitch": 1.24,
+      "events": {
+        "turnStart": [
+          "assets/audio/voices/bear/turnStart_0.m4a",
+          "assets/audio/voices/bear/turnStart_1.m4a"
+        ],
+        "weaponSwitch": [
+          "assets/audio/voices/bear/weaponSwitch_0.m4a"
+        ],
+        "jump": [
+          "assets/audio/voices/bear/jump_0.m4a",
+          "assets/audio/voices/bear/jump_1.m4a"
+        ],
+        "backflip": [
+          "assets/audio/voices/bear/backflip_0.m4a"
+        ],
+        "shoot": [
+          "assets/audio/voices/bear/shoot_0.m4a",
+          "assets/audio/voices/bear/shoot_1.m4a"
+        ],
+        "hurt": [
+          "assets/audio/voices/bear/hurt_0.m4a",
+          "assets/audio/voices/bear/hurt_1.m4a"
+        ],
+        "knockback": [
+          "assets/audio/voices/bear/knockback_0.m4a"
+        ],
+        "drown": [
+          "assets/audio/voices/bear/drown_0.m4a"
+        ],
+        "defeat": [
+          "assets/audio/voices/bear/defeat_0.m4a"
+        ],
+        "victory": [
+          "assets/audio/voices/bear/victory_0.m4a",
+          "assets/audio/voices/bear/victory_1.m4a"
+        ]
+      }
+    }
+  }
+}

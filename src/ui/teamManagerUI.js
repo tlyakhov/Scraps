@@ -396,6 +396,7 @@ export class TeamManagerUI {
 
   openTeamManager(returnTarget = 'title') {
     this.returnTarget = returnTarget;
+    scrapVoices.preloadAll();
     this.nav.hideOverlaysForModal();
     this.els.deathmatchModal?.classList.add('hidden');
     this.els.teamsModal?.classList.remove('hidden');

@@ -682,6 +682,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this._initMatchTelemetry(this.lastMatchSetup?.modeLabel || 'Standard Deathmatch');
+    scrapVoices.preloadSpecies(this.scraps.map((s) => s.species));
 
     this.weapons = new WeaponSystem(this);
     const defaultAiCfg =

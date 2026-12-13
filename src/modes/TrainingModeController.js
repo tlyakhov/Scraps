@@ -48,6 +48,7 @@ import { PhysicsWorld } from '../physics/index.js';
 import { achievementStore } from '../game/achievements.js';
 import { sfx } from '../audio/sfx.js';
 import { lofiMusic } from '../audio/lofiMusic.js';
+import { scrapVoices } from '../audio/scrapVoices.js';
 
 export class TrainingModeController {
   /**
@@ -166,6 +167,7 @@ export class TrainingModeController {
     const playerScrap = this._createTrainingScrap('player');
     const dummyScrap = this._createTrainingScrap('dummy');
     this.scene.scraps = [playerScrap, dummyScrap];
+    scrapVoices.preloadSpecies([playerScrap.species, dummyScrap.species]);
 
     this.scene._initialTeamCounts = {
       [TRAINING_CONFIG.PLAYER_TEAM_ID]: 1,
