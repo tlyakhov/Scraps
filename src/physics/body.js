@@ -6,7 +6,7 @@ import { lerp, lerpAngle } from './timestep.js';
 import { createFlagBits, defineBitmaskAccessors } from '../core/bitmask.js';
 
 export const CAT_TERRAIN = 1 << 0;
-export const CAT_SCRAP = 1 << 1;
+export const CAT_CHARACTER = 1 << 1;
 export const CAT_DEBRIS = 1 << 2;
 export const CAT_RAGDOLL = 1 << 3;
 export const CAT_PROJECTILE = 1 << 4;

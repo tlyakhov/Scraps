@@ -107,7 +107,7 @@ export function selectVoiceClipUrl(manifest, species, eventType, lastIdx = -1, r
   return { url: urls[idx], index: idx };
 }
 
-class ScrapVoiceBank {
+class CharacterVoiceBank {
   constructor() {
     this.manifest = null;
     this._manifestPromise = null;
@@ -375,4 +375,4 @@ class ScrapVoiceBank {
   }
 }
 
-export const scrapVoices = new ScrapVoiceBank();
+export const characterVoices = new CharacterVoiceBank();

@@ -5,7 +5,7 @@ import {
   WORLD_W,
   WATER_Y,
   RETREAT_DURATION,
-  SCRAP_HULL_CONFIG,
+  CHARACTER_HULL_CONFIG,
   getWeaponsForSpecies,
 } from '../src/game/constants.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
@@ -67,11 +67,11 @@ export function createSuite(suiteName) {
 
 export function makeDefaultHull() {
   return {
-    halfW: SCRAP_HULL_CONFIG.HALF_W,
-    stanceHalfW: SCRAP_HULL_CONFIG.STANCE_HALF_W,
-    height: SCRAP_HULL_CONFIG.HEIGHT,
-    centerYOffset: SCRAP_HULL_CONFIG.CENTER_Y_OFFSET,
-    slices: SCRAP_HULL_CONFIG.SLICE_SPECS.map((s) => ({
+    halfW: CHARACTER_HULL_CONFIG.HALF_W,
+    stanceHalfW: CHARACTER_HULL_CONFIG.STANCE_HALF_W,
+    height: CHARACTER_HULL_CONFIG.HEIGHT,
+    centerYOffset: CHARACTER_HULL_CONFIG.CENTER_Y_OFFSET,
+    slices: CHARACTER_HULL_CONFIG.SLICE_SPECS.map((s) => ({
       yFromFeet: s.yFromFeet,
       left: -s.halfW,
       right: s.halfW,
@@ -275,7 +275,7 @@ export function makeCharacter(x, y, overrides = {}) {
     groundAngle: 0,
     fallStartY: y,
     launchGraceTimer: 0,
-    scrapCollisionCooldown: 0,
+    characterCollisionCooldown: 0,
     hull,
     get centerX() {
       return this.x;
@@ -290,8 +290,8 @@ export function makeCharacter(x, y, overrides = {}) {
 /**
  * Creates a lightweight headless Scrap compatible with WeaponSystem & AIController.
  */
-export function makeHeadlessScrap({
-  id = 'scrap_1',
+export function makeHeadlessCharacter({
+  id = 'character_1',
   teamId = 'teamA',
   species = 'capybara',
   x = 500,
@@ -305,7 +305,7 @@ export function makeHeadlessScrap({
 } = {}) {
   const hull = makeDefaultHull();
   const weapons = getWeaponsForSpecies(species);
-  const scrap = {
+  const character = {
     id,
     teamId,
     species,
@@ -388,7 +388,7 @@ export function makeHeadlessScrap({
       return true;
     },
   };
-  return scrap;
+  return character;
 }
 
 function makeChainableDisplayObject(x = 0, y = 0) {
@@ -433,7 +433,7 @@ export function makeHeadlessScene({
   terrain = makeAnalyticTerrain(),
   wind = 0,
   gravity = GRAVITY,
-  scraps = [],
+  characters = [],
   rules = { ...DEFAULT_MATCH_RULES },
 } = {}) {
   const physicsWorld = new PhysicsWorld({
@@ -458,7 +458,7 @@ export function makeHeadlessScene({
       paintWoodenBarrier() {},
     },
     physicsWorld,
-    scraps,
+    characters,
     carvedCraters: [],
     explosions: [],
     smokePuffs: [],
@@ -487,7 +487,7 @@ export function makeHeadlessScene({
         this.terrainPhysics.carveCraterMask(x, y, cfg.craterRadius);
       }
       const effR = (cfg.blastRadius || 48) + 28;
-      for (const s of this.scraps) {
+      for (const s of this.characters) {
         if (!s.alive) continue;
         const dist = Math.hypot(s.centerX - x, s.centerY - y);
         if (dist < effR) {

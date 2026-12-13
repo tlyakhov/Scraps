@@ -1,7 +1,7 @@
 'use strict';
 
 import {
-  SCRAP_MAX_HP,
+  CHARACTER_MAX_HP,
   GRAVITY,
   RENDER_DEPTH,
   FX_CONFIG,
@@ -11,11 +11,11 @@ import {
   computeChargedWeaponSpeed,
   computeShovelDigSteps,
 } from '../game/constants.js';
-import { ScrapRig } from './scrapRig.js';
-import { ScrapRagdollView } from './scrapRagdollView.js';
+import { CharacterRig } from './characterRig.js';
+import { CharacterRagdollView } from './characterRagdollView.js';
 import { getHeldWeaponTextureKey } from './weaponArt.js';
 import { lerp, lerpAngle } from '../physics/timestep.js';
-import { REPLAY_SCRAP_FLAGS } from '../sim/scrapFlags.js';
+import { REPLAY_CHARACTER_FLAGS } from '../sim/characterFlags.js';
 
 const POINTER_OFFSET_Y = -34;
 const POINTER_BASE_SCALE = 0.44;
@@ -120,25 +120,25 @@ export function computeConstantSizeHudLayout({
  *
  * Keeps all Phaser rendering & tween logic cleanly separated from Scrap gameplay state!
  */
-export class ScrapView {
-  constructor(scene, scrap) {
+export class CharacterView {
+  constructor(scene, character) {
     this.scene = scene;
-    this.scrap = scrap;
+    this.character = character;
 
-    this.rig = new ScrapRig(scene, {
-      species: scrap.species,
-      teamId: scrap.teamId,
-      accessories: scrap.accessories,
+    this.rig = new CharacterRig(scene, {
+      species: character.species,
+      teamId: character.teamId,
+      accessories: character.accessories,
     });
 
     this.hull = this.rig.getWorldCollisionHull();
     this.headTagOffset = Math.round(this.hull.height + 24);
 
-    const startWeapon = scrap.getSelectedWeapon();
+    const startWeapon = character.getSelectedWeapon();
     this.weaponSprite = scene.add
       .image(
-        scrap.x,
-        scrap.y - this.hull.centerYOffset,
+        character.x,
+        character.y - this.hull.centerYOffset,
         getHeldWeaponTextureKey(startWeapon?.id || 'rocket')
       )
       .setOrigin(0.32, 0.5)
@@ -157,12 +157,12 @@ export class ScrapView {
     this._squashTween = null;
 
     this.tagContainer = scene.add
-      .container(scrap.x, scrap.y - this.headTagOffset)
-      .setDepth(RENDER_DEPTH.SCRAP_TAG)
+      .container(character.x, character.y - this.headTagOffset)
+      .setDepth(RENDER_DEPTH.CHARACTER_TAG)
       .setAlpha(FX_CONFIG.TAG_IDLE_ALPHA);
     this.tagBg = scene.add.graphics();
     this.nameText = scene.add
-      .text(0, -6.5, scrap.name, {
+      .text(0, -6.5, character.name, {
         fontFamily: 'Georgia, "Times New Roman", serif',
         fontSize: '11.5px',
         fontStyle: 'bold',
@@ -170,11 +170,11 @@ export class ScrapView {
       })
       .setOrigin(0.5, 0.5);
     this.hpText = scene.add
-      .text(0, 6.5, `${scrap.hp}`, {
+      .text(0, 6.5, `${character.hp}`, {
         fontFamily: '"Trebuchet MS", system-ui, sans-serif',
         fontSize: '10.5px',
         fontStyle: 'bold',
-        color: scrap.team.colorDark,
+        color: character.team.colorDark,
       })
       .setOrigin(0.5, 0.5);
 
@@ -182,14 +182,14 @@ export class ScrapView {
     this.redrawTag();
 
     this.pointer = scene.add
-      .image(scrap.x, scrap.y - this.headTagOffset + POINTER_OFFSET_Y, 'mod_fx_pointer_0')
+      .image(character.x, character.y - this.headTagOffset + POINTER_OFFSET_Y, 'mod_fx_pointer_0')
       .setScale(POINTER_BASE_SCALE)
       .setDepth(RENDER_DEPTH.AIM_OVERLAY)
       .setVisible(false);
 
-    this.aimGfx = scene.add.graphics().setDepth(RENDER_DEPTH.SCRAP_TAG);
+    this.aimGfx = scene.add.graphics().setDepth(RENDER_DEPTH.CHARACTER_TAG);
     this.ragdollView = null;
-    this._syncHeadHudTransform(scrap.x, scrap.y, false, 0);
+    this._syncHeadHudTransform(character.x, character.y, false, 0);
   }
 
   /**
@@ -286,7 +286,7 @@ export class ScrapView {
 
   playSquash(squashX, squashY, duration = 110, ease = 'Quad.easeOut') {
     if (!this.rig || !this.scene?.tweens) return;
-    if (this.scrap?.isRagdoll || !this.scrap?.alive) {
+    if (this.character?.isRagdoll || !this.character?.alive) {
       this.resetSquash();
       return;
     }
@@ -339,10 +339,10 @@ export class ScrapView {
     this.rig.setVisible(false);
     this.weaponSprite.setVisible(false);
     this.aimGfx.clear();
-    this.ragdollView = new ScrapRagdollView(this.scene, ragdoll, blueprint, {
-      species: this.scrap.species,
+    this.ragdollView = new CharacterRagdollView(this.scene, ragdoll, blueprint, {
+      species: this.character.species,
     });
-    if (this.scrap.hurtTimer > 0) {
+    if (this.character.hurtTimer > 0) {
       this.ragdollView.setFaceState('hurt');
     }
   }
@@ -352,7 +352,7 @@ export class ScrapView {
   }
 
   exitRagdoll(timeNow = 0) {
-    const s = this.scrap;
+    const s = this.character;
     this.resetSquash();
     if (this.ragdollView && s.alive) {
       // Position the hidden upright rig at the exact target idle pose so we can
@@ -392,7 +392,7 @@ export class ScrapView {
       this.ragdollView.destroy();
       this.ragdollView = null;
     }
-    if (this.scrap.alive) {
+    if (this.character.alive) {
       this.rig.setVisible(true);
       if (withPop) {
         this.playSquash(1.12, 0.88, 105, 'Quad.easeOut');
@@ -408,7 +408,7 @@ export class ScrapView {
   }
 
   setActiveState(active, timeNow = 0) {
-    const s = this.scrap;
+    const s = this.character;
     this.tagContainer.setAlpha(active ? FX_CONFIG.TAG_ACTIVE_ALPHA : FX_CONFIG.TAG_IDLE_ALPHA);
     if (active && s.alive) {
       this._syncHeadHudTransform(s.x, s.y, true, timeNow);
@@ -422,7 +422,7 @@ export class ScrapView {
   }
 
   redrawTag() {
-    const s = this.scrap;
+    const s = this.character;
     this.tagBg.clear();
     const w = Math.max(
       FX_CONFIG.TAG_WIDTH_MIN_PX,
@@ -435,7 +435,7 @@ export class ScrapView {
     this.tagBg.fillRoundedRect(-w / 2, -h / 2, w, h, 6);
     this.tagBg.fillStyle(s.team.accentHex, 0.95);
     this.tagBg.fillRoundedRect(-w / 2, -h / 2, w, 4, { tl: 6, tr: 6, bl: 0, br: 0 });
-    const pct = Math.max(0, Math.min(1, s.hp / Math.max(1, s.maxHp || SCRAP_MAX_HP)));
+    const pct = Math.max(0, Math.min(1, s.hp / Math.max(1, s.maxHp || CHARACTER_MAX_HP)));
     this.tagBg.fillStyle(0xdfd3be, 0.9);
     this.tagBg.fillRoundedRect(-w / 2 + 6, h / 2 - 5.5, w - 12, 3, 1.5);
     this.tagBg.fillStyle(s.team.accentHex, 0.95);
@@ -444,7 +444,7 @@ export class ScrapView {
   }
 
   syncVisuals(dt, time, alpha = 1) {
-    const s = this.scrap;
+    const s = this.character;
     const renderX = lerp(s.prevX ?? s.x, s.x, alpha);
     const renderY = lerp(s.prevY ?? s.y, s.y, alpha);
     const renderGroundAngle = lerpAngle(s.prevGroundAngle ?? s.groundAngle, s.groundAngle, alpha);
@@ -551,7 +551,7 @@ export class ScrapView {
    * stay cleanly on top of uneven terrain without lifting awkwardly next to sheer walls.
    */
   _computeQuadrupedTerrainSitLift(weaponAimActive) {
-    const s = this.scrap;
+    const s = this.character;
     if (
       this.rig.locomotion === 'bipedal' ||
       !s.grounded ||
@@ -582,7 +582,7 @@ export class ScrapView {
   }
 
   updateHeldWeapon() {
-    const s = this.scrap;
+    const s = this.character;
     const holsterStep = this.weaponHolsterStep ?? 1.0;
     if (
       !s.isActive ||
@@ -629,7 +629,7 @@ export class ScrapView {
   }
 
   drawAimVisuals() {
-    const s = this.scrap;
+    const s = this.character;
     this.aimGfx.clear();
     const weapon = s.getSelectedWeapon();
     if (!weapon || weapon.targetMap || weapon.kind === 'mine') return;
@@ -769,20 +769,20 @@ export class ScrapView {
 
     // Decode packed 13-bit replay state flags with single bitwise checks
     const flags = pose.flags ?? 0;
-    const grounded = (flags & REPLAY_SCRAP_FLAGS.GROUNDED) !== 0;
-    const isActive = (flags & REPLAY_SCRAP_FLAGS.ACTIVE) !== 0;
+    const grounded = (flags & REPLAY_CHARACTER_FLAGS.GROUNDED) !== 0;
+    const isActive = (flags & REPLAY_CHARACTER_FLAGS.ACTIVE) !== 0;
 
     let mode = 'idle';
-    if ((flags & REPLAY_SCRAP_FLAGS.SHOOT_POSE) !== 0) mode = 'shoot';
+    if ((flags & REPLAY_CHARACTER_FLAGS.SHOOT_POSE) !== 0) mode = 'shoot';
     else if (!grounded) {
-      mode = (flags & REPLAY_SCRAP_FLAGS.TUMBLE_MODE_MASK) !== 0 ? 'tumble' : 'jump';
-    } else if ((flags & REPLAY_SCRAP_FLAGS.SLIDING) !== 0) mode = 'jump';
-    else if ((flags & REPLAY_SCRAP_FLAGS.WALKING) !== 0) mode = 'walk';
+      mode = (flags & REPLAY_CHARACTER_FLAGS.TUMBLE_MODE_MASK) !== 0 ? 'tumble' : 'jump';
+    } else if ((flags & REPLAY_CHARACTER_FLAGS.SLIDING) !== 0) mode = 'jump';
+    else if ((flags & REPLAY_CHARACTER_FLAGS.WALKING) !== 0) mode = 'walk';
 
     let yVisualOffset = 0;
-    if ((flags & REPLAY_SCRAP_FLAGS.GROUNDED_SLIDING) === REPLAY_SCRAP_FLAGS.GROUNDED_SLIDING) {
+    if ((flags & REPLAY_CHARACTER_FLAGS.GROUNDED_SLIDING) === REPLAY_CHARACTER_FLAGS.GROUNDED_SLIDING) {
       yVisualOffset = FX_CONFIG.SLIDE_CROUCH_OFFSET_PX;
-    } else if ((flags & REPLAY_SCRAP_FLAGS.GROUNDED_WALKING) === REPLAY_SCRAP_FLAGS.GROUNDED_WALKING) {
+    } else if ((flags & REPLAY_CHARACTER_FLAGS.GROUNDED_WALKING) === REPLAY_CHARACTER_FLAGS.GROUNDED_WALKING) {
       const bounceAmp =
         this.rig.locomotion === 'bipedal'
           ? FX_CONFIG.WALK_BIPED_BOUNCE_PX
@@ -791,7 +791,7 @@ export class ScrapView {
     }
 
     const weaponAimActive =
-      (flags & REPLAY_SCRAP_FLAGS.WEAPON_AIM_MASK) === REPLAY_SCRAP_FLAGS.WEAPON_AIM_REQ;
+      (flags & REPLAY_CHARACTER_FLAGS.WEAPON_AIM_MASK) === REPLAY_CHARACTER_FLAGS.WEAPON_AIM_REQ;
     this.rig.updateVisuals(renderDt, {
       x: pose.x,
       y: pose.y + yVisualOffset,
@@ -800,7 +800,7 @@ export class ScrapView {
       mode,
       walkPhase: pose.walkPhase,
       tumblePhase: pose.tumblePhase,
-      hurtActive: (flags & REPLAY_SCRAP_FLAGS.HURT_ACTIVE) !== 0,
+      hurtActive: (flags & REPLAY_CHARACTER_FLAGS.HURT_ACTIVE) !== 0,
       grounded,
       groundAngle: pose.groundAngle,
       time: timeMs,
@@ -835,7 +835,7 @@ export class ScrapView {
     const hudLayout = this._syncHeadHudTransform(pose.x, pose.y, isActive, timeMs);
 
     this.aimGfx.clear();
-    if ((flags & REPLAY_SCRAP_FLAGS.ACTIVE_CHARGING) === REPLAY_SCRAP_FLAGS.ACTIVE_CHARGING) {
+    if ((flags & REPLAY_CHARACTER_FLAGS.ACTIVE_CHARGING) === REPLAY_CHARACTER_FLAGS.ACTIVE_CHARGING) {
       const invZ = hudLayout.invZoom;
       const barW = 42 * invZ;
       const barH = 6 * invZ;
@@ -855,7 +855,7 @@ export class ScrapView {
   }
 
   _drawReplayHpTag(hp, maxHp) {
-    const s = this.scrap;
+    const s = this.character;
     const prevHp = s.hp;
     const prevMaxHp = s.maxHp;
     s.hp = hp;
@@ -868,8 +868,8 @@ export class ScrapView {
   /**
    * Restores visuals cleanly to the Scrap's true live post-match state after Action Replay exits.
    */
-  restoreFromLiveScrap(timeMs) {
-    const s = this.scrap;
+  restoreFromLiveCharacter(timeMs) {
+    const s = this.character;
     this.resetSquash();
     this.aimGfx.clear();
     if (!s.alive) {

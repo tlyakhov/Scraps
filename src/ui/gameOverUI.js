@@ -251,10 +251,10 @@ export class GameOverUI {
     if (!this.els.highlights) return;
     const chips = [];
     const hl = summary.highlights || {};
-    if (hl.mvpScrap) {
-      const spName = SPECIES_CONFIG[hl.mvpScrap.species]?.label || hl.mvpScrap.species;
+    if (hl.mvpCharacter) {
+      const spName = SPECIES_CONFIG[hl.mvpCharacter.species]?.label || hl.mvpCharacter.species;
       chips.push(
-        `<span class="gameover-highlight-chip"><strong>MVP:</strong> ${escapeHtml(hl.mvpScrap.name)} (${escapeHtml(spName)}) — ${hl.mvpScrap.damageDealt} dmg${hl.mvpScrap.kills > 0 ? `, ${hl.mvpScrap.kills} KO` : ''}</span>`
+        `<span class="gameover-highlight-chip"><strong>MVP:</strong> ${escapeHtml(hl.mvpCharacter.name)} (${escapeHtml(spName)}) — ${hl.mvpCharacter.damageDealt} dmg${hl.mvpCharacter.kills > 0 ? `, ${hl.mvpCharacter.kills} KO` : ''}</span>`
       );
     }
     if (hl.biggestHit) {

@@ -8,11 +8,11 @@
  * and automated unit/integration tests.
  */
 
-import { ScrapEntity, SCRAP_FLAGS } from './ScrapEntity.js';
+import { CharacterEntity, CHARACTER_FLAGS } from './CharacterEntity.js';
 
-export { SCRAP_FLAGS };
+export { CHARACTER_FLAGS };
 
-export class HeadlessScrap extends ScrapEntity {
+export class HeadlessCharacter extends CharacterEntity {
   constructor(sim, config = {}) {
     super(sim, {
       ...config,

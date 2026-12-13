@@ -202,10 +202,10 @@ export function buildAssetManifestPlan(manifest, teams) {
   };
 
   // 1. All 10 modular Scrap species (parts + multi-frame animated faces)
-  for (const [species, spec] of Object.entries(manifest.scraps || {})) {
+  for (const [species, spec] of Object.entries(manifest.characters || manifest.scraps || {})) {
     for (const [partName, url] of Object.entries(spec.parts || {})) {
       if (!url) continue;
-      const key = `mod_scrap_${species}_${partName}`;
+      const key = `mod_character_${species}_${partName}`;
       addJob(key, url, { grain: true, scale: 2 });
       frameBanks.push([key, [key]]);
     }
@@ -213,11 +213,11 @@ export function buildAssetManifestPlan(manifest, teams) {
     for (const [exprName, urls] of Object.entries(spec.faces || {})) {
       const bankKeys = [];
       urls.forEach((url, idx) => {
-        const key = `mod_scrap_${species}_face_${exprName}_${idx}`;
+        const key = `mod_character_${species}_face_${exprName}_${idx}`;
         bankKeys.push(key);
         addJob(key, url, { grain: false, scale: 2 });
       });
-      frameBanks.push([`mod_scrap_${species}_face_${exprName}`, bankKeys]);
+      frameBanks.push([`mod_character_${species}_face_${exprName}`, bankKeys]);
     }
 
     // Species-tailored, perspective-accurate torso outfit variants (locked 1:1 to body.svg!)
@@ -353,7 +353,7 @@ export function buildAssetManifestPlan(manifest, teams) {
  * Measures exact pixel-derived standing & sitting collision silhouettes for a Scrap species
  * on any 2D Canvas/OffscreenCanvas context configured with `{ willReadFrequently: true }`.
  */
-export function measureScrapCollisionHullOnContext(ctx, species, spec, getImageSource) {
+export function measureCharacterCollisionHullOnContext(ctx, species, spec, getImageSource) {
   const PAD = HULL_PAD_PX;
   const SIZE = HULL_CANVAS_SIZE;
   ctx.clearRect(0, 0, SIZE, SIZE);
@@ -372,28 +372,28 @@ export function measureScrapCollisionHullOnContext(ctx, species, spec, getImageS
   if (spec.locomotion === 'bipedal') {
     const elbowOff = rig.arms?.elbowOffset ?? 14;
     if (spec.parts.armBack && rig.arms?.back) {
-      drawPart(`mod_scrap_${species}_armBack`, rig.arms.back[0], rig.arms.back[1], 0.5, 0.22);
+      drawPart(`mod_character_${species}_armBack`, rig.arms.back[0], rig.arms.back[1], 0.5, 0.22);
       if (spec.parts.forearmBack) {
-        drawPart(`mod_scrap_${species}_forearmBack`, rig.arms.back[0], rig.arms.back[1] + elbowOff, 0.5, 0.19);
+        drawPart(`mod_character_${species}_forearmBack`, rig.arms.back[0], rig.arms.back[1] + elbowOff, 0.5, 0.19);
       }
     }
-    drawPart(`mod_scrap_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14);
-    drawPart(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
-    drawPart(`mod_scrap_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14);
-    drawPart(`mod_scrap_${species}_head`, rig.headPos[0], rig.headPos[1] + headLift, 0.5, 0.5, headScale);
+    drawPart(`mod_character_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14);
+    drawPart(`mod_character_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
+    drawPart(`mod_character_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14);
+    drawPart(`mod_character_${species}_head`, rig.headPos[0], rig.headPos[1] + headLift, 0.5, 0.5, headScale);
     if (spec.parts.armFront && rig.arms?.front) {
-      drawPart(`mod_scrap_${species}_armFront`, rig.arms.front[0], rig.arms.front[1], 0.5, 0.22);
+      drawPart(`mod_character_${species}_armFront`, rig.arms.front[0], rig.arms.front[1], 0.5, 0.22);
       if (spec.parts.forearmFront) {
-        drawPart(`mod_scrap_${species}_forearmFront`, rig.arms.front[0], rig.arms.front[1] + elbowOff, 0.5, 0.19);
+        drawPart(`mod_character_${species}_forearmFront`, rig.arms.front[0], rig.arms.front[1] + elbowOff, 0.5, 0.19);
       }
     }
   } else {
-    drawPart(`mod_scrap_${species}_legBack`, rig.legs.bBack[0], rig.legs.bBack[1], 0.5, 0.14);
-    drawPart(`mod_scrap_${species}_legBack`, rig.legs.bFront[0], rig.legs.bFront[1], 0.5, 0.14);
-    drawPart(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
-    drawPart(`mod_scrap_${species}_legFront`, rig.legs.fBack[0], rig.legs.fBack[1], 0.5, 0.14);
-    drawPart(`mod_scrap_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14);
-    drawPart(`mod_scrap_${species}_head`, rig.headPos[0], rig.headPos[1] + headLift, 0.5, 0.5, headScale);
+    drawPart(`mod_character_${species}_legBack`, rig.legs.bBack[0], rig.legs.bBack[1], 0.5, 0.14);
+    drawPart(`mod_character_${species}_legBack`, rig.legs.bFront[0], rig.legs.bFront[1], 0.5, 0.14);
+    drawPart(`mod_character_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5);
+    drawPart(`mod_character_${species}_legFront`, rig.legs.fBack[0], rig.legs.fBack[1], 0.5, 0.14);
+    drawPart(`mod_character_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14);
+    drawPart(`mod_character_${species}_head`, rig.headPos[0], rig.headPos[1] + headLift, 0.5, 0.5, headScale);
   }
 
   const data = ctx.getImageData(0, 0, SIZE, SIZE).data;
@@ -491,7 +491,7 @@ export function measureScrapCollisionHullOnContext(ctx, species, spec, getImageS
     if (spec.parts.tail && rig.tailPos) {
       const to = rig.tailOrigin || [0.85, 0.82];
       drawRotatedPart(
-        `mod_scrap_${species}_tail`,
+        `mod_character_${species}_tail`,
         rig.tailPos[0],
         rig.tailPos[1],
         to[0],
@@ -500,16 +500,16 @@ export function measureScrapCollisionHullOnContext(ctx, species, spec, getImageS
       );
     }
     drawRotatedPart(
-      `mod_scrap_${species}_legBack`,
+      `mod_character_${species}_legBack`,
       rig.legs.bBack[0],
       rig.legs.bBack[1],
       0.5,
       0.14,
       QUADRUPED_SIT_CONFIG.HIND_BACK_ROT_RAD
     );
-    drawRotatedPart(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5, 0);
+    drawRotatedPart(`mod_character_${species}_body`, rig.bodyPos[0], rig.bodyPos[1], 0.5, 0.5, 0);
     drawRotatedPart(
-      `mod_scrap_${species}_legFront`,
+      `mod_character_${species}_legFront`,
       rig.legs.fBack[0],
       rig.legs.fBack[1],
       0.5,
@@ -517,7 +517,7 @@ export function measureScrapCollisionHullOnContext(ctx, species, spec, getImageS
       QUADRUPED_SIT_CONFIG.HIND_FRONT_ROT_RAD
     );
     drawRotatedPart(
-      `mod_scrap_${species}_head`,
+      `mod_character_${species}_head`,
       rig.headPos[0],
       rig.headPos[1] + headLift,
       0.5,

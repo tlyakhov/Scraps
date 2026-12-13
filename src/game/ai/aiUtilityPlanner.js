@@ -29,22 +29,22 @@ import { AI_PLANNER_CONFIG } from './aiConfig.js';
  * @param {number} bestOffenseT1 - Best immediate Turn-1 offensive value for tradeoff comparison.
  * @returns {object|null} Planned candidate action or `null` when tunneling offers no advantage.
  */
-export function planShovelCandidate(ai, scrap, weaponIdx, target, enemies, bestOffenseT1) {
+export function planShovelCandidate(ai, character, weaponIdx, target, enemies, bestOffenseT1) {
   const terrain = ai.scene.terrainPhysics;
   if (!terrain) return null;
-  const weapon = scrap.weapons[weaponIdx];
+  const weapon = character.weapons[weaponIdx];
   const prof = ai.profile;
 
   // Most valuable when direct line-of-sight is blocked and offensive Turn-1 shots are weak/risky
-  const hasLos = ai._hasLineOfSight(scrap, target);
+  const hasLos = ai._hasLineOfSight(character, target);
   if (hasLos && bestOffenseT1 > 45) return null;
 
-  const dx = target.centerX - scrap.centerX;
-  const dy = target.centerY - scrap.centerY;
+  const dx = target.centerX - character.centerX;
+  const dy = target.centerY - character.centerY;
   const facing = dx >= 0 ? 1 : -1;
   const rawLocalAngle = Math.atan2(dy, Math.abs(dx));
   // Bias slightly upward when trapped underground so we breach toward open sky/target
-  const roofBlocked = terrain.isSolid(scrap.x, scrap.y - 68);
+  const roofBlocked = terrain.isSolid(character.x, character.y - 68);
   const localAngle = Math.max(
     -1.15,
     Math.min(0.45, roofBlocked ? Math.min(rawLocalAngle, -0.58) : rawLocalAngle)
@@ -55,15 +55,15 @@ export function planShovelCandidate(ai, scrap, weaponIdx, target, enemies, bestO
   const cos = Math.cos(worldAngle);
   const sin = Math.sin(worldAngle);
   let solidHits = 0;
-  let endX = scrap.centerX;
-  let endY = scrap.centerY;
+  let endX = character.centerX;
+  let endY = character.centerY;
   const desiredPower = roofBlocked ? 0.85 : 0.72;
   const steps = computeShovelDigSteps(weapon, desiredPower);
   const maxDist = UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX + steps * UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX;
 
   for (let d = 16; d <= maxDist; d += 18) {
-    const px = scrap.centerX + cos * d;
-    const py = scrap.centerY + sin * d;
+    const px = character.centerX + cos * d;
+    const py = character.centerY + sin * d;
     if (terrain.isSolid(px, py)) {
       solidHits++;
     } else if (solidHits > 0) {
@@ -84,10 +84,10 @@ export function planShovelCandidate(ai, scrap, weaponIdx, target, enemies, bestO
 
   const turn1Value = (roofBlocked ? 22 : 10) * prof.utilityScale;
   const turn2CounterThreat =
-    ai._estimateEnemyCounterThreat(scrap, enemies, {
+    ai._estimateEnemyCounterThreat(character, enemies, {
       killedEnemy: null,
-      posX: scrap.centerX,
-      posY: scrap.centerY,
+      posX: character.centerX,
+      posY: character.centerY,
       hasNewBarrier: false,
     }) * 0.72; // tunneling keeps partial cover on Turn 2
   const turn3FollowUp =
@@ -136,18 +136,18 @@ export function planShovelCandidate(ai, scrap, weaponIdx, target, enemies, bestO
  * @param {number} bestOffenseT1 - Best immediate Turn-1 offensive value.
  * @returns {object|null} Planned candidate action or `null` if no safe elevated anchor is found.
  */
-export function planGrappleCandidate(ai, scrap, weaponIdx, target, enemies, bestOffenseT1) {
+export function planGrappleCandidate(ai, character, weaponIdx, target, enemies, bestOffenseT1) {
   const terrain = ai.scene.terrainPhysics;
   if (!terrain || !ai.scene.physicsWorld) return null;
-  const weapon = scrap.weapons[weaponIdx];
+  const weapon = character.weapons[weaponIdx];
   const prof = ai.profile;
   const wy = ai.scene.waterY || WATER_Y;
 
-  const nearWater = scrap.y > wy - AI_PLANNER_CONFIG.WATER_DANGER_DIST_PX;
-  const hasLos = ai._hasLineOfSight(scrap, target);
+  const nearWater = character.y > wy - AI_PLANNER_CONFIG.WATER_DANGER_DIST_PX;
+  const hasLos = ai._hasLineOfSight(character, target);
   if (!nearWater && (hasLos || bestOffenseT1 > 34)) return null;
 
-  const targetDir = target.centerX >= scrap.centerX ? 1 : -1;
+  const targetDir = target.centerX >= character.centerX ? 1 : -1;
   const tryFacings = nearWater ? [targetDir, -targetDir] : [targetDir];
   const testAngles = [-1.18, -0.82, -0.52];
   const testPowers = [0.6, 0.88];
@@ -161,8 +161,8 @@ export function planGrappleCandidate(ai, scrap, weaponIdx, target, enemies, best
         const worldAngle = facing === 1 ? localAng : Math.PI - localAng;
         const speed = computeChargedWeaponSpeed(weapon, pwr);
         const sim = ai.scene.physicsWorld.simulateTrajectory({
-          x: scrap.centerX + Math.cos(worldAngle) * 20,
-          y: scrap.centerY + Math.sin(worldAngle) * 20,
+          x: character.centerX + Math.cos(worldAngle) * 20,
+          y: character.centerY + Math.sin(worldAngle) * 20,
           vx: Math.cos(worldAngle) * speed,
           vy: Math.sin(worldAngle) * speed,
           windFactor: 0,
@@ -176,12 +176,12 @@ export function planGrappleCandidate(ai, scrap, weaponIdx, target, enemies, best
         });
 
         if (!sim.hitTerrain || sim.hitWater) continue;
-        const ropeLen = Math.hypot(sim.x - scrap.centerX, sim.y - scrap.centerY);
+        const ropeLen = Math.hypot(sim.x - character.centerX, sim.y - character.centerY);
         if (ropeLen < 95 || ropeLen > (weapon.maxRopeLength || UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX) * 0.9) {
           continue;
         }
         // Anchor should lift us up noticeably AND have clear sky above the landing mantle
-        const heightGain = scrap.y - sim.y;
+        const heightGain = character.y - sim.y;
         if (heightGain < (nearWater ? 55 : 85)) continue;
         if (sim.y > wy - 110 || sim.y < 110) continue;
         if (terrain.isSolid(sim.x, sim.y - 36) || terrain.isSolid(sim.x, sim.y - 62)) continue;
@@ -206,7 +206,7 @@ export function planGrappleCandidate(ai, scrap, weaponIdx, target, enemies, best
       (bestAnchor.heightGain / 100) * AI_PLANNER_CONFIG.HIGH_GROUND_BONUS_PER_100PX) *
     prof.utilityScale;
 
-  const turn2CounterThreat = ai._estimateEnemyCounterThreat(scrap, enemies, {
+  const turn2CounterThreat = ai._estimateEnemyCounterThreat(character, enemies, {
     killedEnemy: null,
     posX: bestAnchor.ax,
     posY: bestAnchor.ay - 22,
@@ -258,8 +258,8 @@ export function planGrappleCandidate(ai, scrap, weaponIdx, target, enemies, best
  * @param {number} bestOffenseT1 - Best immediate Turn-1 offensive value.
  * @returns {object|null} Planned candidate action or `null` if no valid barrier spot exists.
  */
-export function planBarrierCandidate(ai, scrap, weaponIdx, target, enemies, bestOffenseT1) {
-  const weapon = scrap.weapons[weaponIdx];
+export function planBarrierCandidate(ai, character, weaponIdx, target, enemies, bestOffenseT1) {
+  const weapon = character.weapons[weaponIdx];
   const prof = ai.profile;
   const weaponsSys = ai.scene.weapons;
   if (!weaponsSys || typeof weaponsSys.canPlaceBarrier !== 'function') return null;
@@ -269,43 +269,43 @@ export function planBarrierCandidate(ai, scrap, weaponIdx, target, enemies, best
   let minThreatDist = Infinity;
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
-    if (!ai._hasLineOfSight(e, scrap)) continue;
-    const d = Math.hypot(e.centerX - scrap.centerX, e.centerY - scrap.centerY);
+    if (!ai._hasLineOfSight(e, character)) continue;
+    const d = Math.hypot(e.centerX - character.centerX, e.centerY - character.centerY);
     if (d < minThreatDist) {
       minThreatDist = d;
       threatEnemy = e;
     }
   }
 
-  const wounded = (scrap.hp || 100) <= (scrap.maxHp || 100) * 0.55;
+  const wounded = (character.hp || 100) <= (character.maxHp || 100) * 0.55;
   if (!threatEnemy || (!wounded && bestOffenseT1 > 48)) return null;
 
-  const facing = threatEnemy.centerX >= scrap.centerX ? 1 : -1;
+  const facing = threatEnemy.centerX >= character.centerX ? 1 : -1;
   // Near-vertical barrier angle (-1.38 rad local => vertical wall shielding the Scrap)
   const localAngle = -1.38;
   const worldAngle = facing === 1 ? localAngle : Math.PI - localAngle;
 
   let validPoint = null;
   for (const distOff of [58, 76, 94, 48]) {
-    const px = scrap.centerX + facing * distOff;
-    const py = scrap.centerY - 6;
-    if (weaponsSys.canPlaceBarrier(scrap, weapon, px, py, worldAngle)) {
+    const px = character.centerX + facing * distOff;
+    const py = character.centerY - 6;
+    if (weaponsSys.canPlaceBarrier(character, weapon, px, py, worldAngle)) {
       validPoint = { x: px, y: py };
       break;
     }
   }
   if (!validPoint) return null;
 
-  const rawThreat = ai._estimateEnemyCounterThreat(scrap, enemies, {
+  const rawThreat = ai._estimateEnemyCounterThreat(character, enemies, {
     killedEnemy: null,
-    posX: scrap.centerX,
-    posY: scrap.centerY,
+    posX: character.centerX,
+    posY: character.centerY,
     hasNewBarrier: false,
   });
-  const shieldedThreat = ai._estimateEnemyCounterThreat(scrap, enemies, {
+  const shieldedThreat = ai._estimateEnemyCounterThreat(character, enemies, {
     killedEnemy: null,
-    posX: scrap.centerX,
-    posY: scrap.centerY,
+    posX: character.centerX,
+    posY: character.centerY,
     hasNewBarrier: true,
   });
 

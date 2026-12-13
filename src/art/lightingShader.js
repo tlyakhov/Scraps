@@ -23,7 +23,7 @@ import { graphicsSettings } from '../game/graphicsSettings.js';
 import { CAMERA_CONFIG } from '../game/constants.js';
 
 const MAX_LIGHTS = 16;
-const MAX_SCRAPS = 16;
+const MAX_CHARACTERS = 16;
 
 const LIGHTING_PERF_CONFIG = Object.freeze({
   TERRAIN_FBO_SCALE: 0.5,
@@ -39,7 +39,7 @@ const LIGHTING_PERF_CONFIG = Object.freeze({
   ATMO_FBO_MAX_H: 256,
 
   LIGHT_CULL_PAD_PX: 96,
-  SCRAP_CULL_PAD_PX: 180,
+  CHARACTER_CULL_PAD_PX: 180,
   ACTIVE_EPSILON: 0.004,
 });
 
@@ -62,10 +62,10 @@ uniform float uNightWeight;
 uniform float uGoldenWeight;
 uniform vec2 uSunDir;
 uniform float uLightCount;
-uniform float uScrapCount;
+uniform float uCharacterCount;
 uniform vec4 uLightsPos[${MAX_LIGHTS}]; // x, y, radius, invRadius
 uniform vec4 uLightsCol[${MAX_LIGHTS}]; // r, g, b, precomputedFlicker
-uniform vec4 uScraps[${MAX_SCRAPS}];    // footX, footY, halfW, height
+uniform vec4 uCharacters[${MAX_CHARACTERS}];    // footX, footY, halfW, height
 
 #pragma phaserTemplate(outVariables)
 #pragma phaserTemplate(fragmentHeader)
@@ -95,9 +95,9 @@ void main ()
     float sunShiftX = clamp(-uSunDir.x * 26.0, -28.0, 28.0);
     float sunLenScale = 1.25 + abs(uSunDir.x) * 0.85;
 
-    for (int i = 0; i < ${MAX_SCRAPS}; i++) {
-        if (float(i) >= uScrapCount) break;
-        vec4 sc = uScraps[i];
+    for (int i = 0; i < ${MAX_CHARACTERS}; i++) {
+        if (float(i) >= uCharacterCount) break;
+        vec4 sc = uCharacters[i];
         vec2 foot = sc.xy;
         float dyFoot = worldPos.y - (foot.y + 4.0);
         if (abs(dyFoot) > 22.0) continue;
@@ -142,9 +142,9 @@ void main ()
 
             // Check if any on-screen Scrap stands between this light and this ground pixel
             float occ = 0.0;
-            for (int s = 0; s < ${MAX_SCRAPS}; s++) {
-                if (float(s) >= uScrapCount) break;
-                vec4 sc = uScraps[s];
+            for (int s = 0; s < ${MAX_CHARACTERS}; s++) {
+                if (float(s) >= uCharacterCount) break;
+                vec4 sc = uCharacters[s];
                 float vertDist = abs(worldPos.y - (sc.y + 5.0));
                 if (vertDist > 26.0) continue;
 
@@ -288,11 +288,11 @@ export class LandscapeLightingSystem {
     this.viewRect = [0, 0, this.worldW, this.worldH];
     this.worldSizeArr = [this.worldW, this.worldH];
     this.lightCount = 0;
-    this.scrapCount = 0;
+    this.characterCount = 0;
 
     this.lightsPosBuf = new Float32Array(MAX_LIGHTS * 4);
     this.lightsColBuf = new Float32Array(MAX_LIGHTS * 4);
-    this.scrapsBuf = new Float32Array(MAX_SCRAPS * 4);
+    this.charactersBuf = new Float32Array(MAX_CHARACTERS * 4);
 
     this.terrainShader = null;
     this.terrainDisplay = null;
@@ -377,10 +377,10 @@ export class LandscapeLightingSystem {
               setUniform('uGoldenWeight', self.goldenWeight);
               setUniform('uSunDir', self.sunDir);
               setUniform('uLightCount', self.lightCount);
-              setUniform('uScrapCount', self.scrapCount);
+              setUniform('uCharacterCount', self.characterCount);
               setUniform('uLightsPos[0]', self.lightsPosBuf);
               setUniform('uLightsCol[0]', self.lightsColBuf);
-              setUniform('uScraps[0]', self.scrapsBuf);
+              setUniform('uCharacters[0]', self.charactersBuf);
             },
           },
           0,
@@ -484,7 +484,7 @@ export class LandscapeLightingSystem {
     }
   }
 
-  update(dt, dayNightMeta, scraps) {
+  update(dt, dayNightMeta, characters) {
     this.elapsedTime += dt;
     this.nightWeight = dayNightMeta?.nightWeight ?? 0;
     this.goldenWeight = dayNightMeta?.goldenWeight ?? 0;
@@ -539,31 +539,31 @@ export class LandscapeLightingSystem {
     this.lightCount = lCount;
 
     // 2. Frustum-cull live Scraps so off-screen characters never burn shadow-loop cycles
-    const scrapPad = LIGHTING_PERF_CONFIG.SCRAP_CULL_PAD_PX;
+    const characterPad = LIGHTING_PERF_CONFIG.CHARACTER_CULL_PAD_PX;
     let sCount = 0;
-    if (Array.isArray(scraps)) {
-      for (let i = 0; i < scraps.length && sCount < MAX_SCRAPS; i++) {
-        const sc = scraps[i];
+    if (Array.isArray(characters)) {
+      for (let i = 0; i < characters.length && sCount < MAX_CHARACTERS; i++) {
+        const sc = characters[i];
         if (!sc.alive) continue;
         if (hasView) {
           if (
-            sc.x + scrapPad < vLeft ||
-            sc.x - scrapPad > vRight ||
-            sc.y + scrapPad < vTop ||
-            sc.y - scrapPad > vBottom
+            sc.x + characterPad < vLeft ||
+            sc.x - characterPad > vRight ||
+            sc.y + characterPad < vTop ||
+            sc.y - characterPad > vBottom
           ) {
             continue;
           }
         }
         const o = sCount * 4;
-        this.scrapsBuf[o] = sc.x;
-        this.scrapsBuf[o + 1] = sc.y;
-        this.scrapsBuf[o + 2] = sc.hull?.halfW || 15;
-        this.scrapsBuf[o + 3] = sc.hull?.height || 44;
+        this.charactersBuf[o] = sc.x;
+        this.charactersBuf[o + 1] = sc.y;
+        this.charactersBuf[o + 2] = sc.hull?.halfW || 15;
+        this.charactersBuf[o + 3] = sc.hull?.height || 44;
         sCount++;
       }
     }
-    this.scrapCount = sCount;
+    this.characterCount = sCount;
 
     // 3. Toggle shader passes completely off whenever they contribute zero visible pixels!
     if (this.isWebGL) {

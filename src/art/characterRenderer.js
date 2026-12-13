@@ -11,15 +11,15 @@ import { QUADRUPED_SIT_CONFIG } from '../game/constants.js';
  *
  * Used both by the Team Manager Wardrobe Preview (static idle) and the 60fps Scrap Debug Showcase!
  */
-export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, animOpts = null) {
+export function renderCharacterAnimatedCanvas(canvas, species, teamId, accessories, animOpts = null) {
   if (!canvas || !modularAssets.loaded) return;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const spec = modularAssets.getScrapSpec(species);
+  const spec = modularAssets.getCharacterSpec(species);
   if (!spec) return;
   const rig = spec.rig;
-  const hull = modularAssets.getScrapCollision(species);
+  const hull = modularAssets.getCharacterCollision(species);
   const acc = { ...getDefaultAccessories(species), ...(accessories || {}) };
   const teamKey =
     teamId === 'teamB' || teamId === 'teamC' || teamId === 'teamD' ? teamId : 'teamA';
@@ -299,7 +299,7 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   // 2. Tail (uses per-species tailOrigin tucked cleanly inside the rear body!)
   if (spec.parts.tail && rig.tailPos) {
     const to = rig.tailOrigin || [0.85, 0.82];
-    drawKey(`mod_scrap_${species}_tail`, rig.tailPos[0], rig.tailPos[1], to[0], to[1], 1, 1, tailRot);
+    drawKey(`mod_character_${species}_tail`, rig.tailPos[0], rig.tailPos[1], to[0], to[1], 1, 1, tailRot);
   }
 
   const drawBipedArm = (upperKey, foreKey, sx, sy, upperRot, elbowRot) => {
@@ -320,23 +320,23 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   if (locomotion === 'bipedal') {
     if (spec.parts.armBack && rig.arms?.back) {
       drawBipedArm(
-        `mod_scrap_${species}_armBack`,
-        spec.parts.forearmBack ? `mod_scrap_${species}_forearmBack` : null,
+        `mod_character_${species}_armBack`,
+        spec.parts.forearmBack ? `mod_character_${species}_forearmBack` : null,
         rig.arms.back[0],
         rig.arms.back[1] + idleBreath * 1.1,
         armB,
         elbowB
       );
     }
-    drawKey(`mod_scrap_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14, 1, 1, legB);
-    drawKey(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1] + idleBreath * 1.1, 0.5, 0.5, bodyScaleX, bodyScaleY);
-    drawKey(`mod_scrap_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14, 1, 1, legF);
+    drawKey(`mod_character_${species}_legBack`, rig.legs.back[0], rig.legs.back[1], 0.5, 0.14, 1, 1, legB);
+    drawKey(`mod_character_${species}_body`, rig.bodyPos[0], rig.bodyPos[1] + idleBreath * 1.1, 0.5, 0.5, bodyScaleX, bodyScaleY);
+    drawKey(`mod_character_${species}_legFront`, rig.legs.front[0], rig.legs.front[1], 0.5, 0.14, 1, 1, legF);
   } else {
-    drawKey(`mod_scrap_${species}_legBack`, rig.legs.bBack[0], rig.legs.bBack[1], 0.5, 0.14, 1, 1, bBack);
-    drawKey(`mod_scrap_${species}_legBack`, rig.legs.bFront[0], rig.legs.bFront[1], 0.5, 0.14, 1, 1, bFront);
-    drawKey(`mod_scrap_${species}_body`, rig.bodyPos[0], rig.bodyPos[1] + idleBreath * 1.1, 0.5, 0.5, bodyScaleX, bodyScaleY);
-    drawKey(`mod_scrap_${species}_legFront`, rig.legs.fBack[0], rig.legs.fBack[1], 0.5, 0.14, 1, 1, fBack);
-    drawKey(`mod_scrap_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14, 1, 1, fFront);
+    drawKey(`mod_character_${species}_legBack`, rig.legs.bBack[0], rig.legs.bBack[1], 0.5, 0.14, 1, 1, bBack);
+    drawKey(`mod_character_${species}_legBack`, rig.legs.bFront[0], rig.legs.bFront[1], 0.5, 0.14, 1, 1, bFront);
+    drawKey(`mod_character_${species}_body`, rig.bodyPos[0], rig.bodyPos[1] + idleBreath * 1.1, 0.5, 0.5, bodyScaleX, bodyScaleY);
+    drawKey(`mod_character_${species}_legFront`, rig.legs.fBack[0], rig.legs.fBack[1], 0.5, 0.14, 1, 1, fBack);
+    drawKey(`mod_character_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14, 1, 1, fFront);
   }
 
   // 3b. Torso Fashion Outfit (prefer species-tailored 1:1 body-locked variant!)
@@ -376,9 +376,9 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   targetCtx.rotate(headRot);
   targetCtx.scale(headScale, headScale);
 
-  drawKey(`mod_scrap_${species}_head`, 0, 0, 0.5, 0.5);
+  drawKey(`mod_character_${species}_head`, 0, 0, 0.5, 0.5);
   const fo = rig.faceOffset || [4, 2];
-  const faceFrames = modularAssets.getFrames(`mod_scrap_${species}_face_${faceState}`);
+  const faceFrames = modularAssets.getFrames(`mod_character_${species}_face_${faceState}`);
   if (faceFrames.length) {
     drawKey(faceFrames[faceFrameIdx % faceFrames.length], fo[0], fo[1], 0.5, 0.5, faceScale, faceScale);
   }
@@ -395,8 +395,8 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   // 6. Bipedal articulated 2-segment front arm over torso
   if (locomotion === 'bipedal' && spec.parts.armFront && rig.arms?.front) {
     drawBipedArm(
-      `mod_scrap_${species}_armFront`,
-      spec.parts.forearmFront ? `mod_scrap_${species}_forearmFront` : null,
+      `mod_character_${species}_armFront`,
+      spec.parts.forearmFront ? `mod_character_${species}_forearmFront` : null,
       rig.arms.front[0],
       rig.arms.front[1] + idleBreath * 1.1,
       armF,
@@ -449,6 +449,6 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
 /**
  * Static idle preview helper used by the Team Manager Scrap Wardrobe.
  */
-export function renderScrapPreviewCanvas(canvas, species, teamId, accessories) {
-  renderScrapAnimatedCanvas(canvas, species, teamId, accessories, null);
+export function renderCharacterPreviewCanvas(canvas, species, teamId, accessories) {
+  renderCharacterAnimatedCanvas(canvas, species, teamId, accessories, null);
 }

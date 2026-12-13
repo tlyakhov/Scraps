@@ -14,7 +14,7 @@ import {
   WORLD_W,
   WATER_Y,
   GRAVITY,
-  SCRAP_RADIUS,
+  CHARACTER_RADIUS,
 } from '../../game/constants.js';
 import {
   RigidBody,
@@ -165,18 +165,18 @@ export function updateBallisticProjectile(ws, p, dt) {
   }
 
   // Check direct hits against alive Scraps
-  for (const sc of ws.scene.scraps) {
+  for (const sc of ws.scene.characters) {
     if (!sc.alive) continue;
     if (sc === p.owner && p.age < 0.16) continue;
     const dist = Math.hypot(sc.centerX - p.x, sc.centerY - p.y);
-    if (dist < SCRAP_RADIUS + 6) {
+    if (dist < CHARACTER_RADIUS + 6) {
       if (p.bounces && b) {
         const dx = (p.x - sc.centerX) / (dist || 1);
         const dy = (p.y - sc.centerY) / (dist || 1);
         const dot = b.vx * dx + b.vy * dy;
         if (dot < 0) {
           b.setVelocity((b.vx - 2 * dot * dx) * 0.5, (b.vy - 2 * dot * dy) * 0.5);
-          b.setPosition(sc.centerX + dx * (SCRAP_RADIUS + 7), sc.centerY + dy * (SCRAP_RADIUS + 7));
+          b.setPosition(sc.centerX + dx * (CHARACTER_RADIUS + 7), sc.centerY + dy * (CHARACTER_RADIUS + 7));
           p.x = b.x;
           p.y = b.y;
           sfx.playBounce(0.6);
@@ -215,7 +215,7 @@ export function detonateProjectile(ws, p) {
 
   const hitSource = {
     attackerTeamId: p.owner?.teamId || null,
-    attackerScrapId: p.owner?.id || null,
+    attackerCharacterId: p.owner?.id || null,
     weaponId: p.statWeaponId || p.weaponId,
     weaponKind: p.kind,
     bounces: !!p.bounces || !!p.fromBouncyParent,

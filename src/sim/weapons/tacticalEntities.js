@@ -11,7 +11,7 @@
 import {
   WORLD_W,
   WATER_Y,
-  SCRAP_RADIUS,
+  CHARACTER_RADIUS,
 } from '../../game/constants.js';
 import {
   RigidBody,
@@ -26,9 +26,9 @@ import { SIM_EVENTS } from '../../ecs/eventBus.js';
 import { sfx } from '../../audio/sfx.js';
 import { WEAPON_CONFIG, WEAPON_TEX_MAP } from './weaponTables.js';
 
-export function launchAirstrike(ws, scrap, weapon, targetX) {
+export function launchAirstrike(ws, character, weapon, targetX) {
   const W = ws.scene.worldW || WORLD_W;
-  const dir = targetX >= scrap.x ? 1 : -1;
+  const dir = targetX >= character.x ? 1 : -1;
   const startX =
     dir === 1
       ? -WEAPON_CONFIG.AIRSTRIKE_SPAWN_MARGIN_X
@@ -59,7 +59,7 @@ export function launchAirstrike(ws, scrap, weapon, targetX) {
   const planeEntityId = ws.ecs.createEntity('airplane');
   const plane = {
     entityId: planeEntityId,
-    owner: scrap,
+    owner: character,
     weapon,
     sprite,
     x: startX,
@@ -71,16 +71,16 @@ export function launchAirstrike(ws, scrap, weapon, targetX) {
   };
   ws.ecs.addComponent(planeEntityId, COMPONENT.AIRPLANE, plane);
   ws.airplanes.push(plane);
-  ws.events.emit(SIM_EVENTS.AIRSTRIKE_CALLED, { scrap, weapon, targetX });
+  ws.events.emit(SIM_EVENTS.AIRSTRIKE_CALLED, { character, weapon, targetX });
 }
 
 
-export function dropMine(ws, scrap, weapon) {
+export function dropMine(ws, character, weapon) {
   sfx.playBounce(0.9);
   const dropPos = ws._resolveMuzzleSpawn(
-    scrap.x,
-    scrap.y - 8,
-    scrap.facing > 0 ? 0 : Math.PI,
+    character.x,
+    character.y - 8,
+    character.facing > 0 ? 0 : Math.PI,
     20,
     true
   );
@@ -94,7 +94,7 @@ export function dropMine(ws, scrap, weapon) {
       : WEAPON_CONFIG.MINE_ARM_TIME_SEC;
 
   const mine = {
-    owner: scrap,
+    owner: character,
     weapon,
     sprite,
     indicator,
@@ -114,7 +114,7 @@ export function dropMine(ws, scrap, weapon) {
     shape: new CircleShape(6),
     x: mx,
     y: my,
-    vx: scrap.facing * 48,
+    vx: character.facing * 48,
     vy: -65,
     mass: 1.35,
     restitution: 0.28,
@@ -142,25 +142,25 @@ export function dropMine(ws, scrap, weapon) {
   ws.ecs.addComponent(mineEntityId, COMPONENT.MINE, mine);
   ws.ecs.addComponent(mineEntityId, COMPONENT.PHYSICS_BODY, body);
   ws.mines.push(mine);
-  ws.events.emit(SIM_EVENTS.MINE_PLANTED, { scrap, weapon, mine });
+  ws.events.emit(SIM_EVENTS.MINE_PLANTED, { character, weapon, mine });
 }
 
 
-export function spawnWalker(ws, scrap, weapon) {
+export function spawnWalker(ws, character, weapon) {
   sfx.playLaunch(1.25);
   const dropPos = ws._resolveMuzzleSpawn(
-    scrap.x,
-    scrap.y - 12,
-    scrap.facing > 0 ? 0 : Math.PI,
+    character.x,
+    character.y - 12,
+    character.facing > 0 ? 0 : Math.PI,
     18,
     true
   );
   const sx = dropPos.x;
   const sy = dropPos.y;
-  const { sprite, fuseText } = ws.fx.createWalkerView(sx, sy, scrap.facing, weapon.fuse);
+  const { sprite, fuseText } = ws.fx.createWalkerView(sx, sy, character.facing, weapon.fuse);
 
   const walker = {
-    owner: scrap,
+    owner: character,
     weaponId: weapon.id,
     statWeaponId: weapon.id,
     kind: 'walker',
@@ -169,9 +169,9 @@ export function spawnWalker(ws, scrap, weapon) {
     body: null,
     x: sx,
     y: sy,
-    vx: scrap.facing * 155,
+    vx: character.facing * 155,
     vy: -130,
-    dir: scrap.facing,
+    dir: character.facing,
     fuse: weapon.fuse,
     age: 0,
     damage: weapon.damage,
@@ -189,7 +189,7 @@ export function spawnWalker(ws, scrap, weapon) {
     shape: new CircleShape(8),
     x: sx,
     y: sy,
-    vx: scrap.facing * 155,
+    vx: character.facing * 155,
     vy: -130,
     mass: 1.0,
     fixedRotation: true,
@@ -231,7 +231,7 @@ export function spawnWalker(ws, scrap, weapon) {
   ws.ecs.addComponent(walkerEntityId, COMPONENT.WALKER, walker);
   ws.ecs.addComponent(walkerEntityId, COMPONENT.PHYSICS_BODY, body);
   ws.projectiles.push(walker);
-  ws.events.emit(SIM_EVENTS.WALKER_LAUNCHED, { scrap, weapon, walker });
+  ws.events.emit(SIM_EVENTS.WALKER_LAUNCHED, { character, weapon, walker });
 }
 
 
@@ -270,9 +270,9 @@ export function updateWalker(ws, p, dt) {
   p.sprite.setRotation(Math.sin(p.age * 16) * 0.18);
 
   if (p.age > 0.35) {
-    for (const s of ws.scene.scraps) {
+    for (const s of ws.scene.characters) {
       if (!s.alive || (s === p.owner && p.age < 1.0)) continue;
-      if (Math.hypot(s.centerX - p.x, s.centerY - p.y) < SCRAP_RADIUS + 11) {
+      if (Math.hypot(s.centerX - p.x, s.centerY - p.y) < CHARACTER_RADIUS + 11) {
         ws._detonateProjectile(p);
         return;
       }
@@ -311,7 +311,7 @@ export function updateMines(ws, dt) {
     }
 
     if (m.armed && !m.triggered) {
-      for (const s of ws.scene.scraps) {
+      for (const s of ws.scene.characters) {
         if (!s.alive) continue;
         if (Math.hypot(s.centerX - m.x, s.centerY - m.y) < 42) {
           m.triggered = true;
@@ -342,7 +342,7 @@ export function updateMines(ws, dt) {
           upwardBias: m.weapon.upwardBoost || 290,
           hitSource: {
             attackerTeamId: m.owner?.teamId || null,
-            attackerScrapId: m.owner?.id || null,
+            attackerCharacterId: m.owner?.id || null,
             weaponId: m.weapon.id,
             weaponKind: 'mine',
             bounces: false,

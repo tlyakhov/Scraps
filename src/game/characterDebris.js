@@ -5,4 +5,4 @@
  * Ambient presentation modules now live under `src/art/ambient/scrapDebris.js`.
  */
 
-export * from '../art/ambient/scrapDebris.js';
+export * from '../art/ambient/characterDebris.js';

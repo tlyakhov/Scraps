@@ -2,7 +2,7 @@
 
 import { ACCESSORY_CATALOG, getDefaultAccessories } from '../art/accessories.js';
 import { modularAssets } from '../art/modularAssetLoader.js';
-import { renderScrapPreviewCanvas } from '../art/scrapRenderer.js';
+import { renderCharacterPreviewCanvas } from '../art/characterRenderer.js';
 import { ALL_SPECIES_IDS, SPECIES_CONFIG, TEAM_SLOT_IDS } from '../game/constants.js';
 import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
 import {
@@ -11,7 +11,7 @@ import {
   resolveSlotControl,
   isAllAiMatchup,
 } from '../game/matchConfig.js';
-import { scrapVoices } from '../audio/scrapVoices.js';
+import { characterVoices } from '../audio/characterVoices.js';
 import {
   DIFFICULTY_LABELS,
   formatTeamRole,
@@ -33,7 +33,7 @@ const RANDOM_TEAM_NAMES = Object.freeze([
   'Postcard Patrol',
 ]);
 
-const RANDOM_SCRAP_NAMES = Object.freeze([
+const RANDOM_CHARACTER_NAMES = Object.freeze([
   'Biscuit', 'Pebble', 'Yuzu', 'Miso', 'Clover', 'Tofu', 'Walnut',
   'Noodle', 'Stilts', 'Acacia', 'Twig', 'Sunny', 'Waffles', 'Barker',
   'Peanut', 'Pickles', 'Scout', 'Mochi', 'Socks', 'Nori', 'Matcha',
@@ -50,8 +50,8 @@ export class TeamManagerUI {
 
     this.selectedTheme = 'random';
     this.editingTeamId = null;
-    this.editingScrapSlot = 0;
-    this.draftScraps = [];
+    this.editingCharacterSlot = 0;
+    this.draftCharacters = [];
     this._draftType = 'human';
     this._draftSkill = 'medium';
     this.returnTarget = 'title';
@@ -110,11 +110,11 @@ export class TeamManagerUI {
       tmTypeGroup: document.getElementById('tm-type-group'),
       tmSkillRow: document.getElementById('tm-skill-row'),
       tmSkillGroup: document.getElementById('tm-skill-group'),
-      tmScrapTabs: document.getElementById('tm-scrap-tabs'),
-      scrapPreviewCanvas: document.getElementById('scrap-preview-canvas'),
-      scrapPreviewWeapons: document.getElementById('scrap-preview-weapons'),
-      tmScrapName: document.getElementById('tm-scrap-name'),
-      tmScrapSpecies: document.getElementById('tm-scrap-species'),
+      tmCharacterTabs: document.getElementById('tm-character-tabs'),
+      characterPreviewCanvas: document.getElementById('character-preview-canvas'),
+      characterPreviewWeapons: document.getElementById('character-preview-weapons'),
+      tmCharacterName: document.getElementById('tm-character-name'),
+      tmCharacterSpecies: document.getElementById('tm-character-species'),
       tmAccHat: document.getElementById('tm-acc-hat'),
       tmAccOutfit: document.getElementById('tm-acc-outfit'),
       tmAccNeckwear: document.getElementById('tm-acc-neckwear'),
@@ -152,8 +152,8 @@ export class TeamManagerUI {
       if (ctrlSel) ctrlSel.innerHTML = ctrlOpts;
     }
 
-    if (this.els.tmScrapSpecies) {
-      this.els.tmScrapSpecies.innerHTML = ALL_SPECIES_IDS.map(
+    if (this.els.tmCharacterSpecies) {
+      this.els.tmCharacterSpecies.innerHTML = ALL_SPECIES_IDS.map(
         (id) => `<option value="${id}">${SPECIES_CONFIG[id].label}</option>`
       ).join('');
     }
@@ -205,7 +205,7 @@ export class TeamManagerUI {
         this.renderMatchupSelectors();
       });
       ui?.count?.addEventListener('change', () => {
-        matchConfigStore.updateRules({ [`${slotId}ScrapCount`]: Number(ui.count.value) || 4 });
+        matchConfigStore.updateRules({ [`${slotId}CharacterCount`]: Number(ui.count.value) || 4 });
         this.renderMatchupSelectors();
       });
     }
@@ -239,10 +239,10 @@ export class TeamManagerUI {
         teamBControl: rules.teamBControl,
         teamCControl: rules.teamCControl,
         teamDControl: rules.teamDControl,
-        teamAScrapCount: rules.teamAScrapCount,
-        teamBScrapCount: rules.teamBScrapCount,
-        teamCScrapCount: rules.teamCScrapCount,
-        teamDScrapCount: rules.teamDScrapCount,
+        teamACharacterCount: rules.teamACharacterCount,
+        teamBCharacterCount: rules.teamBCharacterCount,
+        teamCCharacterCount: rules.teamCCharacterCount,
+        teamDCharacterCount: rules.teamDCharacterCount,
         isCustomMode: false,
       });
     });
@@ -253,7 +253,7 @@ export class TeamManagerUI {
         type: 'human',
         aiSkill: 'medium',
       });
-      this.editingScrapSlot = 0;
+      this.editingCharacterSlot = 0;
       this._loadDraftForTeam(created.id);
       this.els.tmSaveStatus.textContent = 'New team created!';
       this._renderTeamManager();
@@ -273,40 +273,40 @@ export class TeamManagerUI {
       this._setEditorSkill(btn.dataset.skill);
     });
 
-    this.els.tmScrapTabs?.addEventListener('click', (e) => {
-      const tab = e.target.closest('.scrap-tab');
+    this.els.tmCharacterTabs?.addEventListener('click', (e) => {
+      const tab = e.target.closest('.character-tab');
       if (!tab) return;
-      this.editingScrapSlot = Number(tab.dataset.slot) || 0;
-      this._renderScrapSlotEditor();
+      this.editingCharacterSlot = Number(tab.dataset.slot) || 0;
+      this._renderCharacterSlotEditor();
     });
 
-    this.els.tmScrapName?.addEventListener('input', () => {
-      const scrap = this.draftScraps[this.editingScrapSlot];
-      if (!scrap) return;
-      scrap.name = this.els.tmScrapName.value.trim() || SPECIES_CONFIG[scrap.species].defaultName;
-      const activeTab = this.els.tmScrapTabs.querySelector(`.scrap-tab[data-slot="${this.editingScrapSlot}"]`);
-      if (activeTab) activeTab.textContent = scrap.name;
+    this.els.tmCharacterName?.addEventListener('input', () => {
+      const character = this.draftCharacters[this.editingCharacterSlot];
+      if (!character) return;
+      character.name = this.els.tmCharacterName.value.trim() || SPECIES_CONFIG[character.species].defaultName;
+      const activeTab = this.els.tmCharacterTabs.querySelector(`.character-tab[data-slot="${this.editingCharacterSlot}"]`);
+      if (activeTab) activeTab.textContent = character.name;
     });
 
-    this.els.tmScrapSpecies?.addEventListener('change', () => {
-      const scrap = this.draftScraps[this.editingScrapSlot];
-      if (!scrap) return;
-      const nextSpecies = this.els.tmScrapSpecies.value;
-      const prevDefault = SPECIES_CONFIG[scrap.species]?.defaultName;
-      scrap.species = nextSpecies;
-      if (!scrap.name || scrap.name === prevDefault) {
-        scrap.name = SPECIES_CONFIG[nextSpecies].defaultName;
+    this.els.tmCharacterSpecies?.addEventListener('change', () => {
+      const character = this.draftCharacters[this.editingCharacterSlot];
+      if (!character) return;
+      const nextSpecies = this.els.tmCharacterSpecies.value;
+      const prevDefault = SPECIES_CONFIG[character.species]?.defaultName;
+      character.species = nextSpecies;
+      if (!character.name || character.name === prevDefault) {
+        character.name = SPECIES_CONFIG[nextSpecies].defaultName;
       }
-      scrapVoices.play(nextSpecies, 'turnStart', { force: true });
-      this._renderScrapSlotEditor();
+      characterVoices.play(nextSpecies, 'turnStart', { force: true });
+      this._renderCharacterSlotEditor();
     });
 
     const bindAccessory = (el, slotKey) => {
       el?.addEventListener('change', () => {
-        const scrap = this.draftScraps[this.editingScrapSlot];
-        if (!scrap) return;
-        scrap.accessories[slotKey] = el.value;
-        this._renderScrapSlotEditor();
+        const character = this.draftCharacters[this.editingCharacterSlot];
+        if (!character) return;
+        character.accessories[slotKey] = el.value;
+        this._renderCharacterSlotEditor();
       });
     };
     bindAccessory(this.els.tmAccHat, 'hat');
@@ -315,32 +315,32 @@ export class TeamManagerUI {
     bindAccessory(this.els.tmAccExtra, 'extra');
 
     this.els.btnTmRandLook?.addEventListener('click', () => {
-      const scrap = this.draftScraps[this.editingScrapSlot];
-      if (!scrap) return;
-      scrap.species = pickRandomItem(ALL_SPECIES_IDS);
-      scrap.name = pickRandomItem(RANDOM_SCRAP_NAMES);
-      scrap.accessories = {
+      const character = this.draftCharacters[this.editingCharacterSlot];
+      if (!character) return;
+      character.species = pickRandomItem(ALL_SPECIES_IDS);
+      character.name = pickRandomItem(RANDOM_CHARACTER_NAMES);
+      character.accessories = {
         hat: pickRandomItem(ACCESSORY_CATALOG.hat).id,
         outfit: pickRandomItem(ACCESSORY_CATALOG.outfit).id,
         neckwear: pickRandomItem(ACCESSORY_CATALOG.neckwear).id,
         extra: pickRandomItem(ACCESSORY_CATALOG.extra).id,
       };
-      this._renderScrapSlotEditor();
+      this._renderCharacterSlotEditor();
     });
 
     this.els.btnTmRandomize?.addEventListener('click', () => {
       this.els.tmNameInput.value = pickRandomItem(RANDOM_TEAM_NAMES);
       const speciesShuffle = [...ALL_SPECIES_IDS].sort(() => Math.random() - 0.5).slice(0, 4);
-      this.draftScraps = speciesShuffle.map((sp) => ({
+      this.draftCharacters = speciesShuffle.map((sp) => ({
         species: sp,
-        name: pickRandomItem(RANDOM_SCRAP_NAMES),
+        name: pickRandomItem(RANDOM_CHARACTER_NAMES),
         accessories: {
           ...getDefaultAccessories(sp),
           hat: pickRandomItem(ACCESSORY_CATALOG.hat).id,
           outfit: Math.random() < 0.65 ? pickRandomItem(ACCESSORY_CATALOG.outfit).id : 'none',
         },
       }));
-      this._renderScrapSlotEditor();
+      this._renderCharacterSlotEditor();
     });
 
     this.els.btnTmSave?.addEventListener('click', () => {
@@ -349,7 +349,7 @@ export class TeamManagerUI {
         name: this.els.tmNameInput.value.trim() || 'Paper Squad',
         type: this._draftType,
         aiSkill: this._draftSkill,
-        scraps: this.draftScraps,
+        characters: this.draftCharacters,
       });
       this.els.tmSaveStatus.textContent = 'Saved!';
       this._loadDraftForTeam(this.editingTeamId);
@@ -360,7 +360,7 @@ export class TeamManagerUI {
     this.els.btnTmDelete?.addEventListener('click', () => {
       if (!this.editingTeamId) return;
       if (teamStore.deleteTeam(this.editingTeamId)) {
-        this.editingScrapSlot = 0;
+        this.editingCharacterSlot = 0;
         this._loadDraftForTeam(teamStore.getAllTeams()[0]?.id);
         this.els.tmSaveStatus.textContent = 'Team deleted.';
         this._renderTeamManager();
@@ -396,7 +396,7 @@ export class TeamManagerUI {
 
   openTeamManager(returnTarget = 'title') {
     this.returnTarget = returnTarget;
-    scrapVoices.preloadAll();
+    characterVoices.preloadAll();
     this.nav.hideOverlaysForModal();
     this.els.deathmatchModal?.classList.add('hidden');
     this.els.teamsModal?.classList.remove('hidden');
@@ -405,7 +405,7 @@ export class TeamManagerUI {
     if (!this.editingTeamId || !teamStore.getTeamById(this.editingTeamId)) {
       this.editingTeamId = teams[0]?.id || null;
     }
-    this.editingScrapSlot = 0;
+    this.editingCharacterSlot = 0;
     this._loadDraftForTeam(this.editingTeamId);
     this._renderTeamManager();
   }
@@ -453,7 +453,7 @@ export class TeamManagerUI {
 
     const fmtSquad = (t, count, controlMode) => {
       const resolved = resolveSlotControl(t, controlMode);
-      const baseNames = t.scraps
+      const baseNames = t.characters
         .slice(0, Math.min(4, count))
         .map((s) => SPECIES_CONFIG[s.species]?.label || s.species);
       const extra = count > 4 ? ` +${count - 4} recruits` : '';
@@ -466,7 +466,7 @@ export class TeamManagerUI {
       ui.box?.classList.toggle('hidden', idx >= teamCount);
       const team = matchup.slotTeams[slotId];
       if (!team) return;
-      const countVal = rules[`${slotId}ScrapCount`] ?? 4;
+      const countVal = rules[`${slotId}CharacterCount`] ?? 4;
       const ctrlVal = rules[`${slotId}Control`] || 'team';
       fillSelect(ui.select, team.id);
       if (ui.control) ui.control.value = ctrlVal;
@@ -486,7 +486,7 @@ export class TeamManagerUI {
     const active = teamStore.getTeamById(teamId) || teamStore.getAllTeams()[0];
     if (!active) return;
     this.editingTeamId = active.id;
-    this.draftScraps = active.scraps.map((s) => ({
+    this.draftCharacters = active.characters.map((s) => ({
       species: s.species,
       name: s.name,
       accessories: { ...s.accessories },
@@ -509,7 +509,7 @@ export class TeamManagerUI {
         </span>
       `;
       btn.addEventListener('click', () => {
-        this.editingScrapSlot = 0;
+        this.editingCharacterSlot = 0;
         this._loadDraftForTeam(t.id);
         this.els.tmSaveStatus.textContent = '';
         this._renderTeamManager();
@@ -525,7 +525,7 @@ export class TeamManagerUI {
     this._setEditorSkill(active.aiSkill);
     this.els.btnTmDelete.disabled = teams.length <= 2;
 
-    this._renderScrapSlotEditor();
+    this._renderCharacterSlotEditor();
 
     const s = active.stats;
     this.els.tmStatWins.textContent = `${s.wins}`;
@@ -551,44 +551,44 @@ export class TeamManagerUI {
         : '<span class="tm-empty-note">No eliminations recorded yet. Play a match to build this team’s scrapbook!</span>';
   }
 
-  _renderScrapSlotEditor() {
-    const slot = this.editingScrapSlot;
-    const scrap = this.draftScraps[slot];
-    if (!scrap) return;
+  _renderCharacterSlotEditor() {
+    const slot = this.editingCharacterSlot;
+    const character = this.draftCharacters[slot];
+    if (!character) return;
 
-    const tabs = this.els.tmScrapTabs.querySelectorAll('.scrap-tab');
+    const tabs = this.els.tmCharacterTabs.querySelectorAll('.character-tab');
     tabs.forEach((tab, idx) => {
-      const m = this.draftScraps[idx];
+      const m = this.draftCharacters[idx];
       tab.classList.toggle('active', idx === slot);
       tab.textContent = m ? `${m.name}` : `Scrap ${idx + 1}`;
     });
 
-    this.els.tmScrapName.value = scrap.name;
-    this.els.tmScrapSpecies.value = scrap.species;
-    this.els.tmAccHat.value = scrap.accessories.hat || 'none';
-    this.els.tmAccOutfit.value = scrap.accessories.outfit || 'none';
-    this.els.tmAccNeckwear.value = scrap.accessories.neckwear || 'bandana';
-    this.els.tmAccExtra.value = scrap.accessories.extra || 'none';
+    this.els.tmCharacterName.value = character.name;
+    this.els.tmCharacterSpecies.value = character.species;
+    this.els.tmAccHat.value = character.accessories.hat || 'none';
+    this.els.tmAccOutfit.value = character.accessories.outfit || 'none';
+    this.els.tmAccNeckwear.value = character.accessories.neckwear || 'bandana';
+    this.els.tmAccExtra.value = character.accessories.extra || 'none';
 
     const previewTeamId = this._draftType === 'cpu' ? 'teamB' : 'teamA';
     if (!modularAssets.loaded) {
       modularAssets.ensureLoaded().then(() => {
         if (!this.els.teamsModal.classList.contains('hidden')) {
-          this._renderScrapSlotEditor();
+          this._renderCharacterSlotEditor();
         }
       });
     } else {
-      renderScrapPreviewCanvas(
-        this.els.scrapPreviewCanvas,
-        scrap.species,
+      renderCharacterPreviewCanvas(
+        this.els.characterPreviewCanvas,
+        character.species,
         previewTeamId,
-        scrap.accessories
+        character.accessories
       );
     }
 
-    const spCfg = SPECIES_CONFIG[scrap.species];
+    const spCfg = SPECIES_CONFIG[character.species];
     if (spCfg) {
-      this.els.scrapPreviewWeapons.textContent = spCfg.uniqueWeapons
+      this.els.characterPreviewWeapons.textContent = spCfg.uniqueWeapons
         .map((w) => w.shortName)
         .join(' • ');
     }
@@ -600,7 +600,7 @@ export class TeamManagerUI {
       pill.classList.toggle('active', pill.dataset.type === this._draftType);
     }
     this.els.tmSkillRow.classList.toggle('hidden-row', this._draftType !== 'cpu');
-    this._renderScrapSlotEditor();
+    this._renderCharacterSlotEditor();
   }
 
   _setEditorSkill(skill) {

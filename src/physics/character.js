@@ -30,7 +30,7 @@ export const CHARACTER_EVENT_FLAGS = Object.freeze({
 export class CharacterStepEvents {
   constructor() {
     this.flags = 0;
-    this.hitScrap = null;
+    this.hitCharacter = null;
     this.fallDist = 0;
     this.impactVx = 0;
     this.impactVy = 0;
@@ -629,7 +629,7 @@ export class CharacterController {
             // zeroing horizontal velocity so preserved momentum carries the Scrap cleanly over!
             if (!(isActiveJump && ch.vy < 0)) {
               if (sideHit && (ch.isTumbling || ch.y - (ch.fallStartY ?? ch.y) >= 48)) {
-                events.hitScrap = sideHit;
+                events.hitCharacter = sideHit;
                 events.impactVx = ch.vx;
                 events.impactVy = ch.vy;
                 events.impactSpeed = Math.hypot(ch.vx, ch.vy);
@@ -652,7 +652,7 @@ export class CharacterController {
           if (hitBelow) {
             const dropDist = ch.y - (ch.fallStartY ?? ch.y);
             if (ch.isTumbling || dropDist >= 48) {
-              events.hitScrap = hitBelow;
+              events.hitCharacter = hitBelow;
               events.impactVx = ch.vx;
               events.impactVy = ch.vy;
               events.impactSpeed = Math.hypot(ch.vx, ch.vy);
@@ -1044,7 +1044,7 @@ export class CharacterController {
           if (!b.grounded && b.y > a.y - a.hull.height) b.y -= Math.min(8, overlapY * 0.5);
         }
 
-        if ((a.scrapCollisionCooldown || 0) > 0 && (b.scrapCollisionCooldown || 0) > 0) continue;
+        if ((a.characterCollisionCooldown || 0) > 0 && (b.characterCollisionCooldown || 0) > 0) continue;
 
         const rvx = b.vx - a.vx;
         const rvy = b.vy - a.vy;
@@ -1091,8 +1091,8 @@ export class CharacterController {
             if (!b.isRagdoll) b.vy = Math.min(b.vy, -80);
           }
 
-          a.scrapCollisionCooldown = 0.16;
-          b.scrapCollisionCooldown = 0.16;
+          a.characterCollisionCooldown = 0.16;
+          b.characterCollisionCooldown = 0.16;
 
           if (onDominoImpact) {
             onDominoImpact({

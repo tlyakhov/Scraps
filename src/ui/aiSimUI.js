@@ -40,7 +40,7 @@ export class AiSimUI {
     this.els = {
       matches: document.getElementById('aisim-matches'),
       teams: document.getElementById('aisim-teams'),
-      scraps: document.getElementById('aisim-scraps'),
+      characters: document.getElementById('aisim-characters'),
       skillA: document.getElementById('aisim-skill-a'),
       skillB: document.getElementById('aisim-skill-b'),
       skillC: document.getElementById('aisim-skill-c'),
@@ -93,7 +93,7 @@ export class AiSimUI {
   _readConfig() {
     const matchCount = Math.max(1, Math.min(32, Number(this.els.matches?.value) || 4));
     const teamCount = Math.max(2, Math.min(4, Number(this.els.teams?.value) || 2));
-    const scrapsPerTeam = Math.max(1, Math.min(8, Number(this.els.scraps?.value) || 3));
+    const charactersPerTeam = Math.max(1, Math.min(8, Number(this.els.characters?.value) || 3));
     const baseSeed = Math.max(1, Math.min(999999, Math.round(Number(this.els.seed?.value) || 5101)));
     const mapSize = this.els.mapSize?.value === 'standard' ? 'standard' : 'compact';
     const terrainArchetype = this.els.archetype?.value || 'random';
@@ -107,10 +107,10 @@ export class AiSimUI {
     const rules = normalizeMatchRules({
       ...DEFAULT_MATCH_RULES,
       teamCount,
-      teamAScrapCount: scrapsPerTeam,
-      teamBScrapCount: scrapsPerTeam,
-      teamCScrapCount: scrapsPerTeam,
-      teamDScrapCount: scrapsPerTeam,
+      teamACharacterCount: charactersPerTeam,
+      teamBCharacterCount: charactersPerTeam,
+      teamCCharacterCount: charactersPerTeam,
+      teamDCharacterCount: charactersPerTeam,
       teamAControl: `cpu_${teamSkills.teamA}`,
       teamBControl: `cpu_${teamSkills.teamB}`,
       teamCControl: `cpu_${teamSkills.teamC}`,
@@ -120,7 +120,7 @@ export class AiSimUI {
       suddenDeathTurn: 18,
     });
 
-    return { matchCount, teamCount, scrapsPerTeam, baseSeed, teamSkills, rules };
+    return { matchCount, teamCount, charactersPerTeam, baseSeed, teamSkills, rules };
   }
 
   stop() {
@@ -278,7 +278,7 @@ export class AiSimUI {
           t.enemyDamage > 0 || t.selfDamage > 0
             ? `dmg:${t.enemyDamage}${t.selfDamage > 0 ? ` self:${t.selfDamage}` : ''}`
             : 'miss';
-        return `T${String(t.turn).padStart(2, '0')} [${t.teamId.slice(-1)}/${t.aiSkill[0].toUpperCase()}] ${t.scrapName}: ${wLabel} -> ${dmgStr}${t.kills ? ` (${t.kills} KO)` : ''}`;
+        return `T${String(t.turn).padStart(2, '0')} [${t.teamId.slice(-1)}/${t.aiSkill[0].toUpperCase()}] ${t.characterName}: ${wLabel} -> ${dmgStr}${t.kills ? ` (${t.kills} KO)` : ''}`;
       });
       this.els.logPre.textContent =
         lines.length > 0

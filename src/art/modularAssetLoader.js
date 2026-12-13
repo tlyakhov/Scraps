@@ -10,7 +10,7 @@ import {
   measureFootOriginYFromPixels,
   computeSpriteWorldPoint,
   buildAssetManifestPlan,
-  measureScrapCollisionHullOnContext,
+  measureCharacterCollisionHullOnContext,
 } from './assetPixelUtils.js';
 
 export {
@@ -53,7 +53,7 @@ class ModularAssetRegistry {
     this.canvasCache = new Map(); // key -> HTMLCanvasElement
     this.svgTextCache = new Map(); // url -> raw svg string (fallback path)
     this.frameBanks = new Map(); // bankId -> [texKey0, texKey1, ...]
-    this.scrapCollisions = new Map(); // species -> exact pixel-derived hull in rig units
+    this.characterCollisions = new Map(); // species -> exact pixel-derived hull in rig units
     this.perchPoints = new Map(); // texKey -> { normX, normY }
     this.footOrigins = new Map(); // texKey -> normalized bottom foot Y
     this.registeredInScene = new WeakSet();
@@ -240,10 +240,10 @@ class ModularAssetRegistry {
 
       if (Array.isArray(completion.hulls) && completion.hulls.length > 0) {
         for (const [species, hull] of completion.hulls) {
-          this.scrapCollisions.set(species, hull);
+          this.characterCollisions.set(species, hull);
         }
       } else {
-        await this._measureAllScrapHullsTimeSliced();
+        await this._measureAllCharacterHullsTimeSliced();
       }
     } finally {
       worker.terminate();
@@ -363,10 +363,10 @@ class ModularAssetRegistry {
       }
     }
 
-    await this._measureAllScrapHullsTimeSliced();
+    await this._measureAllCharacterHullsTimeSliced();
   }
 
-  async _measureAllScrapHullsTimeSliced() {
+  async _measureAllCharacterHullsTimeSliced() {
     this._emitProgress({
       pct: 0.80,
       stage: 'hulls',
@@ -378,17 +378,17 @@ class ModularAssetRegistry {
     canvas.height = HULL_CANVAS_SIZE;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-    const entries = Object.entries(this.manifest?.scraps || {});
+    const entries = Object.entries(this.manifest?.characters || this.manifest?.scraps || {});
     let sliceStart = nowMs();
     for (let i = 0; i < entries.length; i++) {
       const [species, spec] = entries[i];
-      const hull = measureScrapCollisionHullOnContext(
+      const hull = measureCharacterCollisionHullOnContext(
         ctx,
         species,
         spec,
         (texKey) => this.canvasCache.get(texKey) || null
       );
-      this.scrapCollisions.set(species, hull);
+      this.characterCollisions.set(species, hull);
 
       if (nowMs() - sliceStart >= FRAME_SLICE_BUDGET_MS) {
         await yieldToNextFrame();
@@ -493,12 +493,13 @@ class ModularAssetRegistry {
     return this.canvasCache.get(texKey) || null;
   }
 
-  getScrapSpec(species) {
-    return this.manifest?.scraps?.[species] || this.manifest?.scraps?.capybara || null;
+  getCharacterSpec(species) {
+    const specs = this.manifest?.characters || this.manifest?.scraps;
+    return specs?.[species] || specs?.capybara || null;
   }
 
-  getScrapCollision(species) {
-    return this.scrapCollisions.get(species) || this.scrapCollisions.get('capybara') || null;
+  getCharacterCollision(species) {
+    return this.characterCollisions.get(species) || this.characterCollisions.get('capybara') || null;
   }
 }
 

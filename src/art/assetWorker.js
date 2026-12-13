@@ -8,7 +8,7 @@ import {
   drawPaperGrainToContext,
   measurePerchPointFromPixels,
   measureFootOriginYFromPixels,
-  measureScrapCollisionHullOnContext,
+  measureCharacterCollisionHullOnContext,
 } from './assetPixelUtils.js';
 
 const FETCH_CONCURRENCY = 16;
@@ -121,7 +121,7 @@ self.onmessage = async (event) => {
     if (canRasterizeSvg) {
       // 2A. Full background-thread rasterization, paper-grain compositing, perch/foot/hull analysis!
       const grainCanvas = getWorkerGrainCanvas();
-      const scrapPartBitmaps = new Map(); // Keep Scrap structural parts temporarily for off-thread hull measurement
+      const characterPartBitmaps = new Map(); // Keep Scrap structural parts temporarily for off-thread hull measurement
       const pendingBatch = [];
       const pendingTransfers = [];
       let completed = 0;
@@ -141,8 +141,8 @@ self.onmessage = async (event) => {
         );
       };
 
-      const needScrapHullPart = (key) =>
-        key.startsWith('mod_scrap_') && !key.includes('_face_');
+      const needCharacterHullPart = (key) =>
+        key.startsWith('mod_character_') && !key.includes('_face_');
 
       await runWithConcurrency(jobs, 8, async (job) => {
         const raw = rawCache.get(job.url);
@@ -198,11 +198,11 @@ self.onmessage = async (event) => {
         }
 
         const finalBmp = off.transferToImageBitmap();
-        if (needScrapHullPart(job.key)) {
+        if (needCharacterHullPart(job.key)) {
           // Keep a tiny copy in worker only until hull measurement completes
           const cloneOff = new OffscreenCanvas(w, h);
           cloneOff.getContext('2d').drawImage(finalBmp, 0, 0);
-          scrapPartBitmaps.set(job.key, cloneOff);
+          characterPartBitmaps.set(job.key, cloneOff);
         }
 
         pendingBatch.push({
@@ -236,16 +236,16 @@ self.onmessage = async (event) => {
       const hullCanvas = new OffscreenCanvas(HULL_CANVAS_SIZE, HULL_CANVAS_SIZE);
       const hullCtx = hullCanvas.getContext('2d', { willReadFrequently: true });
       const hulls = [];
-      for (const [species, spec] of Object.entries(manifest.scraps || {})) {
-        const hull = measureScrapCollisionHullOnContext(
+      for (const [species, spec] of Object.entries(manifest.characters || manifest.scraps || {})) {
+        const hull = measureCharacterCollisionHullOnContext(
           hullCtx,
           species,
           spec,
-          (texKey) => scrapPartBitmaps.get(texKey) || null
+          (texKey) => characterPartBitmaps.get(texKey) || null
         );
         hulls.push([species, hull]);
       }
-      scrapPartBitmaps.clear();
+      characterPartBitmaps.clear();
 
       self.postMessage({
         type: 'complete',

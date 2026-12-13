@@ -26,8 +26,8 @@ import {
   formatTurnEndDamageNotice,
   evaluateTeamSurvival,
 } from '../src/sim/MatchSimulation.js';
-import { ScrapEntity } from '../src/sim/ScrapEntity.js';
-import { HeadlessScrap } from '../src/sim/HeadlessScrap.js';
+import { CharacterEntity } from '../src/sim/CharacterEntity.js';
+import { HeadlessCharacter } from '../src/sim/HeadlessCharacter.js';
 import { BATTLE_PHASE } from '../src/game/constants.js';
 import {
   createEmptyTeamLog,
@@ -152,7 +152,7 @@ export function buildArchitectureSuite() {
     const physicsWorld = new PhysicsWorld({ terrain, waterY: 540, gravity: 780 });
 
     const hits = [];
-    const mockScrap = {
+    const mockCharacter = {
       id: 's1',
       name: 'Capy',
       teamId: 'teamA',
@@ -169,7 +169,7 @@ export function buildArchitectureSuite() {
     const host = {
       terrainPhysics: terrain,
       physicsWorld,
-      scraps: [mockScrap],
+      characters: [mockCharacter],
       rules: { craterScale: 1, knockbackScale: 1 },
     };
     const sim = new MatchSimulation(host);
@@ -196,12 +196,12 @@ export function buildArchitectureSuite() {
   });
 
   runner.test('formatTurnEndDamageNotice produces structured kicker/message for each damage cause', () => {
-    const scrap = { name: 'Pip' };
-    const fall = formatTurnEndDamageNotice(scrap, 14, { cause: DAMAGE_CAUSE.FALL }, false);
+    const character = { name: 'Pip' };
+    const fall = formatTurnEndDamageNotice(character, 14, { cause: DAMAGE_CAUSE.FALL }, false);
     assert(fall.kicker.includes('FALL DAMAGE'), 'fall kicker mentions fall damage');
     assert(fall.kicker.includes('TURN ENDED'), 'playing phase uses TURN ENDED');
 
-    const mine = formatTurnEndDamageNotice(scrap, 35, { cause: DAMAGE_CAUSE.MINE }, true);
+    const mine = formatTurnEndDamageNotice(character, 35, { cause: DAMAGE_CAUSE.MINE }, true);
     assert(mine.kicker.includes('RETREAT ENDED'), 'retreat phase uses RETREAT ENDED');
     assert(mine.message.includes('35'), 'mine message includes damage amount');
   });
@@ -236,7 +236,7 @@ export function buildArchitectureSuite() {
     tel.totalDamage = 115;
     tel.weaponDamage = { rocket: 70, slingshot: 45 };
     tel.biggestHit = { amount: 46, attackerName: 'Mochi', victimName: 'Bramble', weaponId: 'rocket' };
-    tel.scrapStats = {
+    tel.characterStats = {
       s1: { id: 's1', name: 'Mochi', teamId: 'teamA', species: 'capybara', damageDealt: 80, kills: 2 },
       s2: { id: 's2', name: 'Bramble', teamId: 'teamB', species: 'fox', damageDealt: 35, kills: 0 },
     };
@@ -252,7 +252,7 @@ export function buildArchitectureSuite() {
         teamB: { name: 'CPU Fold', isAI: true },
       },
       matchLogSnapshot: { teamA: logA, teamB: logB },
-      scraps: [
+      characters: [
         { teamId: 'teamA', alive: true, hp: 72 },
         { teamId: 'teamB', alive: false, hp: 0 },
       ],
@@ -265,7 +265,7 @@ export function buildArchitectureSuite() {
     assertEqual(summary.durationSec, 60, 'computes elapsed duration from timestamps');
     assertEqual(summary.playerOutcome, 'victory', 'human winner yields victory outcome');
     assertEqual(summary.teamRows[0].accuracyPct, 75, 'computes 3/4 = 75% accuracy');
-    assertEqual(summary.highlights.mvpScrap.name, 'Mochi', 'picks highest-damage Scrap as MVP');
+    assertEqual(summary.highlights.mvpCharacter.name, 'Mochi', 'picks highest-damage Scrap as MVP');
     assertEqual(summary.highlights.deadliestWeapon.id, 'rocket', 'picks highest-KO weapon');
     assertNear(summary.totalDamage, 115, 0.01, 'reports total damage');
   });
@@ -281,26 +281,26 @@ export function buildArchitectureSuite() {
 
   // --- Unified ScrapEntity & HeadlessScrap ---
   runner.test('HeadlessScrap inherits all core simulation methods directly from unified ScrapEntity', () => {
-    const mockSim = { rules: {}, simTime: 0, telemetry: { ragdollTriggers: 0 }, scraps: [] };
-    const hs = new HeadlessScrap(mockSim, {
+    const mockSim = { rules: {}, simTime: 0, telemetry: { ragdollTriggers: 0 }, characters: [] };
+    const hs = new HeadlessCharacter(mockSim, {
       id: 'u1',
       teamId: 'teamA',
       species: 'kangaroo',
       x: 400,
       y: 300,
     });
-    assert(hs instanceof ScrapEntity, 'HeadlessScrap extends ScrapEntity');
-    assertEqual(HeadlessScrap.prototype.walk, ScrapEntity.prototype.walk, 'shares walk() implementation');
-    assertEqual(HeadlessScrap.prototype.jump, ScrapEntity.prototype.jump, 'shares jump() implementation');
-    assertEqual(HeadlessScrap.prototype.applyDamage, ScrapEntity.prototype.applyDamage, 'shares applyDamage()');
-    assertEqual(HeadlessScrap.prototype.stepSimulation, ScrapEntity.prototype.stepSimulation, 'shares stepSimulation()');
-    assertEqual(HeadlessScrap.prototype.enterRagdoll, ScrapEntity.prototype.enterRagdoll, 'shares enterRagdoll()');
-    assertEqual(HeadlessScrap.prototype.exitRagdoll, ScrapEntity.prototype.exitRagdoll, 'shares exitRagdoll()');
+    assert(hs instanceof CharacterEntity, 'HeadlessScrap extends ScrapEntity');
+    assertEqual(HeadlessCharacter.prototype.walk, CharacterEntity.prototype.walk, 'shares walk() implementation');
+    assertEqual(HeadlessCharacter.prototype.jump, CharacterEntity.prototype.jump, 'shares jump() implementation');
+    assertEqual(HeadlessCharacter.prototype.applyDamage, CharacterEntity.prototype.applyDamage, 'shares applyDamage()');
+    assertEqual(HeadlessCharacter.prototype.stepSimulation, CharacterEntity.prototype.stepSimulation, 'shares stepSimulation()');
+    assertEqual(HeadlessCharacter.prototype.enterRagdoll, CharacterEntity.prototype.enterRagdoll, 'shares enterRagdoll()');
+    assertEqual(HeadlessCharacter.prototype.exitRagdoll, CharacterEntity.prototype.exitRagdoll, 'shares exitRagdoll()');
   });
 
   // --- Unified MatchSimulation Turn State Machine ---
   runner.test('MatchSimulation drives full TURN_INTRO -> PLAYING -> FIRING -> RETREAT -> SETTLING cycle', () => {
-    const scrapA = {
+    const characterA = {
       id: 'a0',
       teamId: 'teamA',
       alive: true,
@@ -312,7 +312,7 @@ export function buildArchitectureSuite() {
       setWeaponVisible() {},
       isSettled: () => true,
     };
-    const scrapB = { ...scrapA, id: 'b0', teamId: 'teamB' };
+    const characterB = { ...characterA, id: 'b0', teamId: 'teamB' };
     let hasProj = true;
     let nextTurns = 0;
 
@@ -329,8 +329,8 @@ export function buildArchitectureSuite() {
       _resumePlayingAfterShot: false,
       _allowRetreatAfterShot: false,
       _turnEndedByDamage: false,
-      activeScrap: scrapA,
-      scraps: [scrapA, scrapB],
+      activeCharacter: characterA,
+      characters: [characterA, characterB],
       weapons: { hasActiveProjectiles: () => hasProj },
       ai: { startTurn() {}, update() {}, cancel() {}, startRetreat() {}, updateRetreat() {} },
       _beginNextTurn() {
@@ -345,12 +345,12 @@ export function buildArchitectureSuite() {
       activeSlotIds: ['teamA', 'teamB'],
       currentTeamId: null,
       teamTurnIndex,
-      scraps: host.scraps,
+      characters: host.characters,
       initialTeamCounts: { teamA: 1, teamB: 1 },
     });
     assertEqual(pick1.gameOver, false);
     assertEqual(pick1.nextTeamId, 'teamA');
-    assertEqual(pick1.nextScrap, scrapA);
+    assertEqual(pick1.nextCharacter, characterA);
 
     // 2. TURN_INTRO -> PLAYING
     sim.stepTurnStateMachine(0.25);
@@ -367,7 +367,7 @@ export function buildArchitectureSuite() {
     assertNear(host.retreatTimer, 3.0, 0.001, 'sets retreatTimer from retreatDuration');
 
     // 5. Active Scrap takes damage during RETREAT -> immediately interrupts to SETTLING
-    const dmgRes = sim.interruptActiveTurnOnDamage(scrapA);
+    const dmgRes = sim.interruptActiveTurnOnDamage(characterA);
     assertEqual(dmgRes.interrupted, true, 'damage interrupts active retreat');
     assertEqual(dmgRes.wasRetreat, true, 'reports wasRetreat accurately');
     assertEqual(host.phase, BATTLE_PHASE.SETTLING, 'transitions RETREAT -> SETTLING on damage');

@@ -12,7 +12,7 @@ import {
   RevoluteJoint,
   DistanceJoint,
   createHumanoidRagdoll,
-  createScrapRagdoll,
+  createCharacterRagdoll,
   CAT_DEBRIS,
   CAT_RAGDOLL,
   CAT_PROJECTILE,
@@ -41,7 +41,7 @@ import {
   RAGDOLL_CONFIG,
   getRagdollRecoveryPartTiming,
   computeRagdollRecoveryPartPose,
-  SCRAP_HULL_CONFIG,
+  CHARACTER_HULL_CONFIG,
   QUADRUPED_SIT_CONFIG,
   computeGroundedRigCenterY,
   RETREAT_DURATION,
@@ -49,11 +49,11 @@ import {
   GRAVITY,
   WORLD_W,
   stepDayNightPhase,
-  SCRAP_WALK_SPEED,
-  SCRAP_JUMP_VX,
-  SCRAP_JUMP_VY,
-  SCRAP_BACKFLIP_VX,
-  SCRAP_BACKFLIP_VY,
+  CHARACTER_WALK_SPEED,
+  CHARACTER_JUMP_VX,
+  CHARACTER_JUMP_VY,
+  CHARACTER_BACKFLIP_VX,
+  CHARACTER_BACKFLIP_VY,
   UTILITY_CONFIG,
   getWeaponsForSpecies,
   computeChargedWeaponSpeed,
@@ -70,7 +70,7 @@ import {
   scaleSvgDimensions,
   buildAssetManifestPlan,
 } from '../src/art/assetPixelUtils.js';
-import { stepWeaponHolsterState, WEAPON_STOW_CONFIG } from '../src/art/scrapView.js';
+import { stepWeaponHolsterState, WEAPON_STOW_CONFIG } from '../src/art/characterView.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
 import {
   TRAINING_SCENARIOS,
@@ -725,7 +725,7 @@ test('CharacterController blocks active walking without pushing, and transfers e
       groundAngle: 0,
       fallStartY: gy,
       launchGraceTimer: 0,
-      scrapCollisionCooldown: 0,
+      characterCollisionCooldown: 0,
       hull,
       get centerX() { return this.x; },
       get centerY() { return this.y - this.hull.centerYOffset; },
@@ -820,8 +820,8 @@ test('Backflip climbs cleanly up onto a tall ledge behind the Scrap and vaults o
     alive: true,
     x: 500,
     y: 497,
-    vx: 1 * SCRAP_BACKFLIP_VX,
-    vy: SCRAP_BACKFLIP_VY,
+    vx: 1 * CHARACTER_BACKFLIP_VX,
+    vy: CHARACTER_BACKFLIP_VY,
     facing: 1,
     grounded: false,
     isKnocked: false,
@@ -831,7 +831,7 @@ test('Backflip climbs cleanly up onto a tall ledge behind the Scrap and vaults o
     groundAngle: 0,
     fallStartY: 500,
     launchGraceTimer: 0,
-    scrapCollisionCooldown: 0,
+    characterCollisionCooldown: 0,
     hull,
     get centerX() { return this.x; },
     get centerY() { return this.y - this.hull.centerYOffset; },
@@ -852,8 +852,8 @@ test('Backflip climbs cleanly up onto a tall ledge behind the Scrap and vaults o
     alive: true,
     x: 500,
     y: 497,
-    vx: 1 * SCRAP_BACKFLIP_VX,
-    vy: SCRAP_BACKFLIP_VY,
+    vx: 1 * CHARACTER_BACKFLIP_VX,
+    vy: CHARACTER_BACKFLIP_VY,
     facing: 1,
     grounded: false,
     isKnocked: false,
@@ -863,7 +863,7 @@ test('Backflip climbs cleanly up onto a tall ledge behind the Scrap and vaults o
     groundAngle: 0,
     fallStartY: 500,
     launchGraceTimer: 0,
-    scrapCollisionCooldown: 0,
+    characterCollisionCooldown: 0,
     hull,
     get centerX() { return this.x; },
     get centerY() { return this.y - this.hull.centerYOffset; },
@@ -883,7 +883,7 @@ test('Backflip climbs cleanly up onto a tall ledge behind the Scrap and vaults o
     groundAngle: 0,
     fallStartY: 500,
     launchGraceTimer: 0,
-    scrapCollisionCooldown: 0,
+    characterCollisionCooldown: 0,
     hull,
     get centerX() { return this.x; },
     get centerY() { return this.y - this.hull.centerYOffset; },
@@ -967,7 +967,7 @@ test('Scraps hold gentle slopes, lose traction & slide on steep slopes, and tumb
     groundAngle: 0,
     fallStartY: y,
     launchGraceTimer: 0,
-    scrapCollisionCooldown: 0,
+    characterCollisionCooldown: 0,
     hull,
     get centerX() { return this.x; },
     get centerY() { return this.y - this.hull.centerYOffset; },
@@ -977,12 +977,12 @@ test('Scraps hold gentle slopes, lose traction & slide on steep slopes, and tumb
   const steep65 = makeRampTerrain(Math.tan((65 * Math.PI) / 180), 200, 380, 260);
   const world65 = new PhysicsWorld({ gravity: 520, waterY: steep65.waterY, terrain: steep65 });
   const start65Y = 260 + 80 * Math.tan((65 * Math.PI) / 180);
-  const steadyScrap = makeChar(280, start65Y);
+  const steadyCharacter = makeChar(280, start65Y);
   for (let i = 0; i < 60; i++) {
-    world65.characterController.stepCharacter(steadyScrap, 1 / 60, { characters: [steadyScrap] });
+    world65.characterController.stepCharacter(steadyCharacter, 1 / 60, { characters: [steadyCharacter] });
   }
-  assertNear(steadyScrap.x, 280, 1.5, 'Scrap sticks firmly to a steep 65° grass slope');
-  assert(!steadyScrap.isSliding && !steadyScrap.isTumbling, 'No unwanted slide or tumble on 65° slope');
+  assertNear(steadyCharacter.x, 280, 1.5, 'Scrap sticks firmly to a steep 65° grass slope');
+  assert(!steadyCharacter.isSliding && !steadyCharacter.isTumbling, 'No unwanted slide or tumble on 65° slope');
 
   // 2. Very steep 75° grass slope (tan 75° ≈ 3.73): climbs UP smoothly AND walks DOWN while sticking!
   const slope75 = Math.tan((75 * Math.PI) / 180);
@@ -991,7 +991,7 @@ test('Scraps hold gentle slopes, lose traction & slide on steep slopes, and tumb
   const climber = makeChar(300, 220 + 100 * slope75);
   for (let i = 0; i < 120; i++) {
     const res = world75.characterController.walkCharacter(climber, -1, 1 / 60, {
-      walkSpeed: SCRAP_WALK_SPEED,
+      walkSpeed: CHARACTER_WALK_SPEED,
       characters: [climber],
     });
     climber.isWalkingNow = res.moved;
@@ -1006,7 +1006,7 @@ test('Scraps hold gentle slopes, lose traction & slide on steep slopes, and tumb
   let stayedGroundedDown = true;
   for (let i = 0; i < 60; i++) {
     const res = world75.characterController.walkCharacter(climber, 1, 1 / 60, {
-      walkSpeed: SCRAP_WALK_SPEED,
+      walkSpeed: CHARACTER_WALK_SPEED,
       characters: [climber],
     });
     climber.isWalkingNow = res.moved;
@@ -1372,7 +1372,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
 
   // Match 1: Human (teamA, 1 Capybara) vs Hard CPU (teamB, 2 Scraps) + CPU (teamC, 1 Scrap)
   const capyWeapons = getWeaponsForSpecies('capybara');
-  const humanScrap = { id: 'p1', teamId: 'teamA', species: 'capybara', alive: true, hp: 100, weapons: capyWeapons };
+  const humanCharacter = { id: 'p1', teamId: 'teamA', species: 'capybara', alive: true, hp: 100, weapons: capyWeapons };
   const enemy1 = { id: 'e1', teamId: 'teamB', species: 'bear', alive: true, hp: 100 };
   const enemy2 = { id: 'e2', teamId: 'teamB', species: 'fox', alive: true, hp: 100 };
   const enemy3 = { id: 'e3', teamId: 'teamC', species: 'dog', alive: true, hp: 100 };
@@ -1385,7 +1385,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
       teamB: { isAI: true, aiSkill: 'hard' },
       teamC: { isAI: true, aiSkill: 'easy' },
     },
-    scraps: [humanScrap, enemy1, enemy2, enemy3],
+    characters: [humanCharacter, enemy1, enemy2, enemy3],
     initialTeamCounts: { teamA: 1, teamB: 2, teamC: 1 },
   });
 
@@ -1406,7 +1406,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
   enemy1.alive = false;
   store.recordElimination({
     attackerTeamId: 'teamA',
-    attackerScrapId: 'p1',
+    attackerCharacterId: 'p1',
     victimTeamId: 'teamB',
     victimTeamRemainingAlive: 1,
     fromWater: true,
@@ -1417,7 +1417,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
   enemy2.alive = false;
   store.recordElimination({
     attackerTeamId: 'teamA',
-    attackerScrapId: 'p1',
+    attackerCharacterId: 'p1',
     victimTeamId: 'teamB',
     victimTeamRemainingAlive: 0,
     fromWater: false,
@@ -1428,7 +1428,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
   enemy3.alive = false;
   store.recordElimination({
     attackerTeamId: 'teamA',
-    attackerScrapId: 'p1',
+    attackerCharacterId: 'p1',
     victimTeamId: 'teamC',
     victimTeamRemainingAlive: 0,
     fromWater: false,
@@ -1436,7 +1436,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
     weaponKind: 'projectile',
     bounces: false,
   });
-  store.recordMatchEnd({ winnerSlot: 'teamA', scraps: [humanScrap, enemy1, enemy2, enemy3] });
+  store.recordMatchEnd({ winnerSlot: 'teamA', characters: [humanCharacter, enemy1, enemy2, enemy3] });
 
   const unlockedIds = new Set(events.map((e) => e.trophy.id));
   for (const mustHave of [
@@ -1473,7 +1473,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
     enabled: true,
     activeSlotIds: ['teamA', 'teamB'],
     slotConfigs: { teamA: { isAI: false }, teamB: { isAI: true, aiSkill: 'medium' } },
-    scraps: [
+    characters: [
       { id: 'p2', teamId: 'teamA', species: 'capybara', alive: true, hp: 12, weapons: capyWeapons },
       { id: 'b1', teamId: 'teamB', species: 'dog', alive: true, hp: 100 },
       { id: 'b2', teamId: 'teamB', species: 'cat', alive: true, hp: 100 },
@@ -1483,7 +1483,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
   store2.onTurnStart('teamA');
   store2.recordElimination({
     attackerTeamId: 'teamA',
-    attackerScrapId: 'p2',
+    attackerCharacterId: 'p2',
     victimTeamId: 'teamB',
     victimTeamRemainingAlive: 1,
     fromWater: false,
@@ -1491,7 +1491,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
   });
   store2.recordElimination({
     attackerTeamId: 'teamA',
-    attackerScrapId: 'p2',
+    attackerCharacterId: 'p2',
     victimTeamId: 'teamB',
     victimTeamRemainingAlive: 0,
     fromWater: false,
@@ -1499,7 +1499,7 @@ test('Achievements define 20 trophies across 5 paper-pun tiers with global persi
   });
   store2.recordMatchEnd({
     winnerSlot: 'teamA',
-    scraps: [{ id: 'p2', teamId: 'teamA', alive: true, hp: 12 }],
+    characters: [{ id: 'p2', teamId: 'teamA', alive: true, hp: 12 }],
   });
 
   const ids2 = new Set(events2.map((e) => e.trophy.id));
@@ -1650,7 +1650,7 @@ test('All 30 splash-damage weapons hurt the firing Scrap when detonated at close
       wind: 0,
       terrainPhysics: terrain,
       physicsWorld: world,
-      scraps: [shooter],
+      characters: [shooter],
       add: { graphics: noopObj, image: noopObj, text: noopObj },
       tweens: { add() {} },
       cameras: { main: { shake() {} } },
@@ -1659,8 +1659,8 @@ test('All 30 splash-damage weapons hurt the firing Scrap when detonated at close
       spawnWaterSplash() {},
       createExplosion(ex, ey, opts) {
         terrain.carveCraterMask(ex, ey, opts.craterRadius || 30);
-        const effRad = (opts.blastRadius || 40) + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
-        for (const s of this.scraps) {
+        const effRad = (opts.blastRadius || 40) + COMBAT_CONFIG.BLAST_CHARACTER_RADIUS_PAD_PX;
+        for (const s of this.characters) {
           if (!s.alive) continue;
           const dist = Math.hypot(s.centerX - ex, s.centerY - ey);
           if (dist < effRad) {
@@ -1785,11 +1785,11 @@ test('createScrapRagdoll simulates articulated terrain impacts, slope flops, exp
 
   let terrainImpacts = 0;
   let maxImpactSpeed = 0;
-  const ragdoll = createScrapRagdoll(world, blueprint, {
+  const ragdoll = createCharacterRagdoll(world, blueprint, {
     vx: 165,
     vy: 260,
     omega: 4.5,
-    scrapId: 'test_scrap_1',
+    characterId: 'test_character_1',
     onTerrainImpact: (_name, _body, info) => {
       terrainImpacts++;
       if (info.impactSpeed > maxImpactSpeed) maxImpactSpeed = info.impactSpeed;
@@ -1798,7 +1798,7 @@ test('createScrapRagdoll simulates articulated terrain impacts, slope flops, exp
 
   assert(ragdoll && ragdoll.parts.length === 5 && ragdoll.joints.length === 4, 'Scrap ragdoll created with all articulated parts & revolute joints');
   const root = ragdoll.getRootBody();
-  assert(root && root.label === 'body' && root.userData?.isLiveScrapRagdoll, 'Root torso tagged as live Scrap ragdoll');
+  assert(root && root.label === 'body' && root.userData?.isLiveCharacterRagdoll, 'Root torso tagged as live Scrap ragdoll');
 
   // Verify explosion filter skips live ragdoll bodies when requested while still blasting normal debris!
   const debris = world.addBody(
@@ -1816,7 +1816,7 @@ test('createScrapRagdoll simulates articulated terrain impacts, slope flops, exp
   world.applyExplosion(startX, startY + 10, 90, {
     force: 220,
     upwardBias: 80,
-    filter: (b) => !b.userData?.isLiveScrapRagdoll,
+    filter: (b) => !b.userData?.isLiveCharacterRagdoll,
   });
   assert(Math.abs(root.vx - rootVxBefore) < 0.01, 'Explosion filter cleanly excludes live Scrap ragdoll from double impulse');
   assert(Math.hypot(debris.vx, debris.vy) > 40, 'Non-ragdoll debris still receives explosion blast');
@@ -1919,8 +1919,8 @@ test('CharacterController emits wall, ceiling, and fall impact telemetry for rag
   const jumpCh = {
     x: jumpStartX,
     y: floorY - 3,
-    vx: SCRAP_JUMP_VX,
-    vy: SCRAP_JUMP_VY,
+    vx: CHARACTER_JUMP_VX,
+    vy: CHARACTER_JUMP_VY,
     facing: 1,
     alive: true,
     grounded: false,
@@ -1975,31 +1975,31 @@ test('CharacterController emits wall, ceiling, and fall impact telemetry for rag
 // 21. Uniform Roughly-Square Scrap Collision Hull Configuration
 // -----------------------------------------------------------------------------
 test('SCRAP_HULL_CONFIG defines a uniform roughly-square collision envelope across all species', () => {
-  const width = SCRAP_HULL_CONFIG.HALF_W * 2;
-  const height = SCRAP_HULL_CONFIG.HEIGHT;
+  const width = CHARACTER_HULL_CONFIG.HALF_W * 2;
+  const height = CHARACTER_HULL_CONFIG.HEIGHT;
   const aspect = width / height;
   assert(
     aspect >= 0.9 && aspect <= 1.1,
     `Uniform Scrap hull is roughly square (width=${width}, height=${height}, aspect=${aspect.toFixed(2)})`
   );
   assert(
-    SCRAP_HULL_CONFIG.STANCE_HALF_W >= 10 && SCRAP_HULL_CONFIG.STANCE_HALF_W <= SCRAP_HULL_CONFIG.HALF_W,
+    CHARACTER_HULL_CONFIG.STANCE_HALF_W >= 10 && CHARACTER_HULL_CONFIG.STANCE_HALF_W <= CHARACTER_HULL_CONFIG.HALF_W,
     'Stance width sits cleanly inside collision half-width'
   );
   assert(
-    SCRAP_HULL_CONFIG.SLICE_SPECS.length >= 4 &&
-      SCRAP_HULL_CONFIG.SLICE_SPECS.every((s) => s.yFromFeet > 0 && s.yFromFeet < height && s.halfW <= SCRAP_HULL_CONFIG.HALF_W),
+    CHARACTER_HULL_CONFIG.SLICE_SPECS.length >= 4 &&
+      CHARACTER_HULL_CONFIG.SLICE_SPECS.every((s) => s.yFromFeet > 0 && s.yFromFeet < height && s.halfW <= CHARACTER_HULL_CONFIG.HALF_W),
     'All horizontal hull slices stay within the uniform square envelope'
   );
 });
 
 test('Walking traverses sharp bumps and steep 72° slopes cleanly, blocking only completely vertical walls', () => {
   const uniformHull = {
-    halfW: SCRAP_HULL_CONFIG.HALF_W,
-    stanceHalfW: SCRAP_HULL_CONFIG.STANCE_HALF_W,
-    height: SCRAP_HULL_CONFIG.HEIGHT,
-    centerYOffset: SCRAP_HULL_CONFIG.CENTER_Y_OFFSET,
-    slices: SCRAP_HULL_CONFIG.SLICE_SPECS.map((s) => ({
+    halfW: CHARACTER_HULL_CONFIG.HALF_W,
+    stanceHalfW: CHARACTER_HULL_CONFIG.STANCE_HALF_W,
+    height: CHARACTER_HULL_CONFIG.HEIGHT,
+    centerYOffset: CHARACTER_HULL_CONFIG.CENTER_Y_OFFSET,
+    slices: CHARACTER_HULL_CONFIG.SLICE_SPECS.map((s) => ({
       yFromFeet: s.yFromFeet,
       left: -s.halfW,
       right: s.halfW,
@@ -2068,7 +2068,7 @@ test('Walking traverses sharp bumps and steep 72° slopes cleanly, blocking only
   // Walk right for 3.2s — must clear the bump at x=340, climb the entire 72° slope (430..475),
   // traverse the top plateau, and stop cleanly at the completely vertical 90° wall at x=560!
   for (let i = 0; i < 192; i++) {
-    const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, maxStep: 12, characters: [ch] });
+    const res = ctrl.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, maxStep: 12, characters: [ch] });
     ch.isWalkingNow = res.moved;
     ctrl.stepCharacter(ch, 1 / 60, { maxStep: 12, characters: [ch] });
   }
@@ -2181,7 +2181,7 @@ test('Sitting aiming quadrupeds never overlap flat or sloped terrain for either 
   const footY = 112;
   const effScaleY = 0.48;
   const groundY0 = 400;
-  const scrapX = 500;
+  const characterX = 500;
 
   // Representative hind foot (rear-most lowest point in local art coords relative to pivot)
   const hindLocalX = -32;
@@ -2215,9 +2215,9 @@ test('Sitting aiming quadrupeds never overlap flat or sloped terrain for either 
         const s = Math.sin(totalRot);
         const sx = hindLocalX * effScaleY * facing;
         const sy = hindLocalY * effScaleY;
-        const wx = scrapX + sx * c - sy * s;
+        const wx = characterX + sx * c - sy * s;
         const wy = centerY + sx * s + sy * c;
-        const terrainLineY = groundY0 + (wx - scrapX) * slopeTan;
+        const terrainLineY = groundY0 + (wx - characterX) * slopeTan;
 
         assert(
           wy <= terrainLineY + 0.05,
@@ -2592,7 +2592,7 @@ test('ActionReplayRecorder keeps the last ~10 seconds of the winning turn with l
     rec.recordFrame({
       tick,
       simTime: tick * FIXED_TIMESTEP_DT,
-      scraps: [{ id: 's1', x: 100 + tick * 0.5, y: 400 }],
+      characters: [{ id: 's1', x: 100 + tick * 0.5, y: 400 }],
     });
   }
 
@@ -2636,7 +2636,7 @@ test('Asset worker utilities crisply scale SVG dimensions and build complete man
   );
 
   const mockManifest = {
-    scraps: {
+    characters: {
       capybara: {
         parts: { body: 'a.svg', head: 'b.svg' },
         faces: { idle: ['f0.svg', 'f1.svg'] },
@@ -2790,7 +2790,7 @@ test('computeRenderBufferSize preserves aspect ratio while capping GPU pixels ac
 // -----------------------------------------------------------------------------
 test('Bipedal species place unshaded front leg on player-left (near side) and shaded back leg on player-right (far side)', () => {
   const manifest = JSON.parse(read('assets/manifest.json'));
-  const bipeds = Object.entries(manifest.scraps).filter(
+  const bipeds = Object.entries(manifest.characters || manifest.scraps).filter(
     ([, sp]) => (sp.locomotion || sp.rig?.locomotion) === 'bipedal'
   );
   assert(bipeds.length === 3, `Expected 3 bipedal species (got ${bipeds.length})`);
@@ -2811,7 +2811,7 @@ test('Bipedal species place unshaded front leg on player-left (near side) and sh
 // -----------------------------------------------------------------------------
 test('Bipedal species tuck shoulder anchors inside torso bounds and provide 2-segment forearm SVGs', () => {
   const manifest = JSON.parse(read('assets/manifest.json'));
-  const bipeds = Object.entries(manifest.scraps).filter(
+  const bipeds = Object.entries(manifest.characters || manifest.scraps).filter(
     ([, sp]) => (sp.locomotion || sp.rig?.locomotion) === 'bipedal'
   );
   for (const [id, sp] of bipeds) {
@@ -2842,8 +2842,8 @@ test('Bipedal species tuck shoulder anchors inside torso bounds and provide 2-se
 test('All charged offensive weapons explode right beside the firing Scrap on minimum charge and quick tap', () => {
   const floorY = 500;
   const terrain = makeAnalyticTerrain({ floorY, biome: BIOME_DEFINITIONS.grass });
-  const scrapX = 400;
-  const scrapCenterY = floorY - SCRAP_HULL_CONFIG.CENTER_Y_OFFSET;
+  const characterX = 400;
+  const characterCenterY = floorY - CHARACTER_HULL_CONFIG.CENTER_Y_OFFSET;
   const aimAngle = -Math.PI * 0.25; // typical 45 deg upward aim
   const muzzleDist = 24;
   const quickTapPower = 0.08 * TURN_CONFIG.CHARGE_RATE_PER_SEC; // ~80ms human tap
@@ -2885,8 +2885,8 @@ test('All charged offensive weapons explode right beside the firing Scrap on min
 
         const body = world.addBody(
           new RigidBody({
-            x: scrapX + Math.cos(aimAngle) * muzzleDist,
-            y: scrapCenterY + Math.sin(aimAngle) * muzzleDist,
+            x: characterX + Math.cos(aimAngle) * muzzleDist,
+            y: characterCenterY + Math.sin(aimAngle) * muzzleDist,
             vx: Math.cos(aimAngle) * speed,
             vy: Math.sin(aimAngle) * speed,
             mass: 0.6,
@@ -2917,8 +2917,8 @@ test('All charged offensive weapons explode right beside the firing Scrap on min
           detonateY = body.y;
         }
 
-        const distToPlayer = Math.hypot(detonateX - scrapX, detonateY - scrapCenterY);
-        const selfSplashRadius = w.blastRadius + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
+        const distToPlayer = Math.hypot(detonateX - characterX, detonateY - characterCenterY);
+        const selfSplashRadius = w.blastRadius + COMBAT_CONFIG.BLAST_CHARACTER_RADIUS_PAD_PX;
         assert(
           distToPlayer <= 56 && distToPlayer < selfSplashRadius,
           `${w.id} (${label}, speed=${speed.toFixed(1)}px/s) must explode right beside player (dist=${distToPlayer.toFixed(1)}px, selfSplashRadius=${selfSplashRadius}px)`
@@ -2935,11 +2935,11 @@ test('All charged offensive weapons explode right beside the firing Scrap on min
 // -----------------------------------------------------------------------------
 test('Forward jump right next to adjacent Scraps clears them cleanly on flat ground and uphill slopes', () => {
   const hull = {
-    halfW: SCRAP_HULL_CONFIG.HALF_W,
-    stanceHalfW: SCRAP_HULL_CONFIG.STANCE_HALF_W,
-    height: SCRAP_HULL_CONFIG.HEIGHT,
-    centerYOffset: SCRAP_HULL_CONFIG.CENTER_Y_OFFSET,
-    slices: SCRAP_HULL_CONFIG.SLICE_SPECS.map((s) => ({
+    halfW: CHARACTER_HULL_CONFIG.HALF_W,
+    stanceHalfW: CHARACTER_HULL_CONFIG.STANCE_HALF_W,
+    height: CHARACTER_HULL_CONFIG.HEIGHT,
+    centerYOffset: CHARACTER_HULL_CONFIG.CENTER_Y_OFFSET,
+    slices: CHARACTER_HULL_CONFIG.SLICE_SPECS.map((s) => ({
       yFromFeet: s.yFromFeet,
       left: -s.halfW,
       right: s.halfW,
@@ -2964,7 +2964,7 @@ test('Forward jump right next to adjacent Scraps clears them cleanly on flat gro
     groundAngle: 0,
     fallStartY: y,
     launchGraceTimer: 0,
-    scrapCollisionCooldown: 0,
+    characterCollisionCooldown: 0,
     hull,
     get centerX() { return this.x; },
     get centerY() { return this.y - this.hull.centerYOffset; },
@@ -2981,7 +2981,7 @@ test('Forward jump right next to adjacent Scraps clears them cleanly on flat gro
   // Walk right until blocked against blockerA1
   for (let i = 0; i < 40; i++) {
     worldA.characterController.walkCharacter(jumperA, 1, 1 / 60, {
-      walkSpeed: SCRAP_WALK_SPEED,
+      walkSpeed: CHARACTER_WALK_SPEED,
       characters: charsA,
     });
     worldA.characterController.resolveCharacterCollisions(charsA);
@@ -2994,8 +2994,8 @@ test('Forward jump right next to adjacent Scraps clears them cleanly on flat gro
   // Now perform a normal forward jump right next to blockerA1 & blockerA2!
   jumperA.grounded = false;
   jumperA.y -= 3;
-  jumperA.vx = SCRAP_JUMP_VX;
-  jumperA.vy = SCRAP_JUMP_VY;
+  jumperA.vx = CHARACTER_JUMP_VX;
+  jumperA.vy = CHARACTER_JUMP_VY;
   jumperA.fallStartY = jumperA.y;
 
   for (let i = 0; i < 120; i++) {
@@ -3041,8 +3041,8 @@ test('Forward jump right next to adjacent Scraps clears them cleanly on flat gro
 
   jumperB.grounded = false;
   jumperB.y -= 3;
-  jumperB.vx = SCRAP_JUMP_VX;
-  jumperB.vy = SCRAP_JUMP_VY;
+  jumperB.vx = CHARACTER_JUMP_VX;
+  jumperB.vy = CHARACTER_JUMP_VY;
   jumperB.fallStartY = jumperB.y;
 
   for (let i = 0; i < 120; i++) {

@@ -78,7 +78,7 @@ function buildShapeForPart(rp) {
  * jitter-free stacking, biome friction/slipping, crater wake-ups, and underwater
  * drag/sinking to `this.scene.physicsWorld` (`src/physics/`).
  */
-export class ScrapDebrisSystem {
+export class CharacterDebrisSystem {
   constructor(scene, physicsWorld) {
     this.scene = scene;
     this.world = physicsWorld;
@@ -90,18 +90,18 @@ export class ScrapDebrisSystem {
    * Breaks a defeated Scrap's modular rig into individual colliding RigidBody shapes
    * inside `PhysicsWorld`, scattering them across terrain or into the translucent water!
    */
-  shatterScrap(scrap, { fromWater = false } = {}) {
-    if (!scrap || (!scrap.rig && !scrap.view) || !this.world) return;
-    const rawPieces = scrap.view?.exportBreakApartPieces
-      ? scrap.view.exportBreakApartPieces()
-      : scrap.rig.exportBreakApartPieces();
+  shatterCharacter(character, { fromWater = false } = {}) {
+    if (!character || (!character.rig && !character.view) || !this.world) return;
+    const rawPieces = character.view?.exportBreakApartPieces
+      ? character.view.exportBreakApartPieces()
+      : character.rig.exportBreakApartPieces();
     if (!rawPieces.length) return;
 
     const wy = this.scene.waterY || WATER_Y;
-    const cx = scrap.centerX;
-    const cy = scrap.centerY;
-    const baseVx = Phaser.Math.Clamp((scrap.vx || 0) * 0.52, -250, 250);
-    const baseVy = Phaser.Math.Clamp((scrap.vy || 0) * 0.48, -240, 210);
+    const cx = character.centerX;
+    const cy = character.centerY;
+    const baseVx = Phaser.Math.Clamp((character.vx || 0) * 0.52, -250, 250);
+    const baseVy = Phaser.Math.Clamp((character.vy || 0) * 0.48, -240, 210);
 
     for (let i = 0; i < rawPieces.length; i++) {
       const rp = rawPieces[i];
@@ -200,7 +200,7 @@ export class ScrapDebrisSystem {
       };
 
       const body = new RigidBody({
-        label: `scrap_piece_${rp.kind}`,
+        label: `character_piece_${rp.kind}`,
         shape,
         x: rp.x,
         y: rp.y,

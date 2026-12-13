@@ -45,7 +45,7 @@ import { TerrainArtRenderer } from '../art/terrainArt.js';
 import { LandscapeLightingSystem } from '../art/lightingShader.js';
 import { BattleEffectsPresenter } from '../art/battleEffects.js';
 import { TerrainPhysics } from './terrainPhysics.js';
-import { Scrap } from './scrap.js';
+import { Character } from './character.js';
 import { WeaponSystem } from './projectiles.js';
 import { AIController } from './ai.js';
 import { BattleInputController } from './inputController.js';
@@ -55,7 +55,7 @@ import { LevelEditorController } from '../modes/LevelEditorController.js';
 import { createEmptyTeamLog, createMatchTelemetry, buildMatchSummary } from '../modes/MatchSummaryBuilder.js';
 import { PaperMarineLife } from '../art/ambient/marineLife.js';
 import { PaperSkyBirds } from '../art/ambient/skyBirds.js';
-import { ScrapDebrisSystem } from '../art/ambient/scrapDebris.js';
+import { CharacterDebrisSystem } from '../art/ambient/characterDebris.js';
 import { ActionReplayController } from './actionReplay.js';
 import { PerfProfiler } from './perfProfiler.js';
 import { graphicsSettings } from './graphicsSettings.js';
@@ -68,7 +68,7 @@ import {
   EDITOR_PROP_KINDS,
 } from './customLevelStore.js';
 import { sfx } from '../audio/sfx.js';
-import { scrapVoices } from '../audio/scrapVoices.js';
+import { characterVoices } from '../audio/characterVoices.js';
 import { lofiMusic } from '../audio/lofiMusic.js';
 import { BattleAudioReactor } from '../audio/battleAudioReactor.js';
 import {
@@ -188,7 +188,7 @@ export class BattleScene extends Phaser.Scene {
     this.bgObjects = [];
     this.waterLayers = [];
     this.hangingClouds = [];
-    this.scraps = [];
+    this.characters = [];
     this.terrainPhysics = null;
     this.physicsWorld = null;
     this.terrainArt = null;
@@ -197,7 +197,7 @@ export class BattleScene extends Phaser.Scene {
     this.ai = null;
     this.marineLife = null;
     this.skyBirds = null;
-    this.scrapDebris = null;
+    this.characterDebris = null;
     this.fx = null;
     this.activeTrainingScenario = null;
     this._pendingTrainingScenario = null;
@@ -355,10 +355,10 @@ export class BattleScene extends Phaser.Scene {
           teamBControl: options.teamBControl ?? DEFAULT_MATCH_RULES.teamBControl,
           teamCControl: options.teamCControl ?? DEFAULT_MATCH_RULES.teamCControl,
           teamDControl: options.teamDControl ?? DEFAULT_MATCH_RULES.teamDControl,
-          teamAScrapCount: options.teamAScrapCount ?? DEFAULT_MATCH_RULES.teamAScrapCount,
-          teamBScrapCount: options.teamBScrapCount ?? DEFAULT_MATCH_RULES.teamBScrapCount,
-          teamCScrapCount: options.teamCScrapCount ?? DEFAULT_MATCH_RULES.teamCScrapCount,
-          teamDScrapCount: options.teamDScrapCount ?? DEFAULT_MATCH_RULES.teamDScrapCount,
+          teamACharacterCount: options.teamACharacterCount ?? DEFAULT_MATCH_RULES.teamACharacterCount,
+          teamBCharacterCount: options.teamBCharacterCount ?? DEFAULT_MATCH_RULES.teamBCharacterCount,
+          teamCCharacterCount: options.teamCCharacterCount ?? DEFAULT_MATCH_RULES.teamCCharacterCount,
+          teamDCharacterCount: options.teamDCharacterCount ?? DEFAULT_MATCH_RULES.teamDCharacterCount,
         });
 
     this.selectedThemeId = baseRules.themeId;
@@ -380,8 +380,8 @@ export class BattleScene extends Phaser.Scene {
         freshMatchup.teamA;
       const cloned = {
         ...t,
-        scraps: Array.isArray(t?.scraps)
-          ? t.scraps.map((sc) => ({ ...sc, accessories: { ...(sc.accessories || {}) } }))
+        characters: Array.isArray(t?.characters)
+          ? t.characters.map((sc) => ({ ...sc, accessories: { ...(sc.accessories || {}) } }))
           : [],
       };
       slotTeamsSnapshot[slotId] = cloned;
@@ -455,8 +455,8 @@ export class BattleScene extends Phaser.Scene {
 
   _initMatchTelemetry(modeLabel = 'Standard Deathmatch') {
     this.matchTelemetry = createMatchTelemetry({ modeLabel });
-    for (const s of this.scraps) {
-      this.matchTelemetry.scrapStats[s.id] = {
+    for (const s of this.characters) {
+      this.matchTelemetry.characterStats[s.id] = {
         id: s.id,
         name: s.name,
         teamId: s.teamId,
@@ -469,7 +469,7 @@ export class BattleScene extends Phaser.Scene {
 
   _buildTeamRoster(teamCfg, count) {
     const roster = [];
-    const base = Array.isArray(teamCfg?.scraps) ? teamCfg.scraps : [];
+    const base = Array.isArray(teamCfg?.characters) ? teamCfg.characters : [];
     const usedSpecies = new Set();
     const extraNames = ['Sprout', 'Pebble', 'Clover', 'Pip', 'Tofu', 'Acorn', 'Miso', 'Ziggy'];
 
@@ -497,8 +497,8 @@ export class BattleScene extends Phaser.Scene {
   captureLiveTestCase(customName = '') { return this.testCaseController.captureLiveTestCase(customName); }
 
   startTrainingScenario(scenario) { return this.trainingController.startTrainingScenario(scenario); }
-  _createTrainingScrap(role) { return this.trainingController._createTrainingScrap(role); }
-  _respawnTrainingScrap(role) { return this.trainingController._respawnTrainingScrap(role); }
+  _createTrainingCharacter(role) { return this.trainingController._createTrainingCharacter(role); }
+  _respawnTrainingCharacter(role) { return this.trainingController._respawnTrainingCharacter(role); }
   reloadActiveTrainingScenario() { return this.trainingController.reloadActiveTrainingScenario(); }
   selectTrainingFeaturedWeapon() { return this.trainingController.selectTrainingFeaturedWeapon(); }
 
@@ -540,8 +540,8 @@ export class BattleScene extends Phaser.Scene {
     this.waterLayers = [];
     this.hangingClouds = [];
     this.fieldAnimators = [];
-    for (const s of this.scraps) s.destroy();
-    this.scraps = [];
+    for (const s of this.characters) s.destroy();
+    this.characters = [];
     if (this.fx) {
       this.fx.destroy();
       this.fx = null;
@@ -567,9 +567,9 @@ export class BattleScene extends Phaser.Scene {
       this.skyBirds.destroy();
       this.skyBirds = null;
     }
-    if (this.scrapDebris) {
-      this.scrapDebris.destroy();
-      this.scrapDebris = null;
+    if (this.characterDebris) {
+      this.characterDebris.destroy();
+      this.characterDebris = null;
     }
     if (this.physicsWorld) {
       this.physicsWorld.destroy();
@@ -657,7 +657,7 @@ export class BattleScene extends Phaser.Scene {
       terrainArt: this.terrainArt,
       mountainRidges: backdrop.mountainRidges,
     });
-    this.scrapDebris = new ScrapDebrisSystem(this, this.physicsWorld);
+    this.characterDebris = new CharacterDebrisSystem(this, this.physicsWorld);
 
     this.fx = new BattleEffectsPresenter(this);
     this.fx.initWindLeaves(this.worldW, this.waterY);
@@ -685,7 +685,7 @@ export class BattleScene extends Phaser.Scene {
       spawnLayout: rules.spawnLayout,
     });
 
-    this.scraps = [];
+    this.characters = [];
     for (const slotId of activeSlots) {
       const tr = getTeamRule(rules, slotId);
       const cfg = this.slotConfigs[slotId] || this.slotConfigs.teamA;
@@ -694,8 +694,8 @@ export class BattleScene extends Phaser.Scene {
       for (let idx = 0; idx < tr.count; idx++) {
         const m = roster[idx];
         const pt = pts[idx] || { x: this.worldW * 0.5, y: this.waterY - 220 };
-        this.scraps.push(
-          new Scrap(this, {
+        this.characters.push(
+          new Character(this, {
             id: `${slotId}_${idx}`,
             teamId: slotId,
             isAI: cfg.isAI,
@@ -714,7 +714,7 @@ export class BattleScene extends Phaser.Scene {
     }
 
     this._initMatchTelemetry(this.lastMatchSetup?.modeLabel || 'Standard Deathmatch');
-    scrapVoices.preloadSpecies(this.scraps.map((s) => s.species));
+    characterVoices.preloadSpecies(this.characters.map((s) => s.species));
 
     this.weapons = new WeaponSystem(this);
     const defaultAiCfg =
@@ -723,7 +723,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.turnNumber = 0;
     this.currentTeamId = null;
-    this.activeScrap = null;
+    this.activeCharacter = null;
     this.turnTimer = this.turnDuration;
     this.lastTickSecond = 6;
     this.retreatTimer = 0;
@@ -748,7 +748,7 @@ export class BattleScene extends Phaser.Scene {
         enabled: true,
         activeSlotIds: activeSlots,
         slotConfigs: this.slotConfigs,
-        scraps: this.scraps,
+        characters: this.characters,
         initialTeamCounts: this._initialTeamCounts,
       });
       this.matchRunning = true;
@@ -763,22 +763,22 @@ export class BattleScene extends Phaser.Scene {
 
   _beginNextTurn() {
     if (this.isTrainingMode && this.activeTrainingScenario) {
-      let player = this.scraps.find((s) => s.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID && s.alive);
+      let player = this.characters.find((s) => s.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID && s.alive);
       if (!player) {
-        this._respawnTrainingScrap('player');
-        player = this.scraps.find((s) => s.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID && s.alive);
+        this._respawnTrainingCharacter('player');
+        player = this.characters.find((s) => s.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID && s.alive);
       }
-      const dummyAlive = this.scraps.some((s) => s.teamId === TRAINING_CONFIG.DUMMY_TEAM_ID && s.alive);
+      const dummyAlive = this.characters.some((s) => s.teamId === TRAINING_CONFIG.DUMMY_TEAM_ID && s.alive);
       if (!dummyAlive && !this._trainingDummyRespawnEvent) {
-        this._respawnTrainingScrap('dummy');
+        this._respawnTrainingCharacter('dummy');
       }
       if (!player) return;
 
       this.currentTeamId = TRAINING_CONFIG.PLAYER_TEAM_ID;
-      if (this.activeScrap && this.activeScrap !== player) this.activeScrap.setActive(false);
-      this.activeScrap = player;
-      this.activeScrap.ensureValidWeapon();
-      this.activeScrap.setActive(true);
+      if (this.activeCharacter && this.activeCharacter !== player) this.activeCharacter.setActive(false);
+      this.activeCharacter = player;
+      this.activeCharacter.ensureValidWeapon();
+      this.activeCharacter.setActive(true);
 
       this.wind = Number.isFinite(Number(this.activeTrainingScenario.wind))
         ? Math.round(Number(this.activeTrainingScenario.wind))
@@ -795,7 +795,7 @@ export class BattleScene extends Phaser.Scene {
       this.introTimer = this.turnNumber === 1 ? TRAINING_CONFIG.INTRO_DURATION_SEC : 0.15;
       if (this.turnNumber === 1) {
         sfx.playTurnStart();
-        scrapVoices.play(player.species, 'turnStart', {
+        characterVoices.play(player.species, 'turnStart', {
           entityId: player.id,
           delaySec: 0.15,
         });
@@ -808,7 +808,7 @@ export class BattleScene extends Phaser.Scene {
       activeSlotIds: this.activeSlotIds,
       currentTeamId: this.currentTeamId,
       teamTurnIndex: this.teamTurnIndex,
-      scraps: this.scraps,
+      characters: this.characters,
       initialTeamCounts: this._initialTeamCounts,
     });
     if (next.gameOver) {
@@ -818,15 +818,15 @@ export class BattleScene extends Phaser.Scene {
 
     this.currentTeamId = next.nextTeamId;
     achievementStore.onTurnStart(this.currentTeamId);
-    const nextScrap = next.nextScrap;
+    const nextCharacter = next.nextCharacter;
 
-    if (this.activeScrap) this.activeScrap.setActive(false);
-    this.activeScrap = nextScrap;
-    this.activeScrap.ensureValidWeapon();
-    this.activeScrap.setActive(true);
+    if (this.activeCharacter) this.activeCharacter.setActive(false);
+    this.activeCharacter = nextCharacter;
+    this.activeCharacter.ensureValidWeapon();
+    this.activeCharacter.setActive(true);
 
     const slotCfg = this.slotConfigs[this.currentTeamId];
-    if (nextScrap.isAI) {
+    if (nextCharacter.isAI) {
       this.ai.setDifficulty(slotCfg.aiSkill || 'medium');
     }
 
@@ -866,8 +866,8 @@ export class BattleScene extends Phaser.Scene {
     this.introTimer = this.activeTestCase && this.turnNumber === 1 ? 0.55 : 1.15;
 
     sfx.playTurnStart();
-    scrapVoices.play(nextScrap.species, 'turnStart', {
-      entityId: nextScrap.id,
+    characterVoices.play(nextCharacter.species, 'turnStart', {
+      entityId: nextCharacter.id,
       delaySec: 0.17,
     });
     if (this.hudCallbacks?.onTurnBanner) {
@@ -875,10 +875,10 @@ export class BattleScene extends Phaser.Scene {
         slotId: this.currentTeamId,
         teamPalette: TEAMS[this.currentTeamId],
         teamName: slotCfg.name,
-        isAI: nextScrap.isAI,
+        isAI: nextCharacter.isAI,
         aiSkill: slotCfg.aiSkill,
-        scrapName: nextScrap.name,
-        speciesLabel: nextScrap.speciesCfg.label,
+        characterName: nextCharacter.name,
+        speciesLabel: nextCharacter.speciesCfg.label,
       });
     }
     this.emitHudState();
@@ -886,11 +886,11 @@ export class BattleScene extends Phaser.Scene {
 
   selectActiveWeapon(index) {
     if (!this.matchRunning || this.phase !== 'PLAYING') return;
-    if (!this.activeScrap || this.activeScrap.isAI) return;
-    if (this.activeScrap.isCharging) return;
+    if (!this.activeCharacter || this.activeCharacter.isAI) return;
+    if (this.activeCharacter.isCharging) return;
     if (this.shotsRemainingThisTurn === 1 && this._multiShotActive) return;
 
-    if (this.activeScrap.selectWeapon(index, true)) {
+    if (this.activeCharacter.selectWeapon(index, true)) {
       this.emitHudState();
     }
   }
@@ -902,38 +902,38 @@ export class BattleScene extends Phaser.Scene {
   }
 
   fireActiveWeapon(powerRatio, targetPoint = null) {
-    if (!this.activeScrap || !this.activeScrap.alive) return false;
-    const weapon = this.activeScrap.getSelectedWeapon();
-    const result = this.weapons.fireWeapon(this.activeScrap, powerRatio, targetPoint);
+    if (!this.activeCharacter || !this.activeCharacter.alive) return false;
+    const weapon = this.activeCharacter.getSelectedWeapon();
+    const result = this.weapons.fireWeapon(this.activeCharacter, powerRatio, targetPoint);
     if (!result.fired) return false;
 
     this.manualCamTimer = 0;
     this.fx?.clearAirstrikeReticle();
 
     if (weapon?.utility) {
-      achievementStore.recordUtilityUsed(this.activeScrap.teamId, weapon.kind);
+      achievementStore.recordUtilityUsed(this.activeCharacter.teamId, weapon.kind);
     }
 
     if (this.matchTelemetry && !weapon?.utility) {
       this.matchTelemetry.totalShots += 1;
-      this.matchTelemetry.activeShotTeamId = this.activeScrap.teamId;
+      this.matchTelemetry.activeShotTeamId = this.activeCharacter.teamId;
       this.matchTelemetry.activeShotCredited = false;
-      const tLog = this.matchLog?.[this.activeScrap.teamId];
+      const tLog = this.matchLog?.[this.activeCharacter.teamId];
       if (tLog) tLog.shotsFired = (tLog.shotsFired || 0) + 1;
-      const scStat = this.matchTelemetry.scrapStats[this.activeScrap.id];
+      const scStat = this.matchTelemetry.characterStats[this.activeCharacter.id];
       if (scStat) scStat.shotsFired += 1;
     }
 
     this.sim.resolveWeaponShot(weapon, result, {
       isTrainingMode: this.isTrainingMode,
       onSyncWeapon: () => {
-        this.activeScrap.selectWeapon(this.activeScrap.selectedWeaponIndex, false);
+        this.activeCharacter.selectWeapon(this.activeCharacter.selectedWeaponIndex, false);
       },
       onStandardShot: () => {
         if (!this.isTrainingMode) {
           this.time.delayedCall(TURN_CONFIG.WEAPON_HIDE_DELAY_MS, () => {
             if (this.phase === BATTLE_PHASE.FIRING || this.phase === BATTLE_PHASE.RETREAT) {
-              this.activeScrap?.setWeaponVisible(false);
+              this.activeCharacter?.setWeaponVisible(false);
             }
           });
         }
@@ -963,7 +963,7 @@ export class BattleScene extends Phaser.Scene {
         tel.fallDamageTotal += dmg;
       }
       const atkSlot = hitSource?.attackerTeamId || null;
-      const atkScrapId = hitSource?.attackerScrapId || null;
+      const atkCharacterId = hitSource?.attackerCharacterId || null;
       const weaponId = hitSource?.weaponId || null;
       const isEnemyHit = !!(atkSlot && victim && atkSlot !== victim.teamId);
 
@@ -983,16 +983,16 @@ export class BattleScene extends Phaser.Scene {
         if (weaponId) {
           tel.weaponDamage[weaponId] = (tel.weaponDamage[weaponId] || 0) + dmg;
         }
-        if (atkScrapId && tel.scrapStats[atkScrapId]) {
-          const st = tel.scrapStats[atkScrapId];
+        if (atkCharacterId && tel.characterStats[atkCharacterId]) {
+          const st = tel.characterStats[atkCharacterId];
           st.damageDealt += dmg;
           if (dmg > st.biggestHit) st.biggestHit = dmg;
         }
         if (!tel.biggestHit || dmg > tel.biggestHit.amount) {
-          const atkScrap = atkScrapId ? this.scraps.find((s) => s.id === atkScrapId) : null;
+          const atkCharacter = atkCharacterId ? this.characters.find((s) => s.id === atkCharacterId) : null;
           tel.biggestHit = {
             amount: dmg,
-            attackerName: atkScrap?.name || this.slotConfigs?.[atkSlot]?.name || 'Scrap',
+            attackerName: atkCharacter?.name || this.slotConfigs?.[atkSlot]?.name || 'Scrap',
             attackerTeamId: atkSlot,
             victimName: victim?.name || 'Rival',
             weaponId,
@@ -1013,32 +1013,32 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // Any damage taken by the active Scrap automatically ends its turn (or retreat / multi-shot)!
-    if (victim && victim === this.activeScrap) {
-      this._handleActiveScrapTurnEndingDamage(victim, amount, hitSource);
+    if (victim && victim === this.activeCharacter) {
+      this._handleActiveCharacterTurnEndingDamage(victim, amount, hitSource);
     }
   }
 
-  _formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat) {
-    return formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat);
+  _formatTurnEndDamageNotice(character, amount, hitSource, wasRetreat) {
+    return formatTurnEndDamageNotice(character, amount, hitSource, wasRetreat);
   }
 
-  _handleActiveScrapTurnEndingDamage(scrap, amount, hitSource = null) {
-    const { interrupted, wasRetreat } = this.sim.interruptActiveTurnOnDamage(scrap);
+  _handleActiveCharacterTurnEndingDamage(character, amount, hitSource = null) {
+    const { interrupted, wasRetreat } = this.sim.interruptActiveTurnOnDamage(character);
     if (!interrupted) return;
     this.fx?.clearAirstrikeReticle();
 
-    const notice = this._formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat);
+    const notice = this._formatTurnEndDamageNotice(character, amount, hitSource, wasRetreat);
     if (this.hudCallbacks?.onTurnEndNotice) {
       this.hudCallbacks.onTurnEndNotice(notice);
     }
     this.emitHudState();
   }
 
-  recordScrapElimination(victim, fromWater) {
+  recordCharacterElimination(victim, fromWater) {
     if (!this.matchRunning) return;
     lofiMusic.notifyElimination();
-    if (fromWater && victim === this.activeScrap) {
-      this._handleActiveScrapTurnEndingDamage(victim, 0, { cause: DAMAGE_CAUSE.WATER });
+    if (fromWater && victim === this.activeCharacter) {
+      this._handleActiveCharacterTurnEndingDamage(victim, 0, { cause: DAMAGE_CAUSE.WATER });
     }
     if (this.isTrainingMode && this.activeTrainingScenario) {
       if (victim.teamId === TRAINING_CONFIG.DUMMY_TEAM_ID) {
@@ -1055,7 +1055,7 @@ export class BattleScene extends Phaser.Scene {
           TRAINING_CONFIG.DUMMY_RESPAWN_DELAY_MS,
           () => {
             this._trainingDummyRespawnEvent = null;
-            this._respawnTrainingScrap('dummy');
+            this._respawnTrainingCharacter('dummy');
           }
         );
       } else if (victim.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID) {
@@ -1066,7 +1066,7 @@ export class BattleScene extends Phaser.Scene {
           TRAINING_CONFIG.PLAYER_RESPAWN_DELAY_MS,
           () => {
             this._trainingPlayerRespawnEvent = null;
-            this._respawnTrainingScrap('player');
+            this._respawnTrainingCharacter('player');
           }
         );
       }
@@ -1088,8 +1088,8 @@ export class BattleScene extends Phaser.Scene {
     }
     if (this.matchTelemetry) {
       if (fromWater) this.matchTelemetry.drownings += 1;
-      if (hasEnemyAttacker && hit?.attackerScrapId && this.matchTelemetry.scrapStats[hit.attackerScrapId]) {
-        this.matchTelemetry.scrapStats[hit.attackerScrapId].kills += 1;
+      if (hasEnemyAttacker && hit?.attackerCharacterId && this.matchTelemetry.characterStats[hit.attackerCharacterId]) {
+        this.matchTelemetry.characterStats[hit.attackerCharacterId].kills += 1;
       }
     }
 
@@ -1110,12 +1110,12 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (!this.activeTestCase && !this.isTrainingMode && creditSlot) {
-      const remainingAlive = this.scraps.filter(
+      const remainingAlive = this.characters.filter(
         (s) => s.alive && s.teamId === victim.teamId
       ).length;
       achievementStore.recordElimination({
         attackerTeamId: creditSlot,
-        attackerScrapId: hasEnemyAttacker ? hit.attackerScrapId || null : null,
+        attackerCharacterId: hasEnemyAttacker ? hit.attackerCharacterId || null : null,
         victimTeamId: victim.teamId,
         victimTeamRemainingAlive: remainingAlive,
         fromWater,
@@ -1131,7 +1131,7 @@ export class BattleScene extends Phaser.Scene {
     this.phase = 'GAME_OVER';
     this.demoSpeed = 1.0;
     this.simLoop?.setTimeScale(1.0);
-    if (this.activeScrap) this.activeScrap.setActive(false);
+    if (this.activeCharacter) this.activeCharacter.setActive(false);
     this.ai.cancel();
 
     const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
@@ -1155,7 +1155,7 @@ export class BattleScene extends Phaser.Scene {
       });
       achievementStore.recordMatchEnd({
         winnerSlot,
-        scraps: this.scraps,
+        characters: this.characters,
       });
     }
     const matchTrophies = achievementStore.getCurrentMatchAwards();
@@ -1165,9 +1165,9 @@ export class BattleScene extends Phaser.Scene {
     const winnerIsHuman = winnerCfg ? !winnerCfg.isAI : true;
     sfx.playVictory(winnerIsHuman);
     if (winnerCfg) {
-      const winners = this.scraps.filter((s) => s.alive && s.teamId === winnerSlot);
+      const winners = this.characters.filter((s) => s.alive && s.teamId === winnerSlot);
       winners.forEach((s, idx) => {
-        scrapVoices.play(s.species, 'victory', {
+        characterVoices.play(s.species, 'victory', {
           entityId: s.id,
           delaySec: 0.32 + idx * 0.22,
           force: true,
@@ -1241,7 +1241,7 @@ export class BattleScene extends Phaser.Scene {
       slots,
       slotConfigsSnapshot,
       matchLogSnapshot,
-      scraps: this.scraps,
+      characters: this.characters,
       initialTeamCounts: this._initialTeamCounts,
       matchTelemetry: this.matchTelemetry,
       matchStats: this.matchStats,
@@ -1333,15 +1333,15 @@ export class BattleScene extends Phaser.Scene {
     const teamHealthRatios = [];
     let lowestTeamAliveCount = Infinity;
 
-    if (this.matchRunning && !this.isTrainingMode && !this.isEditorMode && this.scraps?.length) {
+    if (this.matchRunning && !this.isTrainingMode && !this.isEditorMode && this.characters?.length) {
       for (const slotId of slots) {
-        const members = this.scraps.filter((s) => s.teamId === slotId);
+        const members = this.characters.filter((s) => s.teamId === slotId);
         if (members.length === 0) continue;
         let hpSum = 0;
         let maxHpSum = 0;
         let aliveCount = 0;
         for (const m of members) {
-          const maxHp = Math.max(1, m.maxHp || SCRAP_MAX_HP);
+          const maxHp = Math.max(1, m.maxHp || CHARACTER_MAX_HP);
           maxHpSum += maxHp;
           if (m.alive) {
             hpSum += Math.max(0, m.hp);
@@ -1473,7 +1473,7 @@ export class BattleScene extends Phaser.Scene {
       shaderNames,
       visibleTerrainTiles,
       totalTerrainTiles: mainTiles.length,
-      scraps: this.scraps?.length || 0,
+      characters: this.characters?.length || 0,
       bodies: bodies.length,
       awakeBodies,
       joints: this.physicsWorld?.joints?.length || 0,
@@ -1481,7 +1481,7 @@ export class BattleScene extends Phaser.Scene {
         (this.weapons?.projectiles?.length || 0) +
         (this.weapons?.mines?.length || 0) +
         (this.weapons?.airplanes?.length || 0),
-      debris: this.scrapDebris?.pieces?.length || 0,
+      debris: this.characterDebris?.pieces?.length || 0,
       decorations: this.terrainArt?.decorations?.length || 0,
       lights: this.terrainArt?.lights?.length || 0,
       activeLights,
@@ -1572,8 +1572,8 @@ export class BattleScene extends Phaser.Scene {
     if (this.terrainPhysics && this.physicsWorld) {
       // Snapshot previous kinematic poses before integrating this fixed step
       perf?.begin('sim.physics');
-      for (let i = 0; i < this.scraps.length; i++) {
-        this.scraps[i].capturePreviousState();
+      for (let i = 0; i < this.characters.length; i++) {
+        this.characters[i].capturePreviousState();
       }
 
       this.physicsWorld.setGravity(this.gravity);
@@ -1582,16 +1582,16 @@ export class BattleScene extends Phaser.Scene {
       this.physicsWorld.stepFixed(fixedDt);
       perf?.end('sim.physics');
 
-      perf?.begin('sim.scraps');
-      for (let i = 0; i < this.scraps.length; i++) {
-        this.scraps[i].stepSimulation(fixedDt);
+      perf?.begin('sim.characters');
+      for (let i = 0; i < this.characters.length; i++) {
+        this.characters[i].stepSimulation(fixedDt);
       }
-      this._resolveScrapCollisions();
-      perf?.end('sim.scraps');
+      this._resolveCharacterCollisions();
+      perf?.end('sim.characters');
 
-      if (this.scrapDebris) {
+      if (this.characterDebris) {
         perf?.begin('sim.debris');
-        this.scrapDebris.stepSimulation(fixedDt);
+        this.characterDebris.stepSimulation(fixedDt);
         perf?.end('sim.debris');
       }
       if (this.weapons) {
@@ -1631,14 +1631,14 @@ export class BattleScene extends Phaser.Scene {
     perf?.end('render.camera');
 
     if (this.terrainPhysics && this.physicsWorld) {
-      perf?.begin('render.scraps');
-      for (let i = 0; i < this.scraps.length; i++) {
-        this.scraps[i].render(renderDt, alpha, time);
+      perf?.begin('render.characters');
+      for (let i = 0; i < this.characters.length; i++) {
+        this.characters[i].render(renderDt, alpha, time);
       }
-      perf?.end('render.scraps');
-      if (this.scrapDebris) {
+      perf?.end('render.characters');
+      if (this.characterDebris) {
         perf?.begin('render.debris');
-        this.scrapDebris.render(renderDt, alpha);
+        this.characterDebris.render(renderDt, alpha);
         perf?.end('render.debris');
       }
       if (this.weapons) {
@@ -1653,9 +1653,9 @@ export class BattleScene extends Phaser.Scene {
    * Delegates inter-Scrap collision & elastic domino knockback physics to PhysicsWorld's
    * CharacterController and triggers game-level audio, smoke, credit propagation & bonk damage!
    */
-  _resolveScrapCollisions() {
+  _resolveCharacterCollisions() {
     let hadBonk = false;
-    this.sim.resolveScrapCollisions({
+    this.sim.resolveCharacterCollisions({
       enableRagdollOnHit: true,
       onCollisionImpact: ({ impactSpeed, midX, midY }) => {
         sfx.playBounce(Math.min(1.0, 0.55 + impactSpeed / 450));
@@ -1691,14 +1691,14 @@ export class BattleScene extends Phaser.Scene {
       const meta = this.dayNight.applyPhase(this.dayPhase, t, {
         waterLayers: this.waterLayers,
         terrainArt: this.terrainArt,
-        scrapDebris: this.scrapDebris,
+        characterDebris: this.characterDebris,
         skyBirds: this.skyBirds,
       });
       perf?.end('atmo.dayNight');
 
       if (this.landscapeLighting) {
         perf?.begin('atmo.lighting');
-        this.landscapeLighting.update(rawDt, meta, this.scraps);
+        this.landscapeLighting.update(rawDt, meta, this.characters);
         perf?.end('atmo.lighting');
       }
       if (meta && meta.label !== this._lastTodLabel) {
@@ -1764,9 +1764,9 @@ export class BattleScene extends Phaser.Scene {
         this.inputController.handleFiringInput();
       },
       onResumePlaying: () => {
-        this.activeScrap.selectWeapon(this.activeScrap.selectedWeaponIndex, false);
+        this.activeCharacter.selectWeapon(this.activeCharacter.selectedWeaponIndex, false);
         if (this.isTrainingMode) {
-          this.activeScrap.setWeaponVisible(true);
+          this.activeCharacter.setWeaponVisible(true);
         }
       },
       onHumanRetreatInput: (stepDt) => {
@@ -1806,29 +1806,29 @@ export class BattleScene extends Phaser.Scene {
     let focusX = this.camTargetX;
     let focusY = this.camTargetY;
     const proj = this.weapons?.getFocusObject();
-    const flyingScrap = !proj
-      ? this.scraps.find((s) => s.alive && (s.isRagdoll || ((s.isKnocked || s.isTumbling) && !s.grounded)))
+    const flyingCharacter = !proj
+      ? this.characters.find((s) => s.alive && (s.isRagdoll || ((s.isKnocked || s.isTumbling) && !s.grounded)))
       : null;
     if (proj) {
       focusX = proj.x;
       focusY = proj.y;
-    } else if (flyingScrap) {
-      focusX = flyingScrap.x;
-      focusY = flyingScrap.y + CAMERA_CONFIG.FLYING_SCRAP_Y_OFFSET;
-    } else if (this.activeScrap && this.activeScrap.alive) {
-      focusX = this.activeScrap.x;
+    } else if (flyingCharacter) {
+      focusX = flyingCharacter.x;
+      focusY = flyingCharacter.y + CAMERA_CONFIG.FLYING_CHARACTER_Y_OFFSET;
+    } else if (this.activeCharacter && this.activeCharacter.alive) {
+      focusX = this.activeCharacter.x;
       // Blend toward character center when zoomed closely in so the Scrap stays centered vertically
       const closeupBlend = Math.max(0, Math.min(1, (cam.zoom - 1.5) / 2.5));
       const yOffset =
-        CAMERA_CONFIG.ACTIVE_SCRAP_Y_OFFSET +
-        (CAMERA_CONFIG.CLOSEUP_SCRAP_Y_OFFSET - CAMERA_CONFIG.ACTIVE_SCRAP_Y_OFFSET) * closeupBlend;
-      focusY = this.activeScrap.y + yOffset;
+        CAMERA_CONFIG.ACTIVE_CHARACTER_Y_OFFSET +
+        (CAMERA_CONFIG.CLOSEUP_CHARACTER_Y_OFFSET - CAMERA_CONFIG.ACTIVE_CHARACTER_Y_OFFSET) * closeupBlend;
+      focusY = this.activeCharacter.y + yOffset;
     }
 
     this.camTargetX = focusX;
     this.camTargetY = focusY;
 
-    const lerpRate = proj ? CAMERA_CONFIG.FOLLOW_PROJECTILE_LERP : CAMERA_CONFIG.FOLLOW_SCRAP_LERP;
+    const lerpRate = proj ? CAMERA_CONFIG.FOLLOW_PROJECTILE_LERP : CAMERA_CONFIG.FOLLOW_CHARACTER_LERP;
     const lerp = Math.min(1, dt * lerpRate);
     cam.scrollX += (focusX - cam.width / 2 - cam.scrollX) * lerp;
     cam.scrollY += (focusY - cam.height / 2 - cam.scrollY) * lerp;
@@ -1847,7 +1847,7 @@ export class BattleScene extends Phaser.Scene {
     const _perfHudStart = this.perf?.markStart() || 0;
     const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
     const teams = slots.map((slotId) => {
-      const list = this.scraps.filter((s) => s.teamId === slotId);
+      const list = this.characters.filter((s) => s.teamId === slotId);
       const hp = list.reduce((sum, s) => sum + (s.alive ? s.hp : 0), 0);
       const alive = list.filter((s) => s.alive).length;
       return {
@@ -1890,19 +1890,19 @@ export class BattleScene extends Phaser.Scene {
       demoSpeed: this.demoSpeed || 1,
       trainingScenario: this.isTrainingMode ? this.activeTrainingScenario : null,
       slotConfigs: slotConfigsSnap,
-      activeScrap: this.activeScrap
+      activeCharacter: this.activeCharacter
         ? {
-            id: this.activeScrap.id,
-            name: this.activeScrap.name,
-            teamId: this.activeScrap.teamId,
-            isAI: this.activeScrap.isAI,
-            species: this.activeScrap.species,
-            speciesLabel: this.activeScrap.speciesCfg.label,
-            hp: this.activeScrap.hp,
-            weapons: this.activeScrap.weapons.map((w) => ({ ...w })),
-            selectedWeaponIndex: this.activeScrap.selectedWeaponIndex,
+            id: this.activeCharacter.id,
+            name: this.activeCharacter.name,
+            teamId: this.activeCharacter.teamId,
+            isAI: this.activeCharacter.isAI,
+            species: this.activeCharacter.species,
+            speciesLabel: this.activeCharacter.speciesCfg.label,
+            hp: this.activeCharacter.hp,
+            weapons: this.activeCharacter.weapons.map((w) => ({ ...w })),
+            selectedWeaponIndex: this.activeCharacter.selectedWeaponIndex,
             surfaceBiome: this.terrainPhysics
-              ? this.terrainPhysics.getBiomeDefAt(this.activeScrap.x, this.activeScrap.y + 4)
+              ? this.terrainPhysics.getBiomeDefAt(this.activeCharacter.x, this.activeCharacter.y + 4)
               : null,
           }
         : null,

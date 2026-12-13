@@ -50,13 +50,13 @@ export class BattleAudioReactor {
         sfx.playWoodBuild();
       }),
 
-      bus.on(SIM_EVENTS.SCRAP_DAMAGED, ({ amount = 0 }) => {
+      bus.on(SIM_EVENTS.CHARACTER_DAMAGED, ({ amount = 0 }) => {
         if (amount > 0) {
           lofiMusic.notifyDamage(amount);
         }
       }),
 
-      bus.on(SIM_EVENTS.SCRAP_ELIMINATED, () => {
+      bus.on(SIM_EVENTS.CHARACTER_ELIMINATED, () => {
         lofiMusic.notifyDamage(35);
       })
     );

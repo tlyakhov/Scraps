@@ -49,8 +49,8 @@ import {
   ActionReplayController,
   sampleReplayClip,
 } from '../src/game/actionReplay.js';
-import { ScrapRig, sanitizeSquashFactor } from '../src/art/scrapRig.js';
-import { ScrapView, computeConstantSizeHudLayout } from '../src/art/scrapView.js';
+import { CharacterRig, sanitizeSquashFactor } from '../src/art/characterRig.js';
+import { CharacterView, computeConstantSizeHudLayout } from '../src/art/characterView.js';
 import { modularAssets } from '../src/art/modularAssetLoader.js';
 import { buildAssetManifestPlan } from '../src/art/assetPixelUtils.js';
 import { TEAMS } from '../src/game/constants.js';
@@ -71,16 +71,16 @@ import {
   defineBitmaskAccessors,
 } from '../src/core/bitmask.js';
 import { RigidBody, BODY_FLAGS, CharacterStepEvents, CHARACTER_EVENT_FLAGS } from '../src/physics/index.js';
-import { HeadlessScrap } from '../src/sim/HeadlessScrap.js';
-import { SCRAP_FLAGS, REPLAY_SCRAP_FLAGS, packReplayScrapFlags } from '../src/sim/scrapFlags.js';
+import { HeadlessCharacter } from '../src/sim/HeadlessCharacter.js';
+import { CHARACTER_FLAGS, REPLAY_CHARACTER_FLAGS, packReplayCharacterFlags } from '../src/sim/characterFlags.js';
 import { sfx } from '../src/audio/sfx.js';
 import {
-  scrapVoices,
+  characterVoices,
   VOICE_EVENTS,
   ALL_VOICE_SPECIES,
   getVoiceClipUrls,
   selectVoiceClipUrl,
-} from '../src/audio/scrapVoices.js';
+} from '../src/audio/characterVoices.js';
 import { lofiMusic, LOFI_MIX_CONFIG, LOFI_ENGINE_FLAGS } from '../src/audio/lofiMusic.js';
 import {
   LOFI_THEMES,
@@ -126,13 +126,13 @@ test('normalizeMatchRules enforces terrainPct + waterPct + emptySpacePct = 100 w
 });
 
 test('normalizeMatchRules clamps teamCount into 2..4 and per-team scrap counts into 1..8', () => {
-  const high = normalizeMatchRules({ teamCount: 9, teamAScrapCount: 20, teamDScrapCount: 0 });
-  const low = normalizeMatchRules({ teamCount: 1, teamBScrapCount: -5 });
+  const high = normalizeMatchRules({ teamCount: 9, teamACharacterCount: 20, teamDCharacterCount: 0 });
+  const low = normalizeMatchRules({ teamCount: 1, teamBCharacterCount: -5 });
   assertEqual(high.teamCount, 4, 'teamCount max should be 4');
   assertEqual(low.teamCount, 2, 'teamCount min should be 2');
-  assertEqual(high.teamAScrapCount, 8, 'scrap count max should be 8');
-  assertEqual(high.teamDScrapCount, 1, 'scrap count min should be 1');
-  assertEqual(low.teamBScrapCount, 1, 'negative scrap count should clamp to 1');
+  assertEqual(high.teamACharacterCount, 8, 'scrap count max should be 8');
+  assertEqual(high.teamDCharacterCount, 1, 'scrap count min should be 1');
+  assertEqual(low.teamBCharacterCount, 1, 'negative scrap count should clamp to 1');
 });
 
 test('normalizeMatchRules lifts invalid low suddenDeathTurn (1..3 -> 4) and dayCycleTurns (1 -> 2)', () => {
@@ -143,7 +143,7 @@ test('normalizeMatchRules lifts invalid low suddenDeathTurn (1..3 -> 4) and dayC
 
 test('getTeamRule returns per-slot count, startHp, damageScale, and spread for all 4 teams', () => {
   const rules = normalizeMatchRules({
-    teamCScrapCount: 3,
+    teamCCharacterCount: 3,
     teamCStartHp: 175,
     teamCDamageScale: 1.4,
     teamCSpread: 0.45,
@@ -324,7 +324,7 @@ test('achievementStore unlocks first_cut and heavy_hitter on human enemy damage 
       enabled: true,
       activeSlotIds: ['teamA', 'teamB'],
       slotConfigs: { teamA: { isAI: false }, teamB: { isAI: true, aiSkill: 'medium' } },
-      scraps: [
+      characters: [
         { teamId: 'teamA', species: 'capybara' },
         { teamId: 'teamB', species: 'bear' },
       ],
@@ -339,7 +339,7 @@ test('achievementStore unlocks first_cut and heavy_hitter on human enemy damage 
     });
     achievementStore.recordElimination({
       attackerTeamId: 'teamA',
-      attackerScrapId: 's1',
+      attackerCharacterId: 's1',
       victimTeamId: 'teamB',
       victimTeamRemainingAlive: 0,
       weaponId: 'rocket',
@@ -360,7 +360,7 @@ test('achievementStore unlocks one_turn_wipe when eliminating an entire multi-Sc
       enabled: true,
       activeSlotIds: ['teamA', 'teamB'],
       slotConfigs: { teamA: { isAI: false }, teamB: { isAI: true, aiSkill: 'medium' } },
-      scraps: [],
+      characters: [],
       initialTeamCounts: { teamA: 2, teamB: 2 },
     });
     achievementStore.onTurnStart('teamA');
@@ -396,7 +396,7 @@ test('achievementStore suppresses repeat lower-tier awards but re-emits higher-t
       enabled: true,
       activeSlotIds: ['teamA', 'teamB'],
       slotConfigs: { teamA: { isAI: false }, teamB: { isAI: true, aiSkill: 'medium' } },
-      scraps: [],
+      characters: [],
       initialTeamCounts: { teamA: 2, teamB: 3 },
     });
     achievementStore.onTurnStart('teamA');
@@ -422,7 +422,7 @@ test('ActionReplayRecorder O(1) circular ring buffer retains only the latest max
   const rec = new ActionReplayRecorder({ windowSec: 0.5, fixedDt: 1 / 30 }); // maxFrames = 15
   rec.beginTurn();
   for (let t = 1; t <= 40; t++) {
-    rec.recordFrame({ tick: t, scraps: [] });
+    rec.recordFrame({ tick: t, characters: [] });
   }
   const clip = rec.finalizeClip();
   assertEqual(clip.frames.length, rec.maxFrames, 'clip length should cap at maxFrames');
@@ -439,7 +439,7 @@ test('ActionReplayRecorder prunes expired terrain events and promotes baseField 
   rec.recordEvent({ tick: 2, type: 'terrain', fieldAfter: f1 });
   rec.recordEvent({ tick: 22, type: 'terrain', fieldAfter: f2 });
   for (let t = 1; t <= 25; t++) {
-    rec.recordFrame({ tick: t, scraps: [] });
+    rec.recordFrame({ tick: t, characters: [] });
   }
   const clip = rec.finalizeClip(f2);
   // startTick = 14, so tick 2 terrain edit should be baked into initialField, while tick 22 remains in events
@@ -452,11 +452,11 @@ test('ActionReplayRecorder.hasPlayableClip requires at least MIN_CLIP_FRAMES', (
   const rec = new ActionReplayRecorder({ windowSec: 2.0, fixedDt: 1 / 30 });
   rec.beginTurn();
   for (let t = 1; t < REPLAY_CONFIG.MIN_CLIP_FRAMES; t++) {
-    rec.recordFrame({ tick: t, scraps: [] });
+    rec.recordFrame({ tick: t, characters: [] });
   }
   assertEqual(rec.hasPlayableClip(), false, 'below MIN_CLIP_FRAMES should not be playable');
   assertEqual(rec.finalizeClip(), null, 'finalizeClip should return null when unplayable');
-  rec.recordFrame({ tick: REPLAY_CONFIG.MIN_CLIP_FRAMES, scraps: [] });
+  rec.recordFrame({ tick: REPLAY_CONFIG.MIN_CLIP_FRAMES, characters: [] });
   assertEqual(rec.hasPlayableClip(), true, 'at MIN_CLIP_FRAMES should be playable');
 });
 
@@ -1057,11 +1057,11 @@ test('sanitizeSquashFactor guards against NaN, Infinity, and extreme aspect dist
   assertNear(sanitizeSquashFactor(1.12), 1.12, 1e-6, 'normal squash passes through unchanged');
 });
 
-function withMockScrapAssets(fn) {
+function withMockCharacterAssets(fn) {
   const prevManifest = modularAssets.manifest;
   const prevBanks = new Map(modularAssets.frameBanks);
   modularAssets.manifest = {
-    scraps: {
+    characters: {
       kangaroo: {
         locomotion: 'bipedal',
         gait: 'roo_hop',
@@ -1101,7 +1101,7 @@ function withMockScrapAssets(fn) {
   };
   for (const sp of ['kangaroo', 'capybara']) {
     for (const st of ['idle', 'shoot', 'shock', 'hurt']) {
-      modularAssets.frameBanks.set(`mod_scrap_${sp}_face_${st}`, [`mod_scrap_${sp}_face_${st}_0`]);
+      modularAssets.frameBanks.set(`mod_character_${sp}_face_${st}`, [`mod_character_${sp}_face_${st}_0`]);
     }
   }
   try {
@@ -1113,9 +1113,9 @@ function withMockScrapAssets(fn) {
 }
 
 test('ScrapRig keeps root container strictly uniform during squash so rotated child parts never shear', () => {
-  withMockScrapAssets(() => {
+  withMockCharacterAssets(() => {
     const scene = createMockTransformScene();
-    const rig = new ScrapRig(scene, { species: 'kangaroo', teamId: 'teamA', accessories: {} });
+    const rig = new CharacterRig(scene, { species: 'kangaroo', teamId: 'teamA', accessories: {} });
     rig.squashX = 1.2;
     rig.squashY = 0.8;
 
@@ -1166,9 +1166,9 @@ test('ScrapRig keeps root container strictly uniform during squash so rotated ch
 });
 
 test('ScrapRig.exportRagdollBlueprint and exportBreakApartPieces never bake transient squash or breath scale', () => {
-  withMockScrapAssets(() => {
+  withMockCharacterAssets(() => {
     const scene = createMockTransformScene();
-    const rig = new ScrapRig(scene, { species: 'capybara', teamId: 'teamA', accessories: {} });
+    const rig = new CharacterRig(scene, { species: 'capybara', teamId: 'teamA', accessories: {} });
     rig.squashX = 1.22;
     rig.squashY = 0.8;
     rig.updateVisuals(0.016, {
@@ -1218,9 +1218,9 @@ test('ScrapRig.exportRagdollBlueprint and exportBreakApartPieces never bake tran
 });
 
 test('ScrapView.playSquash cancels overlapping tweens and always restores neutral (1, 1) squash', () => {
-  withMockScrapAssets(() => {
+  withMockCharacterAssets(() => {
     const scene = createMockTransformScene();
-    const scrap = {
+    const character = {
       species: 'capybara',
       teamId: 'teamA',
       team: { colorDark: '#3A2A20', accentHex: 0xd65a47 },
@@ -1234,7 +1234,7 @@ test('ScrapView.playSquash cancels overlapping tweens and always restores neutra
       accessories: {},
       getSelectedWeapon: () => ({ id: 'rocket' }),
     };
-    const view = new ScrapView(scene, scrap);
+    const view = new CharacterView(scene, character);
 
     // Trigger first squash and simulate it mid-flight at a squished value
     view.playSquash(1.2, 0.8, 105);
@@ -1259,7 +1259,7 @@ test('ScrapView.playSquash cancels overlapping tweens and always restores neutra
     assertEqual(view.rig.squashY, 1, 'squashY restored to 1 on completion');
 
     // Calling playSquash while in ragdoll must not create a hidden squash tween
-    scrap.isRagdoll = true;
+    character.isRagdoll = true;
     view.playSquash(1.2, 0.8, 105);
     assertEqual(scene.activeTweens.length, 2, 'no squash tween started while ragdolled');
     assertEqual(view.rig.squashX, 1, 'squashX remains 1 while ragdolled');
@@ -1269,7 +1269,7 @@ test('ScrapView.playSquash cancels overlapping tweens and always restores neutra
 
 test('buildAssetManifestPlan schedules per-species outfit variants with team color tokens', () => {
   const miniManifest = {
-    scraps: {
+    characters: {
       capybara: {
         parts: { body: 'assets/svg/scraps/capybara/body.svg' },
         faces: {},
@@ -1312,12 +1312,12 @@ test('buildAssetManifestPlan schedules per-species outfit variants with team col
 });
 
 test('ScrapRig mounts species-tailored outfit 1:1 on bodyPos with uniform (0.5, 0.5) scale', () => {
-  withMockScrapAssets(() => {
+  withMockCharacterAssets(() => {
     modularAssets.frameBanks.set('mod_acc_outfit_capybara_vest_teamA', [
       'mod_acc_outfit_capybara_vest_teamA_0',
     ]);
     const scene = createMockTransformScene();
-    const rig = new ScrapRig(scene, {
+    const rig = new CharacterRig(scene, {
       species: 'capybara',
       teamId: 'teamA',
       accessories: { outfit: 'vest' },
@@ -1343,9 +1343,9 @@ test('ActionReplayController preserves exact debris container scale and child ov
   scene.dayPhase = 0.25;
   scene.waterY = 980;
   scene.cameras = { main: { scrollX: 0, scrollY: 0, width: 1280, height: 720, zoom: 1, centerOn() {}, setZoom() {} } };
-  scene.scraps = [];
+  scene.characters = [];
   scene.weapons = { airplanes: [], projectiles: [], mines: [], activeGrapple: null };
-  scene.scrapDebris = {
+  scene.characterDebris = {
     pieces: [
       {
         body: { id: 77, x: 640, y: 520, angle: 0.65 },
@@ -1354,7 +1354,7 @@ test('ActionReplayController preserves exact debris container scale and child ov
         inWater: false,
         colorSprites: [
           {
-            texture: { key: 'mod_scrap_capybara_head' },
+            texture: { key: 'mod_character_capybara_head' },
             x: 0,
             y: 0,
             rotation: 0,
@@ -1366,7 +1366,7 @@ test('ActionReplayController preserves exact debris container scale and child ov
             tintTopLeft: 0xffffff,
           },
           {
-            texture: { key: 'mod_scrap_capybara_face_hurt_1' },
+            texture: { key: 'mod_character_capybara_face_hurt_1' },
             x: 8,
             y: 4,
             rotation: 0,
@@ -1419,8 +1419,8 @@ test('ActionReplayController records and renders both grappling hook rope and ho
   scene.dayPhase = 0.25;
   scene.waterY = 980;
   scene.cameras = { main: { scrollX: 0, scrollY: 0, width: 1280, height: 720, zoom: 1, centerOn() {}, setZoom() {} } };
-  scene.scraps = [];
-  scene.scrapDebris = { pieces: [] };
+  scene.characters = [];
+  scene.characterDebris = { pieces: [] };
 
   let drawnRopeArgs = null;
   const activeGrapple = {
@@ -1519,10 +1519,10 @@ test('computeConstantSizeHudLayout and ScrapView keep name/HP HUD constant scree
     assertNear(screenGapPx, 20, 1e-6, `tag clearance above head stays 20 screen px at zoom=${z}`);
   }
 
-  withMockScrapAssets(() => {
+  withMockCharacterAssets(() => {
     const scene = createMockTransformScene();
     scene.cameras = { main: { zoom: 7.5 } };
-    const scrap = {
+    const character = {
       species: 'capybara',
       teamId: 'teamA',
       team: { colorDark: '#3A2A20', accentHex: 0xd65a47 },
@@ -1537,7 +1537,7 @@ test('computeConstantSizeHudLayout and ScrapView keep name/HP HUD constant scree
       accessories: {},
       getSelectedWeapon: () => ({ id: 'rocket' }),
     };
-    const view = new ScrapView(scene, scrap);
+    const view = new CharacterView(scene, character);
     view._syncHeadHudTransform(300, 400, true, 0);
     assertNear(view.tagContainer.scaleX * 7.5, 1.0, 1e-6, 'ScrapView tagContainer cancels camera zoom');
     assertNear(view.tagContainer.scaleY * 7.5, 1.0, 1e-6, 'ScrapView tagContainer scaleY cancels camera zoom');
@@ -1577,9 +1577,9 @@ test('scrapVoices resolves species-specific human voice clips, alternates varian
   // Verify Web Audio buffer playback + drown underwater filter + per-entity voice stealing
   const prevCtx = sfx.ctx;
   const prevMuted = sfx.muted;
-  const prevDecodedCtx = scrapVoices._decodedCtx;
-  const prevBufCache = new Map(scrapVoices.bufferCache);
-  const prevActive = new Map(scrapVoices.activeSourceByEntity);
+  const prevDecodedCtx = characterVoices._decodedCtx;
+  const prevBufCache = new Map(characterVoices.bufferCache);
+  const prevActive = new Map(characterVoices.activeSourceByEntity);
 
   const startedSources = [];
   let createdLowpass = 0;
@@ -1635,20 +1635,20 @@ test('scrapVoices resolves species-specific human voice clips, alternates varian
   try {
     sfx.ctx = mockCtx;
     sfx.muted = false;
-    scrapVoices._decodedCtx = mockCtx;
+    characterVoices._decodedCtx = mockCtx;
     const dummyBuf = { duration: 0.65 };
     for (const u of getVoiceClipUrls(null, 'kangaroo', 'turnStart')) {
-      scrapVoices.bufferCache.set(u, dummyBuf);
+      characterVoices.bufferCache.set(u, dummyBuf);
     }
     for (const u of getVoiceClipUrls(null, 'kangaroo', 'drown')) {
-      scrapVoices.bufferCache.set(u, dummyBuf);
+      characterVoices.bufferCache.set(u, dummyBuf);
     }
 
-    const ok1 = scrapVoices.play('kangaroo', 'turnStart', { entityId: 'test_roo', force: true });
+    const ok1 = characterVoices.play('kangaroo', 'turnStart', { entityId: 'test_roo', force: true });
     assertEqual(ok1, true, 'turnStart voice clip plays immediately from decoded AudioBuffer');
     assertEqual(startedSources.length, 1, 'first AudioBufferSourceNode started');
 
-    const ok2 = scrapVoices.play('kangaroo', 'drown', { entityId: 'test_roo', force: true });
+    const ok2 = characterVoices.play('kangaroo', 'drown', { entityId: 'test_roo', force: true });
     assertEqual(ok2, true, 'drown voice clip plays immediately');
     assertEqual(startedSources.length, 2, 'second AudioBufferSourceNode started');
     assertEqual(startedSources[0].stopped, true, 'previous voice on same entity cleanly stopped (no self-overlap)');
@@ -1656,9 +1656,9 @@ test('scrapVoices resolves species-specific human voice clips, alternates varian
   } finally {
     sfx.ctx = prevCtx;
     sfx.muted = prevMuted;
-    scrapVoices._decodedCtx = prevDecodedCtx;
-    scrapVoices.bufferCache = prevBufCache;
-    scrapVoices.activeSourceByEntity = prevActive;
+    characterVoices._decodedCtx = prevDecodedCtx;
+    characterVoices.bufferCache = prevBufCache;
+    characterVoices.activeSourceByEntity = prevActive;
   }
 });
 
@@ -1726,16 +1726,16 @@ test('structs with >4 boolean flags store compact integer bitmasks with zero own
   assertEqual(ev.hasAllFlags(CHARACTER_EVENT_FLAGS.HIT_WALL | CHARACTER_EVENT_FLAGS.BOUNCED), true);
 
   // 3. HeadlessScrap (15+ flags via shared SCRAP_FLAGS) + ActionReplay packReplayScrapFlags (13 flags)
-  const hs = new HeadlessScrap({ rules: {}, simTime: 0 }, { id: 's1', teamId: 'teamA', species: 'capybara', x: 100, y: 100 });
+  const hs = new HeadlessCharacter({ rules: {}, simTime: 0 }, { id: 's1', teamId: 'teamA', species: 'capybara', x: 100, y: 100 });
   assertEqual(Object.prototype.hasOwnProperty.call(hs, 'alive'), false);
   assertEqual(Object.prototype.hasOwnProperty.call(hs, 'isRagdoll'), false);
-  assertEqual((hs.flags & SCRAP_FLAGS.ALIVE_GROUNDED) === SCRAP_FLAGS.ALIVE_GROUNDED, true);
+  assertEqual((hs.flags & CHARACTER_FLAGS.ALIVE_GROUNDED) === CHARACTER_FLAGS.ALIVE_GROUNDED, true);
   hs.isCharging = true;
   hs.isActive = true;
-  const repFlags = packReplayScrapFlags(hs);
-  assertEqual((repFlags & REPLAY_SCRAP_FLAGS.ACTIVE_CHARGING) === REPLAY_SCRAP_FLAGS.ACTIVE_CHARGING, true);
-  assertEqual((repFlags & REPLAY_SCRAP_FLAGS.GROUNDED) !== 0, true);
-  assertEqual((repFlags & REPLAY_SCRAP_FLAGS.RAGDOLL) === 0, true);
+  const repFlags = packReplayCharacterFlags(hs);
+  assertEqual((repFlags & REPLAY_CHARACTER_FLAGS.ACTIVE_CHARGING) === REPLAY_CHARACTER_FLAGS.ACTIVE_CHARGING, true);
+  assertEqual((repFlags & REPLAY_CHARACTER_FLAGS.GROUNDED) !== 0, true);
+  assertEqual((repFlags & REPLAY_CHARACTER_FLAGS.RAGDOLL) === 0, true);
 
   // 4. GraphicsSettingsStore & GRAPHICS_PRESETS (5 flags)
   assertEqual(GRAPHICS_PRESETS.high.flags, GRAPHICS_FLAGS.ALL);

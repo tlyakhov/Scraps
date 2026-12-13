@@ -3,7 +3,7 @@
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 import { getDefaultAccessories } from './accessories.js';
 import {
-  SCRAP_HULL_CONFIG,
+  CHARACTER_HULL_CONFIG,
   QUADRUPED_SIT_CONFIG,
   computeGroundedRigCenterY,
 } from '../game/constants.js';
@@ -32,20 +32,20 @@ export function sanitizeSquashFactor(value, min = SQUASH_MIN, max = SQUASH_MAX) 
   return Math.max(min, Math.min(max, value));
 }
 
-export class ScrapRig {
+export class CharacterRig {
   constructor(scene, { species, teamId, accessories, baseScale = null }) {
     this.scene = scene;
     this.species = species;
     this.teamId = teamId;
     this.acc = { ...getDefaultAccessories(species), ...(accessories || {}) };
-    this.spec = modularAssets.getScrapSpec(species);
+    this.spec = modularAssets.getCharacterSpec(species);
     this.rig = this.spec.rig;
     this.locomotion = this.spec.locomotion || 'quadruped';
     this.gait = this.spec.gait || 'trot';
     this.baseScale = baseScale || this.spec.rigScale || 0.46;
 
     // Exact art-asset-derived bounding hull & center-of-mass pivot!
-    this.artHull = modularAssets.getScrapCollision(species);
+    this.artHull = modularAssets.getCharacterCollision(species);
     this.pivotX = this.artHull ? this.artHull.pivotX : 64;
     this.pivotY = this.artHull ? this.artHull.pivotY : 68;
     this.footY = this.artHull ? this.artHull.footY : 114;
@@ -119,7 +119,7 @@ export class ScrapRig {
     this.tailSprite = null;
     this.tailBaseY = 0;
     if (this.spec.parts.tail && this.rig.tailPos) {
-      const tKey = `mod_scrap_${species}_tail`;
+      const tKey = `mod_character_${species}_tail`;
       const to = this.rig.tailOrigin || [0.85, 0.82];
       this.tailSprite = makePart(tKey, this.rig.tailPos[0], this.rig.tailPos[1], to[0], to[1]);
       if (this.tailSprite) {
@@ -150,13 +150,13 @@ export class ScrapRig {
         const bx = this.rig.arms.back[0] - this.pivotX;
         const by = this.rig.arms.back[1] - this.pivotY;
         this.armBackGroup = scene.add.container(bx, by);
-        const upperKey = `mod_scrap_${species}_armBack`;
+        const upperKey = `mod_character_${species}_armBack`;
         if (scene.textures.exists(upperKey)) {
           this.armBack = scene.add.image(0, 0, upperKey).setOrigin(0.5, 0.22).setScale(0.5);
           this.allSprites.push(this.armBack);
           this.armBackGroup.add(this.armBack);
         }
-        const foreKey = `mod_scrap_${species}_forearmBack`;
+        const foreKey = `mod_character_${species}_forearmBack`;
         if (this.spec.parts.forearmBack && scene.textures.exists(foreKey)) {
           this.forearmBack = scene.add
             .image(0, this.armElbowOffset, foreKey)
@@ -169,7 +169,7 @@ export class ScrapRig {
       }
       // Back leg
       this.legBack = makePart(
-        `mod_scrap_${species}_legBack`,
+        `mod_character_${species}_legBack`,
         this.rig.legs.back[0],
         this.rig.legs.back[1],
         0.5,
@@ -179,7 +179,7 @@ export class ScrapRig {
 
       // Torso body
       this.bodySprite = makePart(
-        `mod_scrap_${species}_body`,
+        `mod_character_${species}_body`,
         this.rig.bodyPos[0],
         this.rig.bodyPos[1],
         0.5,
@@ -190,7 +190,7 @@ export class ScrapRig {
 
       // Front leg
       this.legFront = makePart(
-        `mod_scrap_${species}_legFront`,
+        `mod_character_${species}_legFront`,
         this.rig.legs.front[0],
         this.rig.legs.front[1],
         0.5,
@@ -199,14 +199,14 @@ export class ScrapRig {
       if (this.legFront) this.container.add(this.legFront);
     } else {
       // Quadruped: Back legs -> Body -> Front legs
-      const legBackKey = `mod_scrap_${species}_legBack`;
+      const legBackKey = `mod_character_${species}_legBack`;
       this.bBackLeg = makePart(legBackKey, this.rig.legs.bBack[0], this.rig.legs.bBack[1], 0.5, 0.14);
       this.bFrontLeg = makePart(legBackKey, this.rig.legs.bFront[0], this.rig.legs.bFront[1], 0.5, 0.14);
       if (this.bBackLeg) this.container.add(this.bBackLeg);
       if (this.bFrontLeg) this.container.add(this.bFrontLeg);
 
       this.bodySprite = makePart(
-        `mod_scrap_${species}_body`,
+        `mod_character_${species}_body`,
         this.rig.bodyPos[0],
         this.rig.bodyPos[1],
         0.5,
@@ -215,7 +215,7 @@ export class ScrapRig {
       if (this.bodySprite) this.container.add(this.bodySprite);
       this.bodyBaseY = this.bodySprite ? this.bodySprite.y : 0;
 
-      const legFrontKey = `mod_scrap_${species}_legFront`;
+      const legFrontKey = `mod_character_${species}_legFront`;
       this.fBackLeg = makePart(legFrontKey, this.rig.legs.fBack[0], this.rig.legs.fBack[1], 0.5, 0.14);
       this.fFrontLeg = makePart(legFrontKey, this.rig.legs.fFront[0], this.rig.legs.fFront[1], 0.5, 0.14);
       if (this.fBackLeg) this.container.add(this.fBackLeg);
@@ -281,7 +281,7 @@ export class ScrapRig {
     this.headGroup = scene.add.container(this.headBaseX, this.headBaseY).setScale(headScale);
     this.container.add(this.headGroup);
 
-    const headKey = `mod_scrap_${species}_head`;
+    const headKey = `mod_character_${species}_head`;
     if (scene.textures.exists(headKey)) {
       this.headSprite = scene.add.image(0, 0, headKey).setOrigin(0.5, 0.5).setScale(0.5);
       this.allSprites.push(this.headSprite);
@@ -289,7 +289,7 @@ export class ScrapRig {
     }
 
     // Multi-frame animated Face sprite (extra crisp & expressive!)
-    const idleFaceBank = `mod_scrap_${species}_face_idle`;
+    const idleFaceBank = `mod_character_${species}_face_idle`;
     const idleFrames = modularAssets.getFrames(idleFaceBank);
     const fo = this.rig.faceOffset || [4, 2];
     this.faceSprite = scene.add
@@ -360,13 +360,13 @@ export class ScrapRig {
       const fy = this.rig.arms.front[1] - this.pivotY;
       this.armFrontGroup = scene.add.container(fx, fy);
       this.armFrontBaseY = fy;
-      const upperKey = `mod_scrap_${species}_armFront`;
+      const upperKey = `mod_character_${species}_armFront`;
       if (scene.textures.exists(upperKey)) {
         this.armFront = scene.add.image(0, 0, upperKey).setOrigin(0.5, 0.22).setScale(0.5);
         this.allSprites.push(this.armFront);
         this.armFrontGroup.add(this.armFront);
       }
-      const foreKey = `mod_scrap_${species}_forearmFront`;
+      const foreKey = `mod_character_${species}_forearmFront`;
       if (this.spec.parts.forearmFront && scene.textures.exists(foreKey)) {
         this.forearmFront = scene.add
           .image(0, this.armElbowOffset, foreKey)
@@ -408,11 +408,11 @@ export class ScrapRig {
    */
   getWorldCollisionHull() {
     return {
-      halfW: SCRAP_HULL_CONFIG.HALF_W,
-      stanceHalfW: SCRAP_HULL_CONFIG.STANCE_HALF_W,
-      height: SCRAP_HULL_CONFIG.HEIGHT,
-      centerYOffset: SCRAP_HULL_CONFIG.CENTER_Y_OFFSET,
-      slices: SCRAP_HULL_CONFIG.SLICE_SPECS.map((sl) => ({
+      halfW: CHARACTER_HULL_CONFIG.HALF_W,
+      stanceHalfW: CHARACTER_HULL_CONFIG.STANCE_HALF_W,
+      height: CHARACTER_HULL_CONFIG.HEIGHT,
+      centerYOffset: CHARACTER_HULL_CONFIG.CENTER_Y_OFFSET,
+      slices: CHARACTER_HULL_CONFIG.SLICE_SPECS.map((sl) => ({
         yFromFeet: sl.yFromFeet,
         left: -sl.halfW,
         right: sl.halfW,
@@ -449,7 +449,7 @@ export class ScrapRig {
   setFaceState(state) {
     if (this.currentFaceState === state) return;
     this.currentFaceState = state;
-    const bankId = `mod_scrap_${this.species}_face_${state}`;
+    const bankId = `mod_character_${this.species}_face_${state}`;
     const fps = state === 'hurt' ? 8.5 : state === 'shock' ? 7 : state === 'shoot' ? 5 : 0;
     this.faceAnimator.setBank(bankId, fps, true);
   }
@@ -885,7 +885,7 @@ export class ScrapRig {
   exportBreakApartPieces() {
     return this._withRestScaleForExport(() => {
       const pieces = [];
-      const hurtFrames = modularAssets.getFrames(`mod_scrap_${this.species}_face_hurt`);
+      const hurtFrames = modularAssets.getFrames(`mod_character_${this.species}_face_hurt`);
       // hurt_1 is the classic XX-eye defeated face; fall back to hurt_0 or current face
       const deadFaceKey =
         hurtFrames[1] || hurtFrames[0] || this.faceSprite?.texture?.key || null;

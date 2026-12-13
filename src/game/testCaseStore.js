@@ -27,7 +27,7 @@ export const BUILTIN_TEST_CASES = [
     wind: 0,
     dayPhase: 0.18,
     craters: [],
-    scraps: [
+    characters: [
       {
         teamId: 'teamA',
         isAI: false,
@@ -94,7 +94,7 @@ export const BUILTIN_TEST_CASES = [
     wind: 0,
     dayPhase: 0.08,
     craters: [],
-    scraps: [
+    characters: [
       {
         teamId: 'teamA',
         isAI: false,
@@ -161,7 +161,7 @@ export const BUILTIN_TEST_CASES = [
     wind: -45,
     dayPhase: 0.44,
     craters: [],
-    scraps: [
+    characters: [
       {
         teamId: 'teamA',
         isAI: false,
@@ -231,7 +231,7 @@ export const BUILTIN_TEST_CASES = [
       { cx: 1440, cy: 785, r: 58 },
       { cx: 1210, cy: 795, r: 44 },
     ],
-    scraps: [
+    characters: [
       {
         teamId: 'teamA',
         isAI: false,
@@ -296,7 +296,7 @@ function validTheme(id) {
   return MAP_THEMES[id] ? id : 'meadow';
 }
 
-function normalizeScrap(raw, idx) {
+function normalizeCharacter(raw, idx) {
   const species = ALL_SPECIES_IDS.includes(raw?.species)
     ? raw.species
     : ALL_SPECIES_IDS[idx % ALL_SPECIES_IDS.length];
@@ -320,9 +320,10 @@ function normalizeScrap(raw, idx) {
 }
 
 export function normalizeTestCase(raw, forceCustom = false) {
-  const scrapsRaw = Array.isArray(raw?.scraps) && raw.scraps.length > 0
-    ? raw.scraps.slice(0, 12)
-    : BUILTIN_TEST_CASES[0].scraps;
+  const rawList = Array.isArray(raw?.characters) ? raw.characters : raw?.scraps;
+  const charactersRaw = Array.isArray(rawList) && rawList.length > 0
+    ? rawList.slice(0, 12)
+    : BUILTIN_TEST_CASES[0].characters;
 
   const cratersRaw = Array.isArray(raw?.craters) ? raw.craters : [];
   const craters = cratersRaw
@@ -353,7 +354,7 @@ export function normalizeTestCase(raw, forceCustom = false) {
     wind,
     dayPhase: Number(dayPhase.toFixed(2)),
     craters,
-    scraps: scrapsRaw.map((s, i) => normalizeScrap(s, i)),
+    characters: charactersRaw.map((s, i) => normalizeCharacter(s, i)),
   };
 }
 
@@ -394,7 +395,7 @@ class TestCaseStore {
         wind: 0,
         dayPhase: 0.16,
         craters: [],
-        scraps: [
+        characters: [
           {
             teamId: 'teamA',
             isAI: false,

@@ -23,7 +23,7 @@ import {
   assertEqual,
   assertNear,
   makeAnalyticTerrain,
-  makeHeadlessScrap,
+  makeHeadlessCharacter,
   makeHeadlessScene,
 } from './testHarness.mjs';
 
@@ -84,12 +84,12 @@ test('Paper Slingshot is wind-proof, infinite-range, 2-shots-per-turn, just over
 
   // Verify zero wind drift & zero gravity drop across 1800px+ under extreme crosswind
   const terrain = makeAnalyticTerrain({ width: 3200, floorY: 700 });
-  const scrap = makeHeadlessScrap({ x: 300, y: 500, facing: 1, aimAngle: 0 });
-  const scene = makeHeadlessScene({ terrain, wind: -280, scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 300, y: 500, facing: 1, aimAngle: 0 });
+  const scene = makeHeadlessScene({ terrain, wind: -280, characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('slingshot');
+  character.selectWeaponById('slingshot');
 
-  const res = weapons.fireWeapon(scrap, 1.0);
+  const res = weapons.fireWeapon(character, 1.0);
   assertEqual(res.fired, true, 'Slingshot fires cleanly');
   assertEqual(res.isMultiShot, true, 'Slingshot triggers 2-shot multi-shot turn');
   const proj = weapons.projectiles[0];
@@ -114,10 +114,10 @@ test('Every weapon and utility tool grants the unified retreat window (allowRetr
       if (checkedKinds.has(w.kind)) continue;
       checkedKinds.add(w.kind);
 
-      const scrap = makeHeadlessScrap({ species: sp, x: 500, y: 500, aimAngle: -0.35 });
-      const scene = makeHeadlessScene({ scraps: [scrap] });
+      const character = makeHeadlessCharacter({ species: sp, x: 500, y: 500, aimAngle: -0.35 });
+      const scene = makeHeadlessScene({ characters: [character] });
       const weapons = new WeaponSystem(scene);
-      scrap.selectWeaponById(w.id);
+      character.selectWeaponById(w.id);
 
       const targetPoint =
         w.kind === 'barrier'
@@ -125,7 +125,7 @@ test('Every weapon and utility tool grants the unified retreat window (allowRetr
           : w.kind === 'airstrike'
             ? { x: 800, y: 500 }
             : null;
-      const res = weapons.fireWeapon(scrap, 0.5, targetPoint);
+      const res = weapons.fireWeapon(character, 0.5, targetPoint);
       assertEqual(res.fired, true, `${w.id} (${w.kind}) fired cleanly`);
       assertEqual(res.allowRetreat, true, `${w.id} (${w.kind}) must grant retreat time`);
     }
@@ -206,48 +206,48 @@ test('All charged offensive weapons exceed WORLD_W at full power with zero wind'
 // ---- Minimum-Charge Close Explosion & Self-Splash ----
 
 test('Minimum-charge Paper Rocket explodes right beside firing Scrap and damages self', () => {
-  const scrap = makeHeadlessScrap({ x: 500, y: 500, aimAngle: -0.75 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 500, aimAngle: -0.75 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('rocket');
+  character.selectWeaponById('rocket');
 
-  const res = weapons.fireWeapon(scrap, TURN_CONFIG.CHARGE_START_RATIO);
+  const res = weapons.fireWeapon(character, TURN_CONFIG.CHARGE_START_RATIO);
   assert(res.fired === true, 'Rocket fired');
   stepWeaponAndPhysics(scene, weapons, 90);
 
   assert(scene.explosions.length === 1, 'Rocket detonated');
-  const dist = Math.hypot(scene.explosions[0].x - scrap.x, scene.explosions[0].y - scrap.centerY);
+  const dist = Math.hypot(scene.explosions[0].x - character.x, scene.explosions[0].y - character.centerY);
   assert(dist < 56, `Rocket exploded right beside player (dist=${dist.toFixed(1)}px)`);
-  assert(scrap.hp < 100, `Self-splash damaged firing Scrap (hp=${scrap.hp})`);
+  assert(character.hp < 100, `Self-splash damaged firing Scrap (hp=${character.hp})`);
 });
 
 test('Minimum-charge Origami Grenade settles and detonates right beside firing Scrap', () => {
-  const scrap = makeHeadlessScrap({ x: 500, y: 500, aimAngle: -0.75 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 500, aimAngle: -0.75 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('grenade');
+  character.selectWeaponById('grenade');
 
-  weapons.fireWeapon(scrap, TURN_CONFIG.CHARGE_START_RATIO);
+  weapons.fireWeapon(character, TURN_CONFIG.CHARGE_START_RATIO);
   stepWeaponAndPhysics(scene, weapons, 240);
 
   assert(scene.explosions.length === 1, 'Grenade detonated after fuse');
-  const dist = Math.hypot(scene.explosions[0].x - scrap.x, scene.explosions[0].y - scrap.centerY);
+  const dist = Math.hypot(scene.explosions[0].x - character.x, scene.explosions[0].y - character.centerY);
   assert(dist < 56, `Grenade exploded right beside player (dist=${dist.toFixed(1)}px)`);
-  assert(scrap.hp < 100, 'Grenade self-splash damaged firing Scrap');
+  assert(character.hp < 100, 'Grenade self-splash damaged firing Scrap');
 });
 
 test('Minimum-charge ultra-bouncy Shell Ricochet settles right beside firing Scrap', () => {
-  const scrap = makeHeadlessScrap({ species: 'armadillo', x: 500, y: 500, aimAngle: -0.75 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'armadillo', x: 500, y: 500, aimAngle: -0.75 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('shell_ricochet');
+  character.selectWeaponById('shell_ricochet');
 
-  weapons.fireWeapon(scrap, TURN_CONFIG.CHARGE_START_RATIO);
+  weapons.fireWeapon(character, TURN_CONFIG.CHARGE_START_RATIO);
   stepWeaponAndPhysics(scene, weapons, 260);
 
   assert(scene.explosions.length === 1, 'Shell Ricochet detonated');
-  const weapon = scrap.getSelectedWeapon();
-  const dist = Math.hypot(scene.explosions[0].x - scrap.x, scene.explosions[0].y - scrap.centerY);
+  const weapon = character.getSelectedWeapon();
+  const dist = Math.hypot(scene.explosions[0].x - character.x, scene.explosions[0].y - character.centerY);
   assert(
     dist < weapon.blastRadius + 28,
     `Shell Ricochet exploded within self-splash zone beside player (dist=${dist.toFixed(1)}px)`
@@ -255,36 +255,36 @@ test('Minimum-charge ultra-bouncy Shell Ricochet settles right beside firing Scr
 });
 
 test('Rocket launch produces both muzzle smoke burst and recoilless exhaust backblast puff', () => {
-  const scrap = makeHeadlessScrap({ x: 500, y: 500, aimAngle: -0.3 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 500, aimAngle: -0.3 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('rocket');
+  character.selectWeaponById('rocket');
 
-  weapons.fireWeapon(scrap, 0.5);
+  weapons.fireWeapon(character, 0.5);
   assert(scene.smokePuffs.length >= 2, `Rocket launcher emits muzzle + backblast puffs (got ${scene.smokePuffs.length})`);
 });
 
 // ---- Ammo Consumption & Empty Guards ----
 
 test('Firing a finite-ammo weapon consumes exactly 1 ammo', () => {
-  const scrap = makeHeadlessScrap({ species: 'capybara', x: 500, y: 500 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'capybara', x: 500, y: 500 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('hot_spring');
-  const before = scrap.getSelectedWeapon().ammo;
+  character.selectWeaponById('hot_spring');
+  const before = character.getSelectedWeapon().ammo;
 
-  weapons.fireWeapon(scrap, 0.5);
-  assertEqual(scrap.getSelectedWeapon().ammo, before - 1, 'Ammo decremented by 1');
+  weapons.fireWeapon(character, 0.5);
+  assertEqual(character.getSelectedWeapon().ammo, before - 1, 'Ammo decremented by 1');
 });
 
 test('Firing a weapon with 0 ammo returns fired=false and spawns nothing', () => {
-  const scrap = makeHeadlessScrap({ species: 'capybara', x: 500, y: 500 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'capybara', x: 500, y: 500 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('hot_spring');
-  scrap.getSelectedWeapon().ammo = 0;
+  character.selectWeaponById('hot_spring');
+  character.getSelectedWeapon().ammo = 0;
 
-  const res = weapons.fireWeapon(scrap, 0.5);
+  const res = weapons.fireWeapon(character, 0.5);
   assertEqual(res.fired, false, 'Empty weapon refuses to fire');
   assertEqual(weapons.projectiles.length, 0, 'No projectile spawned');
 });
@@ -313,13 +313,13 @@ test('_resolveMuzzleSpawn pulls bouncing grenade back safely without immediateIm
 // ---- Unique Weapon Archetypes ----
 
 test('Cluster weapon splits into clusterCount explosive sub-projectiles on fuse detonation', () => {
-  const scrap = makeHeadlessScrap({ species: 'capybara', x: 500, y: 500, aimAngle: -0.8 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'capybara', x: 500, y: 500, aimAngle: -0.8 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('yuzu_cluster');
-  const expectedCluster = scrap.getSelectedWeapon().clusterCount;
+  character.selectWeaponById('yuzu_cluster');
+  const expectedCluster = character.getSelectedWeapon().clusterCount;
 
-  weapons.fireWeapon(scrap, 0.3);
+  weapons.fireWeapon(character, 0.3);
   const parent = weapons.projectiles[0];
   weapons._detonateProjectile(parent);
 
@@ -333,13 +333,13 @@ test('Cluster weapon splits into clusterCount explosive sub-projectiles on fuse 
 });
 
 test('Napalm jar scatters emberCount burning embers upon terrain impact', () => {
-  const scrap = makeHeadlessScrap({ species: 'cat', x: 500, y: 500, aimAngle: -0.6 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'cat', x: 500, y: 500, aimAngle: -0.6 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('catnip_napalm');
-  const expectedEmbers = scrap.getSelectedWeapon().emberCount;
+  character.selectWeaponById('catnip_napalm');
+  const expectedEmbers = character.getSelectedWeapon().emberCount;
 
-  weapons.fireWeapon(scrap, 0.3);
+  weapons.fireWeapon(character, 0.3);
   const parent = weapons.projectiles[0];
   weapons._detonateProjectile(parent);
 
@@ -351,12 +351,12 @@ test('Napalm jar scatters emberCount burning embers upon terrain impact', () => 
 });
 
 test('Spread weapon spawns 3 distinct fan projectiles in a single attack', () => {
-  const scrap = makeHeadlessScrap({ species: 'cat', x: 500, y: 500, aimAngle: -0.2 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'cat', x: 500, y: 500, aimAngle: -0.2 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('triple_claw');
+  character.selectWeaponById('triple_claw');
 
-  const res = weapons.fireWeapon(scrap, 1.0);
+  const res = weapons.fireWeapon(character, 1.0);
   assertEqual(res.fired, true, 'Spread fired');
   assertEqual(weapons.projectiles.length, 3, 'Exactly 3 pellets spawned');
   const angles = weapons.projectiles.map((p) => Math.atan2(p.vy, p.vx));
@@ -364,21 +364,21 @@ test('Spread weapon spawns 3 distinct fan projectiles in a single attack', () =>
 });
 
 test('Sniper dart returns isMultiShot=true and launches high-speed low-gravity projectile', () => {
-  const scrap = makeHeadlessScrap({ species: 'giraffe', x: 500, y: 500, aimAngle: -0.1 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'giraffe', x: 500, y: 500, aimAngle: -0.1 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('acacia_dart');
+  character.selectWeaponById('acacia_dart');
 
-  const res = weapons.fireWeapon(scrap, 1.0);
+  const res = weapons.fireWeapon(character, 1.0);
   assertEqual(res.fired, true, 'Dart fired');
   assertEqual(res.isMultiShot, true, 'Dart supports multi-shot turn');
   assert(weapons.projectiles[0].gravityFactor < 0.2, 'Dart has crisp low gravity drop');
 });
 
 test('Melee slam damages and knocks back an enemy Scrap within weapon range', () => {
-  const attacker = makeHeadlessScrap({ id: 'a', teamId: 'teamA', species: 'kangaroo', x: 500, y: 500, facing: 1, aimAngle: 0 });
-  const target = makeHeadlessScrap({ id: 'b', teamId: 'teamB', species: 'dog', x: 545, y: 500, facing: -1 });
-  const scene = makeHeadlessScene({ scraps: [attacker, target] });
+  const attacker = makeHeadlessCharacter({ id: 'a', teamId: 'teamA', species: 'kangaroo', x: 500, y: 500, facing: 1, aimAngle: 0 });
+  const target = makeHeadlessCharacter({ id: 'b', teamId: 'teamB', species: 'dog', x: 545, y: 500, facing: -1 });
+  const scene = makeHeadlessScene({ characters: [attacker, target] });
   const weapons = new WeaponSystem(scene);
   attacker.selectWeaponById('roo_uppercut');
 
@@ -389,9 +389,9 @@ test('Melee slam damages and knocks back an enemy Scrap within weapon range', ()
 });
 
 test('Melee slam misses an enemy standing beyond reach', () => {
-  const attacker = makeHeadlessScrap({ id: 'a', teamId: 'teamA', species: 'giraffe', x: 500, y: 500, facing: 1, aimAngle: 0 });
-  const farEnemy = makeHeadlessScrap({ id: 'b', teamId: 'teamB', species: 'dog', x: 640, y: 500 });
-  const scene = makeHeadlessScene({ scraps: [attacker, farEnemy] });
+  const attacker = makeHeadlessCharacter({ id: 'a', teamId: 'teamA', species: 'giraffe', x: 500, y: 500, facing: 1, aimAngle: 0 });
+  const farEnemy = makeHeadlessCharacter({ id: 'b', teamId: 'teamB', species: 'dog', x: 640, y: 500 });
+  const scene = makeHeadlessScene({ characters: [attacker, farEnemy] });
   const weapons = new WeaponSystem(scene);
   attacker.selectWeaponById('neck_whip');
 
@@ -400,30 +400,30 @@ test('Melee slam misses an enemy standing beyond reach', () => {
 });
 
 test('Airstrike spawns airplane with bombCount drop points centered around targetX', () => {
-  const scrap = makeHeadlessScrap({ species: 'giraffe', x: 400, y: 500 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'giraffe', x: 400, y: 500 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('canopy_airstrike');
+  character.selectWeaponById('canopy_airstrike');
 
-  const res = weapons.fireWeapon(scrap, 1.0, { x: 1400, y: 500 });
+  const res = weapons.fireWeapon(character, 1.0, { x: 1400, y: 500 });
   assertEqual(res.fired, true, 'Airstrike launched');
   assertEqual(weapons.airplanes.length, 1, 'One paper airplane spawned');
   assertEqual(weapons.airplanes[0].dropXs.length, 5, 'Airplane carries 5 acorn bombs');
 });
 
 test('Proximity mine remains unarmed during retreat window and arms once retreat finishes', () => {
-  const scrap = makeHeadlessScrap({ species: 'dog', x: 500, y: 500 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'dog', x: 500, y: 500 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('squeaky_mine');
+  character.selectWeaponById('squeaky_mine');
 
-  weapons.fireWeapon(scrap, 1.0);
+  weapons.fireWeapon(character, 1.0);
   assertEqual(weapons.mines.length, 1, 'Mine placed');
   const mine = weapons.mines[0];
   assertNear(mine.armTimer, RETREAT_DURATION, 0.05, 'Mine arm timer equals full retreat duration');
 
   // Move scrap away and step 3s -> still unarmed
-  scrap.x = 300;
+  character.x = 300;
   stepWeaponAndPhysics(scene, weapons, 180);
   assertEqual(mine.armed, false, 'Mine stays unarmed before retreat duration elapses');
 
@@ -433,9 +433,9 @@ test('Proximity mine remains unarmed during retreat window and arms once retreat
 });
 
 test('Armed proximity mine triggers and detonates when a Scrap walks nearby', () => {
-  const owner = makeHeadlessScrap({ id: 'o', teamId: 'teamA', species: 'dog', x: 300, y: 500 });
-  const victim = makeHeadlessScrap({ id: 'v', teamId: 'teamB', species: 'cat', x: 800, y: 500 });
-  const scene = makeHeadlessScene({ scraps: [owner, victim] });
+  const owner = makeHeadlessCharacter({ id: 'o', teamId: 'teamA', species: 'dog', x: 300, y: 500 });
+  const victim = makeHeadlessCharacter({ id: 'v', teamId: 'teamB', species: 'cat', x: 800, y: 500 });
+  const scene = makeHeadlessScene({ characters: [owner, victim] });
   const weapons = new WeaponSystem(scene);
   owner.selectWeaponById('squeaky_mine');
 
@@ -456,12 +456,12 @@ test('Armed proximity mine triggers and detonates when a Scrap walks nearby', ()
 });
 
 test('Walker bomb hops forward and detonates immediately when triggerActiveWalker is called', () => {
-  const scrap = makeHeadlessScrap({ species: 'dog', x: 500, y: 500, facing: 1 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ species: 'dog', x: 500, y: 500, facing: 1 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('zoomie_pup');
+  character.selectWeaponById('zoomie_pup');
 
-  weapons.fireWeapon(scrap, 1.0);
+  weapons.fireWeapon(character, 1.0);
   assertEqual(weapons.projectiles.length, 1, 'Walker spawned');
   stepWeaponAndPhysics(scene, weapons, 30);
   assert(weapons.projectiles[0].x > 530, 'Walker advances across terrain');
@@ -475,12 +475,12 @@ test('Walker bomb hops forward and detonates immediately when triggerActiveWalke
 
 test('Shovel carves terrain scoops along aimed direction and ends turn', () => {
   const terrain = makeAnalyticTerrain({ floorY: 500 });
-  const scrap = makeHeadlessScrap({ x: 500, y: 500, facing: 1, aimAngle: 0.65 });
-  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 500, facing: 1, aimAngle: 0.65 });
+  const scene = makeHeadlessScene({ terrain, characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('shovel');
+  character.selectWeaponById('shovel');
 
-  const res = weapons.fireWeapon(scrap, 1.0);
+  const res = weapons.fireWeapon(character, 1.0);
   assertEqual(res.fired, true, 'Shovel executed');
   assertEqual(res.keepTurn, false, 'Shovel ends turn');
   assertEqual(terrain.craters.length, UTILITY_CONFIG.SHOVEL_DIG_MAX_STEPS, 'Full-charge shovel carves max configured dig scoops');
@@ -498,16 +498,16 @@ test('Shovel is chargeable and scales tunnel length monotonically from min tap t
   );
 
   const terrainLow = makeAnalyticTerrain({ floorY: 500 });
-  const scrapLow = makeHeadlessScrap({ x: 500, y: 500, facing: 1, aimAngle: 0.2 });
-  const weaponsLow = new WeaponSystem(makeHeadlessScene({ terrain: terrainLow, scraps: [scrapLow] }));
-  scrapLow.selectWeaponById('shovel');
-  weaponsLow.fireWeapon(scrapLow, 0.0);
+  const characterLow = makeHeadlessCharacter({ x: 500, y: 500, facing: 1, aimAngle: 0.2 });
+  const weaponsLow = new WeaponSystem(makeHeadlessScene({ terrain: terrainLow, characters: [characterLow] }));
+  characterLow.selectWeaponById('shovel');
+  weaponsLow.fireWeapon(characterLow, 0.0);
 
   const terrainHigh = makeAnalyticTerrain({ floorY: 500 });
-  const scrapHigh = makeHeadlessScrap({ x: 500, y: 500, facing: 1, aimAngle: 0.2 });
-  const weaponsHigh = new WeaponSystem(makeHeadlessScene({ terrain: terrainHigh, scraps: [scrapHigh] }));
-  scrapHigh.selectWeaponById('shovel');
-  weaponsHigh.fireWeapon(scrapHigh, 1.0);
+  const characterHigh = makeHeadlessCharacter({ x: 500, y: 500, facing: 1, aimAngle: 0.2 });
+  const weaponsHigh = new WeaponSystem(makeHeadlessScene({ terrain: terrainHigh, characters: [characterHigh] }));
+  characterHigh.selectWeaponById('shovel');
+  weaponsHigh.fireWeapon(characterHigh, 1.0);
 
   const lowFarX = terrainLow.craters[terrainLow.craters.length - 1].cx;
   const highFarX = terrainHigh.craters[terrainHigh.craters.length - 1].cx;
@@ -518,60 +518,60 @@ test('Shovel is chargeable and scales tunnel length monotonically from min tap t
 });
 
 test('Shovel gently nudges an enemy Scrap standing directly in front of the dig pocket', () => {
-  const scrap = makeHeadlessScrap({ id: 'digger', teamId: 'teamA', x: 500, y: 500, facing: 1, aimAngle: 0 });
-  const rival = makeHeadlessScrap({ id: 'rival', teamId: 'teamB', x: 556, y: 500 });
-  const scene = makeHeadlessScene({ scraps: [scrap, rival] });
+  const character = makeHeadlessCharacter({ id: 'digger', teamId: 'teamA', x: 500, y: 500, facing: 1, aimAngle: 0 });
+  const rival = makeHeadlessCharacter({ id: 'rival', teamId: 'teamB', x: 556, y: 500 });
+  const scene = makeHeadlessScene({ characters: [character, rival] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('shovel');
+  character.selectWeaponById('shovel');
 
-  weapons.fireWeapon(scrap, 1.0);
+  weapons.fireWeapon(character, 1.0);
   assert(rival.vx > 0 && rival.vy < 0 && !rival.grounded, 'Rival jostled by shovel scoop');
 });
 
 test('Wooden Barrier builds solid cover when placed cleanly inside build range', () => {
   const terrain = makeAnalyticTerrain({ floorY: 500 });
-  const scrap = makeHeadlessScrap({ x: 500, y: 500, aimAngle: Math.PI * 0.5 });
-  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 500, aimAngle: Math.PI * 0.5 });
+  const scene = makeHeadlessScene({ terrain, characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('wood_barrier');
+  character.selectWeaponById('wood_barrier');
 
-  const res = weapons.fireWeapon(scrap, 1.0, { x: 620, y: 440 });
+  const res = weapons.fireWeapon(character, 1.0, { x: 620, y: 440 });
   assertEqual(res.fired, true, 'Barrier built successfully');
   assertEqual(res.keepTurn, false, 'Barrier ends turn');
   assert(terrain.isSolid(620, 440), 'Barrier geometry added to solid terrain');
 });
 
 test('Wooden Barrier rejects placement beyond maximum build range without spending ammo', () => {
-  const scrap = makeHeadlessScrap({ x: 500, y: 500, aimAngle: Math.PI * 0.5 });
-  const scene = makeHeadlessScene({ scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 500, aimAngle: Math.PI * 0.5 });
+  const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('wood_barrier');
-  const ammoBefore = scrap.getSelectedWeapon().ammo;
+  character.selectWeaponById('wood_barrier');
+  const ammoBefore = character.getSelectedWeapon().ammo;
 
-  const res = weapons.fireWeapon(scrap, 1.0, { x: 500 + UTILITY_CONFIG.BARRIER_BUILD_RANGE_PX + 100, y: 440 });
+  const res = weapons.fireWeapon(character, 1.0, { x: 500 + UTILITY_CONFIG.BARRIER_BUILD_RANGE_PX + 100, y: 440 });
   assertEqual(res.fired, false, 'Out-of-range barrier rejected');
-  assertEqual(scrap.getSelectedWeapon().ammo, ammoBefore, 'Ammo preserved on rejected placement');
+  assertEqual(character.getSelectedWeapon().ammo, ammoBefore, 'Ammo preserved on rejected placement');
 });
 
 test('Wooden Barrier rejects placement overlapping any alive Scrap', () => {
-  const scrap = makeHeadlessScrap({ id: 'a', x: 500, y: 500, aimAngle: 0 });
-  const ally = makeHeadlessScrap({ id: 'b', x: 580, y: 500 });
-  const scene = makeHeadlessScene({ scraps: [scrap, ally] });
+  const character = makeHeadlessCharacter({ id: 'a', x: 500, y: 500, aimAngle: 0 });
+  const ally = makeHeadlessCharacter({ id: 'b', x: 580, y: 500 });
+  const scene = makeHeadlessScene({ characters: [character, ally] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('wood_barrier');
+  character.selectWeaponById('wood_barrier');
 
-  const allowed = weapons.canPlaceBarrier(scrap, scrap.getSelectedWeapon(), ally.centerX, ally.centerY, 0);
+  const allowed = weapons.canPlaceBarrier(character, character.getSelectedWeapon(), ally.centerX, ally.centerY, 0);
   assertEqual(allowed, false, 'Barrier blocked from overlapping a Scrap');
 });
 
 test('Grappling Hook launches parabolic hook, anchors into cliff wall, and begins reeling', () => {
   const terrain = makeAnalyticTerrain({ floorY: 500, wallX: 660, wallWidth: 30 });
-  const scrap = makeHeadlessScrap({ x: 500, y: 500, facing: 1, aimAngle: -0.35 });
-  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 500, facing: 1, aimAngle: -0.35 });
+  const scene = makeHeadlessScene({ terrain, characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('grappling_hook');
+  character.selectWeaponById('grappling_hook');
 
-  const res = weapons.fireWeapon(scrap, 0.75);
+  const res = weapons.fireWeapon(character, 0.75);
   assertEqual(res.fired, true, 'Grapple fired');
   assertEqual(res.asyncAction, true, 'Grapple flagged asyncAction');
   assertEqual(res.keepTurn, false, 'Grapple ends turn');
@@ -582,17 +582,17 @@ test('Grappling Hook launches parabolic hook, anchors into cliff wall, and begin
     weapons.activeGrapple === null || weapons.activeGrapple.phase === 'reeling',
     'Hook anchored into cliff and transitioned to reeling (or completed mantle)'
   );
-  assert(scrap.x > 505, `Scrap pulled toward cliff anchor (x=${scrap.x.toFixed(1)})`);
+  assert(character.x > 505, `Scrap pulled toward cliff anchor (x=${character.x.toFixed(1)})`);
 });
 
 test('Grappling Hook cleans up cleanly if fired into open sky past maxRopeLength', () => {
   const terrain = makeAnalyticTerrain({ floorY: 900 });
-  const scrap = makeHeadlessScrap({ x: 500, y: 500, facing: 1, aimAngle: -1.1 });
-  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 500, facing: 1, aimAngle: -1.1 });
+  const scene = makeHeadlessScene({ terrain, characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('grappling_hook');
+  character.selectWeaponById('grappling_hook');
 
-  weapons.fireWeapon(scrap, 1.0);
+  weapons.fireWeapon(character, 1.0);
   stepWeaponAndPhysics(scene, weapons, 140);
   assertEqual(weapons.activeGrapple, null, 'Missed grapple exceeds rope limit and cleans up');
 });
@@ -609,12 +609,12 @@ test('Grappling Hook supports 1.5x extended range and anchors beyond 700px away'
 
   // Wall at x = 1280 is 780px away from Scrap at x = 500 (well past the old 640px rope cap)
   const terrain = makeAnalyticTerrain({ floorY: 600, wallX: 1280, wallWidth: 32 });
-  const scrap = makeHeadlessScrap({ x: 500, y: 600, facing: 1, aimAngle: -0.32 });
-  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 600, facing: 1, aimAngle: -0.32 });
+  const scene = makeHeadlessScene({ terrain, characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('grappling_hook');
+  character.selectWeaponById('grappling_hook');
 
-  weapons.fireWeapon(scrap, 1.0);
+  weapons.fireWeapon(character, 1.0);
   stepWeaponAndPhysics(scene, weapons, 90);
   assert(
     weapons.activeGrapple !== null && weapons.activeGrapple.phase === 'reeling',
@@ -637,12 +637,12 @@ test('Grappling Hook bounces elastically off corners/overhangs without snapping 
   const terrain = makeAnalyticTerrain({ floorY: 580, wallX: 780, wallWidth: 32 });
   terrain.barriers.push({ cx: 645, cy: 525, angle: 0, length: 90, thickness: 70 });
 
-  const scrap = makeHeadlessScrap({ x: 500, y: 580, facing: 1, aimAngle: -0.95 });
-  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 580, facing: 1, aimAngle: -0.95 });
+  const scene = makeHeadlessScene({ terrain, characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('grappling_hook');
+  character.selectWeaponById('grappling_hook');
 
-  weapons.fireWeapon(scrap, 0.72);
+  weapons.fireWeapon(character, 0.72);
   let sawReeling = false;
   let maxBounces = 0;
   let anchoredX = null;
@@ -660,19 +660,19 @@ test('Grappling Hook bounces elastically off corners/overhangs without snapping 
   assert(sawReeling && anchoredX >= 740, `Grapple arced over corner and anchored on cliff (anchorX=${anchoredX})`);
   assert(maxBounces >= 1, `Scrap bounced off corner/overhang instead of snapping (bounces=${maxBounces})`);
   assert(
-    scrap.x > 660 && scrap.y < 520,
-    `Scrap bounced past corner and climbed toward high anchor (x=${scrap.x.toFixed(1)}, y=${scrap.y.toFixed(1)})`
+    character.x > 660 && character.y < 520,
+    `Scrap bounced past corner and climbed toward high anchor (x=${character.x.toFixed(1)}, y=${character.y.toFixed(1)})`
   );
 });
 
 test('Releasing Grappling Hook early preserves live spring-swing velocity', () => {
   const terrain = makeAnalyticTerrain({ floorY: 600, wallX: 760, wallWidth: 30 });
-  const scrap = makeHeadlessScrap({ x: 500, y: 600, facing: 1, aimAngle: -0.55 });
-  const scene = makeHeadlessScene({ terrain, scraps: [scrap] });
+  const character = makeHeadlessCharacter({ x: 500, y: 600, facing: 1, aimAngle: -0.55 });
+  const scene = makeHeadlessScene({ terrain, characters: [character] });
   const weapons = new WeaponSystem(scene);
-  scrap.selectWeaponById('grappling_hook');
+  character.selectWeaponById('grappling_hook');
 
-  weapons.fireWeapon(scrap, 0.85);
+  weapons.fireWeapon(character, 0.85);
   for (let i = 0; i < 90; i++) {
     stepWeaponAndPhysics(scene, weapons, 1);
     if (weapons.activeGrapple?.phase === 'reeling' && weapons.activeGrapple.reelAge > 0.25) {
@@ -680,12 +680,12 @@ test('Releasing Grappling Hook early preserves live spring-swing velocity', () =
     }
   }
   assert(weapons.activeGrapple?.phase === 'reeling', 'Grapple is actively spring-reeling');
-  const vxBefore = scrap.vx;
+  const vxBefore = character.vx;
   const released = weapons.releaseActiveGrapple();
   assertEqual(released, true, 'Early grapple release returned true');
   assertEqual(weapons.activeGrapple, null, 'Active grapple cleared on release');
-  assert(scrap.vx > 80 && Math.abs(scrap.vx - vxBefore) < 1e-6, 'Horizontal spring-swing velocity preserved');
-  assert(scrap.vy <= -110, `Upward sling momentum preserved/boosted (vy=${scrap.vy.toFixed(1)})`);
+  assert(character.vx > 80 && Math.abs(character.vx - vxBefore) < 1e-6, 'Horizontal spring-swing velocity preserved');
+  assert(character.vy <= -110, `Upward sling momentum preserved/boosted (vy=${character.vy.toFixed(1)})`);
 });
 
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {

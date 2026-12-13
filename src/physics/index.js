@@ -15,7 +15,7 @@ export {
   RigidBody,
   BODY_FLAGS,
   CAT_TERRAIN,
-  CAT_SCRAP,
+  CAT_CHARACTER,
   CAT_DEBRIS,
   CAT_RAGDOLL,
   CAT_PROJECTILE,
@@ -37,7 +37,7 @@ export {
   RAGDOLL_PHYSICS_CONFIG,
   createRagdoll,
   createHumanoidRagdoll,
-  createScrapRagdoll,
+  createCharacterRagdoll,
 } from './ragdoll.js';
 export { CharacterController, CharacterStepEvents, CHARACTER_EVENT_FLAGS } from './character.js';
 export { PhysicsWorld } from './world.js';

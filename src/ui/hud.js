@@ -235,7 +235,7 @@ export class PaperHUD {
   _bindBattleControls() {
     this.els.btnSkip?.addEventListener('click', () => {
       this.els.btnSkip.blur();
-      if (this.scene.activeScrap && !this.scene.activeScrap.isAI) {
+      if (this.scene.activeCharacter && !this.scene.activeCharacter.isAI) {
         this.scene.endTurnEarly();
       }
     });
@@ -296,10 +296,10 @@ export class PaperHUD {
       this.scene.startMatch({
         themeId: this.teamManagerUI.selectedTheme,
         teamCount: matchup.teamCount,
-        teamAScrapCount: rules.teamAScrapCount,
-        teamBScrapCount: rules.teamBScrapCount,
-        teamCScrapCount: rules.teamCScrapCount,
-        teamDScrapCount: rules.teamDScrapCount,
+        teamACharacterCount: rules.teamACharacterCount,
+        teamBCharacterCount: rules.teamBCharacterCount,
+        teamCCharacterCount: rules.teamCCharacterCount,
+        teamDCharacterCount: rules.teamDCharacterCount,
         isCustomMode: false,
       });
     }
@@ -360,11 +360,11 @@ export class PaperHUD {
     this.gameOverUI.show(info);
   }
 
-  showTurnBanner({ teamPalette, teamName, isAI, scrapName, speciesLabel }) {
+  showTurnBanner({ teamPalette, teamName, isAI, characterName, speciesLabel }) {
     const tName = (teamName || 'TEAM').toUpperCase();
     this.els.bannerTeam.textContent = isAI ? `CPU TURN — ${tName}` : `TURN — ${tName}`;
     this.els.bannerTeam.style.color = teamPalette.colorDark;
-    this.els.bannerName.textContent = `${scrapName} the ${speciesLabel}`;
+    this.els.bannerName.textContent = `${characterName} the ${speciesLabel}`;
     this.els.turnBanner.classList.add('show');
 
     clearTimeout(this.bannerTimeout);
@@ -414,8 +414,8 @@ export class PaperHUD {
     const isHumanControl =
       !state.isTrainingMode &&
       !state.isAllAIMatch &&
-      state.activeScrap &&
-      !state.activeScrap.isAI &&
+      state.activeCharacter &&
+      !state.activeCharacter.isAI &&
       (state.phase === 'PLAYING' || state.phase === 'RETREAT');
     if (this.els.btnSkip) {
       this.els.btnSkip.disabled = !isHumanControl;
@@ -423,8 +423,8 @@ export class PaperHUD {
       this.els.btnSkip.classList.toggle('hidden', !!state.isTrainingMode || !!state.isAllAIMatch);
     }
 
-    if (state.activeScrap) {
-      this._updateActiveScrapDock(state.activeScrap, state.phase);
+    if (state.activeCharacter) {
+      this._updateActiveCharacterDock(state.activeCharacter, state.phase);
     }
   }
 
@@ -438,7 +438,7 @@ export class PaperHUD {
       for (const t of state.teams) teamsBySlot[t.slotId] = t;
     }
 
-    const activeTurnSlot = state.activeScrap?.teamId || null;
+    const activeTurnSlot = state.activeCharacter?.teamId || null;
     for (const slotId of TEAM_SLOT_IDS) {
       const panel = this.els.hudPanels[slotId];
       if (!panel?.card) continue;
@@ -484,7 +484,7 @@ export class PaperHUD {
       this.els.timerValue.textContent = `${Math.max(0, Math.ceil(state.retreatTimer))}s`;
     } else {
       const secs = Math.max(0, Math.ceil(state.turnTimer));
-      this.els.timerLabel.textContent = state.activeScrap?.isAI ? 'CPU' : 'TURN';
+      this.els.timerLabel.textContent = state.activeCharacter?.isAI ? 'CPU' : 'TURN';
       this.els.timerValue.textContent = `${secs}`;
       if (secs <= URGENT_TIMER_SECS && state.phase === 'PLAYING') {
         this.els.timerCard.classList.add('urgent');
@@ -518,7 +518,7 @@ export class PaperHUD {
     this.els.todCard.classList.add(timeOfDay.tone || 'day');
   }
 
-  _updateActiveScrapDock(sc, phase) {
+  _updateActiveCharacterDock(sc, phase) {
     this.els.activeSpecies.textContent = sc.speciesLabel.toUpperCase();
     this.els.activeName.textContent = sc.name;
     this.els.activeName.className = `badge-name ${sc.teamId}`;

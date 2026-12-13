@@ -2,9 +2,9 @@
 
 import { ACCESSORY_CATALOG, getDefaultAccessories } from '../art/accessories.js';
 import { modularAssets } from '../art/modularAssetLoader.js';
-import { renderScrapAnimatedCanvas } from '../art/scrapRenderer.js';
+import { renderCharacterAnimatedCanvas } from '../art/characterRenderer.js';
 import { ALL_SPECIES_IDS, SPECIES_CONFIG } from '../game/constants.js';
-import { scrapVoices, VOICE_EVENTS } from '../audio/scrapVoices.js';
+import { characterVoices, VOICE_EVENTS } from '../audio/characterVoices.js';
 import { populateAccessorySelect } from './uiUtils.js';
 
 const DEBUG_CANVAS_SIZE = 180;
@@ -91,7 +91,7 @@ export class DebugShowcaseUI {
 
   open() {
     this.nav.hideTitleModal();
-    scrapVoices.preloadAll();
+    characterVoices.preloadAll();
     this.els.modal?.classList.remove('hidden');
 
     const startShowcase = () => {
@@ -119,12 +119,12 @@ export class DebugShowcaseUI {
 
     for (const species of ALL_SPECIES_IDS) {
       const cfg = SPECIES_CONFIG[species];
-      const spec = modularAssets.getScrapSpec(species);
+      const spec = modularAssets.getCharacterSpec(species);
       const loco = spec?.locomotion === 'bipedal' ? 'Bipedal' : 'Quadruped';
       const gait = (spec?.gait || 'trot').replace(/_/g, ' ');
 
       const tile = document.createElement('div');
-      tile.className = 'debug-scrap-tile';
+      tile.className = 'debug-character-tile';
       tile.title = `Click to hear ${cfg.label}'s cartoon voice!`;
 
       const badge = document.createElement('span');
@@ -145,7 +145,7 @@ export class DebugShowcaseUI {
 
       tile.addEventListener('click', () => {
         const voiceEvent = this.els.voice?.value || 'turnStart';
-        scrapVoices.play(species, voiceEvent, { entityId: `dbg_${species}`, force: true });
+        characterVoices.play(species, voiceEvent, { entityId: `dbg_${species}`, force: true });
         tile.classList.add('speaking');
         clearTimeout(tile._speakTimer);
         tile._speakTimer = setTimeout(() => tile.classList.remove('speaking'), DEBUG_SPEAK_HIGHLIGHT_MS);
@@ -191,7 +191,7 @@ export class DebugShowcaseUI {
           neckwear: neckVal === '__default__' ? def.neckwear : neckVal,
           extra: extraVal === '__default__' ? def.extra : extraVal,
         };
-        renderScrapAnimatedCanvas(canvas, species, teamId, acc, {
+        renderCharacterAnimatedCanvas(canvas, species, teamId, acc, {
           mode,
           timeSec: timeSec + i * DEBUG_TILE_PHASE_STAGGER_S,
           flashWhite,

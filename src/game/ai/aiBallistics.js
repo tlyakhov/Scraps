@@ -59,7 +59,7 @@ export function hasLineOfSightBetween(scene, x1, y1, x2, y2) {
  * @param {number} [dt=0.035]
  * @returns {object} Trajectory impact summary.
  */
-export function simulateBallisticShot(ai, scrap, weapon, facing, localAngle, power, wind, target, dt = 0.035) {
+export function simulateBallisticShot(ai, character, weapon, facing, localAngle, power, wind, target, dt = 0.035) {
   const worldAngle = facing === 1 ? localAngle : Math.PI - localAngle;
   const speed = computeChargedWeaponSpeed(weapon, power);
   const boomAccel =
@@ -71,10 +71,10 @@ export function simulateBallisticShot(ai, scrap, weapon, facing, localAngle, pow
     const cos = Math.cos(worldAngle);
     const sin = Math.sin(worldAngle);
     for (let r = 8; r <= 24; r += 8) {
-      if (terrain.isSolid(scrap.centerX + cos * r, scrap.centerY + sin * r)) {
+      if (terrain.isSolid(character.centerX + cos * r, character.centerY + sin * r)) {
         return {
-          x: scrap.centerX + cos * r,
-          y: scrap.centerY + sin * r,
+          x: character.centerX + cos * r,
+          y: character.centerY + sin * r,
           vx: 0,
           vy: 0,
           minDist: 9999,
@@ -89,8 +89,8 @@ export function simulateBallisticShot(ai, scrap, weapon, facing, localAngle, pow
   }
 
   return ai.scene.physicsWorld.simulateTrajectory({
-    x: scrap.centerX + Math.cos(worldAngle) * 24,
-    y: scrap.centerY + Math.sin(worldAngle) * 24,
+    x: character.centerX + Math.cos(worldAngle) * 24,
+    y: character.centerY + Math.sin(worldAngle) * 24,
     vx: Math.cos(worldAngle) * speed,
     vy: Math.sin(worldAngle) * speed,
     windFactor: weapon.windFactor ?? 0,
@@ -111,24 +111,24 @@ export function simulateBallisticShot(ai, scrap, weapon, facing, localAngle, pow
  * Scores a simulated impact point (lower is better): rewards target & secondary-enemy
  * hits while heavily penalizing self-splash and friendly-fire overlap.
  */
-export function scoreBallisticTrajectory(ai, scrap, weapon, hit, target) {
+export function scoreBallisticTrajectory(ai, character, weapon, hit, target) {
   if (hit.earlyBlocked) return 9999;
 
   const prof = ai.profile;
   const targetDist = hit.impactDist ?? hit.minDist;
   let score = targetDist;
-  const dangerR = (weapon.blastRadius || 48) + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX + 12;
+  const dangerR = (weapon.blastRadius || 48) + COMBAT_CONFIG.BLAST_CHARACTER_RADIUS_PAD_PX + 12;
 
-  const selfDist = Math.hypot(hit.x - scrap.centerX, hit.y - scrap.centerY);
+  const selfDist = Math.hypot(hit.x - character.centerX, hit.y - character.centerY);
   if (selfDist < dangerR) {
     const overlap = dangerR - selfDist;
     score += (AI_PLANNER_CONFIG.SELF_BLAST_PENALTY_BASE + overlap * 32) * prof.selfSafetyWeight;
   }
 
-  const scraps = ai.scene.scraps || [];
-  for (let i = 0; i < scraps.length; i++) {
-    const ally = scraps[i];
-    if (!ally.alive || ally === scrap || ally.teamId !== scrap.teamId) continue;
+  const characters = ai.scene.characters || [];
+  for (let i = 0; i < characters.length; i++) {
+    const ally = characters[i];
+    if (!ally.alive || ally === character || ally.teamId !== character.teamId) continue;
     const allyDist = Math.hypot(hit.x - ally.centerX, hit.y - ally.centerY);
     if (allyDist < dangerR) {
       score += (AI_PLANNER_CONFIG.ALLY_BLAST_PENALTY_BASE + (dangerR - allyDist) * 18) * prof.allySafetyWeight;
@@ -138,9 +138,9 @@ export function scoreBallisticTrajectory(ai, scrap, weapon, hit, target) {
   if (targetDist < (weapon.blastRadius || 46) && selfDist >= dangerR) {
     score -= 35;
   }
-  for (let i = 0; i < scraps.length; i++) {
-    const other = scraps[i];
-    if (!other.alive || other === target || other.teamId === scrap.teamId) continue;
+  for (let i = 0; i < characters.length; i++) {
+    const other = characters[i];
+    if (!other.alive || other === target || other.teamId === character.teamId) continue;
     const d = Math.hypot(hit.x - other.centerX, hit.y - other.centerY);
     if (d < (weapon.blastRadius || 46) + 16) {
       score -= 45;
@@ -155,11 +155,11 @@ export function scoreBallisticTrajectory(ai, scrap, weapon, hit, target) {
  * Uses analytic ballistic lead for direct-fire weapons (`dart`, `spread`) and coarse-to-fine
  * trajectory grid search for curved/wind/bouncing/boomerang weapons.
  */
-export function solveWeaponAim(ai, scrap, weaponIdx, target, forcedFacing = null, coarseOnly = false) {
+export function solveWeaponAim(ai, character, weaponIdx, target, forcedFacing = null, coarseOnly = false) {
   const prof = ai.profile;
-  const weapon = scrap.weapons[weaponIdx];
-  const dx = target.centerX - scrap.centerX;
-  const dy = target.centerY - scrap.centerY;
+  const weapon = character.weapons[weaponIdx];
+  const dx = target.centerX - character.centerX;
+  const dy = target.centerY - character.centerY;
   const facing = forcedFacing !== null ? forcedFacing : dx >= 0 ? 1 : -1;
 
   const W = ai.scene.worldW || WORLD_W;
@@ -224,8 +224,8 @@ export function solveWeaponAim(ai, scrap, weaponIdx, target, forcedFacing = null
 
   for (const ang of angles) {
     for (const pwr of powers) {
-      const hit = ai._simulateShot(scrap, weapon, facing, ang, pwr, perceivedWind, target, simDt);
-      const sc = ai._scoreTrajectory(scrap, weapon, hit, target);
+      const hit = ai._simulateShot(character, weapon, facing, ang, pwr, perceivedWind, target, simDt);
+      const sc = ai._scoreTrajectory(character, weapon, hit, target);
       if (sc < bestScore) {
         bestScore = sc;
         bestAngle = ang;
@@ -242,8 +242,8 @@ export function solveWeaponAim(ai, scrap, weaponIdx, target, forcedFacing = null
       for (let dp = -0.08; dp <= 0.08; dp += stepP) {
         const ang = Math.max(-1.42, Math.min(1.2, bestAngle + da));
         const pwr = Math.max(0.08, Math.min(1.0, bestPower + dp));
-        const hit = ai._simulateShot(scrap, weapon, facing, ang, pwr, perceivedWind, target, 0.035);
-        const sc = ai._scoreTrajectory(scrap, weapon, hit, target);
+        const hit = ai._simulateShot(character, weapon, facing, ang, pwr, perceivedWind, target, 0.035);
+        const sc = ai._scoreTrajectory(character, weapon, hit, target);
         if (sc < bestScore) {
           bestScore = sc;
           bestAngle = ang;
@@ -274,9 +274,9 @@ export function solveWeaponAim(ai, scrap, weaponIdx, target, forcedFacing = null
  * Solves `primaryIdx` and, if obstructed/self-blasting (e.g. inside a cave),
  * automatically tests safer bouncing Grenade / opposite-facing Rocket fallbacks.
  */
-export function solveBestSafeShot(ai, scrap, primaryIdx, target) {
-  const primary = ai._solveForWeapon(scrap, primaryIdx, target);
-  const primaryWeapon = scrap.weapons[primaryIdx];
+export function solveBestSafeShot(ai, character, primaryIdx, target) {
+  const primary = ai._solveForWeapon(character, primaryIdx, target);
+  const primaryWeapon = character.weapons[primaryIdx];
   const isBallistic =
     primaryWeapon &&
     !primaryWeapon.instantFire &&
@@ -294,9 +294,9 @@ export function solveBestSafeShot(ai, scrap, primaryIdx, target) {
   for (let i = 0; i < fallbackIndices.length; i++) {
     const idx = fallbackIndices[i];
     if (idx === primaryIdx) continue;
-    const w = scrap.weapons[idx];
+    const w = character.weapons[idx];
     if (!w || w.ammo <= 0 || w.utility) continue;
-    const cand = ai._solveForWeapon(scrap, idx, target);
+    const cand = ai._solveForWeapon(character, idx, target);
     if ((cand.score ?? Infinity) < (best.score ?? Infinity) - 120) {
       best = cand;
     }
@@ -305,9 +305,9 @@ export function solveBestSafeShot(ai, scrap, primaryIdx, target) {
   if ((best.score ?? 0) >= AI_PLANNER_CONFIG.UNSAFE_SHOT_THRESHOLD) {
     const altFacing = -(best.facing || 1);
     for (const idx of [1, 0]) {
-      const w = scrap.weapons[idx];
+      const w = character.weapons[idx];
       if (!w || w.ammo <= 0 || w.utility) continue;
-      const cand = ai._solveForWeapon(scrap, idx, target, altFacing);
+      const cand = ai._solveForWeapon(character, idx, target, altFacing);
       if ((cand.score ?? Infinity) < (best.score ?? Infinity) - 250) {
         best = cand;
       }

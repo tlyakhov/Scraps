@@ -416,7 +416,7 @@ function buildRagdollPartShape(part) {
  * world-space blueprint (body torso, head, tail, and bipedal/quadruped limbs connected
  * via angle-limited damped RevoluteJoints at their real anatomical pivots!).
  */
-export function createScrapRagdoll(world, blueprint, opts = {}) {
+export function createCharacterRagdoll(world, blueprint, opts = {}) {
   if (!world || !blueprint || !Array.isArray(blueprint.parts) || blueprint.parts.length === 0) {
     return null;
   }
@@ -434,7 +434,7 @@ export function createScrapRagdoll(world, blueprint, opts = {}) {
     -RAGDOLL_PHYSICS_CONFIG.MAX_INIT_OMEGA,
     RAGDOLL_PHYSICS_CONFIG.MAX_INIT_OMEGA
   );
-  const scrapId = opts.scrapId ?? null;
+  const characterId = opts.characterId ?? null;
   const onTerrainImpact = opts.onTerrainImpact || null;
   const onWaterEnter = opts.onWaterEnter || null;
 
@@ -474,8 +474,8 @@ export function createScrapRagdoll(world, blueprint, opts = {}) {
       category: CAT_RAGDOLL,
       mask: CAT_TERRAIN | CAT_DEBRIS | CAT_RAGDOLL,
       userData: {
-        isLiveScrapRagdoll: true,
-        scrapId,
+        isLiveCharacterRagdoll: true,
+        characterId,
         partName: p.name,
         partKind: p.kind,
       },

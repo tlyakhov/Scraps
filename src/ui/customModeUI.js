@@ -245,7 +245,7 @@ export class CustomModeUI {
         this.syncUI();
       });
       bindVal(ui.control, `${slotId}Control`);
-      bindVal(ui.count, `${slotId}ScrapCount`, Number);
+      bindVal(ui.count, `${slotId}CharacterCount`, Number);
       bindVal(ui.hp, `${slotId}StartHp`, Number);
       bindVal(ui.dmg, `${slotId}DamageScale`, (v) => Number(v) / 100);
       bindVal(ui.spread, `${slotId}Spread`, (v) => Number(v) / 100);
@@ -369,7 +369,7 @@ export class CustomModeUI {
       if (ui.control) {
         ui.control.value = r[`${slotId}Control`] || 'team';
       }
-      const cnt = r[`${slotId}ScrapCount`] ?? 4;
+      const cnt = r[`${slotId}CharacterCount`] ?? 4;
       const hp = r[`${slotId}StartHp`] ?? 100;
       const dmgPct = Math.round((r[`${slotId}DamageScale`] ?? 1.0) * 100);
       const spreadPct = Math.round((r[`${slotId}Spread`] ?? 0.85) * 100);

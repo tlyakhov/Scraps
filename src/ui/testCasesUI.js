@@ -6,18 +6,18 @@ import { LANDSCAPE_PRESETS, testCaseStore } from '../game/testCaseStore.js';
 import { AiSimUI } from './aiSimUI.js';
 import { escapeHtml } from './uiUtils.js';
 
-const MAX_TESTCASE_SCRAPS = 12;
+const MAX_TESTCASE_CHARACTERS = 12;
 const DEFAULT_SEED = 1024;
 const DEFAULT_CRATER_CX = 1440;
 const DEFAULT_CRATER_CY = 810;
 const DEFAULT_CRATER_R = 52;
 const DEFAULT_CRATER_STEP_X = 90;
-const DEFAULT_SCRAP_START_X = 960;
-const DEFAULT_SCRAP_STEP_X = 120;
-const DEFAULT_SCRAP_MAX_X = 2200;
-const DEFAULT_SCRAP_Y = 800;
-const DEFAULT_SCRAP_FALLBACK_X = 1200;
-const DEFAULT_SCRAP_HP = 100;
+const DEFAULT_CHARACTER_START_X = 960;
+const DEFAULT_CHARACTER_STEP_X = 120;
+const DEFAULT_CHARACTER_MAX_X = 2200;
+const DEFAULT_CHARACTER_Y = 800;
+const DEFAULT_CHARACTER_FALLBACK_X = 1200;
+const DEFAULT_CHARACTER_HP = 100;
 const DEFAULT_DAY_PHASE = 0.16;
 
 function formatPhaseWithNumeric(phase) {
@@ -70,9 +70,9 @@ export class TestCasesUI {
       craterCount: document.getElementById('tc-crater-count'),
       btnAddCrater: document.getElementById('btn-tc-add-crater'),
       btnClearCraters: document.getElementById('btn-tc-clear-craters'),
-      scrapCount: document.getElementById('tc-scrap-count'),
-      scrapsList: document.getElementById('tc-scraps-list'),
-      btnAddScrap: document.getElementById('btn-tc-add-scrap'),
+      characterCount: document.getElementById('tc-character-count'),
+      charactersList: document.getElementById('tc-characters-list'),
+      btnAddCharacter: document.getElementById('btn-tc-add-character'),
       btnRun: document.getElementById('btn-tc-run'),
       btnSave: document.getElementById('btn-tc-save'),
       status: document.getElementById('tc-status'),
@@ -192,31 +192,31 @@ export class TestCasesUI {
       if (this.els.status) this.els.status.textContent = 'Cleared pre-carved craters.';
     });
 
-    this.els.btnAddScrap?.addEventListener('click', () => {
+    this.els.btnAddCharacter?.addEventListener('click', () => {
       if (!this.editingTestCase) return;
-      if (this.editingTestCase.scraps.length >= MAX_TESTCASE_SCRAPS) {
+      if (this.editingTestCase.characters.length >= MAX_TESTCASE_CHARACTERS) {
         if (this.els.status) {
-          this.els.status.textContent = `Maximum ${MAX_TESTCASE_SCRAPS} Scraps per test case.`;
+          this.els.status.textContent = `Maximum ${MAX_TESTCASE_CHARACTERS} Scraps per test case.`;
         }
         return;
       }
-      const idx = this.editingTestCase.scraps.length;
+      const idx = this.editingTestCase.characters.length;
       const sp = ALL_SPECIES_IDS[idx % ALL_SPECIES_IDS.length];
       const teamId = idx % 2 === 0 ? 'teamA' : 'teamB';
-      this.editingTestCase.scraps.push({
+      this.editingTestCase.characters.push({
         teamId,
         isAI: false,
         species: sp,
         name: SPECIES_CONFIG[sp].defaultName,
-        x: Math.min(DEFAULT_SCRAP_MAX_X, DEFAULT_SCRAP_START_X + idx * DEFAULT_SCRAP_STEP_X),
-        y: DEFAULT_SCRAP_Y,
+        x: Math.min(DEFAULT_CHARACTER_MAX_X, DEFAULT_CHARACTER_START_X + idx * DEFAULT_CHARACTER_STEP_X),
+        y: DEFAULT_CHARACTER_Y,
         snapToGround: true,
         facing: teamId === 'teamA' ? 1 : -1,
-        hp: DEFAULT_SCRAP_HP,
+        hp: DEFAULT_CHARACTER_HP,
         selectedWeaponIndex: 0,
         accessories: getDefaultAccessories(sp),
       });
-      this._renderScrapsList();
+      this._renderCharactersList();
     });
 
     this.els.btnSave?.addEventListener('click', () => {
@@ -297,7 +297,7 @@ export class TestCasesUI {
           <span class="tm-item-name">${escapeHtml(tc.name)}</span>
           <span class="tm-item-meta">
             <span class="tc-badge ${tc.builtin ? '' : 'saved'}">${tc.builtin ? 'Preset' : 'Saved'}</span>
-            <span>${tc.scraps.length} Scraps • ${tc.craters.length} craters</span>
+            <span>${tc.characters.length} Scraps • ${tc.craters.length} craters</span>
           </span>
         `;
         btn.addEventListener('click', () => {
@@ -328,22 +328,22 @@ export class TestCasesUI {
       this.els.btnSave.textContent = tc.builtin ? 'Save Copy' : 'Save Test Case';
     }
 
-    this._renderScrapsList();
+    this._renderCharactersList();
   }
 
-  _renderScrapsList() {
+  _renderCharactersList() {
     const tc = this.editingTestCase;
-    if (!tc || !this.els.scrapsList) return;
-    if (this.els.scrapCount) this.els.scrapCount.textContent = `${tc.scraps.length}`;
-    this.els.scrapsList.innerHTML = '';
+    if (!tc || !this.els.charactersList) return;
+    if (this.els.characterCount) this.els.characterCount.textContent = `${tc.characters.length}`;
+    this.els.charactersList.innerHTML = '';
 
     const speciesOptions = ALL_SPECIES_IDS.map(
       (id) => `<option value="${id}">${SPECIES_CONFIG[id].label}</option>`
     ).join('');
 
-    tc.scraps.forEach((sc, idx) => {
+    tc.characters.forEach((sc, idx) => {
       const row = document.createElement('div');
-      row.className = 'tc-scrap-row';
+      row.className = 'tc-character-row';
       row.innerHTML = `
         <select class="paper-select-sm tc-sc-team" title="Team">
           <option value="teamA">Team 1 (Coral)</option>
@@ -394,7 +394,7 @@ export class TestCasesUI {
       selFace.value = sc.facing < 0 ? '-1' : '1';
       inpHp.value = sc.hp;
       selWpn.value = String(sc.selectedWeaponIndex || 0);
-      btnDel.disabled = tc.scraps.length <= 1;
+      btnDel.disabled = tc.characters.length <= 1;
 
       selTeam.addEventListener('change', () => { sc.teamId = selTeam.value; });
       selCtrl.addEventListener('change', () => { sc.isAI = selCtrl.value === 'cpu'; });
@@ -409,19 +409,19 @@ export class TestCasesUI {
       });
       inpName.addEventListener('input', () => { sc.name = inpName.value; });
       inpX.addEventListener('input', () => {
-        sc.x = Number(inpX.value) || DEFAULT_SCRAP_FALLBACK_X;
+        sc.x = Number(inpX.value) || DEFAULT_CHARACTER_FALLBACK_X;
         sc.snapToGround = true;
       });
       selFace.addEventListener('change', () => { sc.facing = Number(selFace.value); });
-      inpHp.addEventListener('input', () => { sc.hp = Number(inpHp.value) || DEFAULT_SCRAP_HP; });
+      inpHp.addEventListener('input', () => { sc.hp = Number(inpHp.value) || DEFAULT_CHARACTER_HP; });
       selWpn.addEventListener('change', () => { sc.selectedWeaponIndex = Number(selWpn.value) || 0; });
       btnDel.addEventListener('click', () => {
-        if (tc.scraps.length <= 1) return;
-        tc.scraps.splice(idx, 1);
-        this._renderScrapsList();
+        if (tc.characters.length <= 1) return;
+        tc.characters.splice(idx, 1);
+        this._renderCharactersList();
       });
 
-      this.els.scrapsList.appendChild(row);
+      this.els.charactersList.appendChild(row);
     });
   }
 }

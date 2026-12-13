@@ -197,7 +197,7 @@ export class PerfOverlayUI {
 
     if (this.els.countsLine) {
       this.els.countsLine.textContent =
-        `Scraps ${c.scraps || 0} • Bodies ${c.awakeBodies || 0}/${c.bodies || 0} • Debris ${c.debris || 0} • ` +
+        `Scraps ${c.characters || 0} • Bodies ${c.awakeBodies || 0}/${c.bodies || 0} • Debris ${c.debris || 0} • ` +
         `Props ${c.decorations || 0} • Lights ${c.activeLights || 0}/${c.lights || 0} • ` +
         `Birds ${c.birds || 0} • Replay ${c.replayFrames || 0}f`;
     }

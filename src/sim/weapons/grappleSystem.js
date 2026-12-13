@@ -15,7 +15,7 @@ import {
   WORLD_W,
   WATER_Y,
   GRAVITY,
-  SCRAP_RADIUS,
+  CHARACTER_RADIUS,
   UTILITY_CONFIG,
   computeChargedWeaponSpeed,
 } from '../../game/constants.js';
@@ -30,22 +30,22 @@ import { SIM_EVENTS } from '../../ecs/eventBus.js';
 import { sfx } from '../../audio/sfx.js';
 import { WEAPON_CONFIG } from './weaponTables.js';
 
-export function launchGrapplingHook(ws, scrap, weapon, angle, powerRatio) {
+export function launchGrapplingHook(ws, character, weapon, angle, powerRatio) {
   if (ws.activeGrapple) {
     ws._cleanupGrapple();
   }
 
   const clampedPower = Math.max(WEAPON_CONFIG.PROJECTILE_MIN_POWER, Math.min(1, powerRatio));
   const speed = computeChargedWeaponSpeed(weapon, clampedPower);
-  const spawnX = scrap.centerX + Math.cos(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
-  const spawnY = scrap.centerY + Math.sin(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
+  const spawnX = character.centerX + Math.cos(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
+  const spawnY = character.centerY + Math.sin(angle) * WEAPON_CONFIG.SPAWN_MUZZLE_DIST;
   const { ropeGfx, hookSprite } = ws.fx.createGrappleView(spawnX, spawnY);
   hookSprite.setRotation(angle);
 
   sfx.playLaunch(1.45);
 
   const grapple = {
-    owner: scrap,
+    owner: character,
     weapon,
     phase: 'flying', // 'flying' | 'reeling'
     hookX: spawnX,
@@ -90,7 +90,7 @@ export function launchGrapplingHook(ws, scrap, weapon, angle, powerRatio) {
       grapple.hookY = info.y;
       grapple.phase = 'reeling';
       grapple.reelAge = 0;
-      const initDist = Math.hypot(info.x - scrap.centerX, info.y - scrap.centerY);
+      const initDist = Math.hypot(info.x - character.centerX, info.y - character.centerY);
       grapple.restLength = Math.max(
         UTILITY_CONFIG.GRAPPLE_MIN_REST_LEN_PX,
         initDist * 0.88
@@ -99,19 +99,19 @@ export function launchGrapplingHook(ws, scrap, weapon, angle, powerRatio) {
       grapple.bounceCount = 0;
       body._destroyed = true;
 
-      scrap.isGrappling = true;
-      scrap.grounded = false;
-      scrap.isKnocked = false;
-      scrap.isTumbling = false;
-      scrap.isSliding = false;
-      scrap.isBackflipping = false;
+      character.isGrappling = true;
+      character.grounded = false;
+      character.isKnocked = false;
+      character.isTumbling = false;
+      character.isSliding = false;
+      character.isBackflipping = false;
       // Kick off with a crisp upward-and-inward spring impulse so grounded Scraps lift cleanly
-      const ux = initDist > 1 ? (info.x - scrap.centerX) / initDist : scrap.facing;
-      const uy = initDist > 1 ? (info.y - scrap.centerY) / initDist : -1;
-      scrap.vx = ux * 110;
-      scrap.vy = Math.min(-115, uy * 140 - 65);
-      scrap.y -= 3;
-      scrap.fallStartY = scrap.y;
+      const ux = initDist > 1 ? (info.x - character.centerX) / initDist : character.facing;
+      const uy = initDist > 1 ? (info.y - character.centerY) / initDist : -1;
+      character.vx = ux * 110;
+      character.vy = Math.min(-115, uy * 140 - 65);
+      character.y -= 3;
+      character.fallStartY = character.y;
 
       sfx.playGrappleClink();
       ws.scene.spawnPaperConfetti(info.x, info.y, 10, ['#CFD8DD', '#E7BA5E', '#FAF3E3']);
@@ -136,7 +136,7 @@ export function launchGrapplingHook(ws, scrap, weapon, angle, powerRatio) {
   grapple.entityId = entityId;
   ws.ecs.addComponent(entityId, COMPONENT.GRAPPLE, grapple);
   ws.activeGrapple = grapple;
-  ws.events.emit(SIM_EVENTS.GRAPPLE_FIRED, { scrap, weapon, grapple });
+  ws.events.emit(SIM_EVENTS.GRAPPLE_FIRED, { character, weapon, grapple });
 }
 
 

@@ -411,7 +411,7 @@ export class AchievementStore {
     enabled = true,
     activeSlotIds = [],
     slotConfigs = {},
-    scraps = [],
+    characters = [],
     initialTeamCounts = {},
   } = {}) {
     if (!enabled) {
@@ -434,7 +434,7 @@ export class AchievementStore {
       teamDamageTaken[slotId] = 0;
       teamWeaponsUsed[slotId] = new Set();
       const avail = new Set();
-      const roster = scraps.filter((s) => s.teamId === slotId);
+      const roster = characters.filter((s) => s.teamId === slotId);
       for (const sc of roster) {
         const list = Array.isArray(sc.weapons) ? sc.weapons : getWeaponsForSpecies(sc.species);
         for (const w of list) {
@@ -453,7 +453,7 @@ export class AchievementStore {
       teamAvailableOffensiveWeapons,
       teamWeaponsUsed,
       teamDamageTaken,
-      killsByScrapId: {},
+      killsByCharacterId: {},
       awardedThisMatch: new Set(),
       matchAwards: [],
       turn: this._createEmptyTurnState(null),
@@ -535,7 +535,7 @@ export class AchievementStore {
 
   recordElimination({
     attackerTeamId,
-    attackerScrapId = null,
+    attackerCharacterId = null,
     victimTeamId,
     victimTeamRemainingAlive = 1,
     fromWater = false,
@@ -560,9 +560,9 @@ export class AchievementStore {
       this._award('billiard_bank');
     }
 
-    if (attackerScrapId) {
-      const nextCount = (this.match.killsByScrapId[attackerScrapId] || 0) + 1;
-      this.match.killsByScrapId[attackerScrapId] = nextCount;
+    if (attackerCharacterId) {
+      const nextCount = (this.match.killsByCharacterId[attackerCharacterId] || 0) + 1;
+      this.match.killsByCharacterId[attackerCharacterId] = nextCount;
       if (nextCount >= ACHIEVEMENT_CONFIG.IRON_SCRAP_KILLS) {
         this._award('iron_scrap');
       }
@@ -592,7 +592,7 @@ export class AchievementStore {
     }
   }
 
-  recordMatchEnd({ winnerSlot, scraps = [] }) {
+  recordMatchEnd({ winnerSlot, characters = [] }) {
     if (!this.match) return;
     if (!winnerSlot || winnerSlot === 'draw' || !this.match.humanSlots.has(winnerSlot)) {
       return;
@@ -600,17 +600,17 @@ export class AchievementStore {
 
     this._award('first_victory');
 
-    const winnerScraps = scraps.filter((s) => s.teamId === winnerSlot);
-    const aliveWinnerScraps = winnerScraps.filter((s) => s.alive);
-    const startCount = this.match.initialTeamCounts[winnerSlot] || winnerScraps.length;
+    const winnerCharacters = characters.filter((s) => s.teamId === winnerSlot);
+    const aliveWinnerCharacters = winnerCharacters.filter((s) => s.alive);
+    const startCount = this.match.initialTeamCounts[winnerSlot] || winnerCharacters.length;
 
-    if (startCount > 0 && aliveWinnerScraps.length >= startCount) {
+    if (startCount > 0 && aliveWinnerCharacters.length >= startCount) {
       this._award('clean_sweep');
     }
 
     if (
-      aliveWinnerScraps.length === 1 &&
-      aliveWinnerScraps[0].hp <= ACHIEVEMENT_CONFIG.CLOSE_CALL_MAX_HP
+      aliveWinnerCharacters.length === 1 &&
+      aliveWinnerCharacters[0].hp <= ACHIEVEMENT_CONFIG.CLOSE_CALL_MAX_HP
     ) {
       this._award('close_call');
     }

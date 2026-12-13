@@ -50,7 +50,7 @@ export function createMatchTelemetry({ modeLabel = 'Standard Deathmatch', startT
     drownings: 0,
     biggestHit: null,
     weaponDamage: {},
-    scrapStats: {},
+    characterStats: {},
     _shotHitRecorded: false,
   };
 }
@@ -79,7 +79,7 @@ export function buildMatchSummary({
   slots,
   slotConfigsSnapshot,
   matchLogSnapshot,
-  scraps = [],
+  characters = [],
   initialTeamCounts = {},
   matchTelemetry = {},
   matchStats = {},
@@ -108,10 +108,10 @@ export function buildMatchSummary({
   for (const slotId of slots) {
     const cfg = slotConfigsSnapshot[slotId];
     const log = matchLogSnapshot[slotId] || createEmptyTeamLog();
-    const teamScraps = scraps.filter((s) => s.teamId === slotId);
-    const aliveScraps = teamScraps.filter((s) => s.alive);
-    const remainingHp = aliveScraps.reduce((sum, s) => sum + Math.max(0, Math.ceil(s.hp)), 0);
-    const startingCount = initialTeamCounts?.[slotId] ?? teamScraps.length;
+    const teamCharacters = characters.filter((s) => s.teamId === slotId);
+    const aliveCharacters = teamCharacters.filter((s) => s.alive);
+    const remainingHp = aliveCharacters.reduce((sum, s) => sum + Math.max(0, Math.ceil(s.hp)), 0);
+    const startingCount = initialTeamCounts?.[slotId] ?? teamCharacters.length;
     const shotsFired = log.shotsFired || 0;
     const shotsHit = log.shotsHit || 0;
     const accuracyPct = shotsFired > 0 ? Math.min(100, Math.round((shotsHit / shotsFired) * 100)) : null;
@@ -136,22 +136,22 @@ export function buildMatchSummary({
       shotsHit,
       accuracyPct,
       biggestHit: log.biggestHit || 0,
-      survivors: aliveScraps.length,
+      survivors: aliveCharacters.length,
       startingCount,
       remainingHp,
     });
   }
 
   // MVP Scrap (highest enemy damage dealt, tie-broken by KOs)
-  let mvpScrap = null;
-  for (const st of Object.values(tel.scrapStats || {})) {
+  let mvpCharacter = null;
+  for (const st of Object.values(tel.characterStats || {})) {
     if (st.damageDealt <= 0 && st.kills <= 0) continue;
     if (
-      !mvpScrap ||
-      st.damageDealt > mvpScrap.damageDealt ||
-      (st.damageDealt === mvpScrap.damageDealt && st.kills > mvpScrap.kills)
+      !mvpCharacter ||
+      st.damageDealt > mvpCharacter.damageDealt ||
+      (st.damageDealt === mvpCharacter.damageDealt && st.kills > mvpCharacter.kills)
     ) {
-      mvpScrap = { ...st };
+      mvpCharacter = { ...st };
     }
   }
 
@@ -221,7 +221,7 @@ export function buildMatchSummary({
     playerOutcome,
     teamRows,
     highlights: {
-      mvpScrap,
+      mvpCharacter,
       biggestHit,
       deadliestWeapon,
     },

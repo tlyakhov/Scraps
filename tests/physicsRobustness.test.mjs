@@ -12,7 +12,7 @@ import {
   RevoluteJoint,
   DistanceJoint,
   createHumanoidRagdoll,
-  createScrapRagdoll,
+  createCharacterRagdoll,
   CAT_DEBRIS,
   CAT_PROJECTILE,
   CAT_TERRAIN,
@@ -422,7 +422,7 @@ test('createScrapRagdoll binds articulated blueprint parts and reports settled r
       { name: 'legBack', kind: 'limb', x: 306, y: 462, rotation: 0, worldW: 10, worldH: 16, mass: 0.7 },
     ],
   };
-  const rag = createScrapRagdoll(world, blueprint, { vx: 50, vy: 120 });
+  const rag = createCharacterRagdoll(world, blueprint, { vx: 50, vy: 120 });
   for (let i = 0; i < 180; i++) world.stepFixed(1 / 60);
   assert(rag.isRestingOnTerrain(terrain), 'Scrap ragdoll detects terrain rest');
   const { linear } = rag.getMaxPartSpeed();

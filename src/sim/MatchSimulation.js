@@ -37,8 +37,8 @@ import { EventBus, SIM_EVENTS } from '../ecs/eventBus.js';
  * @param {boolean} wasRetreat - Whether the Scrap was in its post-shot retreat window.
  * @returns {{cause:string, kicker:string, message:string}} Structured turn-end banner payload.
  */
-export function formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat) {
-  const name = scrap?.name || 'Active Scrap';
+export function formatTurnEndDamageNotice(character, amount, hitSource, wasRetreat) {
+  const name = character?.name || 'Active Scrap';
   const cause =
     hitSource?.cause ||
     (hitSource?.weaponKind === 'mine'
@@ -99,11 +99,11 @@ export function formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat) 
  * @param {string[]} slots - Active participating team slot IDs.
  * @returns {{aliveSlots:string[], winnerSlot:string|null, isGameOver:boolean, isDraw:boolean}}
  */
-export function evaluateTeamSurvival(scraps, slots) {
+export function evaluateTeamSurvival(characters, slots) {
   const aliveSlots = [];
   for (let i = 0; i < slots.length; i++) {
     const slotId = slots[i];
-    if (scraps.some((s) => s.teamId === slotId && s.alive)) {
+    if (characters.some((s) => s.teamId === slotId && s.alive)) {
       aliveSlots.push(slotId);
     }
   }
@@ -193,7 +193,7 @@ export class MatchSimulation {
         {
           force: knockback * kbScale,
           upwardBias: upwardBias * kbScale,
-          filter: (b) => !b.userData?.isLiveScrapRagdoll,
+          filter: (b) => !b.userData?.isLiveCharacterRagdoll,
         }
       );
     }
@@ -201,10 +201,10 @@ export class MatchSimulation {
     // 3. Radial splash damage & lofted knockback against all living Scraps (including self-splash!)
     const attackerSlot = hitSource?.attackerTeamId;
     const teamDmgScale = attackerSlot ? getTeamRule(host.rules, attackerSlot).damageScale : 1.0;
-    const effectiveRadius = blastRadius + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
+    const effectiveRadius = blastRadius + COMBAT_CONFIG.BLAST_CHARACTER_RADIUS_PAD_PX;
     const hits = [];
 
-    for (const s of host.scraps) {
+    for (const s of host.characters) {
       if (!s.alive) continue;
       const dx = s.centerX - x;
       const dy = s.centerY - y;
@@ -254,7 +254,7 @@ export class MatchSimulation {
         : { cause: DAMAGE_CAUSE.BLAST };
 
       s.applyDamage(dmg, impX, impY, blastHitSource);
-      hits.push({ scrap: s, damage: dmg, impX, impY });
+      hits.push({ character: s, damage: dmg, impX, impY });
     }
 
     this.events.emit(SIM_EVENTS.EXPLOSION, {
@@ -286,12 +286,12 @@ export class MatchSimulation {
    *
    * @param {{enableRagdollOnHit?:boolean, onCollisionImpact?:(info:object)=>void, timestamp?:number}} [options]
    */
-  resolveScrapCollisions({ enableRagdollOnHit = true, onCollisionImpact = null, timestamp = null } = {}) {
+  resolveCharacterCollisions({ enableRagdollOnHit = true, onCollisionImpact = null, timestamp = null } = {}) {
     const host = this.host;
     if (!host.physicsWorld) return;
 
     host.physicsWorld.characterController.resolveCharacterCollisions(
-      host.scraps,
+      host.characters,
       ({ a, b, striker, victim, impactSpeed, midX, midY }) => {
         if (victim && striker?.lastHitInfo) {
           victim.lastHitInfo = {
@@ -336,7 +336,7 @@ export class MatchSimulation {
         if (!enableRagdollOnHit) return;
 
         // Tumbling or falling Scraps colliding with another Scrap become live physics ragdolls
-        const tryRagdollOnScrapHit = (sc, other) => {
+        const tryRagdollOnCharacterHit = (sc, other) => {
           if (!sc || !sc.alive || sc.isRagdoll || typeof sc.enterRagdoll !== 'function') return;
           const dx = sc.centerX - other.centerX;
           const dy = sc.centerY - other.centerY;
@@ -351,10 +351,10 @@ export class MatchSimulation {
         };
 
         if (striker && striker.alive && !striker.isRagdoll) {
-          tryRagdollOnScrapHit(striker, victim || (striker === a ? b : a));
+          tryRagdollOnCharacterHit(striker, victim || (striker === a ? b : a));
         } else if (!striker) {
-          tryRagdollOnScrapHit(a, b);
-          tryRagdollOnScrapHit(b, a);
+          tryRagdollOnCharacterHit(a, b);
+          tryRagdollOnCharacterHit(b, a);
         }
       }
     );
@@ -390,11 +390,11 @@ export class MatchSimulation {
     activeSlotIds,
     currentTeamId,
     teamTurnIndex,
-    scraps,
+    characters,
     initialTeamCounts = null,
   }) {
     const slots = activeSlotIds?.length ? activeSlotIds : ['teamA', 'teamB'];
-    const survival = evaluateTeamSurvival(scraps, slots);
+    const survival = evaluateTeamSurvival(characters, slots);
     const aliveSlots = survival.aliveSlots;
     const startedMultiTeams = initialTeamCounts
       ? slots.filter((id) => (initialTeamCounts[id] || 0) > 0).length >= 2
@@ -418,23 +418,23 @@ export class MatchSimulation {
       }
     }
 
-    const teamScraps = scraps.filter((s) => s.teamId === nextTeamId);
-    const prevScrapIdx = teamTurnIndex[nextTeamId] ?? -1;
-    let nextScrap = null;
-    for (let step = 1; step <= teamScraps.length; step++) {
-      const nextIdx = (prevScrapIdx + step) % teamScraps.length;
-      const cand = teamScraps[nextIdx];
+    const teamCharacters = characters.filter((s) => s.teamId === nextTeamId);
+    const prevCharacterIdx = teamTurnIndex[nextTeamId] ?? -1;
+    let nextCharacter = null;
+    for (let step = 1; step <= teamCharacters.length; step++) {
+      const nextIdx = (prevCharacterIdx + step) % teamCharacters.length;
+      const cand = teamCharacters[nextIdx];
       if (cand.alive) {
         teamTurnIndex[nextTeamId] = nextIdx;
-        nextScrap = cand;
+        nextCharacter = cand;
         break;
       }
     }
 
-    if (!nextScrap) {
+    if (!nextCharacter) {
       return { gameOver: true, winnerSlot: 'draw', aliveSlots };
     }
-    return { gameOver: false, nextTeamId, nextScrap, aliveSlots };
+    return { gameOver: false, nextTeamId, nextCharacter, aliveSlots };
   }
 
   /**
@@ -490,14 +490,14 @@ export class MatchSimulation {
         this._setHostPhase(BATTLE_PHASE.FIRING);
       } else {
         host._resumePlayingAfterShot = false;
-        host.activeScrap.ensureValidWeapon();
+        host.activeCharacter.ensureValidWeapon();
         onSyncWeapon?.();
       }
     } else if (result.isMultiShot) {
       if (!host._multiShotActive) {
         host._multiShotActive = true;
         host.shotsRemainingThisTurn = (weapon?.shotsPerTurn || 2) - 1;
-        host.activeScrap.consumeSelectedAmmo();
+        host.activeCharacter.consumeSelectedAmmo();
         this._setHostPhase(BATTLE_PHASE.FIRING);
         host._resumePlayingAfterShot = true;
       } else {
@@ -524,7 +524,7 @@ export class MatchSimulation {
    * @param {object} scrap
    * @returns {{interrupted:boolean, wasRetreat:boolean}}
    */
-  interruptActiveTurnOnDamage(scrap) {
+  interruptActiveTurnOnDamage(character) {
     const host = this.host;
     if (host._turnEndedByDamage) {
       return { interrupted: false, wasRetreat: false };
@@ -545,10 +545,10 @@ export class MatchSimulation {
     host._allowRetreatAfterShot = false;
     host.shotsRemainingThisTurn = 0;
 
-    if (scrap) {
-      scrap.isCharging = false;
-      scrap.chargeRatio = 0;
-      scrap.setWeaponVisible?.(false);
+    if (character) {
+      character.isCharging = false;
+      character.chargeRatio = 0;
+      character.setWeaponVisible?.(false);
     }
     host.ai?.cancel();
 
@@ -569,9 +569,9 @@ export class MatchSimulation {
     const host = this.host;
     if (!host.matchRunning) return false;
     if (host.phase === BATTLE_PHASE.PLAYING || host.phase === BATTLE_PHASE.RETREAT) {
-      if (host.activeScrap) {
-        host.activeScrap.isCharging = false;
-        host.activeScrap.chargeRatio = 0;
+      if (host.activeCharacter) {
+        host.activeCharacter.isCharging = false;
+        host.activeCharacter.chargeRatio = 0;
       }
       host.ai?.cancel();
       host._multiShotActive = false;
@@ -599,15 +599,15 @@ export class MatchSimulation {
         host.introTimer -= dt;
         if (host.introTimer <= 0) {
           this._setHostPhase(BATTLE_PHASE.PLAYING);
-          if (host.activeScrap?.alive && host.activeScrap.isAI) {
-            host.ai.startTurn(host.activeScrap);
+          if (host.activeCharacter?.alive && host.activeCharacter.isAI) {
+            host.ai.startTurn(host.activeCharacter);
           }
           hooks.onPhaseChanged?.();
         }
         return;
 
       case BATTLE_PHASE.PLAYING: {
-        if (!host.activeScrap || !host.activeScrap.alive) {
+        if (!host.activeCharacter || !host.activeCharacter.alive) {
           host.ai.cancel();
           this._setHostPhase(BATTLE_PHASE.SETTLING);
           host.settleTimer = TURN_CONFIG.SETTLE_AFTER_DEATH_SEC;
@@ -620,8 +620,8 @@ export class MatchSimulation {
           hooks.onTurnTimerTick?.(host.turnTimer);
 
           if (host.turnTimer <= 0) {
-            host.activeScrap.isCharging = false;
-            host.activeScrap.chargeRatio = 0;
+            host.activeCharacter.isCharging = false;
+            host.activeCharacter.chargeRatio = 0;
             host.ai.cancel();
             hooks.onTurnTimeout?.();
             this._setHostPhase(BATTLE_PHASE.SETTLING);
@@ -631,7 +631,7 @@ export class MatchSimulation {
           }
         }
 
-        if (host.activeScrap.isAI) {
+        if (host.activeCharacter.isAI) {
           host.ai.update(dt);
         } else {
           hooks.onHumanPlayingInput?.(dt);
@@ -647,7 +647,7 @@ export class MatchSimulation {
         if (!host.weapons.hasActiveProjectiles()) {
           if (
             host._resumePlayingAfterShot &&
-            host.activeScrap?.alive &&
+            host.activeCharacter?.alive &&
             (isTrainingMode || host.turnTimer > 1)
           ) {
             host._resumePlayingAfterShot = false;
@@ -657,22 +657,22 @@ export class MatchSimulation {
               host._multiShotActive = false;
               host._turnEndedByDamage = false;
             }
-            host.activeScrap.ensureValidWeapon();
+            host.activeCharacter.ensureValidWeapon();
             hooks.onResumePlaying?.();
-            if (host.activeScrap.isAI) {
-              host.ai.startTurn(host.activeScrap);
+            if (host.activeCharacter.isAI) {
+              host.ai.startTurn(host.activeCharacter);
             }
             hooks.onPhaseChanged?.();
           } else if (
             !isTrainingMode &&
             host._allowRetreatAfterShot &&
-            host.activeScrap?.alive &&
+            host.activeCharacter?.alive &&
             host.retreatDuration > 0
           ) {
             this._setHostPhase(BATTLE_PHASE.RETREAT);
             host.retreatTimer = host.retreatDuration;
-            if (host.activeScrap.isAI && typeof host.ai.startRetreat === 'function') {
-              host.ai.startRetreat(host.activeScrap);
+            if (host.activeCharacter.isAI && typeof host.ai.startRetreat === 'function') {
+              host.ai.startRetreat(host.activeCharacter);
             }
             hooks.onPhaseChanged?.();
           } else {
@@ -685,14 +685,14 @@ export class MatchSimulation {
 
       case BATTLE_PHASE.RETREAT:
         host.retreatTimer -= dt;
-        if (host.activeScrap?.alive) {
-          if (host.activeScrap.isAI) {
+        if (host.activeCharacter?.alive) {
+          if (host.activeCharacter.isAI) {
             host.ai.updateRetreat?.(dt);
           } else {
             hooks.onHumanRetreatInput?.(dt);
           }
         }
-        if (host.retreatTimer <= 0 || !host.activeScrap?.alive) {
+        if (host.retreatTimer <= 0 || !host.activeCharacter?.alive) {
           this._setHostPhase(BATTLE_PHASE.SETTLING);
           host.settleTimer = TURN_CONFIG.SETTLE_AFTER_RETREAT_SEC;
           hooks.onPhaseChanged?.();
@@ -702,7 +702,7 @@ export class MatchSimulation {
 
       case BATTLE_PHASE.SETTLING: {
         const allSettled =
-          !host.weapons.hasActiveProjectiles() && host.scraps.every((s) => s.isSettled());
+          !host.weapons.hasActiveProjectiles() && host.characters.every((s) => s.isSettled());
         if (allSettled) {
           host.settleTimer -= dt;
           if (host.settleTimer <= 0) {

@@ -445,8 +445,8 @@ export function buildDioramaBackdrop(scene, theme) {
       if (targets.terrainArt && typeof targets.terrainArt.setLightingTint === 'function') {
         targets.terrainArt.setLightingTint(terrainTint, todMeta);
       }
-      if (targets.scrapDebris && typeof targets.scrapDebris.setLightingTint === 'function') {
-        targets.scrapDebris.setLightingTint(terrainTint);
+      if (targets.characterDebris && typeof targets.characterDebris.setLightingTint === 'function') {
+        targets.characterDebris.setLightingTint(terrainTint);
       }
       if (targets.skyBirds && typeof targets.skyBirds.setLightingState === 'function') {
         targets.skyBirds.setLightingState({

@@ -3,10 +3,10 @@
 import { FIXED_TIMESTEP_DT, lerp, lerpAngle } from '../physics/timestep.js';
 import { RENDER_DEPTH, WATER_Y } from './constants.js';
 import { sfx } from '../audio/sfx.js';
-import { scrapVoices } from '../audio/scrapVoices.js';
-import { REPLAY_SCRAP_FLAGS, packReplayScrapFlags } from '../sim/scrapFlags.js';
+import { characterVoices } from '../audio/characterVoices.js';
+import { REPLAY_CHARACTER_FLAGS, packReplayCharacterFlags } from '../sim/characterFlags.js';
 
-export { REPLAY_SCRAP_FLAGS };
+export { REPLAY_CHARACTER_FLAGS };
 
 export const REPLAY_CONFIG = Object.freeze({
   WINDOW_SEC: 10.0,
@@ -246,9 +246,9 @@ export class ActionReplayController {
     const camCenterX = cam ? cam.scrollX + cam.width * 0.5 : 1440;
     const camCenterY = cam ? cam.scrollY + cam.height * 0.5 : 640;
 
-    const scraps = [];
-    for (let i = 0; i < sc.scraps.length; i++) {
-      const s = sc.scraps[i];
+    const characters = [];
+    for (let i = 0; i < sc.characters.length; i++) {
+      const s = sc.characters[i];
       const weapon = s.getSelectedWeapon ? s.getSelectedWeapon() : null;
       let ragdollParts = null;
       if (s.isRagdoll && s.view?.ragdollView?.partViews?.length) {
@@ -291,9 +291,9 @@ export class ActionReplayController {
         }
       }
 
-      scraps.push({
+      characters.push({
         id: s.id,
-        flags: packReplayScrapFlags(s),
+        flags: packReplayCharacterFlags(s),
         x: s.x,
         y: s.y,
         facing: s.facing,
@@ -389,9 +389,9 @@ export class ActionReplayController {
     }
 
     const debris = [];
-    if (sc.scrapDebris?.pieces?.length) {
-      for (let i = 0; i < sc.scrapDebris.pieces.length; i++) {
-        const p = sc.scrapDebris.pieces[i];
+    if (sc.characterDebris?.pieces?.length) {
+      for (let i = 0; i < sc.characterDebris.pieces.length; i++) {
+        const p = sc.characterDebris.pieces[i];
         const b = p.body;
         if (!b) continue;
         const firstSp = p.colorSprites?.[0];
@@ -442,7 +442,7 @@ export class ActionReplayController {
       camX: camCenterX,
       camY: camCenterY,
       camZoom: cam ? cam.zoom : 1,
-      scraps,
+      characters,
       projectiles,
       grapple,
       debris,
@@ -615,7 +615,7 @@ export class ActionReplayController {
         sc.weapons?.fx?.spawnGeyserPlume(ev.x, ev.y);
         break;
       case 'voice':
-        scrapVoices.play(ev.species, ev.voiceEvent, { entityId: `rep_${ev.entityId}`, force: true });
+        characterVoices.play(ev.species, ev.voiceEvent, { entityId: `rep_${ev.entityId}`, force: true });
         break;
       default:
         break;
@@ -641,19 +641,19 @@ export class ActionReplayController {
     }
 
     // Scraps (interpolated across recorded ticks!)
-    const bScrapMap = new Map();
-    for (const bs of frameB.scraps) bScrapMap.set(bs.id, bs);
-    const liveScrapMap = new Map();
-    for (const ls of sc.scraps) liveScrapMap.set(ls.id, ls);
+    const bCharacterMap = new Map();
+    for (const bs of frameB.characters) bCharacterMap.set(bs.id, bs);
+    const liveCharacterMap = new Map();
+    for (const ls of sc.characters) liveCharacterMap.set(ls.id, ls);
 
     const activeRagdollKeys = new Set();
-    for (const sa of frameA.scraps) {
-      const live = liveScrapMap.get(sa.id);
+    for (const sa of frameA.characters) {
+      const live = liveCharacterMap.get(sa.id);
       if (!live?.view) continue;
-      const sb = bScrapMap.get(sa.id) || sa;
+      const sb = bCharacterMap.get(sa.id) || sa;
 
       const saFlags = sa.flags ?? 0;
-      if ((saFlags & REPLAY_SCRAP_FLAGS.ALIVE) === 0) {
+      if ((saFlags & REPLAY_CHARACTER_FLAGS.ALIVE) === 0) {
         live.view.applyReplayHidden();
         continue;
       }
@@ -661,13 +661,13 @@ export class ActionReplayController {
       const x = lerp(sa.x, sb.x, alpha);
       const y = lerp(sa.y, sb.y, alpha);
 
-      if ((saFlags & REPLAY_SCRAP_FLAGS.RAGDOLL) !== 0 && Array.isArray(sa.ragdollParts) && sa.ragdollParts.length > 0) {
+      if ((saFlags & REPLAY_CHARACTER_FLAGS.RAGDOLL) !== 0 && Array.isArray(sa.ragdollParts) && sa.ragdollParts.length > 0) {
         live.view.applyReplayRagdollTag({
           x,
           y,
           hp: sb.hp,
           maxHp: sb.maxHp,
-          isActive: (saFlags & REPLAY_SCRAP_FLAGS.ACTIVE) !== 0,
+          isActive: (saFlags & REPLAY_CHARACTER_FLAGS.ACTIVE) !== 0,
           timeMs,
         });
         const bPartMap = new Map();
@@ -874,7 +874,7 @@ export class ActionReplayController {
 
   _syncReplayRagdollPart(key, partSpec, x, y, angle) {
     let entry = this.ragdollPartSprites.get(key);
-    const depth = RENDER_DEPTH.SCRAP_RIG + (partSpec.zOrder ?? 0) * 0.04;
+    const depth = RENDER_DEPTH.CHARACTER_RIG + (partSpec.zOrder ?? 0) * 0.04;
     if (!entry) {
       const cont = this.scene.add.container(x, y).setDepth(depth);
       const sprites = [];
@@ -892,7 +892,7 @@ export class ActionReplayController {
       }
       let backCont = null;
       if (Array.isArray(partSpec.backTexKeys) && partSpec.backTexKeys.length > 0) {
-        backCont = this.scene.add.container(x, y).setDepth(RENDER_DEPTH.SCRAP_RIG - 0.18);
+        backCont = this.scene.add.container(x, y).setDepth(RENDER_DEPTH.CHARACTER_RIG - 0.18);
         for (const tk of partSpec.backTexKeys) {
           if (!this.scene.textures.exists(tk.key)) continue;
           const sp = this.scene.add
@@ -981,8 +981,8 @@ export class ActionReplayController {
       sc.terrainPhysics.field.set(this.lastClip.finalField);
       sc.terrainArt?.refreshContours();
     }
-    for (const s of sc.scraps) {
-      s.view?.restoreFromLiveScrap(sc.time?.now || 0);
+    for (const s of sc.characters) {
+      s.view?.restoreFromLiveCharacter(sc.time?.now || 0);
     }
     this._setLiveDebrisVisible(true);
     this._setLiveWeaponsVisible(true);
@@ -1000,7 +1000,7 @@ export class ActionReplayController {
   }
 
   _setLiveDebrisVisible(visible) {
-    const pieces = this.scene.scrapDebris?.pieces;
+    const pieces = this.scene.characterDebris?.pieces;
     if (!pieces) return;
     for (const p of pieces) {
       if (p.container) p.container.setVisible(visible);

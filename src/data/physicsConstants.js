@@ -17,20 +17,20 @@ export const MAX_WIND = 185;
 export const TURN_DURATION = 45; // seconds per turn
 export const RETREAT_DURATION = 3.0; // seconds after firing
 
-export const SCRAP_RADIUS = 15;
-export const SCRAP_WALK_SPEED = 129;
-export const SCRAP_MAX_STEP = 12;
-export const SCRAP_JUMP_VX = 230;
-export const SCRAP_JUMP_VY = -270;
-export const SCRAP_BACKFLIP_VX = -96;
-export const SCRAP_BACKFLIP_VY = -345;
-export const SCRAP_MAX_HP = 100;
+export const CHARACTER_RADIUS = 15;
+export const CHARACTER_WALK_SPEED = 129;
+export const CHARACTER_MAX_STEP = 12;
+export const CHARACTER_JUMP_VX = 230;
+export const CHARACTER_JUMP_VY = -270;
+export const CHARACTER_BACKFLIP_VX = -96;
+export const CHARACTER_BACKFLIP_VY = -345;
+export const CHARACTER_MAX_HP = 100;
 
 /**
  * Uniform roughly-square world collision hull shared by all 10 reshaped Scrap species
  * so every animal has identical, predictable tunnel clearance, footing, and wall collision.
  */
-export const SCRAP_HULL_CONFIG = Object.freeze({
+export const CHARACTER_HULL_CONFIG = Object.freeze({
   HALF_W: 22,
   HEIGHT: 46,
   STANCE_HALF_W: 12,
@@ -158,7 +158,7 @@ export const RENDER_DEPTH = Object.freeze({
   TERRAIN_SHADOW: 19,
   TERRAIN_MAIN: 20,
   TERRAIN_GLASS: 21,
-  SCRAP_RIG: 30,
+  CHARACTER_RIG: 30,
   HELD_WEAPON: 33,
   FOREGROUND_LIGHTS: 34.5,
   WATER_MID: 36,
@@ -166,7 +166,7 @@ export const RENDER_DEPTH = Object.freeze({
   PROJECTILE: 38,
   WATER_FRONT: 40,
   WATER_GLAZE: 42,
-  SCRAP_TAG: 44,
+  CHARACTER_TAG: 44,
   AIM_OVERLAY: 45,
   AIRSTRIKE_RETICLE: 47,
   WEAPON_FX: 48,
@@ -194,15 +194,15 @@ export const CAMERA_CONFIG = Object.freeze({
   MANUAL_PAN_HOLD_SEC: 2.6,
   ZOOM_LERP_RATE: 8,
   FOLLOW_PROJECTILE_LERP: 7.5,
-  FOLLOW_SCRAP_LERP: 4.2,
+  FOLLOW_CHARACTER_LERP: 4.2,
   TITLE_PAN_LERP: 2.5,
   TITLE_PAN_SPEED: 0.00018,
   TITLE_PAN_MAX_AMPLITUDE: 520,
   TITLE_PAN_WIDTH_FRAC: 0.18,
   TITLE_CENTER_Y_FRAC: 0.55,
-  FLYING_SCRAP_Y_OFFSET: -30,
-  ACTIVE_SCRAP_Y_OFFSET: -45,
-  CLOSEUP_SCRAP_Y_OFFSET: -24, // Smoothly centers character vertically when zoomed closely in
+  FLYING_CHARACTER_Y_OFFSET: -30,
+  ACTIVE_CHARACTER_Y_OFFSET: -45,
+  CLOSEUP_CHARACTER_Y_OFFSET: -24, // Smoothly centers character vertically when zoomed closely in
 });
 
 /**
@@ -354,7 +354,7 @@ export function stepDayNightPhase({
  * Explosion, collision bonk, and combat tuning constants.
  */
 export const COMBAT_CONFIG = Object.freeze({
-  BLAST_SCRAP_RADIUS_PAD_PX: 28,
+  BLAST_CHARACTER_RADIUS_PAD_PX: 28,
   BLAST_DEBRIS_RADIUS_PAD_PX: 65,
   BLAST_FALLOFF_EXPONENT: 1.25,
   BLAST_MIN_UPWARD_BASE: 185,
@@ -435,7 +435,7 @@ export const RAGDOLL_CONFIG = Object.freeze({
   WALL_FALL_DIST_PX: 36,
   WALL_IMPACT_SPEED_TRIGGER: 245,
   WALL_FALL_MIN_VY: 95,
-  SCRAP_FALL_DIST_PX: 48,
+  CHARACTER_FALL_DIST_PX: 48,
   MIN_RAGDOLL_SEC: 0.24,
   SETTLE_HOLD_SEC: 0.21,
   MAX_RAGDOLL_SEC: 2.75,
@@ -615,7 +615,7 @@ export const UTILITY_CONFIG = Object.freeze({
   BARRIER_BUILD_RANGE_PX: 280,
   BARRIER_LENGTH_PX: 112,
   BARRIER_THICKNESS_PX: 20,
-  BARRIER_SCRAP_CLEARANCE_PX: 18,
+  BARRIER_CHARACTER_CLEARANCE_PX: 18,
   BARRIER_EDGE_MARGIN_PX: 36,
 });
 

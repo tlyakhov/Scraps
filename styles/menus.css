@@ -778,7 +778,7 @@
 }
 
 /* Scrap Wardrobe Customizer */
-.scrap-customizer {
+.character-customizer {
   background: rgba(250, 244, 230, 0.72);
   border-radius: 9px;
   padding: 10px 12px;
@@ -787,13 +787,13 @@
   gap: 8px;
 }
 
-.scrap-slot-tabs {
+.character-slot-tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
 
-.scrap-tab {
+.character-tab {
   border: none;
   background: var(--cream);
   color: var(--ink-soft);
@@ -808,19 +808,19 @@
   text-overflow: ellipsis;
 }
 
-.scrap-tab.active {
+.character-tab.active {
   background: var(--human);
   color: #fffaf0;
 }
 
-.scrap-preview-grid {
+.character-preview-grid {
   display: grid;
   grid-template-columns: 155px 1fr;
   gap: 12px;
   align-items: center;
 }
 
-.scrap-preview-box {
+.character-preview-box {
   background: #efe6d3;
   background-image: radial-gradient(rgba(90, 62, 38, 0.06) 1px, transparent 0);
   background-size: 12px 12px;
@@ -833,20 +833,20 @@
   box-shadow: inset 0 1px 4px rgba(58, 42, 32, 0.14);
 }
 
-#scrap-preview-canvas {
+#character-preview-canvas {
   width: 128px;
   height: 128px;
   display: block;
 }
 
-.scrap-preview-weapons {
+.character-preview-weapons {
   font-size: 10px;
   line-height: 1.3;
   text-align: center;
   color: var(--ink-soft);
 }
 
-.scrap-fields-grid {
+.character-fields-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 7px 9px;
@@ -890,7 +890,7 @@
   .tm-body {
     grid-template-columns: 1fr;
   }
-  .scrap-preview-grid {
+  .character-preview-grid {
     grid-template-columns: 1fr;
   }
   .tm-stat-grid {
@@ -1069,7 +1069,7 @@
   padding: 4px 2px 6px;
 }
 
-.debug-scrap-tile {
+.debug-character-tile {
   background: #fdf9f1;
   border: 1px solid rgba(90, 66, 46, 0.14);
   border-radius: 10px;
@@ -1083,13 +1083,13 @@
   transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
-.debug-scrap-tile:hover {
+.debug-character-tile:hover {
   transform: translateY(-2px);
   border-color: rgba(214, 90, 71, 0.45);
   box-shadow: 0 5px 12px rgba(48, 32, 20, 0.14);
 }
 
-.debug-scrap-tile.speaking {
+.debug-character-tile.speaking {
   border-color: var(--human);
   box-shadow: 0 0 0 2px rgba(214, 90, 71, 0.25), 0 5px 14px rgba(48, 32, 20, 0.16);
 }
@@ -1109,13 +1109,13 @@
   pointer-events: none;
 }
 
-.debug-scrap-tile.speaking .debug-voice-badge {
+.debug-character-tile.speaking .debug-voice-badge {
   background: var(--human);
   color: #fffaf0;
   border-color: var(--human-dark);
 }
 
-.debug-scrap-tile canvas {
+.debug-character-tile canvas {
   width: 100%;
   max-width: 176px;
   height: auto;
@@ -1452,7 +1452,7 @@
   color: #3d6230;
 }
 
-.tc-scraps-wrap {
+.tc-characters-wrap {
   background: rgba(250, 244, 230, 0.72);
   border-radius: 9px;
   padding: 10px 11px;
@@ -1461,7 +1461,7 @@
   gap: 8px;
 }
 
-.tc-scraps-list {
+.tc-characters-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1469,7 +1469,7 @@
   overflow-y: auto;
 }
 
-.tc-scrap-row {
+.tc-character-row {
   display: grid;
   grid-template-columns: 56px 66px 104px 86px 64px 56px 52px 46px 26px;
   gap: 5px;
@@ -1480,9 +1480,9 @@
   box-shadow: 0 1px 2px rgba(58, 42, 32, 0.12);
 }
 
-.tc-scrap-row select,
-.tc-scrap-row input[type="text"],
-.tc-scrap-row input[type="number"] {
+.tc-character-row select,
+.tc-character-row input[type="text"],
+.tc-character-row input[type="number"] {
   font-size: 11px;
   padding: 4px 5px;
 }
@@ -1514,7 +1514,7 @@
   .tc-body {
     grid-template-columns: 1fr;
   }
-  .tc-scrap-row {
+  .tc-character-row {
     grid-template-columns: repeat(4, 1fr);
   }
 }

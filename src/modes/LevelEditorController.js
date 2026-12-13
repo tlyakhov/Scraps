@@ -207,7 +207,7 @@ export class LevelEditorController {
     this.scene.fx = new BattleEffectsPresenter(this.scene);
     this.scene.fx.initWindLeaves(this.scene.worldW, this.scene.waterY);
     this.scene._syncAmbientGraphicsVisibility();
-    this.scene.scraps = [];
+    this.scene.characters = [];
 
     const zb = computeCameraZoomBounds(cam.width, cam.height, this.scene.worldW, this.scene.worldH);
     cam.setBounds(-zb.boundsPadX, 0, this.scene.worldW + zb.boundsPadX * 2, this.scene.worldH);

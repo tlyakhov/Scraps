@@ -34,7 +34,7 @@ export class AIController {
     this.state = 'IDLE';
     this.timer = 0;
     this.plan = null;
-    this.scrap = null;
+    this.character = null;
     this._retreatDir = 0;
     this._retreatWalkTimer = 0;
   }
@@ -44,8 +44,8 @@ export class AIController {
     this.profile = AI_DIFFICULTY_PROFILES[this.difficulty];
   }
 
-  startTurn(scrap) {
-    this.scrap = scrap;
+  startTurn(character) {
+    this.character = character;
     this.state = 'THINK';
     this.timer = this.scene?._multiShotActive ? 0.35 : 0.72;
     this.plan = null;
@@ -55,7 +55,7 @@ export class AIController {
 
   cancel() {
     this.state = 'IDLE';
-    this.scrap = null;
+    this.character = null;
     this.plan = null;
     this._retreatDir = 0;
     this._retreatWalkTimer = 0;
@@ -65,11 +65,11 @@ export class AIController {
    * Plans a safe retreat walk (away from freshly dropped mines or nearby enemies)
    * without stepping off ledges into the water.
    */
-  startRetreat(scrap) {
-    this.scrap = scrap;
+  startRetreat(character) {
+    this.character = character;
     this._retreatDir = 0;
     this._retreatWalkTimer = 0;
-    if (!scrap || !scrap.alive) return;
+    if (!character || !character.alive) return;
 
     const terrain = this.scene.terrainPhysics;
     if (!terrain) return;
@@ -80,7 +80,7 @@ export class AIController {
     for (let i = 0; i < mines.length; i++) {
       const m = mines[i];
       if (!m || !m.alive) continue;
-      const d = Math.hypot(m.x - scrap.x, m.y - scrap.y);
+      const d = Math.hypot(m.x - character.x, m.y - character.y);
       if (d < bestMineDist) {
         bestMineDist = d;
         threatX = m.x;
@@ -88,11 +88,11 @@ export class AIController {
     }
 
     if (threatX === null) {
-      const enemies = (this.scene.scraps || []).filter((o) => o.alive && o.teamId !== scrap.teamId);
+      const enemies = (this.scene.characters || []).filter((o) => o.alive && o.teamId !== character.teamId);
       let bestEnemyDist = 260;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
-        const d = Math.hypot(e.x - scrap.x, e.y - scrap.y);
+        const d = Math.hypot(e.x - character.x, e.y - character.y);
         if (d < bestEnemyDist) {
           bestEnemyDist = d;
           threatX = e.x;
@@ -102,18 +102,18 @@ export class AIController {
 
     if (threatX === null) return;
 
-    const preferredDir = scrap.x >= threatX ? 1 : -1;
-    if (this._isWalkStepSafe(scrap, preferredDir, terrain, 28)) {
+    const preferredDir = character.x >= threatX ? 1 : -1;
+    if (this._isWalkStepSafe(character, preferredDir, terrain, 28)) {
       this._retreatDir = preferredDir;
       this._retreatWalkTimer = bestMineDist < 150 ? AI_PLANNER_CONFIG.RETREAT_SAFE_WALK_MAX_SEC : 1.1;
-    } else if (this._isWalkStepSafe(scrap, -preferredDir, terrain, 28)) {
+    } else if (this._isWalkStepSafe(character, -preferredDir, terrain, 28)) {
       this._retreatDir = -preferredDir;
       this._retreatWalkTimer = bestMineDist < 150 ? 1.4 : 0.7;
     }
   }
 
   updateRetreat(dt) {
-    const s = this.scrap;
+    const s = this.character;
     if (!s || !s.alive || this._retreatDir === 0 || this._retreatWalkTimer <= 0) return;
     if (s.isRagdoll || s.isTumbling || s.isKnocked || !s.grounded) return;
     const terrain = this.scene.terrainPhysics;
@@ -132,29 +132,29 @@ export class AIController {
     }
   }
 
-  _isWalkStepSafe(scrap, dir, terrain, lookAheadPx = 26) {
+  _isWalkStepSafe(character, dir, terrain, lookAheadPx = 26) {
     if (!terrain) return false;
     const W = this.scene.worldW || WORLD_W;
     const wy = this.scene.waterY || WATER_Y;
-    const nextX = scrap.x + dir * lookAheadPx;
+    const nextX = character.x + dir * lookAheadPx;
     if (nextX < 42 || nextX > W - 42) return false;
 
-    const nearY = terrain.findGroundNear ? terrain.findGroundNear(nextX, scrap.y, 26, 76) : null;
+    const nearY = terrain.findGroundNear ? terrain.findGroundNear(nextX, character.y, 26, 76) : null;
     if (nearY !== null) {
       return nearY < wy - 42;
     }
 
     const topY = terrain.findTopGroundY ? terrain.findTopGroundY(nextX) : null;
     if (topY === null || topY > wy - 42) return false;
-    return topY - scrap.y <= 90;
+    return topY - character.y <= 90;
   }
 
   update(dt) {
-    if (this.state === 'IDLE' || this.state === 'DONE' || !this.scrap || !this.scrap.alive) {
+    if (this.state === 'IDLE' || this.state === 'DONE' || !this.character || !this.character.alive) {
       return;
     }
 
-    const s = this.scrap;
+    const s = this.character;
     if (s.isRagdoll || s.isTumbling || s.isKnocked) return;
     const terrain = this.scene.terrainPhysics;
 
@@ -243,35 +243,35 @@ export class AIController {
     }
   }
 
-  _fireEmergencyFallback(scrap) {
-    const enemies = (this.scene.scraps || []).filter((o) => o.alive && o.teamId !== scrap.teamId);
+  _fireEmergencyFallback(character) {
+    const enemies = (this.scene.characters || []).filter((o) => o.alive && o.teamId !== character.teamId);
     if (!enemies.length) {
       this.scene.endTurnEarly();
       return;
     }
     const target = enemies[0];
-    const fallbackIdx = scrap.weapons.findIndex((w) => !w.utility && w.ammo > 0);
+    const fallbackIdx = character.weapons.findIndex((w) => !w.utility && w.ammo > 0);
     if (fallbackIdx < 0) {
       this.scene.endTurnEarly();
       return;
     }
-    const sol = this._solveForWeapon(scrap, fallbackIdx, target);
-    scrap.selectWeapon(fallbackIdx, true);
-    scrap.facing = sol.facing;
-    scrap.aimAngle = sol.aimAngle;
+    const sol = this._solveForWeapon(character, fallbackIdx, target);
+    character.selectWeapon(fallbackIdx, true);
+    character.facing = sol.facing;
+    character.aimAngle = sol.aimAngle;
     this.scene.fireActiveWeapon(sol.power || 0.65, sol.targetPoint || null);
   }
 
-  _reSolveAfterMove(scrap, prevPlan) {
-    const w = scrap.weapons[prevPlan.weaponIdx];
+  _reSolveAfterMove(character, prevPlan) {
+    const w = character.weapons[prevPlan.weaponIdx];
     if (!w || w.ammo <= 0) {
-      return this._buildPlan(scrap) || prevPlan;
+      return this._buildPlan(character) || prevPlan;
     }
     if (w.utility) {
-      const replanned = this._buildPlan(scrap);
+      const replanned = this._buildPlan(character);
       return replanned || prevPlan;
     }
-    const solved = this._solveBestSafeShot(scrap, prevPlan.weaponIdx, prevPlan.target);
+    const solved = this._solveBestSafeShot(character, prevPlan.weaponIdx, prevPlan.target);
     return {
       ...solved,
       walkDir: prevPlan.walkDir,
@@ -281,8 +281,8 @@ export class AIController {
     };
   }
 
-  _isAirstrikeSafeForAllies(scrap, target) {
-    const friends = (this.scene.scraps || []).filter((o) => o.alive && o.teamId === scrap.teamId);
+  _isAirstrikeSafeForAllies(character, target) {
+    const friends = (this.scene.characters || []).filter((o) => o.alive && o.teamId === character.teamId);
     for (let i = 0; i < friends.length; i++) {
       if (Math.abs(friends[i].x - target.x) < 145) return false;
     }
@@ -307,8 +307,8 @@ export class AIController {
    * offensive weapons (including Slingshot & species uniques) and ALL utility tools
    * (Paper Shovel, Grappling Hook, Wooden Barrier) against top enemy targets.
    */
-  _buildPlan(scrap) {
-    const enemies = (this.scene.scraps || []).filter((o) => o.alive && o.teamId !== scrap.teamId);
+  _buildPlan(character) {
+    const enemies = (this.scene.characters || []).filter((o) => o.alive && o.teamId !== character.teamId);
     if (!enemies.length) return null;
 
     const prof = this.profile;
@@ -318,10 +318,10 @@ export class AIController {
     // Rank enemy targets by kill urgency, proximity, and water vulnerability
     const rankedEnemies = enemies
       .map((e) => {
-        const dist = Math.hypot(e.x - scrap.x, e.y - scrap.y);
+        const dist = Math.hypot(e.x - character.x, e.y - character.y);
         const hpBonus = ((e.maxHp || 100) - e.hp) * (this.difficulty === 'hard' ? 2.2 : 1.35);
         const waterBonus = e.y > wy - 140 ? (this.difficulty === 'hard' ? 125 : 65) : 0;
-        const losBonus = this._hasLineOfSight(scrap, e) ? 45 : 0;
+        const losBonus = this._hasLineOfSight(character, e) ? 45 : 0;
         const priority =
           950 - dist * 0.45 + hpBonus + waterBonus + losBonus + Math.random() * prof.targetNoise;
         return { enemy: e, dist, priority };
@@ -332,13 +332,13 @@ export class AIController {
 
     // Multi-shot continuation (Shot 2 of Slingshot or Sniper Dart): keep locked weapon, pick best target!
     if (this.scene._multiShotActive) {
-      const lockedIdx = scrap.selectedWeaponIndex;
-      const lockedWeapon = scrap.weapons[lockedIdx];
+      const lockedIdx = character.selectedWeaponIndex;
+      const lockedWeapon = character.weapons[lockedIdx];
       if (lockedWeapon && (lockedWeapon.ammo > 0 || lockedWeapon.ammo === Infinity || this.scene.shotsRemainingThisTurn > 0)) {
         const chosenTarget =
-          rankedEnemies.find((r) => this._hasLineOfSight(scrap, r.enemy))?.enemy || bestTarget;
-        const sol = this._solveForWeapon(scrap, lockedIdx, chosenTarget);
-        const lookahead = this._evaluateThreeTurnPlan(scrap, lockedWeapon, sol, chosenTarget, enemies);
+          rankedEnemies.find((r) => this._hasLineOfSight(character, r.enemy))?.enemy || bestTarget;
+        const sol = this._solveForWeapon(character, lockedIdx, chosenTarget);
+        const lookahead = this._evaluateThreeTurnPlan(character, lockedWeapon, sol, chosenTarget, enemies);
         return {
           ...sol,
           walkDir: sol.facing,
@@ -350,12 +350,12 @@ export class AIController {
     }
 
     // Decide safe pre-shot movement (always step away from an immediate cliff drop-off!)
-    const dx = bestTarget.x - scrap.x;
+    const dx = bestTarget.x - character.x;
     const primaryFacing = dx >= 0 ? 1 : -1;
     let walkDir = primaryFacing;
     let walkDuration = 0;
-    const leftSafe = this._isWalkStepSafe(scrap, -1, terrain, 32);
-    const rightSafe = this._isWalkStepSafe(scrap, 1, terrain, 32);
+    const leftSafe = this._isWalkStepSafe(character, -1, terrain, 32);
+    const rightSafe = this._isWalkStepSafe(character, 1, terrain, 32);
     if (!leftSafe && rightSafe) {
       walkDir = 1;
       walkDuration = 0.7;
@@ -364,7 +364,7 @@ export class AIController {
       walkDuration = 0.7;
     } else if (Math.random() < prof.wanderChance) {
       const candDir = Math.random() < 0.7 ? primaryFacing : -primaryFacing;
-      if (this._isWalkStepSafe(scrap, candDir, terrain, 34)) {
+      if (this._isWalkStepSafe(character, candDir, terrain, 34)) {
         walkDir = candDir;
         walkDuration = 0.35 + Math.random() * 0.48;
       }
@@ -375,8 +375,8 @@ export class AIController {
     const evalTargets = rankedEnemies.slice(0, AI_PLANNER_CONFIG.MAX_TARGETS_TO_EVAL);
 
     // 1. Offensive weapon candidates
-    for (let wIdx = 0; wIdx < scrap.weapons.length; wIdx++) {
-      const w = scrap.weapons[wIdx];
+    for (let wIdx = 0; wIdx < character.weapons.length; wIdx++) {
+      const w = character.weapons[wIdx];
       if (!w || w.ammo <= 0 || w.utility) continue;
 
       for (let ti = 0; ti < evalTargets.length; ti++) {
@@ -384,16 +384,16 @@ export class AIController {
         // Fast applicability filters so we don't waste cycles on impossible weapon/range combos
         if (w.kind === 'melee' && dist > (w.range || 64) + 12) continue;
         if (w.kind === 'mine' && (dist > 88 || this.difficulty === 'easy')) continue;
-        if (w.kind === 'airstrike' && (dist < 180 || !this._isAirstrikeSafeForAllies(scrap, target))) {
+        if (w.kind === 'airstrike' && (dist < 180 || !this._isAirstrikeSafeForAllies(character, target))) {
           continue;
         }
-        if (w.kind === 'walker' && (dist < 85 || dist > 420 || Math.abs(target.y - scrap.y) > 105)) {
+        if (w.kind === 'walker' && (dist < 85 || dist > 420 || Math.abs(target.y - character.y) > 105)) {
           continue;
         }
-        if (w.kind === 'spread' && (dist > 420 || !this._hasLineOfSight(scrap, target))) continue;
+        if (w.kind === 'spread' && (dist > 420 || !this._hasLineOfSight(character, target))) continue;
         if (w.kind === 'dart') {
           const maxLosRange = w.gravityFactor === 0 ? Infinity : 950;
-          if (dist > maxLosRange || !this._hasLineOfSight(scrap, target)) continue;
+          if (dist > maxLosRange || !this._hasLineOfSight(character, target)) continue;
         }
 
         // For ballistic grid search, evaluate on primary target (instant-fire/airstrike/slingshot scan all top targets!)
@@ -402,15 +402,15 @@ export class AIController {
         if (isBallistic && ti > 0) continue;
 
         // Solve coarse trajectory (we deep-refine only the final winner for blazing speed!)
-        const sol = this._solveForWeapon(scrap, wIdx, target, null, true);
+        const sol = this._solveForWeapon(character, wIdx, target, null, true);
         if (isBallistic && (sol.score ?? 0) >= AI_PLANNER_CONFIG.UNSAFE_SHOT_THRESHOLD) {
           // Try opposite-facing lob out of a cave if direct side is blocked
-          const altSol = this._solveForWeapon(scrap, wIdx, target, -(sol.facing || 1), true);
+          const altSol = this._solveForWeapon(character, wIdx, target, -(sol.facing || 1), true);
           const pick = (altSol.score ?? Infinity) < (sol.score ?? Infinity) ? altSol : sol;
-          const lookahead = this._evaluateThreeTurnPlan(scrap, w, pick, target, enemies);
+          const lookahead = this._evaluateThreeTurnPlan(character, w, pick, target, enemies);
           candidates.push({ weaponIdx: wIdx, weapon: w, target, sol: pick, lookahead });
         } else {
-          const lookahead = this._evaluateThreeTurnPlan(scrap, w, sol, target, enemies);
+          const lookahead = this._evaluateThreeTurnPlan(character, w, sol, target, enemies);
           candidates.push({ weaponIdx: wIdx, weapon: w, target, sol, lookahead });
         }
       }
@@ -425,27 +425,27 @@ export class AIController {
     }
 
     // 2. Utility tool candidates (Paper Shovel, Grappling Hook, Wooden Barrier) — planned 3 turns ahead!
-    const shovelIdx = scrap.weapons.findIndex((w) => w.kind === 'shovel' && w.ammo > 0);
+    const shovelIdx = character.weapons.findIndex((w) => w.kind === 'shovel' && w.ammo > 0);
     if (shovelIdx >= 0) {
-      const shovelCand = this._planShovelCandidate(scrap, shovelIdx, bestTarget, enemies, bestOffenseT1);
+      const shovelCand = this._planShovelCandidate(character, shovelIdx, bestTarget, enemies, bestOffenseT1);
       if (shovelCand) candidates.push(shovelCand);
     }
 
-    const grappleIdx = scrap.weapons.findIndex((w) => w.kind === 'grapple' && w.ammo > 0);
+    const grappleIdx = character.weapons.findIndex((w) => w.kind === 'grapple' && w.ammo > 0);
     if (grappleIdx >= 0) {
-      const grappleCand = this._planGrappleCandidate(scrap, grappleIdx, bestTarget, enemies, bestOffenseT1);
+      const grappleCand = this._planGrappleCandidate(character, grappleIdx, bestTarget, enemies, bestOffenseT1);
       if (grappleCand) candidates.push(grappleCand);
     }
 
-    const barrierIdx = scrap.weapons.findIndex((w) => w.kind === 'barrier' && w.ammo > 0);
+    const barrierIdx = character.weapons.findIndex((w) => w.kind === 'barrier' && w.ammo > 0);
     if (barrierIdx >= 0) {
-      const barrierCand = this._planBarrierCandidate(scrap, barrierIdx, bestTarget, enemies, bestOffenseT1);
+      const barrierCand = this._planBarrierCandidate(character, barrierIdx, bestTarget, enemies, bestOffenseT1);
       if (barrierCand) candidates.push(barrierCand);
     }
 
     // Pick highest 3-turn net value candidate (with slight difficulty-scaled decision noise)
     if (!candidates.length) {
-      const fallback = this._solveBestSafeShot(scrap, 0, bestTarget);
+      const fallback = this._solveBestSafeShot(character, 0, bestTarget);
       return {
         ...fallback,
         walkDir,
@@ -484,7 +484,7 @@ export class AIController {
       winner.weapon.kind !== 'mine' &&
       winner.weapon.kind !== 'walker'
     ) {
-      finalSol = this._solveForWeapon(scrap, winner.weaponIdx, winner.target, winner.sol.facing, false);
+      finalSol = this._solveForWeapon(character, winner.weaponIdx, winner.target, winner.sol.facing, false);
     }
 
     // Skip random wander walk if winner is a precision utility setup or melee/mine strike
@@ -516,7 +516,7 @@ export class AIController {
    * @param {object[]} enemies - All living enemy Scraps.
    * @returns {{turn1Value:number, turn2CounterThreat:number, turn3FollowUp:number, totalValue:number, strategy:string}}
    */
-  _evaluateThreeTurnPlan(scrap, weapon, sol, target, enemies) {
+  _evaluateThreeTurnPlan(character, weapon, sol, target, enemies) {
     const prof = this.profile;
     const wy = this.scene.waterY || WATER_Y;
     const targetHp = target.hp || 100;
@@ -530,7 +530,7 @@ export class AIController {
 
     switch (weapon.kind) {
       case 'melee': {
-        const dist = Math.hypot(target.centerX - scrap.centerX, target.centerY - scrap.centerY);
+        const dist = Math.hypot(target.centerX - character.centerX, target.centerY - character.centerY);
         expectedDmg = dist <= (weapon.range || 64) + 10 ? weapon.damage : 0;
         if (expectedDmg > 0 && target.y > wy - 190) {
           drownBonus = AI_PLANNER_CONFIG.DROWN_POTENTIAL_BONUS * 1.15;
@@ -538,13 +538,13 @@ export class AIController {
         break;
       }
       case 'mine': {
-        const dist = Math.hypot(target.centerX - scrap.centerX, target.centerY - scrap.centerY);
+        const dist = Math.hypot(target.centerX - character.centerX, target.centerY - character.centerY);
         expectedDmg = dist <= 88 ? weapon.damage * 0.92 : 0;
         if (target.y > wy - 180) drownBonus = AI_PLANNER_CONFIG.DROWN_POTENTIAL_BONUS * 0.7;
         break;
       }
       case 'walker': {
-        const dist = Math.hypot(target.centerX - scrap.centerX, target.centerY - scrap.centerY);
+        const dist = Math.hypot(target.centerX - character.centerX, target.centerY - character.centerY);
         expectedDmg = dist >= 85 && dist <= 400 ? weapon.damage * 0.78 : 0;
         break;
       }
@@ -566,8 +566,8 @@ export class AIController {
             ? singleDmg * (1 + AI_PLANNER_CONFIG.MULTI_SHOT_SECOND_FACTOR)
             : singleDmg;
         // Close-range self-splash check for slingshot/sniper
-        const dist = Math.hypot(target.centerX - scrap.centerX, target.centerY - scrap.centerY);
-        const dangerR = (weapon.blastRadius || 32) + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
+        const dist = Math.hypot(target.centerX - character.centerX, target.centerY - character.centerY);
+        const dangerR = (weapon.blastRadius || 32) + COMBAT_CONFIG.BLAST_CHARACTER_RADIUS_PAD_PX;
         if (dist < dangerR) {
           selfRisk = weapon.damage * 1.4 * prof.selfSafetyWeight;
         }
@@ -575,7 +575,7 @@ export class AIController {
         break;
       }
       case 'spread': {
-        const dist = Math.hypot(target.centerX - scrap.centerX, target.centerY - scrap.centerY);
+        const dist = Math.hypot(target.centerX - character.centerX, target.centerY - character.centerY);
         const hitMult = dist < 210 ? 2.5 : AI_PLANNER_CONFIG.SPREAD_EFFECTIVE_HITS;
         expectedDmg = weapon.damage * hitMult;
         if (dist < 48) selfRisk = weapon.damage * 1.2 * prof.selfSafetyWeight;
@@ -585,7 +585,7 @@ export class AIController {
         // Ballistic projectile / cluster / geyser / boomerang / napalm
         const impactDist = sol.impactDist ?? sol.score ?? 999;
         const blastR = weapon.blastRadius || 60;
-        const effectiveR = blastR + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
+        const effectiveR = blastR + COMBAT_CONFIG.BLAST_CHARACTER_RADIUS_PAD_PX;
         if ((sol.score ?? 0) >= AI_PLANNER_CONFIG.UNSAFE_SHOT_THRESHOLD) {
           selfRisk = 220 * prof.selfSafetyWeight;
           expectedDmg = 0;
@@ -631,10 +631,10 @@ export class AIController {
       expectedDmg * 1.65 + killBonus + drownBonus + multiHitBonus - selfRisk - allyRisk - ammoCost;
 
     // --- TURN 2: Simulated enemy counter-attack threat ---
-    const turn2CounterThreat = this._estimateEnemyCounterThreat(scrap, enemies, {
+    const turn2CounterThreat = this._estimateEnemyCounterThreat(character, enemies, {
       killedEnemy: killsTarget ? target : null,
-      posX: scrap.centerX,
-      posY: scrap.centerY,
+      posX: character.centerX,
+      posY: character.centerY,
       hasNewBarrier: false,
     });
 
@@ -647,7 +647,7 @@ export class AIController {
       // Target enters 1-turn Slingshot/Rocket kill range on Turn 3!
       turn3FollowUp = 28 + (46 - projectedTargetHp) * 0.5;
     }
-    if (this._hasLineOfSight(scrap, target)) {
+    if (this._hasLineOfSight(character, target)) {
       turn3FollowUp += 12;
     }
 
@@ -674,13 +674,13 @@ export class AIController {
    * @param {{killedEnemy:object|null, posX:number, posY:number, hasNewBarrier:boolean}} state - Projected Turn-2 state.
    * @returns {number} Worst-case counter-threat score.
    */
-  _estimateEnemyCounterThreat(scrap, enemies, state) {
+  _estimateEnemyCounterThreat(character, enemies, state) {
     const wy = this.scene.waterY || WATER_Y;
     let maxThreat = 0;
     const sx = state.posX;
     const sy = state.posY;
     const nearWater = sy > wy - AI_PLANNER_CONFIG.WATER_DANGER_DIST_PX;
-    const hpRatio = (scrap.hp || 100) / (scrap.maxHp || 100);
+    const hpRatio = (character.hp || 100) / (character.maxHp || 100);
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -693,7 +693,7 @@ export class AIController {
       if (dist < 420 && hasLos) threat += 10;
       if (e.centerY < sy - 70) threat += 8; // enemy holds high ground over us
       if (nearWater) threat += 34; // risk of getting knocked straight into the sea
-      if (hpRatio <= 0.45 && threat >= (scrap.hp || 100) * 0.85) {
+      if (hpRatio <= 0.45 && threat >= (character.hp || 100) * 0.85) {
         threat += 38; // lethal counter-threat to our wounded Scrap!
       }
       if (threat > maxThreat) maxThreat = threat;
@@ -702,31 +702,31 @@ export class AIController {
     return state.hasNewBarrier ? maxThreat * (1 - AI_PLANNER_CONFIG.BARRIER_THREAT_REDUCTION) : maxThreat;
   }
 
-  _planShovelCandidate(scrap, weaponIdx, target, enemies, bestOffenseT1) {
-    return planShovelCandidate(this, scrap, weaponIdx, target, enemies, bestOffenseT1);
+  _planShovelCandidate(character, weaponIdx, target, enemies, bestOffenseT1) {
+    return planShovelCandidate(this, character, weaponIdx, target, enemies, bestOffenseT1);
   }
 
-  _planGrappleCandidate(scrap, weaponIdx, target, enemies, bestOffenseT1) {
-    return planGrappleCandidate(this, scrap, weaponIdx, target, enemies, bestOffenseT1);
+  _planGrappleCandidate(character, weaponIdx, target, enemies, bestOffenseT1) {
+    return planGrappleCandidate(this, character, weaponIdx, target, enemies, bestOffenseT1);
   }
 
-  _planBarrierCandidate(scrap, weaponIdx, target, enemies, bestOffenseT1) {
-    return planBarrierCandidate(this, scrap, weaponIdx, target, enemies, bestOffenseT1);
+  _planBarrierCandidate(character, weaponIdx, target, enemies, bestOffenseT1) {
+    return planBarrierCandidate(this, character, weaponIdx, target, enemies, bestOffenseT1);
   }
 
-  _solveBestSafeShot(scrap, primaryIdx, target) {
-    return solveBestSafeShot(this, scrap, primaryIdx, target);
+  _solveBestSafeShot(character, primaryIdx, target) {
+    return solveBestSafeShot(this, character, primaryIdx, target);
   }
 
-  _scoreTrajectory(scrap, weapon, hit, target) {
-    return scoreBallisticTrajectory(this, scrap, weapon, hit, target);
+  _scoreTrajectory(character, weapon, hit, target) {
+    return scoreBallisticTrajectory(this, character, weapon, hit, target);
   }
 
-  _solveForWeapon(scrap, weaponIdx, target, forcedFacing = null, coarseOnly = false) {
-    return solveWeaponAim(this, scrap, weaponIdx, target, forcedFacing, coarseOnly);
+  _solveForWeapon(character, weaponIdx, target, forcedFacing = null, coarseOnly = false) {
+    return solveWeaponAim(this, character, weaponIdx, target, forcedFacing, coarseOnly);
   }
 
-  _simulateShot(scrap, weapon, facing, localAngle, power, wind, target, dt = 0.035) {
-    return simulateBallisticShot(this, scrap, weapon, facing, localAngle, power, wind, target, dt);
+  _simulateShot(character, weapon, facing, localAngle, power, wind, target, dt = 0.035) {
+    return simulateBallisticShot(this, character, weapon, facing, localAngle, power, wind, target, dt);
   }
 }

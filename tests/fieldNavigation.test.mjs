@@ -5,11 +5,11 @@ import { TerrainPhysics } from '../src/game/terrainPhysics.js';
 import { BIOME_DEFINITIONS } from '../src/game/biomes.js';
 import {
   GRAVITY,
-  SCRAP_WALK_SPEED,
-  SCRAP_JUMP_VX,
-  SCRAP_JUMP_VY,
-  SCRAP_BACKFLIP_VX,
-  SCRAP_BACKFLIP_VY,
+  CHARACTER_WALK_SPEED,
+  CHARACTER_JUMP_VX,
+  CHARACTER_JUMP_VY,
+  CHARACTER_BACKFLIP_VX,
+  CHARACTER_BACKFLIP_VY,
   RAGDOLL_CONFIG,
   computeGroundedRigCenterY,
 } from '../src/game/constants.js';
@@ -34,10 +34,10 @@ test('Walking right on flat grass moves character at SCRAP_WALK_SPEED and sets f
   const ch = makeCharacter(400, 500, { facing: -1 });
 
   for (let i = 0; i < 30; i++) {
-    world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+    world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
   }
   assertEqual(ch.facing, 1, 'Facing flips right');
-  assertNear(ch.x - 400, SCRAP_WALK_SPEED * 0.5, 4, 'Walks ~0.5s * SCRAP_WALK_SPEED');
+  assertNear(ch.x - 400, CHARACTER_WALK_SPEED * 0.5, 4, 'Walks ~0.5s * SCRAP_WALK_SPEED');
   assert(ch.grounded, 'Remains grounded');
 });
 
@@ -47,10 +47,10 @@ test('Walking left on flat grass moves character left and sets facing=-1', () =>
   const ch = makeCharacter(600, 500, { facing: 1 });
 
   for (let i = 0; i < 30; i++) {
-    world.characterController.walkCharacter(ch, -1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+    world.characterController.walkCharacter(ch, -1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
   }
   assertEqual(ch.facing, -1, 'Facing flips left');
-  assertNear(600 - ch.x, SCRAP_WALK_SPEED * 0.5, 4, 'Moves left cleanly');
+  assertNear(600 - ch.x, CHARACTER_WALK_SPEED * 0.5, 4, 'Moves left cleanly');
 });
 
 test('Walking clamps cleanly inside left and right world edge margins', () => {
@@ -60,8 +60,8 @@ test('Walking clamps cleanly inside left and right world edge margins', () => {
   const rightCh = makeCharacter(965, 500);
 
   for (let i = 0; i < 40; i++) {
-    world.characterController.walkCharacter(leftCh, -1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [leftCh] });
-    world.characterController.walkCharacter(rightCh, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [rightCh] });
+    world.characterController.walkCharacter(leftCh, -1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [leftCh] });
+    world.characterController.walkCharacter(rightCh, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [rightCh] });
   }
   assert(leftCh.x >= 24, `Left edge clamped (x=${leftCh.x.toFixed(1)})`);
   assert(rightCh.x <= 1000 - 24, `Right edge clamped (x=${rightCh.x.toFixed(1)})`);
@@ -75,7 +75,7 @@ test('Walking through shallow_water is significantly slower than walking on lush
     const world = new PhysicsWorld({ gravity: GRAVITY, waterY: 900, terrain });
     const ch = makeCharacter(300, 500);
     for (let i = 0; i < 30; i++) {
-      world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+      world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
     }
     return ch.x - 300;
   };
@@ -90,7 +90,7 @@ test('Walking through high_grass is slower than lush grass while concrete is fas
     const world = new PhysicsWorld({ gravity: GRAVITY, waterY: 900, terrain });
     const ch = makeCharacter(300, 500);
     for (let i = 0; i < 30; i++) {
-      world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+      world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
     }
     return ch.x - 300;
   };
@@ -108,7 +108,7 @@ test('Walking on snow_ice builds slide momentum that coasts after player stops w
 
   for (let i = 0; i < 30; i++) {
     ch.isWalkingNow = true;
-    world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+    world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
     world.characterController.stepCharacter(ch, 1 / 60, { characters: [ch] });
   }
   const stopX = ch.x;
@@ -139,7 +139,7 @@ test('Walking climbs smoothly over a 10px local terrain bump without getting stu
   const world = new PhysicsWorld({ gravity: GRAVITY, waterY: 850, terrain });
   const ch = makeCharacter(390, 500);
   for (let i = 0; i < 60; i++) {
-    const res = world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+    const res = world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
     ch.isWalkingNow = res.moved;
     world.characterController.stepCharacter(ch, 1 / 60, { characters: [ch] });
   }
@@ -153,7 +153,7 @@ test('Walking climbs a steep 72-degree non-vertical grass slope smoothly', () =>
   const ch = makeCharacter(305, terrain.surfYAt(305));
 
   for (let i = 0; i < 120; i++) {
-    const res = world.characterController.walkCharacter(ch, -1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+    const res = world.characterController.walkCharacter(ch, -1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
     ch.isWalkingNow = res.moved;
     world.characterController.stepCharacter(ch, 1 / 60, { characters: [ch] });
   }
@@ -168,7 +168,7 @@ test('Walking descends a steep 75-degree slope while staying stuck grounded to t
   let stayedGrounded = true;
 
   for (let i = 0; i < 60; i++) {
-    const res = world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+    const res = world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
     ch.isWalkingNow = res.moved;
     world.characterController.stepCharacter(ch, 1 / 60, { characters: [ch] });
     if (!ch.grounded) stayedGrounded = false;
@@ -182,7 +182,7 @@ test('Walking is blocked cleanly by a completely vertical 90-degree cliff wall',
   const ch = makeCharacter(420, 500);
 
   for (let i = 0; i < 40; i++) {
-    world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+    world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
   }
   assert(ch.x < 452, `Vertical 90-deg cliff wall blocked walking (x=${ch.x.toFixed(1)})`);
 });
@@ -202,7 +202,7 @@ test('Walking is blocked by a low tunnel ceiling that cannot clear character hei
   const ch = makeCharacter(400, 500);
 
   for (let i = 0; i < 40; i++) {
-    world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+    world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
   }
   assert(ch.x < 442, `Low 26px tunnel blocked 46px tall Scrap (x=${ch.x.toFixed(1)})`);
 });
@@ -226,7 +226,7 @@ test('Walking off a sharp cliff edge launches Scrap into airborne freefall', () 
 
   let steppedOff = false;
   for (let i = 0; i < 20; i++) {
-    const res = world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: [ch] });
+    const res = world.characterController.walkCharacter(ch, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: [ch] });
     if (res.steppedOffLedge) {
       steppedOff = true;
       break;
@@ -284,7 +284,7 @@ test('Active walking stops cleanly against a standing Scrap without pushing it',
   const chars = [walker, blocker];
 
   for (let i = 0; i < 60; i++) {
-    world.characterController.walkCharacter(walker, 1, 1 / 60, { walkSpeed: SCRAP_WALK_SPEED, characters: chars });
+    world.characterController.walkCharacter(walker, 1, 1 / 60, { walkSpeed: CHARACTER_WALK_SPEED, characters: chars });
     world.characterController.resolveCharacterCollisions(chars);
   }
   assertNear(blocker.x, 500, 0.01, 'Standing Scrap is never pushed by walking Scrap');
@@ -294,7 +294,7 @@ test('Active walking stops cleanly against a standing Scrap without pushing it',
 test('Regular forward jump covers over 200px horizontally on flat ground', () => {
   const terrain = makeAnalyticTerrain({ floorY: 500 });
   const world = new PhysicsWorld({ gravity: GRAVITY, waterY: 900, terrain });
-  const ch = makeCharacter(300, 497, { grounded: false, vx: SCRAP_JUMP_VX, vy: SCRAP_JUMP_VY, fallStartY: 500 });
+  const ch = makeCharacter(300, 497, { grounded: false, vx: CHARACTER_JUMP_VX, vy: CHARACTER_JUMP_VY, fallStartY: 500 });
 
   for (let i = 0; i < 120 && !ch.grounded; i++) {
     world.characterController.stepCharacter(ch, 1 / 60, { characters: [ch] });
@@ -305,7 +305,7 @@ test('Regular forward jump covers over 200px horizontally on flat ground', () =>
 test('Forward jump right beside an adjacent Scrap clears over them without disturbing them', () => {
   const terrain = makeAnalyticTerrain({ floorY: 500 });
   const world = new PhysicsWorld({ gravity: GRAVITY, waterY: 900, terrain });
-  const jumper = makeCharacter(464, 497, { grounded: false, vx: SCRAP_JUMP_VX, vy: SCRAP_JUMP_VY, fallStartY: 500 });
+  const jumper = makeCharacter(464, 497, { grounded: false, vx: CHARACTER_JUMP_VX, vy: CHARACTER_JUMP_VY, fallStartY: 500 });
   const neighbor = makeCharacter(500, 500);
   const chars = [jumper, neighbor];
 
@@ -334,7 +334,7 @@ test('Forward jump right beside an uphill adjacent Scrap clears uphill without s
     getBiomeDefAt: () => BIOME_DEFINITIONS.grass,
   };
   const world = new PhysicsWorld({ gravity: GRAVITY, waterY: 840, terrain });
-  const jumper = makeCharacter(465, surf(465) - 3, { grounded: false, vx: SCRAP_JUMP_VX, vy: SCRAP_JUMP_VY, fallStartY: surf(465) });
+  const jumper = makeCharacter(465, surf(465) - 3, { grounded: false, vx: CHARACTER_JUMP_VX, vy: CHARACTER_JUMP_VY, fallStartY: surf(465) });
   const higherNeighbor = makeCharacter(500, surf(500));
   const chars = [jumper, higherNeighbor];
 
@@ -366,8 +366,8 @@ test('Backflip climbs cleanly up onto an 80px tall vertical ledge behind the Scr
     grounded: false,
     facing: 1,
     isBackflipping: true,
-    vx: SCRAP_BACKFLIP_VX,
-    vy: SCRAP_BACKFLIP_VY,
+    vx: CHARACTER_BACKFLIP_VX,
+    vy: CHARACTER_BACKFLIP_VY,
     fallStartY: 500,
   });
 
@@ -425,7 +425,7 @@ test('Normal flat-ground jump lands below ragdoll fall threshold while high clif
   const terrain = makeAnalyticTerrain({ floorY: 600 });
   const world = new PhysicsWorld({ gravity: GRAVITY, waterY: 900, terrain });
 
-  const hopper = makeCharacter(300, 597, { grounded: false, vx: SCRAP_JUMP_VX, vy: SCRAP_JUMP_VY, fallStartY: 600 });
+  const hopper = makeCharacter(300, 597, { grounded: false, vx: CHARACTER_JUMP_VX, vy: CHARACTER_JUMP_VY, fallStartY: 600 });
   let hopLand = null;
   for (let i = 0; i < 120 && !hopLand; i++) {
     const ev = world.characterController.stepCharacter(hopper, 1 / 60, { characters: [hopper] });

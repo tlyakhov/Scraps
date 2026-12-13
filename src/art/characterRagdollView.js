@@ -18,7 +18,7 @@ const SHOCK_FACE_FPS = 7.0;
  * `PhysicsWorld`, preserving exact z-ordering, accessories, animated shock/hurt faces,
  * white hit-flash, and seamless break-apart export if defeated mid-ragdoll.
  */
-export class ScrapRagdollView {
+export class CharacterRagdollView {
   constructor(scene, ragdoll, blueprint, opts = {}) {
     this.scene = scene;
     this.ragdoll = ragdoll;
@@ -34,7 +34,7 @@ export class ScrapRagdollView {
     this._isFlashingWhite = false;
     this.recovery = null;
 
-    const baseDepth = RENDER_DEPTH.SCRAP_RIG;
+    const baseDepth = RENDER_DEPTH.CHARACTER_RIG;
 
     for (let i = 0; i < blueprint.parts.length; i++) {
       const partSpec = blueprint.parts[i];
@@ -91,7 +91,7 @@ export class ScrapRagdollView {
 
         if (ov.isFace) {
           this.faceSprite = sp;
-          const shockBank = `mod_scrap_${this.species}_face_shock`;
+          const shockBank = `mod_character_${this.species}_face_shock`;
           const shockFrames = modularAssets.getFrames(shockBank);
           if (shockFrames.length) {
             this.faceAnimator = new ModularFrameAnimator(sp, shockFrames, SHOCK_FACE_FPS, true);
@@ -143,7 +143,7 @@ export class ScrapRagdollView {
   setFaceState(state) {
     if (!this.faceAnimator || this.currentFaceState === state) return;
     this.currentFaceState = state;
-    const bankId = `mod_scrap_${this.species}_face_${state}`;
+    const bankId = `mod_character_${this.species}_face_${state}`;
     const fps = state === 'hurt' ? HURT_FACE_FPS : state === 'shock' ? SHOCK_FACE_FPS : 0;
     this.faceAnimator.setBank(bankId, fps, true);
   }
@@ -268,7 +268,7 @@ export class ScrapRagdollView {
    */
   exportBreakApartPieces() {
     const pieces = [];
-    const hurtFrames = modularAssets.getFrames(`mod_scrap_${this.species}_face_hurt`);
+    const hurtFrames = modularAssets.getFrames(`mod_character_${this.species}_face_hurt`);
     const deadFaceKey =
       hurtFrames[1] || hurtFrames[0] || this.faceSprite?.texture?.key || null;
 
@@ -313,7 +313,7 @@ export class ScrapRagdollView {
       });
     };
 
-    const rigSpec = modularAssets.getScrapSpec(this.species)?.rig || {};
+    const rigSpec = modularAssets.getCharacterSpec(this.species)?.rig || {};
     const fo = rigSpec.faceOffset || [0, 0];
     const faceScale = rigSpec.faceScale ?? 1.0;
 

@@ -13,7 +13,7 @@ import {
   assert,
   assertEqual,
   makeAnalyticTerrain,
-  makeHeadlessScrap,
+  makeHeadlessCharacter,
   makeHeadlessScene,
 } from './testHarness.mjs';
 import {
@@ -81,8 +81,8 @@ test('Standard 2-team headless AI-vs-AI match completes cleanly with zero NaN, s
     teamSkills: { teamA: 'medium', teamB: 'medium' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 3,
-      teamBScrapCount: 3,
+      teamACharacterCount: 3,
+      teamBCharacterCount: 3,
       terrainArchetype: 'classic_hills',
       suddenDeathTurn: 18,
     },
@@ -104,8 +104,8 @@ test('Headless AI-vs-AI simulation runs well above real-time speed (> 10x) witho
     teamSkills: { teamA: 'hard', teamB: 'hard' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 2,
-      teamBScrapCount: 2,
+      teamACharacterCount: 2,
+      teamBCharacterCount: 2,
       terrainArchetype: 'flat_cliff',
       suddenDeathTurn: 14,
     },
@@ -124,10 +124,10 @@ test('4-team AI-vs-AI free-for-all cycles turns across all participating teams a
     teamSkills: { teamA: 'hard', teamB: 'medium', teamC: 'medium', teamD: 'easy' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 2,
-      teamBScrapCount: 2,
-      teamCScrapCount: 2,
-      teamDScrapCount: 2,
+      teamACharacterCount: 2,
+      teamBCharacterCount: 2,
+      teamCCharacterCount: 2,
+      teamDCharacterCount: 2,
       terrainArchetype: 'classic_hills',
       suddenDeathTurn: 18,
     },
@@ -153,8 +153,8 @@ test('Hard AI decisively outperforms Easy AI across seeded matches in wins and e
     teamSkills: { teamA: 'hard', teamB: 'easy' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 2,
-      teamBScrapCount: 2,
+      teamACharacterCount: 2,
+      teamBCharacterCount: 2,
       terrainArchetype: 'classic_hills',
       suddenDeathTurn: 18,
     },
@@ -188,8 +188,8 @@ test('Hard AI maintains safe self-preservation and zero timeouts inside Swiss-Ch
     teamSkills: { teamA: 'hard', teamB: 'hard' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 2,
-      teamBScrapCount: 2,
+      teamACharacterCount: 2,
+      teamBCharacterCount: 2,
       terrainArchetype: 'swiss_cheese',
       suddenDeathTurn: 16,
     },
@@ -209,8 +209,8 @@ test('AI compensates for strong fixed wind and deals solid enemy damage without 
     teamSkills: { teamA: 'hard', teamB: 'hard' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 2,
-      teamBScrapCount: 2,
+      teamACharacterCount: 2,
+      teamBCharacterCount: 2,
       terrainArchetype: 'flat_cliff',
       maxWind: 185,
       suddenDeathTurn: 16,
@@ -230,8 +230,8 @@ test('AI deploys a diverse mix of shared weapons (including Slingshot), species 
     teamSkills: { teamA: 'hard', teamB: 'hard' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 3,
-      teamBScrapCount: 3,
+      teamACharacterCount: 3,
+      teamBCharacterCount: 3,
       terrainArchetype: 'swiss_cheese',
       suddenDeathTurn: 18,
     },
@@ -252,32 +252,32 @@ test('AI deploys a diverse mix of shared weapons (including Slingshot), species 
 
 test('AI actively retreats away from a freshly dropped proximity mine during RETREAT', () => {
   const terrain = makeAnalyticTerrain({ floorY: 500 });
-  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'dog', x: 600, y: 500, isAI: true });
-  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 650, y: 500 });
-  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, enemy] });
+  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'dog', x: 600, y: 500, isAI: true });
+  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 650, y: 500 });
+  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
   scene.weapons = { mines: [{ alive: true, x: 622, y: 494 }] };
 
   const ai = new AIController(scene, 'hard');
-  ai.startRetreat(aiScrap);
-  const startX = aiScrap.x;
+  ai.startRetreat(aiCharacter);
+  const startX = aiCharacter.x;
   for (let i = 0; i < 60; i++) {
     ai.updateRetreat(1 / 60);
   }
-  assert(aiScrap.x < startX - 45, `AI should retreat left away from mine at x=622 (moved ${startX} -> ${aiScrap.x.toFixed(1)})`);
+  assert(aiCharacter.x < startX - 45, `AI should retreat left away from mine at x=622 (moved ${startX} -> ${aiCharacter.x.toFixed(1)})`);
 });
 
 test('AI skips airstrike when a teammate stands inside the strike corridor', () => {
   const terrain = makeAnalyticTerrain({ floorY: 500 });
-  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'giraffe', x: 400, y: 500, isAI: true });
-  const ally = makeHeadlessScrap({ id: 'ally', teamId: 'teamB', species: 'dog', x: 960, y: 500, isAI: true });
-  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
-  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, ally, enemy] });
+  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'giraffe', x: 400, y: 500, isAI: true });
+  const ally = makeHeadlessCharacter({ id: 'ally', teamId: 'teamB', species: 'dog', x: 960, y: 500, isAI: true });
+  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
+  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, ally, enemy] });
   const ai = new AIController(scene, 'hard');
 
   for (let i = 0; i < 15; i++) {
-    const plan = ai._buildPlan(aiScrap);
+    const plan = ai._buildPlan(aiCharacter);
     assert(
-      aiScrap.weapons[plan.weaponIdx].kind !== 'airstrike',
+      aiCharacter.weapons[plan.weaponIdx].kind !== 'airstrike',
       'AI must not call airstrike onto an enemy with a teammate 40px away'
     );
   }
@@ -286,13 +286,13 @@ test('AI skips airstrike when a teammate stands inside the strike corridor', () 
 test('AI rejects obstructed close-wall rocket shots and picks a non-suicidal arc', () => {
   // Close vertical wall at x=518 directly in front of Scrap at x=500
   const terrain = makeAnalyticTerrain({ floorY: 500, wallX: 518, wallWidth: 12 });
-  const aiScrap = makeHeadlessScrap({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  const enemy = makeHeadlessScrap({ id: 'hu', teamId: 'teamA', x: 760, y: 500 });
-  const scene = makeHeadlessScene({ terrain, scraps: [aiScrap, enemy] });
+  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
+  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 760, y: 500 });
+  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
   const ai = new AIController(scene, 'hard');
 
   const rocketIdx = 0;
-  const blocked = ai._simulateShot(aiScrap, aiScrap.weapons[rocketIdx], 1, 0, 0.5, 0, enemy);
+  const blocked = ai._simulateShot(aiCharacter, aiCharacter.weapons[rocketIdx], 1, 0, 0.5, 0, enemy);
   assertEqual(blocked.earlyBlocked, true, 'Flat rocket shot into 18px wall is flagged earlyBlocked');
 });
 
@@ -304,8 +304,8 @@ test('Sudden Death rising water guarantees timely resolution of custom AI-vs-AI 
     teamSkills: { teamA: 'easy', teamB: 'easy' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 2,
-      teamBScrapCount: 2,
+      teamACharacterCount: 2,
+      teamBCharacterCount: 2,
       teamAStartHp: 250,
       teamBStartHp: 250,
       terrainArchetype: 'classic_hills',
@@ -324,8 +324,8 @@ test('HeadlessBattleSimulator.stepBatch advances incrementally for chunked non-b
     teamSkills: { teamA: 'hard', teamB: 'hard' },
     rules: {
       mapSize: 'compact',
-      teamAScrapCount: 1,
-      teamBScrapCount: 1,
+      teamACharacterCount: 1,
+      teamBCharacterCount: 1,
       terrainArchetype: 'flat_cliff',
       suddenDeathTurn: 10,
     },

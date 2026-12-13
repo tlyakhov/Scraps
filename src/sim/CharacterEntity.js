@@ -18,14 +18,14 @@
 import {
   WORLD_W,
   WATER_Y,
-  SCRAP_WALK_SPEED,
-  SCRAP_MAX_STEP,
-  SCRAP_JUMP_VX,
-  SCRAP_JUMP_VY,
-  SCRAP_BACKFLIP_VX,
-  SCRAP_BACKFLIP_VY,
-  SCRAP_MAX_HP,
-  SCRAP_HULL_CONFIG,
+  CHARACTER_WALK_SPEED,
+  CHARACTER_MAX_STEP,
+  CHARACTER_JUMP_VX,
+  CHARACTER_JUMP_VY,
+  CHARACTER_BACKFLIP_VX,
+  CHARACTER_BACKFLIP_VY,
+  CHARACTER_MAX_HP,
+  CHARACTER_HULL_CONFIG,
   TEAMS,
   SPECIES_CONFIG,
   COMBAT_CONFIG,
@@ -34,11 +34,11 @@ import {
   FX_CONFIG,
   getWeaponsForSpecies,
 } from '../game/constants.js';
-import { createScrapRagdoll, CHARACTER_EVENT_FLAGS } from '../physics/index.js';
+import { createCharacterRagdoll, CHARACTER_EVENT_FLAGS } from '../physics/index.js';
 import { defineBitmaskAccessors } from '../core/bitmask.js';
-import { SCRAP_FLAGS, SCRAP_FLAG_ACCESSOR_MAP } from './scrapFlags.js';
+import { CHARACTER_FLAGS, CHARACTER_FLAG_ACCESSOR_MAP } from './characterFlags.js';
 
-export { SCRAP_FLAGS };
+export { CHARACTER_FLAGS };
 
 const SHOOT_POSE_DURATION_SEC = 0.42;
 const KNOCK_LAUNCH_GRACE_SEC = 0.2;
@@ -49,13 +49,13 @@ const MAX_HP_CLAMP = 500;
  * Builds the canonical uniform art-hull envelope used by `CharacterController`
  * when no Phaser `ScrapView` is attached.
  */
-export function buildUniformScrapHull() {
+export function buildUniformCharacterHull() {
   return {
-    halfW: SCRAP_HULL_CONFIG.HALF_W,
-    stanceHalfW: SCRAP_HULL_CONFIG.STANCE_HALF_W,
-    height: SCRAP_HULL_CONFIG.HEIGHT,
-    centerYOffset: SCRAP_HULL_CONFIG.CENTER_Y_OFFSET,
-    slices: SCRAP_HULL_CONFIG.SLICE_SPECS.map((s) => ({
+    halfW: CHARACTER_HULL_CONFIG.HALF_W,
+    stanceHalfW: CHARACTER_HULL_CONFIG.STANCE_HALF_W,
+    height: CHARACTER_HULL_CONFIG.HEIGHT,
+    centerYOffset: CHARACTER_HULL_CONFIG.CENTER_Y_OFFSET,
+    slices: CHARACTER_HULL_CONFIG.SLICE_SPECS.map((s) => ({
       yFromFeet: s.yFromFeet,
       left: -s.halfW,
       right: s.halfW,
@@ -63,16 +63,16 @@ export function buildUniformScrapHull() {
   };
 }
 
-export class ScrapEntity {
+export class CharacterEntity {
   constructor(scene, opts = {}) {
     this.scene = scene;
     this.id = opts.id;
     this.teamId = opts.teamId; // 'teamA' | 'teamB' | 'teamC' | 'teamD'
     // Single 16-bit bitmask storing all Scrap boolean state flags
     this.flags =
-      SCRAP_FLAGS.ALIVE |
-      (opts.isAI ? SCRAP_FLAGS.AI : 0) |
-      (opts.grounded ? SCRAP_FLAGS.GROUNDED : 0);
+      CHARACTER_FLAGS.ALIVE |
+      (opts.isAI ? CHARACTER_FLAGS.AI : 0) |
+      (opts.grounded ? CHARACTER_FLAGS.GROUNDED : 0);
 
     this.team = TEAMS[opts.teamId] || TEAMS.teamA;
     this.species = SPECIES_CONFIG[opts.species] ? opts.species : 'capybara';
@@ -92,7 +92,7 @@ export class ScrapEntity {
 
     const startMaxHp = Number.isFinite(opts.maxHp)
       ? Math.max(MIN_HP_CLAMP, Math.min(MAX_HP_CLAMP, Math.round(opts.maxHp)))
-      : SCRAP_MAX_HP;
+      : CHARACTER_MAX_HP;
     this.maxHp = startMaxHp;
     this.hp = Number.isFinite(opts.hp)
       ? Math.max(1, Math.min(this.maxHp, Math.round(opts.hp)))
@@ -114,7 +114,7 @@ export class ScrapEntity {
     this.tumbleAnimTimer = 0;
     this.shootPoseTimer = 0;
     this.hurtTimer = 0;
-    this.scrapCollisionCooldown = 0;
+    this.characterCollisionCooldown = 0;
     this.knockTrailTimer = 0;
     this.currentRotation = 0;
     this.slideVx = 0;
@@ -145,7 +145,7 @@ export class ScrapEntity {
       ? Math.max(0, Math.min(this.weapons.length - 1, Math.round(opts.selectedWeaponIndex)))
       : 0;
 
-    this.hull = buildUniformScrapHull();
+    this.hull = buildUniformCharacterHull();
     this._initPresentation(opts);
 
     if (scene?.physicsWorld?.registerCharacter) {
@@ -274,15 +274,15 @@ export class ScrapEntity {
 
   walk(dir, dt, _terrain) {
     const ctrl = this.scene.physicsWorld?.characterController;
-    if (!ctrl || (this.flags & SCRAP_FLAGS.WALK_CHECK_MASK) !== SCRAP_FLAGS.ALIVE_GROUNDED) {
+    if (!ctrl || (this.flags & CHARACTER_FLAGS.WALK_CHECK_MASK) !== CHARACTER_FLAGS.ALIVE_GROUNDED) {
       return false;
     }
 
     const res = ctrl.walkCharacter(this, dir, dt, {
-      walkSpeed: SCRAP_WALK_SPEED,
-      maxStep: SCRAP_MAX_STEP,
+      walkSpeed: CHARACTER_WALK_SPEED,
+      maxStep: CHARACTER_MAX_STEP,
       moveScale: this.scene.rules?.movementScale || 1.0,
-      characters: this.scene.scraps,
+      characters: this.scene.characters,
     });
 
     if (res.biome) this.currentBiomeId = res.biome.id;
@@ -297,14 +297,14 @@ export class ScrapEntity {
   }
 
   jump(backflip = false) {
-    if ((this.flags & SCRAP_FLAGS.JUMP_CHECK_MASK) !== SCRAP_FLAGS.ALIVE_GROUNDED) {
+    if ((this.flags & CHARACTER_FLAGS.JUMP_CHECK_MASK) !== CHARACTER_FLAGS.ALIVE_GROUNDED) {
       return false;
     }
-    this.flags &= ~SCRAP_FLAGS.CLEAR_ON_JUMP;
+    this.flags &= ~CHARACTER_FLAGS.CLEAR_ON_JUMP;
     if (backflip) {
-      this.flags |= SCRAP_FLAGS.BACKFLIPPING;
+      this.flags |= CHARACTER_FLAGS.BACKFLIPPING;
     } else {
-      this.flags &= ~SCRAP_FLAGS.BACKFLIPPING;
+      this.flags &= ~CHARACTER_FLAGS.BACKFLIPPING;
     }
     this.y -= 3;
     this.fallStartY = this.y;
@@ -317,11 +317,11 @@ export class ScrapEntity {
     const moveScale = this.scene.rules?.movementScale || 1.0;
     const jumpScale = Math.sqrt(moveScale) * biomeJump;
     if (backflip) {
-      this.vx = this.facing * SCRAP_BACKFLIP_VX * jumpScale + this.slideVx * 0.35;
-      this.vy = SCRAP_BACKFLIP_VY * jumpScale;
+      this.vx = this.facing * CHARACTER_BACKFLIP_VX * jumpScale + this.slideVx * 0.35;
+      this.vy = CHARACTER_BACKFLIP_VY * jumpScale;
     } else {
-      this.vx = this.facing * SCRAP_JUMP_VX * jumpScale + this.slideVx * 0.45;
-      this.vy = SCRAP_JUMP_VY * jumpScale;
+      this.vx = this.facing * CHARACTER_JUMP_VX * jumpScale + this.slideVx * 0.45;
+      this.vy = CHARACTER_JUMP_VY * jumpScale;
     }
     this.slideVx = 0;
     this._onJump(backflip);
@@ -340,7 +340,7 @@ export class ScrapEntity {
     if (hitSource && hitSource.attackerTeamId) {
       this.lastHitInfo = {
         attackerTeamId: hitSource.attackerTeamId,
-        attackerScrapId: hitSource.attackerScrapId || null,
+        attackerCharacterId: hitSource.attackerCharacterId || null,
         weaponId: hitSource.weaponId || null,
         weaponKind: hitSource.weaponKind || null,
         bounces: !!hitSource.bounces,
@@ -360,14 +360,14 @@ export class ScrapEntity {
 
     const impMag = Math.hypot(impulseX, impulseY);
     if (impMag > 20) {
-      if ((this.flags & SCRAP_FLAGS.RAGDOLL) !== 0 && this.ragdoll) {
+      if ((this.flags & CHARACTER_FLAGS.RAGDOLL) !== 0 && this.ragdoll) {
         const spin = (impulseX >= 0 ? 1 : -1) * Math.min(7.5, 2.5 + impMag * 0.012);
         this.ragdoll.applyBlastVelocity(impulseX, impulseY, spin);
         this.ragdollSettleTimer = 0;
-        this.flags |= SCRAP_FLAGS.RAGDOLL_CAN_DOMINO | SCRAP_FLAGS.KNOCKED;
+        this.flags |= CHARACTER_FLAGS.RAGDOLL_CAN_DOMINO | CHARACTER_FLAGS.KNOCKED;
       } else {
-        if ((this.flags & SCRAP_FLAGS.GROUNDED) !== 0) this.y -= 5;
-        this.flags = (this.flags & ~SCRAP_FLAGS.CLEAR_ON_KNOCK_LAUNCH) | SCRAP_FLAGS.KNOCKED;
+        if ((this.flags & CHARACTER_FLAGS.GROUNDED) !== 0) this.y -= 5;
+        this.flags = (this.flags & ~CHARACTER_FLAGS.CLEAR_ON_KNOCK_LAUNCH) | CHARACTER_FLAGS.KNOCKED;
         this.launchGraceTimer = KNOCK_LAUNCH_GRACE_SEC;
         this.vx += impulseX;
         this.vy = Math.min(this.vy + impulseY, impulseY);
@@ -389,8 +389,8 @@ export class ScrapEntity {
     this.hp = 0;
     this.setActive(false);
 
-    if (this.scene.recordScrapElimination) {
-      this.scene.recordScrapElimination(this, fromWater);
+    if (this.scene.recordCharacterElimination) {
+      this.scene.recordCharacterElimination(this, fromWater);
     }
 
     if (this.ragdoll) {
@@ -405,9 +405,9 @@ export class ScrapEntity {
   }
 
   isSettled() {
-    if ((this.flags & SCRAP_FLAGS.ALIVE) === 0) return true;
+    if ((this.flags & CHARACTER_FLAGS.ALIVE) === 0) return true;
     return (
-      (this.flags & SCRAP_FLAGS.SETTLED_CHECK_MASK) === SCRAP_FLAGS.GROUNDED &&
+      (this.flags & CHARACTER_FLAGS.SETTLED_CHECK_MASK) === CHARACTER_FLAGS.GROUNDED &&
       this.ragdollRecoveryTimer <= 0 &&
       Math.abs(this.vx) < COMBAT_CONFIG.SETTLED_VEL_EPS &&
       Math.abs(this.vy) < COMBAT_CONFIG.SETTLED_VEL_EPS &&
@@ -450,13 +450,13 @@ export class ScrapEntity {
       initOmega = Math.max(-8.5, Math.min(8.5, tangVel * 0.022 + Math.sign(initVx || this.facing) * 2.2));
     }
 
-    const ragdoll = createScrapRagdoll(this.scene.physicsWorld, blueprint, {
+    const ragdoll = createCharacterRagdoll(this.scene.physicsWorld, blueprint, {
       vx: initVx,
       vy: initVy,
       omega: initOmega,
       impactNormalX,
       impactNormalY,
-      scrapId: this.id,
+      characterId: this.id,
       onTerrainImpact: (partName, body, info) => this._handleRagdollTerrainImpact(partName, body, info),
     });
     if (!ragdoll) return false;
@@ -622,7 +622,7 @@ export class ScrapEntity {
       this.ragdoll = null;
     }
 
-    this.flags &= ~SCRAP_FLAGS.CLEAR_ON_RAGDOLL_EXIT;
+    this.flags &= ~CHARACTER_FLAGS.CLEAR_ON_RAGDOLL_EXIT;
     this.vx = 0;
     this.vy = 0;
     this.slideVx = 0;
@@ -650,7 +650,7 @@ export class ScrapEntity {
 
   _stepRotationState(dt) {
     if (!this.grounded) {
-      if ((this.flags & SCRAP_FLAGS.KNOCKED_OR_TUMBLING) !== 0) {
+      if ((this.flags & CHARACTER_FLAGS.KNOCKED_OR_TUMBLING) !== 0) {
         const spinRate = this.isKnocked ? FX_CONFIG.KNOCK_SPIN_RATE : FX_CONFIG.TUMBLE_SPIN_RATE;
         this.currentRotation += dt * spinRate * Math.sign(this.vx || this.facing);
         this.tumbleAnimTimer += dt * 6.5;
@@ -687,8 +687,8 @@ export class ScrapEntity {
     }
     if (this.surfaceSplashCd > 0) this.surfaceSplashCd = Math.max(0, this.surfaceSplashCd - dt);
     if (this.tumbleVoiceCd > 0) this.tumbleVoiceCd = Math.max(0, this.tumbleVoiceCd - dt);
-    if (this.scrapCollisionCooldown > 0) {
-      this.scrapCollisionCooldown = Math.max(0, this.scrapCollisionCooldown - dt);
+    if (this.characterCollisionCooldown > 0) {
+      this.characterCollisionCooldown = Math.max(0, this.characterCollisionCooldown - dt);
     }
 
     if (this.isRagdoll) {
@@ -700,10 +700,10 @@ export class ScrapEntity {
     const ctrl = this.scene.physicsWorld?.characterController;
 
     if (ctrl && !this.isGrappling) {
-      const wasTumblingOrKnocked = (this.flags & SCRAP_FLAGS.KNOCKED_OR_TUMBLING) !== 0;
+      const wasTumblingOrKnocked = (this.flags & CHARACTER_FLAGS.KNOCKED_OR_TUMBLING) !== 0;
       const ev = ctrl.stepCharacter(this, dt, {
-        maxStep: SCRAP_MAX_STEP,
-        characters: this.scene.scraps,
+        maxStep: CHARACTER_MAX_STEP,
+        characters: this.scene.characters,
       });
 
       if (ev.biome) this.currentBiomeId = ev.biome.id;
@@ -737,9 +737,9 @@ export class ScrapEntity {
       // Turn tumbling or falling Scraps into live physics ragdolls on impact
       const hitAnything =
         (ev.flags & (CHARACTER_EVENT_FLAGS.ANY_COLLISION | CHARACTER_EVENT_FLAGS.LANDED)) !== 0 ||
-        !!ev.hitScrap;
+        !!ev.hitCharacter;
       const tumbleCollision =
-        (wasTumblingOrKnocked || (this.flags & SCRAP_FLAGS.TUMBLING) !== 0) && hitAnything;
+        (wasTumblingOrKnocked || (this.flags & CHARACTER_FLAGS.TUMBLING) !== 0) && hitAnything;
       const fallGroundCollision =
         (ev.flags & (CHARACTER_EVENT_FLAGS.LANDED | CHARACTER_EVENT_FLAGS.BOUNCED)) !== 0 &&
         (ev.fallDist >= RAGDOLL_CONFIG.FALL_DIST_TRIGGER_PX ||
@@ -749,16 +749,16 @@ export class ScrapEntity {
         (ev.fallDist >= RAGDOLL_CONFIG.WALL_FALL_DIST_PX ||
           (ev.impactSpeed >= RAGDOLL_CONFIG.WALL_IMPACT_SPEED_TRIGGER &&
             ev.impactVy >= RAGDOLL_CONFIG.WALL_FALL_MIN_VY));
-      const fallScrapCollision = ev.hitScrap && ev.fallDist >= RAGDOLL_CONFIG.SCRAP_FALL_DIST_PX;
+      const fallCharacterCollision = ev.hitCharacter && ev.fallDist >= RAGDOLL_CONFIG.CHARACTER_FALL_DIST_PX;
 
-      if (tumbleCollision || fallGroundCollision || fallWallCollision || fallScrapCollision) {
+      if (tumbleCollision || fallGroundCollision || fallWallCollision || fallCharacterCollision) {
         this._onStepPreRagdoll(ev);
         const ragdollStarted = this.enterRagdoll({
           vx: ev.impactVx || this.vx,
           vy: ev.impactVy || this.vy,
           impactNormalX: ev.impactNormalX,
           impactNormalY: ev.impactNormalY,
-          canDomino: wasTumblingOrKnocked || (this.flags & SCRAP_FLAGS.TUMBLING) !== 0,
+          canDomino: wasTumblingOrKnocked || (this.flags & CHARACTER_FLAGS.TUMBLING) !== 0,
         });
         if (ragdollStarted) {
           this.isWalkingNow = false;
@@ -770,7 +770,7 @@ export class ScrapEntity {
 
       this._onStepTelemetryFx(ev, dt);
 
-      if (!this.grounded && (this.flags & SCRAP_FLAGS.KNOCKED_OR_TUMBLING) !== 0) {
+      if (!this.grounded && (this.flags & CHARACTER_FLAGS.KNOCKED_OR_TUMBLING) !== 0) {
         this._onAirborneKnockTick(dt);
       }
     }
@@ -792,4 +792,4 @@ export class ScrapEntity {
   }
 }
 
-defineBitmaskAccessors(ScrapEntity.prototype, 'flags', SCRAP_FLAG_ACCESSOR_MAP);
+defineBitmaskAccessors(CharacterEntity.prototype, 'flags', CHARACTER_FLAG_ACCESSOR_MAP);

@@ -19,13 +19,13 @@ import {
   WORLD_H,
   WATER_Y,
   GRAVITY,
-  SCRAP_WALK_SPEED,
-  SCRAP_MAX_STEP,
-  SCRAP_JUMP_VX,
-  SCRAP_JUMP_VY,
-  SCRAP_BACKFLIP_VX,
-  SCRAP_BACKFLIP_VY,
-  SCRAP_HULL_CONFIG,
+  CHARACTER_WALK_SPEED,
+  CHARACTER_MAX_STEP,
+  CHARACTER_JUMP_VX,
+  CHARACTER_JUMP_VY,
+  CHARACTER_BACKFLIP_VX,
+  CHARACTER_BACKFLIP_VY,
+  CHARACTER_HULL_CONFIG,
   BATTLE_PHASE,
   TURN_CONFIG,
   COMBAT_CONFIG,
@@ -44,16 +44,16 @@ import {
   resolveWorldMetrics,
 } from './matchConfig.js';
 import { TerrainPhysics } from './terrainPhysics.js';
-import { PhysicsWorld, createScrapRagdoll, FIXED_TIMESTEP_DT } from '../physics/index.js';
+import { PhysicsWorld, createCharacterRagdoll, FIXED_TIMESTEP_DT } from '../physics/index.js';
 import { WeaponSystem } from './projectiles.js';
 import { AIController } from './ai.js';
 import { MatchSimulation } from '../sim/MatchSimulation.js';
 
-import { HeadlessScrap } from '../sim/HeadlessScrap.js';
+import { HeadlessCharacter } from '../sim/HeadlessCharacter.js';
 import { aggregateHeadlessReports } from '../sim/headlessReports.js';
 import { createFlagBits, defineBitmaskAccessors } from '../core/bitmask.js';
 
-export { HeadlessScrap, aggregateHeadlessReports };
+export { HeadlessCharacter, aggregateHeadlessReports };
 
 /**
  * 9-bit state bitmask for `HeadlessBattleSimulator`.
@@ -407,7 +407,7 @@ export class HeadlessBattleSimulator {
       spawnLayout: this.rules.spawnLayout,
     });
 
-    this.scraps = [];
+    this.characters = [];
     for (const slotId of this.activeSlotIds) {
       const tr = getTeamRule(this.rules, slotId);
       const cfg = this.slotConfigs[slotId];
@@ -415,8 +415,8 @@ export class HeadlessBattleSimulator {
       for (let idx = 0; idx < tr.count; idx++) {
         const sp = cfg.species[idx % cfg.species.length];
         const pt = pts[idx] || { x: this.worldW * 0.5, y: this.waterY - 220 };
-        this.scraps.push(
-          new HeadlessScrap(this, {
+        this.characters.push(
+          new HeadlessCharacter(this, {
             id: `${slotId}_${idx}`,
             teamId: slotId,
             isAI: true,
@@ -438,7 +438,7 @@ export class HeadlessBattleSimulator {
 
     this.turnNumber = 0;
     this.currentTeamId = null;
-    this.activeScrap = null;
+    this.activeCharacter = null;
     this.turnTimer = this.turnDuration;
     this.retreatTimer = 0;
     this.settleTimer = 0;
@@ -533,7 +533,7 @@ export class HeadlessBattleSimulator {
       activeSlotIds: this.activeSlotIds,
       currentTeamId: this.currentTeamId,
       teamTurnIndex: this.teamTurnIndex,
-      scraps: this.scraps,
+      characters: this.characters,
       initialTeamCounts: this._initialTeamCounts,
     });
     if (next.gameOver) {
@@ -548,12 +548,12 @@ export class HeadlessBattleSimulator {
     }
 
     this.currentTeamId = next.nextTeamId;
-    const nextScrap = next.nextScrap;
+    const nextCharacter = next.nextCharacter;
 
-    if (this.activeScrap) this.activeScrap.setActive(false);
-    this.activeScrap = nextScrap;
-    this.activeScrap.ensureValidWeapon();
-    this.activeScrap.setActive(true);
+    if (this.activeCharacter) this.activeCharacter.setActive(false);
+    this.activeCharacter = nextCharacter;
+    this.activeCharacter.ensureValidWeapon();
+    this.activeCharacter.setActive(true);
 
     const slotCfg = this.slotConfigs[this.currentTeamId];
     this.ai.setDifficulty(slotCfg?.aiSkill || 'medium');
@@ -590,9 +590,9 @@ export class HeadlessBattleSimulator {
       turn: this.turnNumber,
       teamId: this.currentTeamId,
       aiSkill: slotCfg?.aiSkill || 'medium',
-      scrapId: nextScrap.id,
-      scrapName: nextScrap.name,
-      species: nextScrap.species,
+      characterId: nextCharacter.id,
+      characterName: nextCharacter.name,
+      species: nextCharacter.species,
       wind: this.wind,
       fired: false,
       weaponId: null,
@@ -616,12 +616,12 @@ export class HeadlessBattleSimulator {
   }
 
   fireActiveWeapon(powerRatio, targetPoint = null) {
-    if (!this.activeScrap || !this.activeScrap.alive) return false;
-    const weapon = this.activeScrap.getSelectedWeapon();
-    const result = this.weapons.fireWeapon(this.activeScrap, powerRatio, targetPoint);
+    if (!this.activeCharacter || !this.activeCharacter.alive) return false;
+    const weapon = this.activeCharacter.getSelectedWeapon();
+    const result = this.weapons.fireWeapon(this.activeCharacter, powerRatio, targetPoint);
     if (!result.fired) return false;
 
-    const teamId = this.activeScrap.teamId;
+    const teamId = this.activeCharacter.teamId;
     const tStat = this.teamStats[teamId];
     if (weapon) {
       this.telemetry.weaponsUsed[weapon.id] = (this.telemetry.weaponsUsed[weapon.id] || 0) + 1;
@@ -654,7 +654,7 @@ export class HeadlessBattleSimulator {
     this.telemetry.totalDamage += dmg;
 
     const atkTeam = hitSource?.attackerTeamId || null;
-    const atkScrapId = hitSource?.attackerScrapId || null;
+    const atkCharacterId = hitSource?.attackerCharacterId || null;
     const weaponId = hitSource?.weaponId || null;
 
     if (hitSource?.cause === DAMAGE_CAUSE.FALL && victim && this.teamStats[victim.teamId]) {
@@ -678,7 +678,7 @@ export class HeadlessBattleSimulator {
         if (this._activeTurnEntry && this._activeTurnEntry.teamId === atkTeam) {
           this._activeTurnEntry.enemyDamage += dmg;
         }
-      } else if (atkScrapId && atkScrapId === victim.id) {
+      } else if (atkCharacterId && atkCharacterId === victim.id) {
         this.telemetry.totalSelfDamage += dmg;
         if (tStat) tStat.selfDamage += dmg;
         if (this._activeTurnEntry && this._activeTurnEntry.teamId === atkTeam) {
@@ -691,7 +691,7 @@ export class HeadlessBattleSimulator {
           this._activeTurnEntry.friendlyDamage += dmg;
         }
       }
-    } else if (victim && victim === this.activeScrap && hitSource?.cause === DAMAGE_CAUSE.FALL) {
+    } else if (victim && victim === this.activeCharacter && hitSource?.cause === DAMAGE_CAUSE.FALL) {
       this.telemetry.totalSelfDamage += dmg;
       if (this.teamStats[victim.teamId]) {
         this.teamStats[victim.teamId].selfDamage += dmg;
@@ -699,24 +699,24 @@ export class HeadlessBattleSimulator {
     }
 
     // Any damage taken by the active Scrap ends its turn (matches BattleScene!)
-    if (victim && victim === this.activeScrap) {
-      this._handleActiveScrapTurnEndingDamage(victim);
+    if (victim && victim === this.activeCharacter) {
+      this._handleActiveCharacterTurnEndingDamage(victim);
     }
   }
 
-  _handleActiveScrapTurnEndingDamage(scrap) {
-    const { interrupted } = this.sim.interruptActiveTurnOnDamage(scrap);
+  _handleActiveCharacterTurnEndingDamage(character) {
+    const { interrupted } = this.sim.interruptActiveTurnOnDamage(character);
     if (interrupted && this._activeTurnEntry) {
       this._activeTurnEntry.endedByDamage = true;
     }
   }
 
-  recordScrapElimination(victim, fromWater) {
+  recordCharacterElimination(victim, fromWater) {
     if (!this.matchRunning) return;
     this.telemetry.totalKills += 1;
     if (fromWater) this.telemetry.drownings += 1;
-    if (fromWater && victim === this.activeScrap) {
-      this._handleActiveScrapTurnEndingDamage(victim);
+    if (fromWater && victim === this.activeCharacter) {
+      this._handleActiveCharacterTurnEndingDamage(victim);
     }
 
     const recentHit =
@@ -739,7 +739,7 @@ export class HeadlessBattleSimulator {
         this.rules.suddenDeathTurn > 0 &&
         this.turnNumber >= this.rules.suddenDeathTurn &&
         this.waterY < resolveWorldMetrics(this.rules).waterY - 4;
-      if (fromWater && isSuddenDeathRise && victim !== this.activeScrap) {
+      if (fromWater && isSuddenDeathRise && victim !== this.activeCharacter) {
         this.telemetry.suddenDeathDrowns += 1;
       } else {
         this.teamStats[victim.teamId].selfKills += 1;
@@ -756,8 +756,8 @@ export class HeadlessBattleSimulator {
     return this.sim.createExplosion(x, y, opts);
   }
 
-  _resolveScrapCollisions() {
-    this.sim.resolveScrapCollisions({
+  _resolveCharacterCollisions() {
+    this.sim.resolveCharacterCollisions({
       enableRagdollOnHit: false,
       timestamp: this.simTime,
     });
@@ -819,8 +819,8 @@ export class HeadlessBattleSimulator {
     this.physicsWorld.stepFixed(dt);
     this.weapons.update(dt);
 
-    for (let i = 0; i < this.scraps.length; i++) {
-      const s = this.scraps[i];
+    for (let i = 0; i < this.characters.length; i++) {
+      const s = this.characters[i];
       if (!s.alive) continue;
       s.stepSimulation(dt);
       if (!Number.isFinite(s.x) || !Number.isFinite(s.y) || !Number.isFinite(s.vx) || !Number.isFinite(s.vy)) {
@@ -828,7 +828,7 @@ export class HeadlessBattleSimulator {
         s.die(true);
       }
     }
-    this._resolveScrapCollisions();
+    this._resolveCharacterCollisions();
 
     if (this.matchRunning) {
       this._updateTurnStateMachine(dt);
@@ -872,12 +872,12 @@ export class HeadlessBattleSimulator {
     const speedupFactor = this.simTime / (wallTimeMs / 1000);
     const teamSummaries = this.activeSlotIds.map((slotId) => {
       const st = this.teamStats[slotId];
-      const aliveScraps = this.scraps.filter((s) => s.teamId === slotId && s.alive);
+      const aliveCharacters = this.characters.filter((s) => s.teamId === slotId && s.alive);
       return {
         ...st,
         accuracyPct: st.shotsFired > 0 ? Math.round((st.shotsHit / st.shotsFired) * 100) : 0,
-        remainingAlive: aliveScraps.length,
-        remainingHp: aliveScraps.reduce((sum, s) => sum + s.hp, 0),
+        remainingAlive: aliveCharacters.length,
+        remainingHp: aliveCharacters.reduce((sum, s) => sum + s.hp, 0),
         isWinner: this.winnerSlot === slotId,
       };
     });

@@ -274,7 +274,7 @@
         </div>
       </div>
       <div class="paper-card arsenal-dock">
-        <div class="active-scrap-badge">
+        <div class="active-character-badge">
           <span id="active-species" class="badge-species">CAPYBARA</span>
           <span id="active-name" class="badge-name teamA">Biscuit</span>
         </div>
@@ -589,33 +589,33 @@
             </div>
 
             <!-- 4-Scrap Wardrobe Customizer with Live Preview -->
-            <div class="scrap-customizer">
+            <div class="character-customizer">
               <div class="tm-section-head">
                 <span class="tm-subhead" style="margin:0;">Squad Scraps &amp; Accessories</span>
                 <button type="button" id="btn-tm-rand-look" class="mini-craft-btn">Randomize Look</button>
               </div>
 
-              <div class="scrap-slot-tabs" id="tm-scrap-tabs">
-                <button type="button" class="scrap-tab active" data-slot="0">Scrap 1</button>
-                <button type="button" class="scrap-tab" data-slot="1">Scrap 2</button>
-                <button type="button" class="scrap-tab" data-slot="2">Scrap 3</button>
-                <button type="button" class="scrap-tab" data-slot="3">Scrap 4</button>
+              <div class="character-slot-tabs" id="tm-character-tabs">
+                <button type="button" class="character-tab active" data-slot="0">Scrap 1</button>
+                <button type="button" class="character-tab" data-slot="1">Scrap 2</button>
+                <button type="button" class="character-tab" data-slot="2">Scrap 3</button>
+                <button type="button" class="character-tab" data-slot="3">Scrap 4</button>
               </div>
 
-              <div class="scrap-preview-grid">
-                <div class="scrap-preview-box">
-                  <canvas id="scrap-preview-canvas" width="160" height="160"></canvas>
-                  <div id="scrap-preview-weapons" class="scrap-preview-weapons"></div>
+              <div class="character-preview-grid">
+                <div class="character-preview-box">
+                  <canvas id="character-preview-canvas" width="160" height="160"></canvas>
+                  <div id="character-preview-weapons" class="character-preview-weapons"></div>
                 </div>
 
-                <div class="scrap-fields-grid">
+                <div class="character-fields-grid">
                   <div class="tm-field">
-                    <label for="tm-scrap-name">Scrap Name</label>
-                    <input id="tm-scrap-name" class="paper-input-sm left-align" type="text" maxlength="14" placeholder="Name..." />
+                    <label for="tm-character-name">Scrap Name</label>
+                    <input id="tm-character-name" class="paper-input-sm left-align" type="text" maxlength="14" placeholder="Name..." />
                   </div>
                   <div class="tm-field">
-                    <label for="tm-scrap-species">Animal Type (10)</label>
-                    <select id="tm-scrap-species" class="paper-select-sm"></select>
+                    <label for="tm-character-species">Animal Type (10)</label>
+                    <select id="tm-character-species" class="paper-select-sm"></select>
                   </div>
                   <div class="tm-field">
                     <label for="tm-acc-hat">Hat</label>
@@ -1107,12 +1107,12 @@
             </div>
 
             <!-- Scrap Placement List -->
-            <div class="tc-scraps-wrap">
+            <div class="tc-characters-wrap">
               <div class="tm-section-head">
-                <span class="tm-subhead" style="margin:0;">Placed Scraps (<span id="tc-scrap-count">0</span>)</span>
-                <button type="button" id="btn-tc-add-scrap" class="mini-craft-btn">+ Add Scrap</button>
+                <span class="tm-subhead" style="margin:0;">Placed Scraps (<span id="tc-character-count">0</span>)</span>
+                <button type="button" id="btn-tc-add-character" class="mini-craft-btn">+ Add Scrap</button>
               </div>
-              <div id="tc-scraps-list" class="tc-scraps-list"></div>
+              <div id="tc-characters-list" class="tc-characters-list"></div>
             </div>
 
             <div class="tm-editor-actions tc-actions">
@@ -1153,8 +1153,8 @@
                 </select>
               </div>
               <div class="tm-field grow">
-                <label for="aisim-scraps">Scraps / Team</label>
-                <select id="aisim-scraps" class="paper-select-sm">
+                <label for="aisim-characters">Scraps / Team</label>
+                <select id="aisim-characters" class="paper-select-sm">
                   <option value="2">2 Scraps</option>
                   <option value="3" selected>3 Scraps</option>
                   <option value="4">4 Scraps</option>

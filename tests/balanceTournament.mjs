@@ -77,8 +77,8 @@ for (let i = 0; i < ALL_SPECIES_IDS.length; i++) {
         teamSpecies: { teamA: [slotASp], teamB: [slotBSp] },
         rules: {
           mapSize: 'compact',
-          teamAScrapCount: 2,
-          teamBScrapCount: 2,
+          teamACharacterCount: 2,
+          teamBCharacterCount: 2,
           terrainArchetype: archetype,
           suddenDeathTurn: 18,
         },

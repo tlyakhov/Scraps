@@ -38,17 +38,17 @@ import { TerrainArtRenderer } from '../art/terrainArt.js';
 import { LandscapeLightingSystem } from '../art/lightingShader.js';
 import { BattleEffectsPresenter } from '../art/battleEffects.js';
 import { TerrainPhysics } from '../game/terrainPhysics.js';
-import { Scrap } from '../game/scrap.js';
+import { Character } from '../game/character.js';
 import { WeaponSystem } from '../game/projectiles.js';
 import { AIController } from '../game/ai.js';
 import { PaperMarineLife } from '../art/ambient/marineLife.js';
 import { PaperSkyBirds } from '../art/ambient/skyBirds.js';
-import { ScrapDebrisSystem } from '../art/ambient/scrapDebris.js';
+import { CharacterDebrisSystem } from '../art/ambient/characterDebris.js';
 import { PhysicsWorld } from '../physics/index.js';
 import { achievementStore } from '../game/achievements.js';
 import { sfx } from '../audio/sfx.js';
 import { lofiMusic } from '../audio/lofiMusic.js';
-import { scrapVoices } from '../audio/scrapVoices.js';
+import { characterVoices } from '../audio/characterVoices.js';
 
 export class TrainingModeController {
   /**
@@ -139,7 +139,7 @@ export class TrainingModeController {
       terrainArt: this.scene.terrainArt,
       mountainRidges: backdrop.mountainRidges,
     });
-    this.scene.scrapDebris = new ScrapDebrisSystem(this.scene, this.scene.physicsWorld);
+    this.scene.characterDebris = new CharacterDebrisSystem(this.scene, this.scene.physicsWorld);
     this.scene.fx = new BattleEffectsPresenter(this.scene);
     this.scene.fx.initWindLeaves(this.scene.worldW, this.scene.waterY);
     this.scene._syncAmbientGraphicsVisibility();
@@ -164,18 +164,18 @@ export class TrainingModeController {
       },
     };
 
-    const playerScrap = this._createTrainingScrap('player');
-    const dummyScrap = this._createTrainingScrap('dummy');
-    this.scene.scraps = [playerScrap, dummyScrap];
-    scrapVoices.preloadSpecies([playerScrap.species, dummyScrap.species]);
+    const playerCharacter = this._createTrainingCharacter('player');
+    const dummyCharacter = this._createTrainingCharacter('dummy');
+    this.scene.characters = [playerCharacter, dummyCharacter];
+    characterVoices.preloadSpecies([playerCharacter.species, dummyCharacter.species]);
 
     this.scene._initialTeamCounts = {
       [TRAINING_CONFIG.PLAYER_TEAM_ID]: 1,
       [TRAINING_CONFIG.DUMMY_TEAM_ID]: 1,
     };
     this.scene._initialTeamMaxHp = {
-      [TRAINING_CONFIG.PLAYER_TEAM_ID]: playerScrap.maxHp,
-      [TRAINING_CONFIG.DUMMY_TEAM_ID]: dummyScrap.maxHp,
+      [TRAINING_CONFIG.PLAYER_TEAM_ID]: playerCharacter.maxHp,
+      [TRAINING_CONFIG.DUMMY_TEAM_ID]: dummyCharacter.maxHp,
     };
     this.scene.teamTurnIndex = {
       [TRAINING_CONFIG.PLAYER_TEAM_ID]: -1,
@@ -191,7 +191,7 @@ export class TrainingModeController {
 
     this.scene.turnNumber = 0;
     this.scene.currentTeamId = TRAINING_CONFIG.DUMMY_TEAM_ID;
-    this.scene.activeScrap = null;
+    this.scene.activeCharacter = null;
     this.scene.turnTimer = TURN_DURATION;
     this.scene.lastTickSecond = 6;
     this.scene.retreatTimer = 0;
@@ -210,15 +210,15 @@ export class TrainingModeController {
     cam.setBounds(-zb.boundsPadX, 0, W + zb.boundsPadX * 2, H);
     this.scene.targetZoom = Math.min(zb.defaultZoom, zb.isUltrawide ? zb.defaultZoom : 1.12);
     cam.setZoom(this.scene.targetZoom);
-    const midX = (playerScrap.x + dummyScrap.x) * 0.5;
-    const midY = (playerScrap.y + dummyScrap.y) * 0.5 - 50;
+    const midX = (playerCharacter.x + dummyCharacter.x) * 0.5;
+    const midY = (playerCharacter.y + dummyCharacter.y) * 0.5 - 50;
     cam.centerOn(midX, midY);
 
     this.scene.matchRunning = true;
     this.scene._beginNextTurn();
   }
 
-  _createTrainingScrap(role) {
+  _createTrainingCharacter(role) {
     const sc = this.scene.activeTrainingScenario;
     const isPlayer = role === 'player';
     const x = isPlayer ? sc.player.x : sc.dummy.x;
@@ -227,12 +227,12 @@ export class TrainingModeController {
     const species = isPlayer ? sc.species : sc.dummy.species;
     const weaponIdx = isPlayer ? resolveTrainingWeaponIndex(sc) : 0;
 
-    return new Scrap(this.scene, {
+    return new Character(this.scene, {
       id: `train_${role}_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`,
       teamId: isPlayer ? TRAINING_CONFIG.PLAYER_TEAM_ID : TRAINING_CONFIG.DUMMY_TEAM_ID,
       isAI: false,
       species,
-      name: isPlayer ? sc.scrapName : sc.dummy.name || 'Target Dummy',
+      name: isPlayer ? sc.characterName : sc.dummy.name || 'Target Dummy',
       accessories: getDefaultAccessories(species),
       x,
       y,
@@ -244,31 +244,31 @@ export class TrainingModeController {
     });
   }
 
-  _respawnTrainingScrap(role) {
+  _respawnTrainingCharacter(role) {
     if (!this.scene.isTrainingMode || !this.scene.activeTrainingScenario || !this.scene.matchRunning) return;
     const targetTeam =
       role === 'player' ? TRAINING_CONFIG.PLAYER_TEAM_ID : TRAINING_CONFIG.DUMMY_TEAM_ID;
     const prevWeaponIdx =
       role === 'player'
-        ? this.scene.scraps.find((s) => s.teamId === targetTeam)?.selectedWeaponIndex ??
+        ? this.scene.characters.find((s) => s.teamId === targetTeam)?.selectedWeaponIndex ??
           resolveTrainingWeaponIndex(this.scene.activeTrainingScenario)
         : 0;
 
     // Remove dead Scrap(s) on this side and replace with a fresh full-HP Scrap
-    for (let i = this.scene.scraps.length - 1; i >= 0; i--) {
-      if (this.scene.scraps[i].teamId === targetTeam) {
-        if (this.scene.activeScrap === this.scene.scraps[i]) this.scene.activeScrap = null;
-        this.scene.scraps[i].destroy();
-        this.scene.scraps.splice(i, 1);
+    for (let i = this.scene.characters.length - 1; i >= 0; i--) {
+      if (this.scene.characters[i].teamId === targetTeam) {
+        if (this.scene.activeCharacter === this.scene.characters[i]) this.scene.activeCharacter = null;
+        this.scene.characters[i].destroy();
+        this.scene.characters.splice(i, 1);
       }
     }
 
-    const fresh = this._createTrainingScrap(role);
+    const fresh = this._createTrainingCharacter(role);
     if (role === 'player') {
       fresh.selectedWeaponIndex = prevWeaponIdx;
-      this.scene.scraps.unshift(fresh);
+      this.scene.characters.unshift(fresh);
     } else {
-      this.scene.scraps.push(fresh);
+      this.scene.characters.push(fresh);
     }
 
     this.scene.spawnPaperConfetti(fresh.x, fresh.centerY, 14, ['#F7F1E3', '#E7BA5E', '#6D9C60']);
@@ -276,7 +276,7 @@ export class TrainingModeController {
     if (role === 'dummy') {
       this.scene.spawnDamageNumber(fresh.x, fresh.y - 48, 'FRESH TARGET READY!', '#2E6F8E');
     } else {
-      this.scene.activeScrap = fresh;
+      this.scene.activeCharacter = fresh;
       fresh.setActive(true);
     }
     this.scene.emitHudState();
@@ -289,7 +289,7 @@ export class TrainingModeController {
   }
 
   selectTrainingFeaturedWeapon() {
-    if (!this.scene.isTrainingMode || !this.scene.activeTrainingScenario || !this.scene.activeScrap) return;
+    if (!this.scene.isTrainingMode || !this.scene.activeTrainingScenario || !this.scene.activeCharacter) return;
     const idx = resolveTrainingWeaponIndex(this.scene.activeTrainingScenario);
     this.scene.selectActiveWeapon(idx);
   }

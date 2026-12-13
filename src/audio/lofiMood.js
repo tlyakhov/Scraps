@@ -213,7 +213,7 @@ export const LOFI_MOOD_CONFIG = Object.freeze({
   // Low-health drama thresholds (smooth dramatic morph when a team is down to its last HP)
   DRAMA_HP_START_RATIO: 0.42,
   DRAMA_HP_CRITICAL_RATIO: 0.14,
-  DRAMA_LAST_SCRAP_BOOST: 0.22,
+  DRAMA_LAST_CHARACTER_BOOST: 0.22,
   DRAMA_SUDDEN_DEATH_BOOST: 0.24,
   DRAMA_URGENT_TIMER_SEC: 8,
   DRAMA_URGENT_TIMER_BOOST: 0.12,
@@ -1001,15 +1001,15 @@ export function computeLofiMoodTarget(snapshot = {}, currentDamageSurge = 0) {
     hpDrama = clamp01((startR - lowestRatio) / Math.max(0.01, startR - critR));
   }
 
-  const lastScrapBoost =
-    lowestTeamAliveCount === 1 && lowestRatio <= 0.36 ? LOFI_MOOD_CONFIG.DRAMA_LAST_SCRAP_BOOST : 0;
+  const lastCharacterBoost =
+    lowestTeamAliveCount === 1 && lowestRatio <= 0.36 ? LOFI_MOOD_CONFIG.DRAMA_LAST_CHARACTER_BOOST : 0;
   const suddenDeathBoost = suddenDeathActive ? LOFI_MOOD_CONFIG.DRAMA_SUDDEN_DEATH_BOOST : 0;
   const urgentBoost =
     turnTimer > 0 && turnTimer <= LOFI_MOOD_CONFIG.DRAMA_URGENT_TIMER_SEC
       ? LOFI_MOOD_CONFIG.DRAMA_URGENT_TIMER_BOOST
       : 0;
 
-  const targetDrama = clamp01(hpDrama * 0.85 + lastScrapBoost + suddenDeathBoost + urgentBoost);
+  const targetDrama = clamp01(hpDrama * 0.85 + lastCharacterBoost + suddenDeathBoost + urgentBoost);
 
   const surgeContrib = clamp01(currentDamageSurge) * LOFI_MOOD_CONFIG.DAMAGE_INTENSITY_WEIGHT;
   const targetIntensity = clamp01(

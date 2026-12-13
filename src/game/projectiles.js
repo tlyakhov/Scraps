@@ -90,18 +90,18 @@ export class WeaponSystem {
   }
 
   // --- Modular Weapon System Delegates (src/sim/weapons/*) ---
-  canPlaceBarrier(scrap, weapon, cx, cy, angle) { return canPlaceBarrier(this, scrap, weapon, cx, cy, angle); }
+  canPlaceBarrier(character, weapon, cx, cy, angle) { return canPlaceBarrier(this, character, weapon, cx, cy, angle); }
   _resolveMuzzleSpawn(originX, originY, angle, dist, bounces) { return resolveMuzzleSpawn(this, originX, originY, angle, dist, bounces); }
-  _executeShovelDig(scrap, weapon, angle, powerRatio = 0.5) { return executeShovelDig(this, scrap, weapon, angle, powerRatio); }
-  _launchGrapplingHook(scrap, weapon, angle, powerRatio) { return launchGrapplingHook(this, scrap, weapon, angle, powerRatio); }
+  _executeShovelDig(character, weapon, angle, powerRatio = 0.5) { return executeShovelDig(this, character, weapon, angle, powerRatio); }
+  _launchGrapplingHook(character, weapon, angle, powerRatio) { return launchGrapplingHook(this, character, weapon, angle, powerRatio); }
   _updateActiveGrapple(dt, terrain) { return updateActiveGrapple(this, dt, terrain); }
   _finishGrappleReel(g, earlyRelease = false) { return finishGrappleReel(this, g, earlyRelease); }
   _cleanupGrapple() { return cleanupGrapple(this); }
-  _buildWoodenBarrier(scrap, weapon, targetPoint, angle) { return buildWoodenBarrier(this, scrap, weapon, targetPoint, angle); }
-  _executeMeleeSlam(scrap, weapon, angle) { return executeMeleeSlam(this, scrap, weapon, angle); }
-  _launchAirstrike(scrap, weapon, targetX) { return launchAirstrike(this, scrap, weapon, targetX); }
-  _dropMine(scrap, weapon) { return dropMine(this, scrap, weapon); }
-  _spawnWalker(scrap, weapon) { return spawnWalker(this, scrap, weapon); }
+  _buildWoodenBarrier(character, weapon, targetPoint, angle) { return buildWoodenBarrier(this, character, weapon, targetPoint, angle); }
+  _executeMeleeSlam(character, weapon, angle) { return executeMeleeSlam(this, character, weapon, angle); }
+  _launchAirstrike(character, weapon, targetX) { return launchAirstrike(this, character, weapon, targetX); }
+  _dropMine(character, weapon) { return dropMine(this, character, weapon); }
+  _spawnWalker(character, weapon) { return spawnWalker(this, character, weapon); }
   _spawnProjectile(cfg) { return spawnProjectile(this, cfg); }
   _updateWalker(p, dt) { return updateWalker(this, p, dt); }
   _updateBallisticProjectile(p, dt) { return updateBallisticProjectile(this, p, dt); }
@@ -110,14 +110,14 @@ export class WeaponSystem {
   _cleanupMine(m) { return cleanupMine(this, m); }
   _cleanupProjectile(p) { return cleanupProjectile(this, p); }
 
-  fireWeapon(scrap, powerRatio = 0.7, targetPoint = null) {
-    const weapon = scrap.getSelectedWeapon();
+  fireWeapon(character, powerRatio = 0.7, targetPoint = null) {
+    const weapon = character.getSelectedWeapon();
     if (!weapon || weapon.ammo <= 0) return { fired: false };
 
-    const angle = scrap.getWorldAimAngle();
+    const angle = character.getWorldAimAngle();
     const muzzle = this._resolveMuzzleSpawn(
-      scrap.centerX,
-      scrap.centerY,
+      character.centerX,
+      character.centerY,
       angle,
       WEAPON_CONFIG.SPAWN_MUZZLE_DIST,
       !!weapon.bounces
@@ -125,52 +125,52 @@ export class WeaponSystem {
     const spawnX = muzzle.x;
     const spawnY = muzzle.y;
 
-    scrap.playShootAnim();
+    character.playShootAnim();
 
     switch (weapon.kind) {
       case 'shovel':
-        this._executeShovelDig(scrap, weapon, angle, powerRatio);
-        scrap.consumeSelectedAmmo();
+        this._executeShovelDig(character, weapon, angle, powerRatio);
+        character.consumeSelectedAmmo();
         return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: false };
 
       case 'grapple':
-        this._launchGrapplingHook(scrap, weapon, angle, powerRatio);
-        scrap.consumeSelectedAmmo();
+        this._launchGrapplingHook(character, weapon, angle, powerRatio);
+        character.consumeSelectedAmmo();
         return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: true };
 
       case 'barrier': {
         if (!targetPoint) return { fired: false };
-        const built = this._buildWoodenBarrier(scrap, weapon, targetPoint, angle);
+        const built = this._buildWoodenBarrier(character, weapon, targetPoint, angle);
         if (!built) {
           sfx.playBeep(260);
           return { fired: false };
         }
-        scrap.consumeSelectedAmmo();
+        character.consumeSelectedAmmo();
         return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: false };
       }
 
       case 'melee':
-        this._executeMeleeSlam(scrap, weapon, angle);
-        scrap.consumeSelectedAmmo();
+        this._executeMeleeSlam(character, weapon, angle);
+        character.consumeSelectedAmmo();
         return { fired: true, allowRetreat: true };
 
       case 'airstrike': {
         const tx = targetPoint
           ? targetPoint.x
-          : scrap.x + scrap.facing * WEAPON_CONFIG.AIRSTRIKE_DEFAULT_OFFSET_X;
-        this._launchAirstrike(scrap, weapon, tx);
-        scrap.consumeSelectedAmmo();
+          : character.x + character.facing * WEAPON_CONFIG.AIRSTRIKE_DEFAULT_OFFSET_X;
+        this._launchAirstrike(character, weapon, tx);
+        character.consumeSelectedAmmo();
         return { fired: true, allowRetreat: true };
       }
 
       case 'mine':
-        this._dropMine(scrap, weapon);
-        scrap.consumeSelectedAmmo();
+        this._dropMine(character, weapon);
+        character.consumeSelectedAmmo();
         return { fired: true, allowRetreat: true };
 
       case 'walker':
-        this._spawnWalker(scrap, weapon);
-        scrap.consumeSelectedAmmo();
+        this._spawnWalker(character, weapon);
+        character.consumeSelectedAmmo();
         return { fired: true, allowRetreat: true };
 
       case 'spread':
@@ -178,14 +178,14 @@ export class WeaponSystem {
         for (const offset of WEAPON_CONFIG.SPREAD_OFFSETS) {
           const a = angle + offset;
           const m = this._resolveMuzzleSpawn(
-            scrap.centerX,
-            scrap.centerY,
+            character.centerX,
+            character.centerY,
             a,
             WEAPON_CONFIG.SPAWN_MUZZLE_DIST,
             false
           );
           this._spawnProjectile({
-            owner: scrap,
+            owner: character,
             weaponId: weapon.id,
             statWeaponId: weapon.id,
             kind: 'projectile',
@@ -205,13 +205,13 @@ export class WeaponSystem {
             immediateImpact: m.immediateImpact,
           });
         }
-        scrap.consumeSelectedAmmo();
+        character.consumeSelectedAmmo();
         return { fired: true, allowRetreat: true };
 
       case 'dart':
         sfx.playLaunch(1.65);
         this._spawnProjectile({
-          owner: scrap,
+          owner: character,
           weaponId: weapon.id,
           statWeaponId: weapon.id,
           kind: 'projectile',
@@ -240,15 +240,15 @@ export class WeaponSystem {
           // Visible rocket-launcher muzzle burst & recoilless exhaust backblast puff
           this.scene.spawnSmokePuff?.(spawnX, spawnY, 0.56, 0xf7f1e3);
           this.scene.spawnSmokePuff?.(
-            scrap.centerX - Math.cos(angle) * 18,
-            scrap.centerY - Math.sin(angle) * 18,
+            character.centerX - Math.cos(angle) * 18,
+            character.centerY - Math.sin(angle) * 18,
             0.4,
             0xdcd2c0
           );
         }
 
         this._spawnProjectile({
-          owner: scrap,
+          owner: character,
           weaponId: weapon.id,
           statWeaponId: weapon.id,
           kind: weapon.kind,
@@ -278,11 +278,11 @@ export class WeaponSystem {
                 : WEAPON_CONFIG.DEFAULT_SPIN_SPEED,
           boomerangAccel:
             weapon.kind === 'boomerang'
-              ? computeBoomerangAccel(angle, scrap.facing, clampedPower)
+              ? computeBoomerangAccel(angle, character.facing, clampedPower)
               : 0,
         });
 
-        scrap.consumeSelectedAmmo();
+        character.consumeSelectedAmmo();
         return { fired: true, allowRetreat: true };
       }
     }

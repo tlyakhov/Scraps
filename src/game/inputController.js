@@ -222,8 +222,8 @@ export class BattleInputController {
 
   _handleCanvasClick(pointer) {
     const sc = this.scene;
-    if (sc.phase !== BATTLE_PHASE.PLAYING || !sc.activeScrap || sc.activeScrap.isAI) return;
-    const weapon = sc.activeScrap.getSelectedWeapon();
+    if (sc.phase !== BATTLE_PHASE.PLAYING || !sc.activeCharacter || sc.activeCharacter.isAI) return;
+    const weapon = sc.activeCharacter.getSelectedWeapon();
     if (!weapon || !weapon.targetMap) return;
     const worldPt = sc.cameras.main.getWorldPoint(pointer.x, pointer.y);
     sc.fireActiveWeapon(1.0, { x: worldPt.x, y: worldPt.y });
@@ -302,8 +302,8 @@ export class BattleInputController {
   handleFiringInput() {
     const sc = this.scene;
     if (
-      sc.activeScrap &&
-      !sc.activeScrap.isAI &&
+      sc.activeCharacter &&
+      !sc.activeCharacter.isAI &&
       Phaser.Input.Keyboard.JustDown(this.keys.space)
     ) {
       if (!sc.weapons.releaseActiveGrapple()) {
@@ -314,7 +314,7 @@ export class BattleInputController {
 
   handleHumanControls(dt, allowWeapons) {
     const sc = this.scene;
-    const s = sc.activeScrap;
+    const s = sc.activeCharacter;
     if (!s || !s.alive || s.isRagdoll) {
       if (s?.isRagdoll) sc.fx?.clearAirstrikeReticle();
       return;
@@ -404,26 +404,26 @@ export class BattleInputController {
     }
   }
 
-  _handleTargetMapWeapon(scrap, weapon) {
+  _handleTargetMapWeapon(character, weapon) {
     const sc = this.scene;
     const ptr = sc.input.activePointer;
     const wp = sc.cameras.main.getWorldPoint(ptr.x, ptr.y);
 
     switch (weapon.kind) {
       case 'barrier': {
-        const angle = scrap.getWorldAimAngle();
+        const angle = character.getWorldAimAngle();
         const len = weapon.barrierLength || UTILITY_CONFIG.BARRIER_LENGTH_PX;
         const thick = weapon.barrierThickness || UTILITY_CONFIG.BARRIER_THICKNESS_PX;
         const range = weapon.buildRange || UTILITY_CONFIG.BARRIER_BUILD_RANGE_PX;
-        const isValid = sc.weapons.canPlaceBarrier(scrap, weapon, wp.x, wp.y, angle);
+        const isValid = sc.weapons.canPlaceBarrier(character, weapon, wp.x, wp.y, angle);
         sc.fx?.drawBarrierPreview(
           wp.x,
           wp.y,
           angle,
           len,
           thick,
-          scrap.centerX,
-          scrap.centerY,
+          character.centerX,
+          character.centerY,
           range,
           isValid
         );

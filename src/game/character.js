@@ -11,12 +11,12 @@
 
 import { WATER_Y, COMBAT_CONFIG, RAGDOLL_CONFIG, FX_CONFIG } from './constants.js';
 import { CHARACTER_EVENT_FLAGS } from '../physics/index.js';
-import { ScrapView } from '../art/scrapView.js';
+import { CharacterView } from '../art/characterView.js';
 import { sfx } from '../audio/sfx.js';
-import { scrapVoices } from '../audio/scrapVoices.js';
-import { ScrapEntity, SCRAP_FLAGS } from '../sim/ScrapEntity.js';
+import { characterVoices } from '../audio/characterVoices.js';
+import { CharacterEntity, CHARACTER_FLAGS } from '../sim/CharacterEntity.js';
 
-export { SCRAP_FLAGS };
+export { CHARACTER_FLAGS };
 
 function getBiomePuffTint(biomeId) {
   switch (biomeId) {
@@ -31,13 +31,13 @@ function getBiomePuffTint(biomeId) {
   }
 }
 
-export class Scrap extends ScrapEntity {
+export class Character extends CharacterEntity {
   constructor(scene, opts) {
     super(scene, opts);
   }
 
   _initPresentation() {
-    this.view = new ScrapView(this.scene, this);
+    this.view = new CharacterView(this.scene, this);
     this.rig = this.view.rig;
     this.hull = this.view.hull;
     this.headTagOffset = this.view.headTagOffset;
@@ -52,7 +52,7 @@ export class Scrap extends ScrapEntity {
     this.view.playWeaponSwitchAnim(this.getSelectedWeapon());
     sfx.playWeaponSwitch();
     if (playVoice) {
-      scrapVoices.play(this.species, 'weaponSwitch', { entityId: this.id });
+      characterVoices.play(this.species, 'weaponSwitch', { entityId: this.id });
     }
     this.scene.spawnSmokePuff(this.x + this.facing * 14, this.centerY, 0.28, 0xfaf4e6);
   }
@@ -66,7 +66,7 @@ export class Scrap extends ScrapEntity {
   }
 
   _onPlayShootAnim() {
-    scrapVoices.play(this.species, 'shoot', { entityId: this.id });
+    characterVoices.play(this.species, 'shoot', { entityId: this.id });
     this.view.playShootAnim();
   }
 
@@ -104,7 +104,7 @@ export class Scrap extends ScrapEntity {
     this.view.playSquash(0.86, 1.18, 130, 'Quad.easeOut');
     this.scene.spawnSmokePuff(this.x, this.y + 2, 0.28, 0xf5ecdc);
     sfx.playJump(backflip);
-    scrapVoices.play(this.species, backflip ? 'backflip' : 'jump', { entityId: this.id });
+    characterVoices.play(this.species, backflip ? 'backflip' : 'jump', { entityId: this.id });
   }
 
   _onDamageApplied(dmg) {
@@ -119,26 +119,26 @@ export class Scrap extends ScrapEntity {
   _onPostDamageAudio(_dmg, impMag) {
     sfx.playHurt();
     if (impMag > COMBAT_CONFIG.KNOCK_VOICE_IMPULSE_THRESHOLD) {
-      scrapVoices.play(this.species, 'knockback', { entityId: this.id, force: true });
+      characterVoices.play(this.species, 'knockback', { entityId: this.id, force: true });
     } else {
-      scrapVoices.play(this.species, 'hurt', { entityId: this.id, force: true });
+      characterVoices.play(this.species, 'hurt', { entityId: this.id, force: true });
     }
   }
 
   _onDie(fromWater) {
     const wy = this.scene.waterY || WATER_Y;
-    if (this.scene.scrapDebris) {
-      this.scene.scrapDebris.shatterScrap(this, { fromWater });
+    if (this.scene.characterDebris) {
+      this.scene.characterDebris.shatterCharacter(this, { fromWater });
     }
 
     if (fromWater) {
       sfx.playSplash();
-      scrapVoices.play(this.species, 'drown', { entityId: this.id, force: true });
+      characterVoices.play(this.species, 'drown', { entityId: this.id, force: true });
       this.scene.spawnWaterSplash(this.x, wy, true);
       this.scene.spawnDamageNumber(this.x, wy - 38, 'SPLASH! DROWNED!', '#2E6F8E');
     } else {
       sfx.playExplosion(0.75);
-      scrapVoices.play(this.species, 'defeat', { entityId: this.id, force: true });
+      characterVoices.play(this.species, 'defeat', { entityId: this.id, force: true });
       this.scene.spawnPaperConfetti(this.x, this.centerY, 18, [
         this.team.color,
         '#F7F1E3',
@@ -167,7 +167,7 @@ export class Scrap extends ScrapEntity {
     this.view.enterRagdoll(ragdoll, blueprint);
     if (this.tumbleVoiceCd <= 0) {
       this.tumbleVoiceCd = COMBAT_CONFIG.TUMBLE_VOICE_COOLDOWN_SEC;
-      scrapVoices.play(this.species, 'knockback', { entityId: this.id });
+      characterVoices.play(this.species, 'knockback', { entityId: this.id });
     }
   }
 
@@ -207,7 +207,7 @@ export class Scrap extends ScrapEntity {
           CHARACTER_EVENT_FLAGS.HIT_CEILING |
           CHARACTER_EVENT_FLAGS.LANDED)) !==
         0 ||
-      ev.hitScrap
+      ev.hitCharacter
     ) {
       sfx.playBounce(Math.min(0.85, 0.4 + (ev.impactSpeed || 140) / 500));
       this.scene.spawnSmokePuff(this.x, this.centerY, 0.3, getBiomePuffTint(this.currentBiomeId));
@@ -221,7 +221,7 @@ export class Scrap extends ScrapEntity {
   _onStepTelemetryFx(ev) {
     if (ev.startedTumble && this.tumbleVoiceCd <= 0) {
       this.tumbleVoiceCd = COMBAT_CONFIG.TUMBLE_VOICE_COOLDOWN_SEC;
-      scrapVoices.play(this.species, 'knockback', { entityId: this.id });
+      characterVoices.play(this.species, 'knockback', { entityId: this.id });
       this.scene.spawnSmokePuff(this.x, this.y, 0.3, 0xf5ecdc);
     }
     if (ev.sliding && this.surfaceSplashCd <= 0) {

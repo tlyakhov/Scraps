@@ -393,7 +393,7 @@ export class PerfProfiler {
         `Full-World Shaders (${c.shaderCount || 0}): ${(c.shaderNames || []).join(', ') || 'none'}`
       );
       lines.push(
-        `Entities: scraps=${c.scraps || 0}, bodies=${c.bodies || 0} (awake=${c.awakeBodies || 0}), joints=${c.joints || 0}, proj=${c.projectiles || 0}, debris=${c.debris || 0}`
+        `Entities: scraps=${c.characters || 0}, bodies=${c.bodies || 0} (awake=${c.awakeBodies || 0}), joints=${c.joints || 0}, proj=${c.projectiles || 0}, debris=${c.debris || 0}`
       );
       lines.push(
         `Diorama: props=${c.decorations || 0}, lights=${c.activeLights || 0}/${c.lights || 0}, clouds=${c.clouds || 0}, birds=${c.birds || 0}, fish=${c.fish || 0}, replayFrames=${c.replayFrames || 0}`

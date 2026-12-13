@@ -138,7 +138,7 @@ export class TrainingUI {
         </div>
         <div class="td-footer">
           <span class="td-badge ${sc.category}">${catLabels[sc.category] || sc.category}</span>
-          <span class="td-species">${escapeHtml(sc.scrapName)} (${escapeHtml(spLabel)}) →</span>
+          <span class="td-species">${escapeHtml(sc.characterName)} (${escapeHtml(spLabel)}) →</span>
         </div>
       `;
       card.addEventListener('click', () => {

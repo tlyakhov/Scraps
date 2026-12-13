@@ -193,11 +193,11 @@ log(`    getBiomeDefAt() x${QN}: ${biomeMs.toFixed(2)} ms (${((biomeMs / QN) * 1
 // -----------------------------------------------------------------------------
 // 4. CharacterController.stepCharacter + Inter-Scrap Collisions (8 vs 16 Scraps)
 // -----------------------------------------------------------------------------
-function benchCharacters(scrapCount, walkActive) {
+function benchCharacters(characterCount, walkActive) {
   const world = new PhysicsWorld({ gravity: GRAVITY, waterY: WATER_Y, terrain });
   const chars = [];
-  for (let i = 0; i < scrapCount; i++) {
-    const x = 420 + (i / Math.max(1, scrapCount - 1)) * (WORLD_W - 840);
+  for (let i = 0; i < characterCount; i++) {
+    const x = 420 + (i / Math.max(1, characterCount - 1)) * (WORLD_W - 840);
     const y = terrain.findTopGroundY(x) ?? 680;
     const ch = makeFakeCharacter(i, x, y, i % 2 === 0 ? 'teamA' : 'teamB', walkActive && i === 0);
     chars.push(ch);
@@ -307,9 +307,9 @@ const shiftSamples = [];
 for (let tick = 0; tick < 1200; tick++) {
   const t0 = nowMs();
   // Mirror ActionReplayController.captureTick allocation shape for 16 Scraps + 20 debris + 2 projectiles
-  const scraps = [];
+  const characters = [];
   for (let i = 0; i < 16; i++) {
-    scraps.push({
+    characters.push({
       id: `s_${i}`,
       alive: i < 12,
       x: 500 + i * 90,
@@ -366,7 +366,7 @@ for (let tick = 0; tick < 1200; tick++) {
     camX: 1440,
     camY: 640,
     camZoom: 1,
-    scraps,
+    characters,
     projectiles,
     grapple: null,
     debris,

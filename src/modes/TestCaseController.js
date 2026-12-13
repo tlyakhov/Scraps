@@ -37,12 +37,12 @@ import { TerrainArtRenderer } from '../art/terrainArt.js';
 import { LandscapeLightingSystem } from '../art/lightingShader.js';
 import { BattleEffectsPresenter } from '../art/battleEffects.js';
 import { TerrainPhysics } from '../game/terrainPhysics.js';
-import { Scrap } from '../game/scrap.js';
+import { Character } from '../game/character.js';
 import { WeaponSystem } from '../game/projectiles.js';
 import { AIController } from '../game/ai.js';
 import { PaperMarineLife } from '../art/ambient/marineLife.js';
 import { PaperSkyBirds } from '../art/ambient/skyBirds.js';
-import { ScrapDebrisSystem } from '../art/ambient/scrapDebris.js';
+import { CharacterDebrisSystem } from '../art/ambient/characterDebris.js';
 import { PhysicsWorld } from '../physics/index.js';
 import { achievementStore } from '../game/achievements.js';
 import { sfx } from '../audio/sfx.js';
@@ -131,24 +131,24 @@ export class TestCaseController {
       terrainArt: this.scene.terrainArt,
       mountainRidges: backdrop.mountainRidges,
     });
-    this.scene.scrapDebris = new ScrapDebrisSystem(this.scene, this.scene.physicsWorld);
+    this.scene.characterDebris = new CharacterDebrisSystem(this.scene, this.scene.physicsWorld);
 
     this.scene.fx = new BattleEffectsPresenter(this.scene);
     this.scene.fx.initWindLeaves(this.scene.worldW, this.scene.waterY);
     this.scene._syncAmbientGraphicsVisibility();
 
-    const scrapSpecs = Array.isArray(testCase.scraps) && testCase.scraps.length > 0
-      ? testCase.scraps
+    const characterSpecs = Array.isArray(testCase.characters) && testCase.characters.length > 0
+      ? testCase.characters
       : [{ teamId: 'teamA', isAI: false, species: 'capybara', name: 'Biscuit', x: 1200, y: 800, snapToGround: true, facing: 1, hp: 100 }];
 
     const presentSlots = TEAM_SLOT_IDS.filter((slotId) =>
-      scrapSpecs.some((s) => (TEAM_SLOT_IDS.includes(s.teamId) ? s.teamId : 'teamA') === slotId)
+      characterSpecs.some((s) => (TEAM_SLOT_IDS.includes(s.teamId) ? s.teamId : 'teamA') === slotId)
     );
     this.scene.activeSlotIds = presentSlots.length >= 2 ? presentSlots : ['teamA', 'teamB'];
 
     this.scene.slotConfigs = {};
     for (const slotId of TEAM_SLOT_IDS) {
-      const specsForSlot = scrapSpecs.filter(
+      const specsForSlot = characterSpecs.filter(
         (s) => (TEAM_SLOT_IDS.includes(s.teamId) ? s.teamId : 'teamA') === slotId
       );
       const allAI = specsForSlot.length > 0 && specsForSlot.every((s) => s.isAI);
@@ -163,7 +163,7 @@ export class TestCaseController {
       };
     }
 
-    this.scene.scraps = scrapSpecs.map((spec, idx) => {
+    this.scene.characters = characterSpecs.map((spec, idx) => {
       const teamId = TEAM_SLOT_IDS.includes(spec.teamId) ? spec.teamId : 'teamA';
       const x = Phaser.Math.Clamp(Number(spec.x) || 1200 + idx * 120, 100, WORLD_W - 100);
       let y = Number(spec.y) || 780;
@@ -171,7 +171,7 @@ export class TestCaseController {
         const groundY = this.scene.terrainPhysics.findTopGroundY(x);
         if (groundY !== null) y = groundY;
       }
-      return new Scrap(this.scene, {
+      return new Character(this.scene, {
         id: `tc_${teamId}_${idx}`,
         teamId,
         isAI: !!spec.isAI,
@@ -191,7 +191,7 @@ export class TestCaseController {
     this.scene.teamTurnIndex = {};
     this.scene.matchLog = {};
     for (const slotId of this.scene.activeSlotIds) {
-      const list = this.scene.scraps.filter((s) => s.teamId === slotId);
+      const list = this.scene.characters.filter((s) => s.teamId === slotId);
       this.scene._initialTeamCounts[slotId] = list.length;
       this.scene._initialTeamMaxHp[slotId] = Math.max(
         100,
@@ -205,12 +205,12 @@ export class TestCaseController {
     this.scene.weapons = new WeaponSystem(this.scene);
     this.scene.ai = new AIController(this.scene, 'medium');
 
-    const firstTeam = this.scene.scraps[0]?.teamId || this.scene.activeSlotIds[0] || 'teamA';
+    const firstTeam = this.scene.characters[0]?.teamId || this.scene.activeSlotIds[0] || 'teamA';
     const firstIdx = Math.max(0, this.scene.activeSlotIds.indexOf(firstTeam));
     this.scene.turnNumber = 0;
     this.scene.currentTeamId =
       this.scene.activeSlotIds[(firstIdx - 1 + this.scene.activeSlotIds.length) % this.scene.activeSlotIds.length];
-    this.scene.activeScrap = null;
+    this.scene.activeCharacter = null;
     this.scene.turnTimer = TURN_DURATION;
     this.scene.lastTickSecond = 6;
     this.scene.retreatTimer = 0;
@@ -232,7 +232,7 @@ export class TestCaseController {
     cam.setBounds(-zb.boundsPadX, 0, W + zb.boundsPadX * 2, H);
     this.scene.targetZoom = zb.defaultZoom;
     cam.setZoom(this.scene.targetZoom);
-    const first = this.scene.scraps[0];
+    const first = this.scene.characters[0];
     cam.centerOn(first ? first.x : WORLD_W / 2, first ? first.y - 45 : 740);
 
     this.scene.matchRunning = true;
@@ -247,20 +247,20 @@ export class TestCaseController {
 
 
   captureLiveTestCase(customName = '') {
-    const aliveScraps = this.scene.scraps.filter((s) => s.alive);
-    const sourceScraps = aliveScraps.length > 0 ? aliveScraps : this.scene.scraps;
+    const aliveCharacters = this.scene.characters.filter((s) => s.alive);
+    const sourceCharacters = aliveCharacters.length > 0 ? aliveCharacters : this.scene.characters;
     return {
       name:
         (customName || '').trim() ||
         `Snapshot Turn ${Math.max(1, this.scene.turnNumber)} (${this.scene.theme?.name || 'Meadow'})`,
-      description: `Captured live state on turn ${Math.max(1, this.scene.turnNumber)} with ${this.scene.carvedCraters.length} crater(s) and ${sourceScraps.length} Scrap(s).`,
+      description: `Captured live state on turn ${Math.max(1, this.scene.turnNumber)} with ${this.scene.carvedCraters.length} crater(s) and ${sourceCharacters.length} Scrap(s).`,
       themeId: this.scene.theme?.id || 'meadow',
       layout: this.scene.terrainSpec?.layout || 'random',
       seed: this.scene.terrainSeed || 1337,
       wind: Math.round(this.scene.wind || 0),
       dayPhase: Number(((((this.scene.dayPhase || 0.16) % 1) + 1) % 1).toFixed(2)),
       craters: this.scene.carvedCraters.map((c) => ({ cx: c.cx, cy: c.cy, r: c.r })),
-      scraps: sourceScraps.map((s) => ({
+      characters: sourceCharacters.map((s) => ({
         teamId: s.teamId,
         isAI: !!s.isAI,
         species: s.species,

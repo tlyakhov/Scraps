@@ -34,7 +34,7 @@ export const COMPONENT = Object.freeze({
   FLAME_EMBER: 'flameEmber',
   LIFETIME: 'lifetime',
   RENDER_BINDING: 'renderBinding',
-  SCRAP_REF: 'scrapRef',
+  CHARACTER_REF: 'characterRef',
 });
 
 /**
