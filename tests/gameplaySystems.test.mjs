@@ -50,7 +50,7 @@ import {
   sampleReplayClip,
 } from '../src/game/actionReplay.js';
 import { ScrapRig, sanitizeSquashFactor } from '../src/art/scrapRig.js';
-import { ScrapView } from '../src/art/scrapView.js';
+import { ScrapView, computeConstantSizeHudLayout } from '../src/art/scrapView.js';
 import { modularAssets } from '../src/art/modularAssetLoader.js';
 import { buildAssetManifestPlan } from '../src/art/assetPixelUtils.js';
 import { TEAMS } from '../src/game/constants.js';
@@ -1466,6 +1466,62 @@ test('ActionReplayController records and renders both grappling hook rope and ho
   assertEqual(ctrl.grappleHookSprite.visible, false, 'hook sprite hidden when no grapple is active');
   ctrl._clearReplayVisuals();
   assertEqual(ctrl.grappleHookSprite, null, 'hook sprite cleaned up on replay end');
+});
+
+test('computeCameraZoomBounds allows zooming in until a Scrap fills half the viewport height', () => {
+  const charH = CAMERA_CONFIG.MAX_ZOOM_CHAR_WORLD_HEIGHT_PX;
+  for (const [w, h] of [
+    [1280, 720],
+    [1920, 1080],
+    [5120, 1440],
+  ]) {
+    const zb = computeCameraZoomBounds(w, h, WORLD_W, WORLD_H);
+    const renderedCharPx = charH * zb.maxZoom;
+    assert(
+      renderedCharPx >= h * 0.495,
+      `at ${w}x${h}, maxZoom (${zb.maxZoom}) should render character at >=50% height (${renderedCharPx.toFixed(1)}/${h})`
+    );
+    assert(zb.minZoom <= zb.defaultZoom && zb.defaultZoom < zb.maxZoom, `zoom ordering valid at ${w}x${h}`);
+  }
+});
+
+test('computeConstantSizeHudLayout and ScrapView keep name/HP HUD constant screen size across zoom', () => {
+  for (const z of [0.5, 1.0, 3.5, 11.25]) {
+    const layout = computeConstantSizeHudLayout({ x: 500, y: 400, hullHeight: 46, camZoom: z });
+    // Screen-space tag scale = tagScale * z === 1.0 always!
+    assertNear(layout.tagScale * z, 1.0, 1e-6, `tag screen scale stays 1.0 at zoom=${z}`);
+    // Screen-space pointer scale = pointerScale * z === 0.44 always!
+    assertNear(layout.pointerScale * z, 0.44, 1e-6, `pointer screen scale stays 0.44 at zoom=${z}`);
+    // Screen-space clearance above character head top (y - 50) stays constant 20 screen px!
+    const headTopY = 400 - 50;
+    const screenGapPx = (headTopY - layout.tagY) * z;
+    assertNear(screenGapPx, 20, 1e-6, `tag clearance above head stays 20 screen px at zoom=${z}`);
+  }
+
+  withMockScrapAssets(() => {
+    const scene = createMockTransformScene();
+    scene.cameras = { main: { zoom: 7.5 } };
+    const scrap = {
+      species: 'capybara',
+      teamId: 'teamA',
+      team: { colorDark: '#3A2A20', accentHex: 0xd65a47 },
+      name: 'Biscuit',
+      hp: 100,
+      maxHp: 100,
+      x: 300,
+      y: 400,
+      alive: true,
+      isActive: true,
+      isRagdoll: false,
+      accessories: {},
+      getSelectedWeapon: () => ({ id: 'rocket' }),
+    };
+    const view = new ScrapView(scene, scrap);
+    view._syncHeadHudTransform(300, 400, true, 0);
+    assertNear(view.tagContainer.scaleX * 7.5, 1.0, 1e-6, 'ScrapView tagContainer cancels camera zoom');
+    assertNear(view.tagContainer.scaleY * 7.5, 1.0, 1e-6, 'ScrapView tagContainer scaleY cancels camera zoom');
+    assertNear(view.pointer.scaleX * 7.5, 0.44, 1e-6, 'ScrapView turn pointer cancels camera zoom');
+  });
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`

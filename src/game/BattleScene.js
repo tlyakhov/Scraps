@@ -1658,6 +1658,12 @@ export class BattleScene extends Phaser.Scene {
       perf?.markEndSpike('terrain.flushDirtyRedraw', tFlush);
     }
 
+    // Update camera zoom & scroll BEFORE rendering Scraps so zoom-invariant
+    // name/HP HUD tags read the exact current frame's zoom with zero 1-frame lag!
+    perf?.begin('render.camera');
+    this._updateCamera(renderDt);
+    perf?.end('render.camera');
+
     if (this.terrainPhysics && this.physicsWorld) {
       perf?.begin('render.scraps');
       for (let i = 0; i < this.scraps.length; i++) {
@@ -1675,10 +1681,6 @@ export class BattleScene extends Phaser.Scene {
         perf?.end('render.weapons');
       }
     }
-
-    perf?.begin('render.camera');
-    this._updateCamera(renderDt);
-    perf?.end('render.camera');
   }
 
   /**
@@ -1932,7 +1934,12 @@ export class BattleScene extends Phaser.Scene {
       focusY = flyingScrap.y + CAMERA_CONFIG.FLYING_SCRAP_Y_OFFSET;
     } else if (this.activeScrap && this.activeScrap.alive) {
       focusX = this.activeScrap.x;
-      focusY = this.activeScrap.y + CAMERA_CONFIG.ACTIVE_SCRAP_Y_OFFSET;
+      // Blend toward character center when zoomed closely in so the Scrap stays centered vertically
+      const closeupBlend = Math.max(0, Math.min(1, (cam.zoom - 1.5) / 2.5));
+      const yOffset =
+        CAMERA_CONFIG.ACTIVE_SCRAP_Y_OFFSET +
+        (CAMERA_CONFIG.CLOSEUP_SCRAP_Y_OFFSET - CAMERA_CONFIG.ACTIVE_SCRAP_Y_OFFSET) * closeupBlend;
+      focusY = this.activeScrap.y + yOffset;
     }
 
     this.camTargetX = focusX;

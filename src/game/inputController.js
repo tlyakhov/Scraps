@@ -197,11 +197,9 @@ export class BattleInputController {
         sc.worldW || WORLD_W,
         sc.worldH || WORLD_H
       );
-      sc.targetZoom = Phaser.Math.Clamp(
-        sc.targetZoom - dy * CAMERA_CONFIG.WHEEL_ZOOM_SENSITIVITY,
-        zb.minZoom,
-        zb.maxZoom
-      );
+      // Multiplicative (logarithmic) wheel zoom keeps feel uniform from full-map to half-screen close-ups
+      const zoomFactor = Math.exp(-dy * CAMERA_CONFIG.WHEEL_ZOOM_SENSITIVITY);
+      sc.targetZoom = Phaser.Math.Clamp(sc.targetZoom * zoomFactor, zb.minZoom, zb.maxZoom);
     });
   }
 

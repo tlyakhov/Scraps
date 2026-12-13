@@ -17,8 +17,11 @@ import { getHeldWeaponTextureKey } from './weaponArt.js';
 import { lerp, lerpAngle } from '../physics/timestep.js';
 
 const POINTER_OFFSET_Y = -34;
+const POINTER_BASE_SCALE = 0.44;
 const POINTER_BOB_SPEED = 0.007;
 const POINTER_BOB_AMP_PX = 5;
+const TAG_HEAD_CLEARANCE_PAD_PX = 4;
+const TAG_SCREEN_GAP_PX = 20;
 const AIM_MELEE_DIST_PX = 46;
 const AIM_DEFAULT_DIST_PX = 64;
 const AIM_RETICLE_RADIUS_PX = 8.5;
@@ -77,6 +80,35 @@ export function stepWeaponHolsterState({
     graceTimer: nextGrace,
     stepValue,
     visible: stepValue > 0,
+  };
+}
+
+/**
+ * Computes zoom-compensated world scale and coordinates for a Scrap's floating
+ * name/HP badge and active-turn pointer so they always remain constant screen-space
+ * size and maintain clean visual clearance above the character at any camera zoom.
+ */
+export function computeConstantSizeHudLayout({
+  x,
+  y,
+  hullHeight = 46,
+  camZoom = 1,
+  pointerOffsetY = POINTER_OFFSET_Y,
+  pointerBobY = 0,
+}) {
+  const safeZoom = Math.max(0.25, Number.isFinite(camZoom) && camZoom > 0 ? camZoom : 1);
+  const invZoom = 1 / safeZoom;
+  const headTopWorldY = y - (hullHeight + TAG_HEAD_CLEARANCE_PAD_PX);
+  const tagY = headTopWorldY - TAG_SCREEN_GAP_PX * invZoom;
+  const pointerY = tagY + (pointerOffsetY + pointerBobY) * invZoom;
+  return {
+    invZoom,
+    tagX: x,
+    tagY,
+    tagScale: invZoom,
+    pointerX: x,
+    pointerY,
+    pointerScale: POINTER_BASE_SCALE * invZoom,
   };
 }
 
@@ -150,12 +182,40 @@ export class ScrapView {
 
     this.pointer = scene.add
       .image(scrap.x, scrap.y - this.headTagOffset + POINTER_OFFSET_Y, 'mod_fx_pointer_0')
-      .setScale(0.44)
+      .setScale(POINTER_BASE_SCALE)
       .setDepth(RENDER_DEPTH.AIM_OVERLAY)
       .setVisible(false);
 
     this.aimGfx = scene.add.graphics().setDepth(RENDER_DEPTH.SCRAP_TAG);
     this.ragdollView = null;
+    this._syncHeadHudTransform(scrap.x, scrap.y, false, 0);
+  }
+
+  /**
+   * Keeps the floating health/nameplate badge and active-turn pointer at a constant,
+   * readable screen-space size regardless of camera zoom level.
+   */
+  _syncHeadHudTransform(x, y, isActive, timeMs = 0) {
+    const camZoom = this.scene?.cameras?.main?.zoom ?? 1;
+    const bob = isActive ? Math.sin(timeMs * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX : 0;
+    const layout = computeConstantSizeHudLayout({
+      x,
+      y,
+      hullHeight: this.hull?.height ?? 46,
+      camZoom,
+      pointerOffsetY: POINTER_OFFSET_Y,
+      pointerBobY: bob,
+    });
+    this.tagContainer.setPosition(layout.tagX, layout.tagY).setScale(layout.tagScale);
+    if (isActive) {
+      this.pointer
+        .setVisible(true)
+        .setPosition(layout.pointerX, layout.pointerY)
+        .setScale(layout.pointerScale);
+    } else {
+      this.pointer.setVisible(false);
+    }
+    return layout;
   }
 
   syncWeaponTexture(weapon) {
@@ -348,12 +408,12 @@ export class ScrapView {
 
   setActiveState(active, timeNow = 0) {
     const s = this.scrap;
-    this.pointer.setVisible(active && s.alive);
     this.tagContainer.setAlpha(active ? FX_CONFIG.TAG_ACTIVE_ALPHA : FX_CONFIG.TAG_IDLE_ALPHA);
     if (active && s.alive) {
-      this.pointer.setPosition(s.x, s.y - this.headTagOffset + POINTER_OFFSET_Y);
+      this._syncHeadHudTransform(s.x, s.y, true, timeNow);
       this.updateHeldWeapon(timeNow);
     } else {
+      this._syncHeadHudTransform(s.x, s.y, false, timeNow);
       this.weaponVisible = false;
       this.weaponSprite.setVisible(false);
       this.aimGfx.clear();
@@ -395,16 +455,7 @@ export class ScrapView {
       this.ragdollView.update(dt, { hurtActive: s.hurtTimer > 0, alpha });
       this.weaponSprite.setVisible(false);
       this.aimGfx.clear();
-      this.tagContainer.setPosition(renderX, renderY - this.headTagOffset);
-      if (s.isActive) {
-        this.pointer.setVisible(true);
-        this.pointer.setPosition(
-          renderX,
-          renderY - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
-        );
-      } else {
-        this.pointer.setVisible(false);
-      }
+      this._syncHeadHudTransform(renderX, renderY, s.isActive, time);
       return;
     }
 
@@ -418,16 +469,7 @@ export class ScrapView {
         const done = this.ragdollView.updateRecovery(dt, { hurtActive: s.hurtTimer > 0 });
         this.weaponSprite.setVisible(false);
         this.aimGfx.clear();
-        this.tagContainer.setPosition(renderX, renderY - this.headTagOffset);
-        if (s.isActive) {
-          this.pointer.setVisible(true);
-          this.pointer.setPosition(
-            renderX,
-            renderY - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
-          );
-        } else {
-          this.pointer.setVisible(false);
-        }
+        this._syncHeadHudTransform(renderX, renderY, s.isActive, time);
         if (!done) return;
         this.finishRagdollRecovery(true);
       }
@@ -493,17 +535,11 @@ export class ScrapView {
     });
 
     this.updateHeldWeapon(time);
-    this.tagContainer.setPosition(renderX, renderY - this.headTagOffset);
+    this._syncHeadHudTransform(renderX, renderY, s.isActive, time);
 
     if (s.isActive) {
-      this.pointer.setVisible(true);
-      this.pointer.setPosition(
-        renderX,
-        renderY - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(time * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
-      );
       this.drawAimVisuals();
     } else {
-      this.pointer.setVisible(false);
       this.aimGfx.clear();
     }
   }
@@ -717,17 +753,8 @@ export class ScrapView {
     this.weaponSprite.setVisible(false);
     this.aimGfx.clear();
     this.tagContainer.setVisible(true);
-    this.tagContainer.setPosition(x, y - this.headTagOffset);
     this._drawReplayHpTag(hp, maxHp);
-    if (isActive) {
-      this.pointer.setVisible(true);
-      this.pointer.setPosition(
-        x,
-        y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(timeMs * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
-      );
-    } else {
-      this.pointer.setVisible(false);
-    }
+    this._syncHeadHudTransform(x, y, isActive, timeMs);
   }
 
   /**
@@ -799,33 +826,24 @@ export class ScrapView {
     }
 
     this._drawReplayHpTag(pose.hp, pose.maxHp);
-    this.tagContainer.setPosition(pose.x, pose.y - this.headTagOffset);
-
-    if (pose.isActive) {
-      this.pointer.setVisible(true);
-      this.pointer.setPosition(
-        pose.x,
-        pose.y - this.headTagOffset + POINTER_OFFSET_Y + Math.sin(timeMs * POINTER_BOB_SPEED) * POINTER_BOB_AMP_PX
-      );
-    } else {
-      this.pointer.setVisible(false);
-    }
+    const hudLayout = this._syncHeadHudTransform(pose.x, pose.y, pose.isActive, timeMs);
 
     this.aimGfx.clear();
     if (pose.isActive && pose.isCharging) {
-      const barW = 42;
-      const barH = 6;
+      const invZ = hudLayout.invZoom;
+      const barW = 42 * invZ;
+      const barH = 6 * invZ;
       const bx = pose.x - barW * 0.5;
-      const by = pose.y - this.headTagOffset + 18;
+      const by = hudLayout.tagY + 18 * invZ;
       this.aimGfx.fillStyle(0x2a1b12, 0.72);
-      this.aimGfx.fillRoundedRect(bx - 1, by - 1, barW + 2, barH + 2, 3);
+      this.aimGfx.fillRoundedRect(bx - invZ, by - invZ, barW + 2 * invZ, barH + 2 * invZ, 3 * invZ);
       this.aimGfx.fillStyle(0xe85a47, 0.95);
       this.aimGfx.fillRoundedRect(
         bx,
         by,
         barW * Math.max(0.06, Math.min(1, pose.chargeRatio || 0)),
         barH,
-        2.5
+        2.5 * invZ
       );
     }
   }

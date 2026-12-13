@@ -180,14 +180,16 @@ export const RENDER_DEPTH = Object.freeze({
  */
 export const CAMERA_CONFIG = Object.freeze({
   MIN_ZOOM_FLOOR: 0.42,
-  MAX_ZOOM: 1.4,
+  MAX_ZOOM: 4.0,
+  MAX_ZOOM_CHAR_SCREEN_FRAC: 0.5, // At max zoom, a Scrap fills half the viewport height
+  MAX_ZOOM_CHAR_WORLD_HEIGHT_PX: 48, // Representative full visual height (hull + ears) in world px
   DEFAULT_ZOOM_MIN: 0.96,
   DEFAULT_ZOOM_MAX: 1.18,
   DEFAULT_ZOOM_REF_WIDTH: 1420,
   DEFAULT_ZOOM_REF_HEIGHT: 860,
   ULTRAWIDE_ASPECT_THRESHOLD: 2.1,
   ULTRAWIDE_ART_PAD_X: 2400,
-  WHEEL_ZOOM_SENSITIVITY: 0.0006,
+  WHEEL_ZOOM_SENSITIVITY: 0.0011,
   DRAG_START_THRESHOLD_PX: 6,
   MANUAL_PAN_HOLD_SEC: 2.6,
   ZOOM_LERP_RATE: 8,
@@ -200,6 +202,7 @@ export const CAMERA_CONFIG = Object.freeze({
   TITLE_CENTER_Y_FRAC: 0.55,
   FLYING_SCRAP_Y_OFFSET: -30,
   ACTIVE_SCRAP_Y_OFFSET: -45,
+  CLOSEUP_SCRAP_Y_OFFSET: -24, // Smoothly centers character vertically when zoomed closely in
 });
 
 /**
@@ -236,7 +239,15 @@ export function computeCameraZoomBounds(camWidth, camHeight, worldW = WORLD_W, w
     minZoom = Math.max(CAMERA_CONFIG.MIN_ZOOM_FLOOR, safeCamW / safeWorldW, minZoomY);
   }
 
-  const maxZoom = Math.max(CAMERA_CONFIG.MAX_ZOOM, Number((minZoom * 1.45).toFixed(3)));
+  // Allow zooming in until a Scrap character (~48 world px tall) fills half the viewport height
+  const charFillMaxZoom =
+    (safeCamH * CAMERA_CONFIG.MAX_ZOOM_CHAR_SCREEN_FRAC) /
+    CAMERA_CONFIG.MAX_ZOOM_CHAR_WORLD_HEIGHT_PX;
+  const maxZoom = Math.max(
+    CAMERA_CONFIG.MAX_ZOOM,
+    Number((minZoom * 1.45).toFixed(3)),
+    Number(charFillMaxZoom.toFixed(3))
+  );
   const rawDefault = isUltrawide
     ? safeCamH / CAMERA_CONFIG.DEFAULT_ZOOM_REF_HEIGHT
     : safeCamW / CAMERA_CONFIG.DEFAULT_ZOOM_REF_WIDTH;
