@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 50" width="76" height="50">
   <g transform="translate(33.5,19.0)">
     <polygon points="-5.4,-3.6 5.4,-0.2 5.4,3.4 -5.4,1.2" fill="#35241B"/>
-    <circle cx="1.2" cy="0.5" r="1.1" fill="#FFF9EE"/>
+    <circle cx="1.2" cy="0.5" r="1.1" fill="#FFF9EE" opacity="0.48"/>
   </g>
   <path d="M57.5,18.0 Q63.5,16.2 68.0,19.2 Q68.8,23.5 66.2,26.0 L59.8,26.0 Q56.8,22.5 57.5,18.0 Z" fill="#462F22"/>
   <circle cx="61.5" cy="21.8" r="1.4" fill="#2A1A12"/>

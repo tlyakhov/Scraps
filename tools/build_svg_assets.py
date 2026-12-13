@@ -186,8 +186,8 @@ def build_face_svgs(prefix, vw, vh, opts=None):
                 f"{sock}\n"
                 '    <ellipse cx="0" cy="0.9" rx="5.6" ry="3.3" fill="#2A1B14"/>\n'
                 '    <path d="M-6.2,-1.1 Q0,-4.4 6.2,-0.7 Q0,0.6 -6.2,-1.1 Z" fill="#9E6A45" stroke="#4D301D" stroke-width="1.15"/>\n'
-                '    <circle cx="2.0" cy="0.7" r="1.4" fill="#FFFDF6"/>\n'
-                '    <circle cx="-1.6" cy="1.9" r="0.75" fill="#FBE5C2" opacity="0.8"/>'
+                '    <circle cx="2.0" cy="0.7" r="1.4" fill="#FFFDF6" opacity="0.48"/>\n'
+                '    <circle cx="-1.6" cy="1.9" r="0.75" fill="#FBE5C2" opacity="0.32"/>'
             )
         if eye_style == "cat":
             # Mirrored slant for far eye so both almond cat eyes frame the nose naturally!
@@ -196,37 +196,37 @@ def build_face_svgs(prefix, vw, vh, opts=None):
                     f"{sock}\n"
                     '    <path d="M-6.2,-0.8 Q0,-6.4 6.4,0.4 Q0,6.2 -6.2,-0.8 Z" fill="#77AD6A" stroke="#36241B" stroke-width="1.3"/>\n'
                     '    <ellipse cx="0.2" cy="-0.2" rx="2.2" ry="4.2" fill="#221814"/>\n'
-                    '    <circle cx="1.8" cy="-2.0" r="1.7" fill="#FFFDF6"/>\n'
-                    '    <circle cx="-1.6" cy="1.9" r="0.9" fill="#E8FAD8" opacity="0.85"/>'
+                    '    <circle cx="1.8" cy="-2.0" r="1.7" fill="#FFFDF6" opacity="0.48"/>\n'
+                    '    <circle cx="-1.6" cy="1.9" r="0.9" fill="#E8FAD8" opacity="0.32"/>'
                 )
             return (
                 f"{sock}\n"
                 '    <path d="M-6.4,0.4 Q0,-6.4 6.2,-0.8 Q0,6.2 -6.4,0.4 Z" fill="#77AD6A" stroke="#36241B" stroke-width="1.3"/>\n'
                 '    <ellipse cx="0.4" cy="-0.2" rx="2.3" ry="4.2" fill="#221814"/>\n'
-                '    <circle cx="2.0" cy="-2.0" r="1.75" fill="#FFFDF6"/>\n'
-                '    <circle cx="-1.6" cy="1.9" r="0.9" fill="#E8FAD8" opacity="0.85"/>'
+                '    <circle cx="2.0" cy="-2.0" r="1.75" fill="#FFFDF6" opacity="0.48"/>\n'
+                '    <circle cx="-1.6" cy="1.9" r="0.9" fill="#E8FAD8" opacity="0.32"/>'
             )
         if eye_style == "fox":
             return (
                 f"{sock}\n"
                 '    <path d="M-5.8,1.2 Q0,-5.2 6.0,-1.8 Q1,4.6 -5.8,1.2 Z" fill="#291B14" stroke="#5E2D16" stroke-width="1.15"/>\n'
-                '    <circle cx="1.8" cy="-1.4" r="1.7" fill="#FFFDF6"/>\n'
-                '    <circle cx="-1.4" cy="1.4" r="0.85" fill="#F8D29B" opacity="0.82"/>\n'
+                '    <circle cx="1.8" cy="-1.4" r="1.7" fill="#FFFDF6" opacity="0.48"/>\n'
+                '    <circle cx="-1.4" cy="1.4" r="0.85" fill="#F8D29B" opacity="0.32"/>\n'
                 '    <path d="M-5.4,-4.6 Q0,-6.8 5.4,-4.6" fill="none" stroke="#8C3915" stroke-width="1.8" stroke-linecap="round"/>'
             )
         if eye_style == "sloth":
             return (
                 '    <ellipse cx="0" cy="0.2" rx="4.3" ry="4.1" fill="#231914"/>\n'
-                '    <circle cx="1.4" cy="-1.3" r="1.6" fill="#FFFDF6"/>\n'
-                '    <circle cx="-1.2" cy="1.5" r="0.8" fill="#E9DEC9" opacity="0.8"/>\n'
+                '    <circle cx="1.4" cy="-1.3" r="1.6" fill="#FFFDF6" opacity="0.48"/>\n'
+                '    <circle cx="-1.2" cy="1.5" r="0.8" fill="#E9DEC9" opacity="0.32"/>\n'
                 '    <path d="M-5.0,-2.0 Q0,-4.6 5.0,-1.4" fill="none" stroke="#231914" stroke-width="1.8" stroke-linecap="round"/>'
             )
         if eye_style == "giraffe":
             return (
                 f"{sock}\n"
                 '    <ellipse cx="0" cy="0" rx="4.4" ry="5.0" fill="#2B1C14" stroke="#5A3A24" stroke-width="1.0"/>\n'
-                '    <circle cx="1.5" cy="-1.7" r="1.75" fill="#FFFDF6"/>\n'
-                '    <circle cx="-1.3" cy="1.9" r="0.9" fill="#FBE6C2" opacity="0.85"/>\n'
+                '    <circle cx="1.5" cy="-1.7" r="1.75" fill="#FFFDF6" opacity="0.48"/>\n'
+                '    <circle cx="-1.3" cy="1.9" r="0.9" fill="#FBE6C2" opacity="0.32"/>\n'
                 '    <path d="M-4.2,-3.4 L-7.0,-5.4 M-1.9,-4.4 L-3.8,-6.9" stroke="#3B291F" stroke-width="1.7" stroke-linecap="round"/>'
             )
         if eye_style == "primate":
@@ -234,8 +234,8 @@ def build_face_svgs(prefix, vw, vh, opts=None):
                 f"{sock}\n"
                 '    <ellipse cx="0" cy="0" rx="4.6" ry="4.7" fill="#FAF2E2" stroke="#6B3219" stroke-width="1.1"/>\n'
                 '    <circle cx="0.6" cy="0.2" r="3.1" fill="#2A1910"/>\n'
-                '    <circle cx="1.8" cy="-1.3" r="1.45" fill="#FFFDF6"/>\n'
-                '    <circle cx="-0.7" cy="1.7" r="0.8" fill="#F2C89B" opacity="0.82"/>\n'
+                '    <circle cx="1.8" cy="-1.3" r="1.45" fill="#FFFDF6" opacity="0.48"/>\n'
+                '    <circle cx="-0.7" cy="1.7" r="0.8" fill="#F2C89B" opacity="0.32"/>\n'
                 f'    <path d="M-5.0,-5.0 Q0,-7.0 5.0,-4.6" fill="none" stroke="{brow_col}" stroke-width="2.1" stroke-linecap="round"/>'
             )
         if eye_style == "bear":
@@ -243,23 +243,23 @@ def build_face_svgs(prefix, vw, vh, opts=None):
                 f"{sock}\n"
                 '    <ellipse cx="0" cy="-6.6" rx="3.3" ry="1.7" fill="#D4A67C"/>\n'
                 '    <ellipse cx="0" cy="0" rx="4.3" ry="4.7" fill="#24160F" stroke="#4D2F1E" stroke-width="1.05"/>\n'
-                '    <circle cx="1.5" cy="-1.5" r="1.7" fill="#FFFDF6"/>\n'
-                '    <circle cx="-1.2" cy="1.7" r="0.85" fill="#E8C6A2" opacity="0.8"/>'
+                '    <circle cx="1.5" cy="-1.5" r="1.7" fill="#FFFDF6" opacity="0.48"/>\n'
+                '    <circle cx="-1.2" cy="1.7" r="0.85" fill="#E8C6A2" opacity="0.32"/>'
             )
         if eye_style == "beady":
             return (
                 f"{sock}\n"
                 '    <circle cx="0" cy="0" r="4.1" fill="#261A13" stroke="#6B5342" stroke-width="1.0"/>\n'
-                '    <circle cx="1.3" cy="-1.4" r="1.55" fill="#FFFDF6"/>\n'
-                '    <circle cx="-1.2" cy="1.4" r="0.8" fill="#EBD8C0" opacity="0.8"/>\n'
+                '    <circle cx="1.3" cy="-1.4" r="1.55" fill="#FFFDF6" opacity="0.48"/>\n'
+                '    <circle cx="-1.2" cy="1.4" r="0.8" fill="#EBD8C0" opacity="0.32"/>\n'
                 '    <path d="M-4.2,-4.0 Q0,-5.4 4.2,-3.6" fill="none" stroke="#8C735F" stroke-width="1.5" stroke-linecap="round"/>'
             )
         # round (Dog, Zebra)
         return (
             f"{sock}\n"
             '    <ellipse cx="0" cy="0" rx="4.6" ry="5.1" fill="#261811" stroke="#5C3D28" stroke-width="1.05"/>\n'
-            '    <circle cx="1.6" cy="-1.8" r="1.85" fill="#FFFDF6"/>\n'
-            '    <circle cx="-1.4" cy="1.8" r="0.9" fill="#F8DFC0" opacity="0.82"/>\n'
+            '    <circle cx="1.6" cy="-1.8" r="1.85" fill="#FFFDF6" opacity="0.48"/>\n'
+            '    <circle cx="-1.4" cy="1.8" r="0.9" fill="#F8DFC0" opacity="0.32"/>\n'
             f'    <path d="M-4.6,-6.0 Q0,-8.0 4.6,-5.6" fill="none" stroke="{brow_col}" stroke-width="1.9" stroke-linecap="round"/>'
         )
 
@@ -277,10 +277,10 @@ def build_face_svgs(prefix, vw, vh, opts=None):
     shoot0_eyes = build_eyes_layer(
         lambda is_far: (
             '    <polygon points="-5.2,-0.2 5.2,-3.6 5.2,1.2 -5.2,3.4" fill="#35241B"/>\n'
-            '    <circle cx="1.0" cy="0.5" r="1.1" fill="#FFF9EE"/>'
+            '    <circle cx="1.0" cy="0.5" r="1.1" fill="#FFF9EE" opacity="0.48"/>'
             if is_far else
             '    <polygon points="-5.4,-3.6 5.4,-0.2 5.4,3.4 -5.4,1.2" fill="#35241B"/>\n'
-            '    <circle cx="1.2" cy="0.5" r="1.1" fill="#FFF9EE"/>'
+            '    <circle cx="1.2" cy="0.5" r="1.1" fill="#FFF9EE" opacity="0.48"/>'
         )
     )
     shoot1_eyes = build_eyes_layer(
@@ -295,7 +295,7 @@ def build_face_svgs(prefix, vw, vh, opts=None):
         lambda _f: (
             '    <circle cx="0" cy="0" r="5.6" fill="#FAF5EA" stroke="#35241B" stroke-width="1.1"/>\n'
             '    <circle cx="0.6" cy="0" r="2.8" fill="#35241B"/>\n'
-            '    <circle cx="1.6" cy="-1.3" r="1.3" fill="#FFF9EE"/>'
+            '    <circle cx="1.6" cy="-1.3" r="1.3" fill="#FFF9EE" opacity="0.48"/>'
         )
     ) + f'\n  <ellipse cx="{mx}" cy="{my}" rx="3.8" ry="4.4" fill="#4A3327"/>'
 
@@ -303,7 +303,7 @@ def build_face_svgs(prefix, vw, vh, opts=None):
         lambda _f: (
             '    <circle cx="0" cy="0" r="5.9" fill="#FAF5EA" stroke="#35241B" stroke-width="1.1"/>\n'
             '    <circle cx="-0.6" cy="0.5" r="2.5" fill="#35241B"/>\n'
-            '    <circle cx="1.2" cy="-1.5" r="1.3" fill="#FFF9EE"/>'
+            '    <circle cx="1.2" cy="-1.5" r="1.3" fill="#FFF9EE" opacity="0.48"/>'
         )
     ) + f'\n  <ellipse cx="{mx}" cy="{my + 0.5}" rx="4.2" ry="4.9" fill="#4A3327"/>'
 

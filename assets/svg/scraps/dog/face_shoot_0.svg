@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 58" width="68" height="58">
   <g transform="translate(37.5,30.0)">
     <polygon points="-5.4,-3.6 5.4,-0.2 5.4,3.4 -5.4,1.2" fill="#35241B"/>
-    <circle cx="1.2" cy="0.5" r="1.1" fill="#FFF9EE"/>
+    <circle cx="1.2" cy="0.5" r="1.1" fill="#FFF9EE" opacity="0.48"/>
   </g>
   <ellipse cx="57.2" cy="34.5" rx="5.2" ry="4.0" fill="#36241B"/>
   <ellipse cx="55.8" cy="33.1" rx="1.9" ry="1.0" fill="#FFF9EE" opacity="0.55"/>
