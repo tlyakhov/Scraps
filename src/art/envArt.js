@@ -56,25 +56,20 @@ export function buildDioramaBackdrop(scene, theme) {
   const mountainImgs = [];
   const fieldAnimators = [];
 
-  // 1. Daytime cardstock sky board (compact tileable vertical gradient stretched across full 32:9 span!)
+  // 1. Daytime sky backdrop (clean smooth vertical gradient across full 32:9 span)
   const skyKey = 'bg_sky_board';
-  makeCanvasTexture(scene, skyKey, 256, 512, (sCtx, w, h) => {
+  makeCanvasTexture(scene, skyKey, 16, 512, (sCtx, w, h) => {
     const grad = sCtx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, theme.skyTop);
     grad.addColorStop(0.75, theme.skyBottom);
     grad.addColorStop(1, theme.skyBottom);
     sCtx.fillStyle = grad;
     sCtx.fillRect(0, 0, w, h);
-    const grainPat = sCtx.createPattern(getPaperGrainCanvas(), 'repeat');
-    if (grainPat) {
-      sCtx.fillStyle = grainPat;
-      sCtx.fillRect(0, 0, w, h);
-    }
   });
   const skyImg = scene.add
-    .tileSprite(SPAN_X0, -260, SPAN_W, H + 520, skyKey)
+    .image(SPAN_X0, -260, skyKey)
     .setOrigin(0, 0)
-    .setTileScale(1, (H + 520) / 512)
+    .setDisplaySize(SPAN_W, H + 520)
     .setScrollFactor(0.12)
     .setDepth(1);
   bgObjects.push(skyImg);
