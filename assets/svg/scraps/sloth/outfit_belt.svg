@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 70" width="108" height="70">
+<defs>
+  <linearGradient id="bbl1_sloth" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#967259"/><stop offset="52%" stop-color="#6E4A32"/><stop offset="100%" stop-color="#533522"/></linearGradient>
+  <linearGradient id="bbl2_sloth" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#AD886B"/><stop offset="52%" stop-color="#8B6143"/><stop offset="100%" stop-color="#69462F"/></linearGradient>
+  <linearGradient id="bbr_sloth" x1="10%" y1="6%" x2="90%" y2="94%"><stop offset="0%" stop-color="#FCE08D"/><stop offset="52%" stop-color="#F2C14E"/><stop offset="100%" stop-color="#BA8E30"/></linearGradient>
+</defs>
+<g transform="translate(12,12)">
+  <path d="M10.5,24.8 Q45.5,30.8 73.5,24.8 L73.5,32.6 Q45.5,38.6 10.5,32.6 Z" fill="#26170E" opacity="0.20" transform="translate(1.3,1.6)"/>
+  <path d="M10.5,24.8 Q45.5,30.8 73.5,24.8 L73.5,32.6 Q45.5,38.6 10.5,32.6 Z" fill="url(#bbl1_sloth)"/>
+  <path d="M10.5,24.8 Q45.5,30.8 73.5,24.8 L73.5,32.6 Q45.5,38.6 10.5,32.6 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M10.5,24.8 Q45.5,30.8 73.5,24.8 L73.5,32.6 Q45.5,38.6 10.5,32.6 Z" fill="none" stroke="#362217" stroke-width="1.3" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M13,28.7 Q45.5,34.7 71,28.7" fill="none" stroke="#E8D2A4" stroke-width="0.95" stroke-dasharray="2.5,2.1" opacity="0.68"/>
+  <path d="M19.5,29.5 L30,29.5 L31,40.5 Q24.75,44 18.5,40.5 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.5)"/>
+  <path d="M19.5,29.5 L30,29.5 L31,40.5 Q24.75,44 18.5,40.5 Z" fill="url(#bbl2_sloth)"/>
+  <path d="M19.5,29.5 L30,29.5 L31,40.5 Q24.75,44 18.5,40.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M19.5,29.5 L30,29.5 L31,40.5 Q24.75,44 18.5,40.5 Z" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M18,29.1 L31.5,29.1 L30.5,35 Q24.75,36.7 19,35 Z" fill="url(#bbl1_sloth)" stroke="#362217" stroke-width="1.05" opacity="0.92"/>
+  <circle cx="24.75" cy="34.5" r="1.5" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.6"/>
+  <path d="M52.3,26.9 L56.7,26.9 L56.7,35.9 L52.3,35.9 Z" fill="{{TEAM_COLOR}}" stroke="#362217" stroke-width="1.0" opacity="0.95"/>
+  <path d="M39.3,26.2 L51.7,26.2 L51.7,37 L39.3,37 Z" fill="#26170E" opacity="0.20" transform="translate(0.9,1.2)"/>
+  <path d="M39.3,26.2 L51.7,26.2 L51.7,37 L39.3,37 Z" fill="url(#bbr_sloth)"/>
+  <path d="M39.3,26.2 L51.7,26.2 L51.7,37 L39.3,37 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M39.3,26.2 L51.7,26.2 L51.7,37 L39.3,37 Z" fill="none" stroke="#362217" stroke-width="1.15" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M42.3,28.9 L48.7,28.9 L48.7,34.3 L42.3,34.3 Z" fill="#6E4A32"/>
+  <line x1="41.1" y1="31.6" x2="46.1" y2="31.6" stroke="#FCE08D" stroke-width="1.6" stroke-linecap="round"/>
+</g>
+</svg>

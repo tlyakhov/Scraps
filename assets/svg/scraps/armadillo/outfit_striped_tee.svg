@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 82" width="96" height="82">
+<defs>
+  <clipPath id="clip_armadillo_tee"><path d="M5,44 L12,20 L25,7 L47,7 L60,20 L67,44 L61,53 L11,53 Z"/></clipPath>
+  <linearGradient id="cr_armadillo" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FDF9F0"/><stop offset="55%" stop-color="#FAF4E7"/><stop offset="100%" stop-color="#D7CEC0"/></linearGradient>
+</defs>
+<g transform="translate(12,12)">
+  <g clip-path="url(#clip_armadillo_tee)">
+    <path d="M14.4,5 L62.4,5 Q65.4,30 57.4,50.24 Q34.8,53.24 15.4,49.24 Q9.4,30 14.4,5 Z" fill="#26170E" opacity="0.18" transform="translate(1.2,1.6)"/>
+    <path d="M14.4,5 L62.4,5 Q65.4,30 57.4,50.24 Q34.8,53.24 15.4,49.24 Q9.4,30 14.4,5 Z" fill="url(#cr_armadillo)"/>
+    <path d="M18.9,4 Q24.4,30 18.9,56 L23.51,56 Q29.01,30 23.51,4 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M28.35,4 Q33.85,30 28.35,56 L32.96,56 Q38.46,30 32.96,4 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M37.8,4 Q43.3,30 37.8,56 L42.41,56 Q47.91,30 42.41,4 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M47.25,4 Q52.75,30 47.25,56 L51.86,56 Q57.36,30 51.86,4 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M55.4,5 Q62.4,27.24 54.4,51.24 L59.4,51.24 Q66.4,27.24 60.4,5 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M12.4,5 Q16.9,30 13.4,51.24 L17.6,51.24 Q20.9,30 16.6,5 Z" fill="{{TEAM_DARK}}" opacity="0.88"/>
+    <path d="M14.4,7 L62.4,7 L62.4,18.04 L14.4,18.04 Z" fill="#FFFDF6" opacity="0.24"/>
+    <path d="M14.4,43.8 L62.4,43.8 L62.4,56 L14.4,56 Z" fill="#2C180C" opacity="0.14"/>
+    <path d="M14.4,5 L62.4,5 Q65.4,30 57.4,50.24 Q34.8,53.24 15.4,49.24 Q9.4,30 14.4,5 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+  </g>
+</g>
+</svg>

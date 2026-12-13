@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 98 70" width="98" height="70">
+<defs>
+  <clipPath id="clip_cat_tee"><path d="M6,33 L12,11 L29,6 L53,6 L68,18 L66,35 L55,42 L18,42 Z"/></clipPath>
+  <linearGradient id="cr_cat" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FDF9F0"/><stop offset="55%" stop-color="#FAF4E7"/><stop offset="100%" stop-color="#D7CEC0"/></linearGradient>
+</defs>
+<g transform="translate(12,12)">
+  <g clip-path="url(#clip_cat_tee)">
+    <path d="M14.93,4 L66.12,4 Q69.12,24 61.12,39.84 Q36.28,42.84 15.93,38.84 Q9.93,24 14.93,4 Z" fill="#26170E" opacity="0.18" transform="translate(1.2,1.6)"/>
+    <path d="M14.93,4 L66.12,4 Q69.12,24 61.12,39.84 Q36.28,42.84 15.93,38.84 Q9.93,24 14.93,4 Z" fill="url(#cr_cat)"/>
+    <path d="M19.75,3 Q23.95,24 19.75,45 L24.69,45 Q28.89,24 24.69,3 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M29.87,3 Q34.07,24 29.87,45 L34.81,45 Q39.01,24 34.81,3 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M39.99,3 Q44.19,24 39.99,45 L44.93,45 Q49.13,24 44.93,3 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M50.11,3 Q54.31,24 50.11,45 L55.05,45 Q59.25,24 55.05,3 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M59.12,4 Q66.12,21.84 58.12,40.84 L63.12,40.84 Q70.12,21.84 64.12,4 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M12.93,4 Q17.43,24 13.93,40.84 L18.13,40.84 Q21.43,24 17.13,4 Z" fill="{{TEAM_DARK}}" opacity="0.88"/>
+    <path d="M14.93,6 L66.12,6 L66.12,14.64 L14.93,14.64 Z" fill="#FFFDF6" opacity="0.24"/>
+    <path d="M14.93,34.8 L66.12,34.8 L66.12,45 L14.93,45 Z" fill="#2C180C" opacity="0.14"/>
+    <path d="M14.93,4 L66.12,4 Q69.12,24 61.12,39.84 Q36.28,42.84 15.93,38.84 Q9.93,24 14.93,4 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+  </g>
+</g>
+</svg>

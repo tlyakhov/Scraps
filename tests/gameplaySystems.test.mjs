@@ -51,6 +51,8 @@ import {
 import { ScrapRig, sanitizeSquashFactor } from '../src/art/scrapRig.js';
 import { ScrapView } from '../src/art/scrapView.js';
 import { modularAssets } from '../src/art/modularAssetLoader.js';
+import { buildAssetManifestPlan } from '../src/art/assetPixelUtils.js';
+import { TEAMS } from '../src/game/constants.js';
 import {
   GRAPHICS_PRESETS,
   computeRenderBufferSize,
@@ -1240,6 +1242,74 @@ test('ScrapView.playSquash cancels overlapping tweens and always restores neutra
     assertEqual(scene.activeTweens.length, 2, 'no squash tween started while ragdolled');
     assertEqual(view.rig.squashX, 1, 'squashX remains 1 while ragdolled');
     assertEqual(view.rig.squashY, 1, 'squashY remains 1 while ragdolled');
+  });
+});
+
+test('buildAssetManifestPlan schedules per-species outfit variants with team color tokens', () => {
+  const miniManifest = {
+    scraps: {
+      capybara: {
+        parts: { body: 'assets/svg/scraps/capybara/body.svg' },
+        faces: {},
+        outfits: {
+          vest: 'assets/svg/scraps/capybara/outfit_vest.svg',
+          tutu: 'assets/svg/scraps/capybara/outfit_tutu.svg',
+        },
+      },
+      kangaroo: {
+        parts: { body: 'assets/svg/scraps/kangaroo/body.svg' },
+        faces: {},
+        outfits: {
+          hoodie: 'assets/svg/scraps/kangaroo/outfit_hoodie.svg',
+        },
+      },
+    },
+    accessories: {},
+    field: {},
+  };
+  const { jobs, frameBanks } = buildAssetManifestPlan(miniManifest, TEAMS);
+  const bankMap = new Map(frameBanks);
+
+  assert(
+    bankMap.has('mod_acc_outfit_capybara_vest_teamA'),
+    'capybara vest bank emitted for teamA'
+  );
+  assert(
+    bankMap.has('mod_acc_outfit_capybara_tutu_teamB'),
+    'capybara tutu bank emitted for teamB'
+  );
+  assert(
+    bankMap.has('mod_acc_outfit_kangaroo_hoodie_teamC'),
+    'kangaroo hoodie bank emitted for teamC'
+  );
+  const job = jobs.find((j) => j.key === 'mod_acc_outfit_capybara_vest_teamB_0');
+  assert(job, 'per-species outfit texture job exists');
+  assertEqual(job.url, 'assets/svg/scraps/capybara/outfit_vest.svg', 'job points to species SVG');
+  assertEqual(job.tokens['{{TEAM_COLOR}}'], TEAMS.teamB.color, 'team color token injected');
+  assertEqual(job.tokens['{{TEAM_DARK}}'], TEAMS.teamB.colorDark, 'team dark token injected');
+});
+
+test('ScrapRig mounts species-tailored outfit 1:1 on bodyPos with uniform (0.5, 0.5) scale', () => {
+  withMockScrapAssets(() => {
+    modularAssets.frameBanks.set('mod_acc_outfit_capybara_vest_teamA', [
+      'mod_acc_outfit_capybara_vest_teamA_0',
+    ]);
+    const scene = createMockTransformScene();
+    const rig = new ScrapRig(scene, {
+      species: 'capybara',
+      teamId: 'teamA',
+      accessories: { outfit: 'vest' },
+    });
+    assert(rig.outfitSprite, 'species-tailored outfit sprite mounted');
+    assertEqual(
+      rig.outfitSprite.texture.key,
+      'mod_acc_outfit_capybara_vest_teamA_0',
+      'species-specific outfit texture selected over generic fallback'
+    );
+    assertNear(rig.outfitSprite.x, rig.bodySprite.x, 1e-6, 'outfit X locks 1:1 to bodyPos');
+    assertNear(rig.outfitSprite.y, rig.bodySprite.y, 1e-6, 'outfit Y locks 1:1 to bodyPos');
+    assertNear(rig.outfitBaseScaleX, 0.5, 1e-6, 'species outfit uses uniform 0.5 scaleX');
+    assertNear(rig.outfitBaseScaleY, 0.5, 1e-6, 'species outfit uses uniform 0.5 scaleY');
   });
 });
 

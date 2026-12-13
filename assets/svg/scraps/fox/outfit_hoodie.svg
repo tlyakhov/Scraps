@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 98 68" width="98" height="68">
+<defs>
+  <clipPath id="clip_fox_hoodie"><path d="M7,20 L17,6 L57,6 L68,18 L65,33 L54,39 L18,39 L6,30 Z"/></clipPath>
+</defs>
+<g transform="translate(12,12)">
+  <g clip-path="url(#clip_fox_hoodie)">
+    <path d="M14.32,4 L67.34,4 Q70.34,21.84 62.34,37.02 Q36.28,40.02 15.32,36.02 Q9.32,22.5 14.32,4 Z" fill="#26170E" opacity="0.20" transform="translate(1.2,1.6)"/>
+    <path d="M14.32,4 L67.34,4 Q70.34,21.84 62.34,37.02 Q36.28,40.02 15.32,36.02 Q9.32,22.5 14.32,4 Z" fill="{{TEAM_COLOR}}"/>
+    <path d="M14.32,6 L67.34,6 L67.34,13.92 L14.32,13.92 Z" fill="#FFFDF6" opacity="0.20"/>
+    <path d="M14.32,32.4 L67.34,32.4 L67.34,42 L14.32,42 Z" fill="#2C180C" opacity="0.16"/>
+    <path d="M12.32,4 Q16.82,22.5 13.32,39.02 L18.52,39.02 Q21.82,22.5 17.52,4 Z" fill="{{TEAM_DARK}}" opacity="0.88"/>
+    <path d="M30.74,20.52 L44.21,22.02 L42.21,31.74 Q35.98,34.24 27.74,30.74 Z" fill="#26170E" opacity="0.18" transform="translate(0.9,1.2)"/>
+    <path d="M30.74,20.52 L44.21,22.02 L42.21,31.74 Q35.98,34.24 27.74,30.74 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M30.74,20.52 L44.21,22.02 L42.21,31.74 Q35.98,34.24 27.74,30.74 Z" fill="none" stroke="#FAF2E0" stroke-width="1.0" stroke-dasharray="2.3,1.9" opacity="0.62"/>
+    <path d="M14.32,4 L67.34,4 Q70.34,21.84 62.34,37.02 Q36.28,40.02 15.32,36.02 Q9.32,22.5 14.32,4 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+  </g>
+  <path d="M54,9 Q44,-2 29,3 Q23,9 32,14 Q43,17 55,14 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.4)"/>
+  <path d="M54,9 Q44,-2 29,3 Q23,9 32,14 Q43,17 55,14 Z" fill="{{TEAM_COLOR}}"/>
+  <path d="M54,9 Q44,-2 29,3 Q23,9 32,14 Q43,17 55,14 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M54,9 Q44,-2 29,3 Q23,9 32,14 Q43,17 55,14 Z" fill="none" stroke="#362217" stroke-width="1.25" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M50,10 Q40,4 32,8 Q39,13 51,12 Z" fill="{{TEAM_DARK}}" opacity="0.72"/>
+  <path d="M59,15 Q61.2,20.08 60,24.24" fill="none" stroke="#FAF4E6" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M56.4,16 Q57.8,20.08 57,23.13" fill="none" stroke="#EFE6D2" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="60" cy="24.24" r="1.4" fill="#FAF4E6"/>
+</g>
+</svg>

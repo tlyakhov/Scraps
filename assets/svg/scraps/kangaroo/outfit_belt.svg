@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 76" width="110" height="76">
+<defs>
+  <linearGradient id="bbl1_kangaroo" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#967259"/><stop offset="52%" stop-color="#6E4A32"/><stop offset="100%" stop-color="#533522"/></linearGradient>
+  <linearGradient id="bbl2_kangaroo" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#AD886B"/><stop offset="52%" stop-color="#8B6143"/><stop offset="100%" stop-color="#69462F"/></linearGradient>
+  <linearGradient id="bbr_kangaroo" x1="10%" y1="6%" x2="90%" y2="94%"><stop offset="0%" stop-color="#FCE08D"/><stop offset="52%" stop-color="#F2C14E"/><stop offset="100%" stop-color="#BA8E30"/></linearGradient>
+</defs>
+<g transform="translate(12,12)">
+  <path d="M8.5,28.8 Q46.5,34.8 77.5,28.8 L77.5,36.6 Q46.5,42.6 8.5,36.6 Z" fill="#26170E" opacity="0.20" transform="translate(1.3,1.6)"/>
+  <path d="M8.5,28.8 Q46.5,34.8 77.5,28.8 L77.5,36.6 Q46.5,42.6 8.5,36.6 Z" fill="url(#bbl1_kangaroo)"/>
+  <path d="M8.5,28.8 Q46.5,34.8 77.5,28.8 L77.5,36.6 Q46.5,42.6 8.5,36.6 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M8.5,28.8 Q46.5,34.8 77.5,28.8 L77.5,36.6 Q46.5,42.6 8.5,36.6 Z" fill="none" stroke="#362217" stroke-width="1.3" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M11,32.7 Q46.5,38.7 75,32.7" fill="none" stroke="#E8D2A4" stroke-width="0.95" stroke-dasharray="2.5,2.1" opacity="0.68"/>
+  <path d="M17.5,33.5 L28,33.5 L29,44.5 Q22.75,48 16.5,44.5 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.5)"/>
+  <path d="M17.5,33.5 L28,33.5 L29,44.5 Q22.75,48 16.5,44.5 Z" fill="url(#bbl2_kangaroo)"/>
+  <path d="M17.5,33.5 L28,33.5 L29,44.5 Q22.75,48 16.5,44.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M17.5,33.5 L28,33.5 L29,44.5 Q22.75,48 16.5,44.5 Z" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M16,33.1 L29.5,33.1 L28.5,39 Q22.75,40.7 17,39 Z" fill="url(#bbl1_kangaroo)" stroke="#362217" stroke-width="1.05" opacity="0.92"/>
+  <circle cx="22.75" cy="38.5" r="1.5" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.6"/>
+  <path d="M53.3,30.9 L57.7,30.9 L57.7,39.9 L53.3,39.9 Z" fill="{{TEAM_COLOR}}" stroke="#362217" stroke-width="1.0" opacity="0.95"/>
+  <path d="M40.3,30.2 L52.7,30.2 L52.7,41 L40.3,41 Z" fill="#26170E" opacity="0.20" transform="translate(0.9,1.2)"/>
+  <path d="M40.3,30.2 L52.7,30.2 L52.7,41 L40.3,41 Z" fill="url(#bbr_kangaroo)"/>
+  <path d="M40.3,30.2 L52.7,30.2 L52.7,41 L40.3,41 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M40.3,30.2 L52.7,30.2 L52.7,41 L40.3,41 Z" fill="none" stroke="#362217" stroke-width="1.15" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M43.3,32.9 L49.7,32.9 L49.7,38.3 L43.3,38.3 Z" fill="#6E4A32"/>
+  <line x1="42.1" y1="35.6" x2="47.1" y2="35.6" stroke="#FCE08D" stroke-width="1.6" stroke-linecap="round"/>
+</g>
+</svg>

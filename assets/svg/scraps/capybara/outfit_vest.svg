@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 82" width="106" height="82">
+<defs>
+  <clipPath id="clip_capybara_vest"><path d="M5,31 L11,11 L28,5 L59,7 L76,17 L77,35 L68,51 L19,52 L7,44 Z"/></clipPath>
+</defs>
+<g transform="translate(12,12)">
+  <g clip-path="url(#clip_capybara_vest)">
+    <path d="M15.97,4 L68.41,4 Q71.91,26.24 66.41,46.48 Q40.12,49.48 17.97,44.98 Q11.97,28.08 15.97,4 Z" fill="#26170E" opacity="0.20" transform="translate(1.2,1.6)"/>
+    <path d="M15.97,4 L68.41,4 Q71.91,26.24 66.41,46.48 Q40.12,49.48 17.97,44.98 Q11.97,28.08 15.97,4 Z" fill="{{TEAM_COLOR}}"/>
+    <path d="M15.97,6 L68.41,6 L68.41,17.96 L15.97,17.96 Z" fill="#FFFDF6" opacity="0.22"/>
+    <path d="M15.97,38.2 L68.41,38.2 L68.41,50.48 L15.97,50.48 Z" fill="#2C180C" opacity="0.16"/>
+    <path d="M57.37,8.3 L66.37,10.3 L69.79,25.32 L59.44,28.08 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M57.37,8.3 L66.37,10.3 L69.79,25.32 L59.44,28.08 Z" fill="none" stroke="#362217" stroke-width="1.05" stroke-linejoin="round" opacity="0.45"/>
+    <path d="M18.97,44.28 Q41.5,47.68 64.41,43.98" fill="none" stroke="#FAF2E0" stroke-width="1.15" stroke-dasharray="2.6,2.1" stroke-linecap="round" opacity="0.72"/>
+    <path d="M15.97,4 L68.41,4 Q71.91,26.24 66.41,46.48 Q40.12,49.48 17.97,44.98 Q11.97,28.08 15.97,4 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+    <path d="M28.39,23.02 L44.95,23.02 L43.95,37.28 Q36.67,39.48 29.39,37.28 Z" fill="#26170E" opacity="0.18" transform="translate(0.9,1.2)"/>
+    <path d="M28.39,23.02 L44.95,23.02 L43.95,37.28 Q36.67,39.48 29.39,37.28 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M28.39,23.02 L44.95,23.02 L43.95,37.28 Q36.67,39.48 29.39,37.28 Z" fill="none" stroke="#FAF2E0" stroke-width="0.95" stroke-dasharray="2.2,1.9" opacity="0.62"/>
+    <path d="M27.59,22.52 L45.75,22.52 L44.55,28.15 L28.79,28.15 Z" fill="{{TEAM_COLOR}}"/>
+    <path d="M27.59,22.52 L45.75,22.52 L44.55,28.15 L28.79,28.15 Z" fill="none" stroke="#362217" stroke-width="1.0" opacity="0.45"/>
+    <circle cx="62.89" cy="29" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.7"/>
+    <circle cx="62.29" cy="38.2" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.7"/>
+  </g>
+  <path d="M5,31 L11,11 L28,5 L59,7 L76,17 L77,35 L68,51 L19,52 L7,44 Z" fill="none" stroke="#362217" stroke-width="1.15" stroke-linejoin="round" opacity="0.24"/>
+</g>
+</svg>

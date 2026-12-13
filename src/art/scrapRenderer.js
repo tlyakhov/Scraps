@@ -21,7 +21,8 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
   const rig = spec.rig;
   const hull = modularAssets.getScrapCollision(species);
   const acc = { ...getDefaultAccessories(species), ...(accessories || {}) };
-  const teamKey = teamId === 'teamB' ? 'teamB' : 'teamA';
+  const teamKey =
+    teamId === 'teamB' || teamId === 'teamC' || teamId === 'teamD' ? teamId : 'teamA';
 
   const mode = animOpts?.mode || 'idle'; // idle | walk | jump | tumble | shoot | hurt
   const t = animOpts?.timeSec || 0;
@@ -338,11 +339,26 @@ export function renderScrapAnimatedCanvas(canvas, species, teamId, accessories, 
     drawKey(`mod_scrap_${species}_legFront`, rig.legs.fFront[0], rig.legs.fFront[1], 0.5, 0.14, 1, 1, fFront);
   }
 
-  // 3b. Torso Fashion Outfit
+  // 3b. Torso Fashion Outfit (prefer species-tailored 1:1 body-locked variant!)
   if (acc.outfit && acc.outfit !== 'none') {
-    const sx = (locomotion === 'bipedal' ? 1.28 : 1.12) * bodyScaleX;
-    const sy = (locomotion === 'bipedal' ? 0.96 : 0.88) * bodyScaleY;
-    drawAcc('outfit', acc.outfit, outfitA[0], outfitA[1] + idleBreath * 1.1, 0.5, 0.5, sx, sy);
+    const speciesOutfitFrames = modularAssets.getFrames(
+      `mod_acc_outfit_${species}_${acc.outfit}_${teamKey}`
+    );
+    if (speciesOutfitFrames.length) {
+      drawKey(
+        speciesOutfitFrames[0],
+        rig.bodyPos[0],
+        rig.bodyPos[1] + idleBreath * 1.1,
+        0.5,
+        0.5,
+        bodyScaleX,
+        bodyScaleY
+      );
+    } else {
+      const sx = (locomotion === 'bipedal' ? 1.28 : 1.12) * bodyScaleX;
+      const sy = (locomotion === 'bipedal' ? 0.96 : 0.88) * bodyScaleY;
+      drawAcc('outfit', acc.outfit, outfitA[0], outfitA[1] + idleBreath * 1.1, 0.5, 0.5, sx, sy);
+    }
   }
 
   // 4. Neckwear (including front collar & gold clasp for Hero Cape!)

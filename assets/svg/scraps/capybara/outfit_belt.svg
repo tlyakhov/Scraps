@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 82" width="106" height="82">
+<defs>
+  <linearGradient id="bl1_capybara" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#967259"/><stop offset="52%" stop-color="#6E4A32"/><stop offset="100%" stop-color="#533522"/></linearGradient>
+  <linearGradient id="bl2_capybara" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#AD886B"/><stop offset="52%" stop-color="#8B6143"/><stop offset="100%" stop-color="#69462F"/></linearGradient>
+  <linearGradient id="br_capybara" x1="10%" y1="6%" x2="90%" y2="94%"><stop offset="0%" stop-color="#FCE08D"/><stop offset="52%" stop-color="#F2C14E"/><stop offset="100%" stop-color="#BA8E30"/></linearGradient>
+</defs>
+<g transform="translate(12,12)">
+  <path d="M36.3,5.5 Q40.1,29 36.3,52.5 Q40,54.3 43.7,52.5 Q47.5,29 43.7,5.5 Q40,3.9 36.3,5.5 Z" fill="#26170E" opacity="0.20" transform="translate(1.3,1.6)"/>
+  <path d="M36.3,5.5 Q40.1,29 36.3,52.5 Q40,54.3 43.7,52.5 Q47.5,29 43.7,5.5 Q40,3.9 36.3,5.5 Z" fill="url(#bl1_capybara)"/>
+  <path d="M36.3,5.5 Q40.1,29 36.3,52.5 Q40,54.3 43.7,52.5 Q47.5,29 43.7,5.5 Q40,3.9 36.3,5.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M36.3,5.5 Q40.1,29 36.3,52.5 Q40,54.3 43.7,52.5 Q47.5,29 43.7,5.5 Q40,3.9 36.3,5.5 Z" fill="none" stroke="#362217" stroke-width="1.3" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M40,8 Q43.8,29 40,50" fill="none" stroke="#E8D2A4" stroke-width="0.95" stroke-dasharray="2.4,2.1" opacity="0.68"/>
+  <path d="M26.8,29.5 L36.3,29.5 L37.3,39 Q31.55,42.5 25.8,39 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.5)"/>
+  <path d="M26.8,29.5 L36.3,29.5 L37.3,39 Q31.55,42.5 25.8,39 Z" fill="url(#bl2_capybara)"/>
+  <path d="M26.8,29.5 L36.3,29.5 L37.3,39 Q31.55,42.5 25.8,39 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M26.8,29.5 L36.3,29.5 L37.3,39 Q31.55,42.5 25.8,39 Z" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M25.3,29.1 L37.8,29.1 L36.8,34.7 Q31.55,36.3 26.3,34.7 Z" fill="url(#bl1_capybara)" stroke="#362217" stroke-width="1.05" opacity="0.92"/>
+  <circle cx="31.55" cy="34.3" r="1.45" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.6"/>
+  <path d="M38.73,20.5 L47.73,20.5 L47.73,24.1 L38.73,24.1 Z" fill="{{TEAM_COLOR}}" stroke="#362217" stroke-width="1.0" opacity="0.95"/>
+  <path d="M38.25,23.1 L49.05,23.1 L49.05,31.9 L38.25,31.9 Z" fill="#26170E" opacity="0.20" transform="translate(0.9,1.2)"/>
+  <path d="M38.25,23.1 L49.05,23.1 L49.05,31.9 L38.25,31.9 Z" fill="url(#br_capybara)"/>
+  <path d="M38.25,23.1 L49.05,23.1 L49.05,31.9 L38.25,31.9 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M38.25,23.1 L49.05,23.1 L49.05,31.9 L38.25,31.9 Z" fill="none" stroke="#362217" stroke-width="1.15" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M40.85,25.4 L46.45,25.4 L46.45,29.6 L40.85,29.6 Z" fill="#6E4A32"/>
+  <line x1="39.85" y1="27.5" x2="44.45" y2="27.5" stroke="#FCE08D" stroke-width="1.5" stroke-linecap="round"/>
+</g>
+</svg>

@@ -219,6 +219,24 @@ export function buildAssetManifestPlan(manifest, teams) {
       });
       frameBanks.push([`mod_scrap_${species}_face_${exprName}`, bankKeys]);
     }
+
+    // Species-tailored, perspective-accurate torso outfit variants (locked 1:1 to body.svg!)
+    for (const [itemId, url] of Object.entries(spec.outfits || {})) {
+      if (!url) continue;
+      for (const teamKey of Object.keys(teams)) {
+        const team = teams[teamKey];
+        const key = `mod_acc_outfit_${species}_${itemId}_${teamKey}_0`;
+        addJob(key, url, {
+          grain: true,
+          scale: 2,
+          tokens: {
+            '{{TEAM_COLOR}}': team.color,
+            '{{TEAM_DARK}}': team.colorDark,
+          },
+        });
+        frameBanks.push([`mod_acc_outfit_${species}_${itemId}_${teamKey}`, [key]]);
+      }
+    }
   }
 
   // 2. Modular accessories (per-team palette token variants)

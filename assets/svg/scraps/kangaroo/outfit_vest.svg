@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 76" width="110" height="76">
+<defs>
+  <clipPath id="clip_kangaroo_vest"><path d="M26,5 L43,3 L60,5 L75,20 L77,39 L63,48 L23,48 L9,39 L11,20 Z"/></clipPath>
+</defs>
+<g transform="translate(12,12)">
+  <g clip-path="url(#clip_kangaroo_vest)">
+    <path d="M25,3 L33,3 L46.5,24.6 L57,3 L62,3 Q61,21 79,26 L79,45.5 Q46.5,50.5 7,45.5 L7,26 Q26,21 25,3 Z" fill="#26170E" opacity="0.20" transform="translate(1.2,1.6)"/>
+    <path d="M25,3 L33,3 L46.5,24.6 L57,3 L62,3 Q61,21 79,26 L79,45.5 Q46.5,50.5 7,45.5 L7,26 Q26,21 25,3 Z" fill="{{TEAM_COLOR}}"/>
+    <path d="M9,3 L46.5,3 L46.5,48 L9,48 Z" fill="#FFFDF6" opacity="0.16"/>
+    <path d="M46.5,3 L77,3 L77,48 L46.5,48 Z" fill="#2C180C" opacity="0.12"/>
+    <path d="M30,3 L46.5,24.6 L39.5,28.1 L24,9 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M59.5,3 L46.5,24.6 L52.5,27.6 L64.5,9 Z" fill="{{TEAM_DARK}}"/>
+    <line x1="46.5" y1="24.6" x2="46.5" y2="48.5" stroke="{{TEAM_DARK}}" stroke-width="1.9"/>
+    <path d="M15,43.5 Q46.5,48 71,43.5" fill="none" stroke="#FAF2E0" stroke-width="1.15" stroke-dasharray="2.6,2.1" opacity="0.68"/>
+    <path d="M21.92,30.9 L36.2,31.9 L35.2,39.9 L22.92,39.4 Z" fill="{{TEAM_DARK}}" stroke="#362217" stroke-width="0.95" opacity="0.90"/>
+    <path d="M21.92,30.9 L36.2,31.9 L35.2,39.9 L22.92,39.4 Z" fill="none" stroke="#FAF2E0" stroke-width="0.9" stroke-dasharray="2.1,1.8" opacity="0.60"/>
+    <circle cx="50.1" cy="31.1" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.7"/>
+    <circle cx="50.1" cy="39.1" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.7"/>
+    <path d="M25,3 L33,3 L46.5,24.6 L57,3 L62,3 Q61,21 79,26 L79,45.5 Q46.5,50.5 7,45.5 L7,26 Q26,21 25,3 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+  </g>
+  <path d="M26,5 L43,3 L60,5 L75,20 L77,39 L63,48 L23,48 L9,39 L11,20 Z" fill="none" stroke="#362217" stroke-width="1.1" stroke-linejoin="round" opacity="0.22"/>
+</g>
+</svg>

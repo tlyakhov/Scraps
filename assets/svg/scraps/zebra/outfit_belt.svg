@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" width="100" height="80">
+<defs>
+  <linearGradient id="bl1_zebra" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#967259"/><stop offset="52%" stop-color="#6E4A32"/><stop offset="100%" stop-color="#533522"/></linearGradient>
+  <linearGradient id="bl2_zebra" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#AD886B"/><stop offset="52%" stop-color="#8B6143"/><stop offset="100%" stop-color="#69462F"/></linearGradient>
+  <linearGradient id="br_zebra" x1="10%" y1="6%" x2="90%" y2="94%"><stop offset="0%" stop-color="#FCE08D"/><stop offset="52%" stop-color="#F2C14E"/><stop offset="100%" stop-color="#BA8E30"/></linearGradient>
+</defs>
+<g transform="translate(12,12)">
+  <path d="M34.3,20.5 Q38.1,37 34.3,53.5 Q38,55.3 41.7,53.5 Q45.5,37 41.7,20.5 Q38,18.9 34.3,20.5 Z" fill="#26170E" opacity="0.20" transform="translate(1.3,1.6)"/>
+  <path d="M34.3,20.5 Q38.1,37 34.3,53.5 Q38,55.3 41.7,53.5 Q45.5,37 41.7,20.5 Q38,18.9 34.3,20.5 Z" fill="url(#bl1_zebra)"/>
+  <path d="M34.3,20.5 Q38.1,37 34.3,53.5 Q38,55.3 41.7,53.5 Q45.5,37 41.7,20.5 Q38,18.9 34.3,20.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M34.3,20.5 Q38.1,37 34.3,53.5 Q38,55.3 41.7,53.5 Q45.5,37 41.7,20.5 Q38,18.9 34.3,20.5 Z" fill="none" stroke="#362217" stroke-width="1.3" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M38,23 Q41.8,37 38,51" fill="none" stroke="#E8D2A4" stroke-width="0.95" stroke-dasharray="2.4,2.1" opacity="0.68"/>
+  <path d="M24.8,37.5 L34.3,37.5 L35.3,47 Q29.55,50.5 23.8,47 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.5)"/>
+  <path d="M24.8,37.5 L34.3,37.5 L35.3,47 Q29.55,50.5 23.8,47 Z" fill="url(#bl2_zebra)"/>
+  <path d="M24.8,37.5 L34.3,37.5 L35.3,47 Q29.55,50.5 23.8,47 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M24.8,37.5 L34.3,37.5 L35.3,47 Q29.55,50.5 23.8,47 Z" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M23.3,37.1 L35.8,37.1 L34.8,42.7 Q29.55,44.3 24.3,42.7 Z" fill="url(#bl1_zebra)" stroke="#362217" stroke-width="1.05" opacity="0.92"/>
+  <circle cx="29.55" cy="42.3" r="1.45" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.6"/>
+  <path d="M36.73,28.5 L45.73,28.5 L45.73,32.1 L36.73,32.1 Z" fill="{{TEAM_COLOR}}" stroke="#362217" stroke-width="1.0" opacity="0.95"/>
+  <path d="M36.25,31.1 L47.05,31.1 L47.05,39.9 L36.25,39.9 Z" fill="#26170E" opacity="0.20" transform="translate(0.9,1.2)"/>
+  <path d="M36.25,31.1 L47.05,31.1 L47.05,39.9 L36.25,39.9 Z" fill="url(#br_zebra)"/>
+  <path d="M36.25,31.1 L47.05,31.1 L47.05,39.9 L36.25,39.9 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M36.25,31.1 L47.05,31.1 L47.05,39.9 L36.25,39.9 Z" fill="none" stroke="#362217" stroke-width="1.15" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M38.85,33.4 L44.45,33.4 L44.45,37.6 L38.85,37.6 Z" fill="#6E4A32"/>
+  <line x1="37.85" y1="35.5" x2="42.45" y2="35.5" stroke="#FCE08D" stroke-width="1.5" stroke-linecap="round"/>
+</g>
+</svg>

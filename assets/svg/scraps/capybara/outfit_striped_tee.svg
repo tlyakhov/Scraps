@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 82" width="106" height="82">
+<defs>
+  <clipPath id="clip_capybara_tee"><path d="M5,31 L11,11 L28,5 L59,7 L76,17 L77,35 L68,51 L19,52 L7,44 Z"/></clipPath>
+  <linearGradient id="cr_capybara" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FDF9F0"/><stop offset="55%" stop-color="#FAF4E7"/><stop offset="100%" stop-color="#D7CEC0"/></linearGradient>
+</defs>
+<g transform="translate(12,12)">
+  <g clip-path="url(#clip_capybara_tee)">
+    <path d="M15.97,4 L73.48,4 Q76.48,29 68.48,49.24 Q40.12,52.24 16.97,48.24 Q10.97,29 15.97,4 Z" fill="#26170E" opacity="0.18" transform="translate(1.2,1.6)"/>
+    <path d="M15.97,4 L73.48,4 Q76.48,29 68.48,49.24 Q40.12,52.24 16.97,48.24 Q10.97,29 15.97,4 Z" fill="url(#cr_capybara)"/>
+    <path d="M21.42,3 Q25.62,29 21.42,55 L27,55 Q31.2,29 27,3 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M32.87,3 Q37.07,29 32.87,55 L38.45,55 Q42.65,29 38.45,3 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M44.32,3 Q48.52,29 44.32,55 L49.9,55 Q54.1,29 49.9,3 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M55.76,3 Q59.96,29 55.76,55 L61.35,55 Q65.55,29 61.35,3 Z" fill="{{TEAM_COLOR}}" opacity="0.94"/>
+    <path d="M66.48,4 Q73.48,26.24 65.48,50.24 L70.48,50.24 Q77.48,26.24 71.48,4 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M13.97,4 Q18.47,29 14.97,50.24 L19.17,50.24 Q22.47,29 18.17,4 Z" fill="{{TEAM_DARK}}" opacity="0.88"/>
+    <path d="M15.97,6 L73.48,6 L73.48,17.04 L15.97,17.04 Z" fill="#FFFDF6" opacity="0.24"/>
+    <path d="M15.97,42.8 L73.48,42.8 L73.48,55 L15.97,55 Z" fill="#2C180C" opacity="0.14"/>
+    <path d="M15.97,4 L73.48,4 Q76.48,29 68.48,49.24 Q40.12,52.24 16.97,48.24 Q10.97,29 15.97,4 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+  </g>
+</g>
+</svg>

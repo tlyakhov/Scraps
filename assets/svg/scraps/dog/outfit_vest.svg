@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 102 72" width="102" height="72">
+<defs>
+  <clipPath id="clip_dog_vest"><path d="M7,21 L17,7 L60,7 L71,19 L69,36 L58,43 L19,43 L6,34 Z"/></clipPath>
+</defs>
+<g transform="translate(12,12)">
+  <g clip-path="url(#clip_dog_vest)">
+    <path d="M15.32,5 L63.96,5 Q67.46,22.84 61.96,38.68 Q37.72,41.68 17.32,37.18 Q11.32,24.28 15.32,5 Z" fill="#26170E" opacity="0.20" transform="translate(1.2,1.6)"/>
+    <path d="M15.32,5 L63.96,5 Q67.46,22.84 61.96,38.68 Q37.72,41.68 17.32,37.18 Q11.32,24.28 15.32,5 Z" fill="{{TEAM_COLOR}}"/>
+    <path d="M15.32,7 L63.96,7 L63.96,16.36 L15.32,16.36 Z" fill="#FFFDF6" opacity="0.22"/>
+    <path d="M15.32,32.2 L63.96,32.2 L63.96,42.68 L15.32,42.68 Z" fill="#2C180C" opacity="0.16"/>
+    <path d="M53.72,8.8 L62.72,10.8 L65.24,22.12 L55.64,24.28 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M53.72,8.8 L62.72,10.8 L65.24,22.12 L55.64,24.28 Z" fill="none" stroke="#362217" stroke-width="1.05" stroke-linejoin="round" opacity="0.45"/>
+    <path d="M18.32,36.48 Q39,39.88 59.96,36.18" fill="none" stroke="#FAF2E0" stroke-width="1.15" stroke-dasharray="2.6,2.1" stroke-linecap="round" opacity="0.72"/>
+    <path d="M15.32,5 L63.96,5 Q67.46,22.84 61.96,38.68 Q37.72,41.68 17.32,37.18 Q11.32,24.28 15.32,5 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+    <path d="M26.84,20.32 L42.2,20.32 L41.2,31.48 Q34.52,33.68 27.84,31.48 Z" fill="#26170E" opacity="0.18" transform="translate(0.9,1.2)"/>
+    <path d="M26.84,20.32 L42.2,20.32 L41.2,31.48 Q34.52,33.68 27.84,31.48 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M26.84,20.32 L42.2,20.32 L41.2,31.48 Q34.52,33.68 27.84,31.48 Z" fill="none" stroke="#FAF2E0" stroke-width="0.95" stroke-dasharray="2.2,1.9" opacity="0.62"/>
+    <path d="M26.04,19.82 L43,19.82 L41.8,24.34 L27.24,24.34 Z" fill="{{TEAM_COLOR}}"/>
+    <path d="M26.04,19.82 L43,19.82 L41.8,24.34 L27.24,24.34 Z" fill="none" stroke="#362217" stroke-width="1.0" opacity="0.45"/>
+    <circle cx="58.84" cy="25" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.7"/>
+    <circle cx="58.24" cy="32.2" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.7"/>
+  </g>
+  <path d="M7,21 L17,7 L60,7 L71,19 L69,36 L58,43 L19,43 L6,34 Z" fill="none" stroke="#362217" stroke-width="1.15" stroke-linejoin="round" opacity="0.24"/>
+</g>
+</svg>

@@ -83,6 +83,14 @@
         },
         "headScale": 1.22,
         "headLift": -4
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/capybara/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/capybara/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/capybara/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/capybara/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/capybara/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/capybara/outfit_belt.svg"
       }
     },
     "giraffe": {
@@ -175,6 +183,14 @@
         },
         "headScale": 1.22,
         "headLift": -4
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/giraffe/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/giraffe/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/giraffe/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/giraffe/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/giraffe/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/giraffe/outfit_belt.svg"
       }
     },
     "dog": {
@@ -267,6 +283,14 @@
         },
         "headScale": 1.24,
         "headLift": -4
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/dog/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/dog/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/dog/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/dog/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/dog/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/dog/outfit_belt.svg"
       }
     },
     "cat": {
@@ -359,6 +383,14 @@
         },
         "headScale": 1.22,
         "headLift": -3
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/cat/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/cat/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/cat/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/cat/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/cat/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/cat/outfit_belt.svg"
       }
     },
     "kangaroo": {
@@ -459,6 +491,14 @@
         },
         "headScale": 1.18,
         "headLift": -3
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/kangaroo/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/kangaroo/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/kangaroo/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/kangaroo/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/kangaroo/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/kangaroo/outfit_belt.svg"
       }
     },
     "sloth": {
@@ -551,6 +591,14 @@
         },
         "headScale": 1.2,
         "headLift": -3
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/sloth/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/sloth/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/sloth/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/sloth/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/sloth/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/sloth/outfit_belt.svg"
       }
     },
     "zebra": {
@@ -643,6 +691,14 @@
         },
         "headScale": 1.24,
         "headLift": -4
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/zebra/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/zebra/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/zebra/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/zebra/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/zebra/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/zebra/outfit_belt.svg"
       }
     },
     "armadillo": {
@@ -735,6 +791,14 @@
         },
         "headScale": 1.24,
         "headLift": -4
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/armadillo/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/armadillo/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/armadillo/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/armadillo/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/armadillo/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/armadillo/outfit_belt.svg"
       }
     },
     "fox": {
@@ -827,6 +891,14 @@
         },
         "headScale": 1.22,
         "headLift": -3
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/fox/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/fox/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/fox/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/fox/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/fox/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/fox/outfit_belt.svg"
       }
     },
     "bear": {
@@ -927,6 +999,14 @@
         },
         "headScale": 1.18,
         "headLift": -3
+      },
+      "outfits": {
+        "vest": "assets/svg/scraps/bear/outfit_vest.svg",
+        "overalls": "assets/svg/scraps/bear/outfit_overalls.svg",
+        "striped_tee": "assets/svg/scraps/bear/outfit_striped_tee.svg",
+        "hoodie": "assets/svg/scraps/bear/outfit_hoodie.svg",
+        "tutu": "assets/svg/scraps/bear/outfit_tutu.svg",
+        "belt": "assets/svg/scraps/bear/outfit_belt.svg"
       }
     }
   },

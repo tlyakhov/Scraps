@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 70" width="108" height="70">
+<defs>
+  <clipPath id="clip_sloth_tee"><path d="M22,6 L42,3 L62,6 L77,19 L73,36 L59,43 L25,43 L11,36 L7,19 Z"/></clipPath>
+  <linearGradient id="bcr_sloth" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FDF9F0"/><stop offset="55%" stop-color="#FAF4E7"/><stop offset="100%" stop-color="#D7CEC0"/></linearGradient>
+</defs>
+<g transform="translate(12,12)">
+  <g clip-path="url(#clip_sloth_tee)">
+    <path d="M5,2 L79,2 L79,39.5 Q45.5,44 5,39.5 Z" fill="url(#bcr_sloth)"/>
+    <path d="M4,12.6 Q45.5,16.2 80,12.6 L80,17.2 Q45.5,20.8 4,17.2 Z" fill="{{TEAM_COLOR}}" opacity="0.95"/>
+    <path d="M4,22.2 Q45.5,25.8 80,22.2 L80,26.8 Q45.5,30.4 4,26.8 Z" fill="{{TEAM_COLOR}}" opacity="0.95"/>
+    <path d="M4,31.8 Q45.5,35.4 80,31.8 L80,36.4 Q45.5,40 4,36.4 Z" fill="{{TEAM_COLOR}}" opacity="0.95"/>
+    <path d="M30.5,2 Q45.5,11.5 58.5,2 L61.5,2 Q45.5,15.5 27.5,2 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M7,3 L45.5,3 L45.5,43 L7,43 Z" fill="#FFFDF6" opacity="0.16"/>
+    <path d="M45.5,3 L77,3 L77,43 L45.5,43 Z" fill="#2C180C" opacity="0.12"/>
+    <path d="M5,2 L79,2 L79,39.5 Q45.5,44 5,39.5 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+  </g>
+</g>
+</svg>

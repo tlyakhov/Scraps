@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 82" width="106" height="82">
+<defs>
+  <clipPath id="clip_capybara_hoodie"><path d="M5,31 L11,11 L28,5 L59,7 L76,17 L77,35 L68,51 L19,52 L7,44 Z"/></clipPath>
+</defs>
+<g transform="translate(12,12)">
+  <g clip-path="url(#clip_capybara_hoodie)">
+    <path d="M15.28,4 L74.86,4 Q77.86,28.08 69.86,49.24 Q40.12,52.24 16.28,48.24 Q10.28,29 15.28,4 Z" fill="#26170E" opacity="0.20" transform="translate(1.2,1.6)"/>
+    <path d="M15.28,4 L74.86,4 Q77.86,28.08 69.86,49.24 Q40.12,52.24 16.28,48.24 Q10.28,29 15.28,4 Z" fill="{{TEAM_COLOR}}"/>
+    <path d="M15.28,6 L74.86,6 L74.86,17.04 L15.28,17.04 Z" fill="#FFFDF6" opacity="0.20"/>
+    <path d="M15.28,42.8 L74.86,42.8 L74.86,55 L15.28,55 Z" fill="#2C180C" opacity="0.16"/>
+    <path d="M13.28,4 Q17.78,29 14.28,51.24 L19.48,51.24 Q22.78,29 18.48,4 Z" fill="{{TEAM_DARK}}" opacity="0.88"/>
+    <path d="M33.46,26.24 L49.09,27.74 L47.09,41.88 Q39.78,44.38 30.46,40.88 Z" fill="#26170E" opacity="0.18" transform="translate(0.9,1.2)"/>
+    <path d="M33.46,26.24 L49.09,27.74 L47.09,41.88 Q39.78,44.38 30.46,40.88 Z" fill="{{TEAM_DARK}}"/>
+    <path d="M33.46,26.24 L49.09,27.74 L47.09,41.88 Q39.78,44.38 30.46,40.88 Z" fill="none" stroke="#FAF2E0" stroke-width="1.0" stroke-dasharray="2.3,1.9" opacity="0.62"/>
+    <path d="M15.28,4 L74.86,4 Q77.86,28.08 69.86,49.24 Q40.12,52.24 16.28,48.24 Q10.28,29 15.28,4 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+  </g>
+  <path d="M54,9 Q44,-2 29,3 Q23,9 32,14 Q43,17 55,14 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.4)"/>
+  <path d="M54,9 Q44,-2 29,3 Q23,9 32,14 Q43,17 55,14 Z" fill="{{TEAM_COLOR}}"/>
+  <path d="M54,9 Q44,-2 29,3 Q23,9 32,14 Q43,17 55,14 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M54,9 Q44,-2 29,3 Q23,9 32,14 Q43,17 55,14 Z" fill="none" stroke="#362217" stroke-width="1.25" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M50,10 Q40,4 32,8 Q39,13 51,12 Z" fill="{{TEAM_DARK}}" opacity="0.72"/>
+  <path d="M66,15 Q68.2,22.08 67,27.88" fill="none" stroke="#FAF4E6" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M63.4,16 Q64.8,22.08 64,26.33" fill="none" stroke="#EFE6D2" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="67" cy="27.88" r="1.4" fill="#FAF4E6"/>
+</g>
+</svg>

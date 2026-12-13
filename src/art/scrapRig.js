@@ -223,22 +223,37 @@ export class ScrapRig {
     }
 
     // 3b. Torso Fashion Outfit (vest, overalls, striped tee, hoodie, tutu, belt — never hides the face!)
+    // Prefer the bespoke species-tailored variant locked 1:1 to `body.svg` at `bodyPos`;
+    // fall back cleanly to the legacy generic outfit bank if a mock/test omits species variants.
     this.outfitSprite = null;
     this.outfitBaseY = 0;
     this.outfitBaseScaleX = 0.5;
     this.outfitBaseScaleY = 0.5;
     if (this.acc.outfit && this.acc.outfit !== 'none') {
-      const outfitAnchor = this.rig.anchors.outfit || this.rig.bodyPos;
-      const outfit = addAnimatedAcc('outfit', this.acc.outfit, outfitAnchor[0], outfitAnchor[1], 0.5, 0.5, 0);
-      if (outfit) {
-        const sx = this.locomotion === 'bipedal' ? 0.64 : 0.56;
-        const sy = this.locomotion === 'bipedal' ? 0.48 : 0.44;
-        outfit.img.setScale(sx, sy);
-        this.outfitSprite = outfit.img;
-        this.outfitBaseY = outfit.img.y;
-        this.outfitBaseScaleX = sx;
-        this.outfitBaseScaleY = sy;
-        this.container.add(this.outfitSprite);
+      const speciesBankId = `mod_acc_outfit_${species}_${this.acc.outfit}_${teamId}`;
+      const speciesFrames = modularAssets.getFrames(speciesBankId);
+      if (speciesFrames.length) {
+        const img = makePart(speciesFrames[0], this.rig.bodyPos[0], this.rig.bodyPos[1], 0.5, 0.5);
+        if (img) {
+          this.outfitSprite = img;
+          this.outfitBaseY = img.y;
+          this.outfitBaseScaleX = 0.5;
+          this.outfitBaseScaleY = 0.5;
+          this.container.add(this.outfitSprite);
+        }
+      } else {
+        const outfitAnchor = this.rig.anchors.outfit || this.rig.bodyPos;
+        const outfit = addAnimatedAcc('outfit', this.acc.outfit, outfitAnchor[0], outfitAnchor[1], 0.5, 0.5, 0);
+        if (outfit) {
+          const sx = this.locomotion === 'bipedal' ? 0.64 : 0.56;
+          const sy = this.locomotion === 'bipedal' ? 0.48 : 0.44;
+          outfit.img.setScale(sx, sy);
+          this.outfitSprite = outfit.img;
+          this.outfitBaseY = outfit.img.y;
+          this.outfitBaseScaleX = sx;
+          this.outfitBaseScaleY = sy;
+          this.container.add(this.outfitSprite);
+        }
       }
     }
 
