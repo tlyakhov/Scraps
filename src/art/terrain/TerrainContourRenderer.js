@@ -8,7 +8,7 @@
  * and per-biome curved surface ribbon rendering (`drawBiomeSurfaceRibbon`).
  */
 
-import { RENDER_DEPTH } from '../../game/constants.js';
+import { WATER_Y, RENDER_DEPTH } from '../../game/constants.js';
 import { createSeededRng } from '../../game/terrainPhysics.js';
 import { graphicsSettings } from '../../game/graphicsSettings.js';
 

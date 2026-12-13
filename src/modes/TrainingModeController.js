@@ -8,11 +8,17 @@
  */
 
 import {
+  WORLD_W,
+  WORLD_H,
+  WATER_Y,
   GRAVITY,
+  MAX_WIND,
   TURN_DURATION,
+  RETREAT_DURATION,
   TEAMS,
   SPECIES_CONFIG,
   BATTLE_PHASE,
+  CAMERA_CONFIG,
 } from '../game/constants.js';
 import {
   normalizeMatchRules,
@@ -29,13 +35,16 @@ import {
 } from '../art/envArt.js';
 import { TerrainArtRenderer } from '../art/terrainArt.js';
 import { LandscapeLightingSystem } from '../art/lightingShader.js';
+import { BattleEffectsPresenter } from '../art/battleEffects.js';
 import { TerrainPhysics } from '../game/terrainPhysics.js';
 import { Scrap } from '../game/scrap.js';
 import { WeaponSystem } from '../game/projectiles.js';
+import { AIController } from '../game/ai.js';
 import { PaperMarineLife } from '../art/ambient/marineLife.js';
 import { PaperSkyBirds } from '../art/ambient/skyBirds.js';
 import { ScrapDebrisSystem } from '../art/ambient/scrapDebris.js';
 import { PhysicsWorld } from '../physics/index.js';
+import { achievementStore } from '../game/achievements.js';
 import { sfx } from '../audio/sfx.js';
 import { lofiMusic } from '../audio/lofiMusic.js';
 

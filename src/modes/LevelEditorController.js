@@ -7,7 +7,14 @@
  * undo history, live terrain canvas rebuilds, and persistence via `customLevelStore`.
  */
 
-import { GRAVITY, BATTLE_PHASE } from '../game/constants.js';
+import {
+  WORLD_W,
+  WORLD_H,
+  WATER_Y,
+  GRAVITY,
+  BATTLE_PHASE,
+  CAMERA_CONFIG,
+} from '../game/constants.js';
 import {
   normalizeMatchRules,
   resolveWorldMetrics,
@@ -18,9 +25,11 @@ import {
 } from '../art/envArt.js';
 import { TerrainArtRenderer } from '../art/terrainArt.js';
 import { LandscapeLightingSystem } from '../art/lightingShader.js';
+import { BattleEffectsPresenter } from '../art/battleEffects.js';
 import { TerrainPhysics } from '../game/terrainPhysics.js';
 import { PaperMarineLife } from '../art/ambient/marineLife.js';
 import { PhysicsWorld } from '../physics/index.js';
+import { achievementStore } from '../game/achievements.js';
 import {
   customLevelStore,
   normalizeCustomLevel,
