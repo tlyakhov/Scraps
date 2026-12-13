@@ -16,8 +16,9 @@ const PERF_UI_CONFIG = Object.freeze({
 });
 
 export class PerfOverlayUI {
-  constructor(scene) {
+  constructor(scene, onVisibilityChange = null) {
     this.scene = scene;
+    this.onVisibilityChange = onVisibilityChange;
     this.visible = false;
     this._timerId = null;
 
@@ -98,6 +99,7 @@ export class PerfOverlayUI {
     this.els.btnToggleHud?.classList.add('perf-active');
     this.render();
     this._timerId = setInterval(() => this.render(), PERF_UI_CONFIG.REFRESH_INTERVAL_MS);
+    this.onVisibilityChange?.(true);
   }
 
   hide() {
@@ -109,6 +111,7 @@ export class PerfOverlayUI {
       clearInterval(this._timerId);
       this._timerId = null;
     }
+    this.onVisibilityChange?.(false);
   }
 
   toggle() {

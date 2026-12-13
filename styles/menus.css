@@ -1015,6 +1015,86 @@
   font-size: 13px;
 }
 
+.debug-menu-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: rgba(58, 43, 32, 0.12);
+  color: #5a4332;
+  border: 1px solid rgba(58, 43, 32, 0.22);
+}
+
+/* Hidden Debug Submenu Modal (F8) */
+.debug-menu-card {
+  width: min(620px, 94vw);
+  text-align: left;
+}
+
+.debug-menu-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.debug-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  text-align: left;
+}
+
+.debug-menu-copy {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.debug-menu-copy strong {
+  font-size: 14.5px;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.debug-menu-copy small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  line-height: 1.25;
+}
+
+.debug-status-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(58, 43, 32, 0.1);
+  color: #6b5340;
+  border: 1px solid rgba(58, 43, 32, 0.2);
+}
+
+.debug-status-pill.active {
+  background: rgba(74, 138, 86, 0.18);
+  color: #2c6336;
+  border-color: rgba(74, 138, 86, 0.45);
+}
+
+.debug-menu-footer {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1.5px dashed rgba(58, 43, 32, 0.2);
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
 /* Scrap Debug Showcase Modal */
 .debug-card {
   width: min(1140px, 95vw);

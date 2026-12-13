@@ -73,6 +73,7 @@ import {
 import { RigidBody, BODY_FLAGS, CharacterStepEvents, CHARACTER_EVENT_FLAGS } from '../src/physics/index.js';
 import { HeadlessCharacter } from '../src/sim/HeadlessCharacter.js';
 import { CHARACTER_FLAGS, REPLAY_CHARACTER_FLAGS, packReplayCharacterFlags } from '../src/sim/characterFlags.js';
+import { DebugMenuUI } from '../src/ui/debugMenuUI.js';
 import { sfx } from '../src/audio/sfx.js';
 import {
   characterVoices,
@@ -1757,6 +1758,155 @@ test('structs with >4 boolean flags store compact integer bitmasks with zero own
   assertEqual(typeof lofiMusic.flags, 'number');
   assertEqual(Object.prototype.hasOwnProperty.call(lofiMusic, 'enabled'), false);
   assertEqual((lofiMusic.flags & LOFI_ENGINE_FLAGS.ENABLED) !== 0, lofiMusic.enabled);
+});
+
+test('DebugMenuUI hides all debug UIs by default and toggles the Debug submenu with F8', () => {
+  const makeEl = (initiallyHidden = false) => {
+    const classes = new Set(initiallyHidden ? ['hidden'] : []);
+    const listeners = {};
+    return {
+      textContent: '',
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c),
+        toggle: (c, force) => {
+          if (force === undefined) {
+            if (classes.has(c)) classes.delete(c);
+            else classes.add(c);
+          } else if (force) {
+            classes.add(c);
+          } else {
+            classes.delete(c);
+          }
+        },
+      },
+      addEventListener: (ev, fn) => {
+        (listeners[ev] ||= []).push(fn);
+      },
+      click: () => {
+        for (const fn of listeners.click || []) fn();
+      },
+    };
+  };
+
+  const domMap = {
+    'debug-menu-modal': makeEl(true),
+    'btn-open-debug-menu': makeEl(true),
+    'btn-close-debug-menu': makeEl(false),
+    'btn-open-aisim': makeEl(false),
+    'btn-debug-perf': makeEl(false),
+    'debug-perf-status': makeEl(false),
+    'btn-perf-toggle': makeEl(true),
+    'btn-pause-testcases': makeEl(true),
+  };
+  const winListeners = {};
+  const mockWin = {
+    addEventListener: (ev, fn) => {
+      (winListeners[ev] ||= []).push(fn);
+    },
+    removeEventListener: (ev, fn) => {
+      winListeners[ev] = (winListeners[ev] || []).filter((f) => f !== fn);
+    },
+    dispatchKey: (key) => {
+      for (const fn of winListeners.keydown || []) {
+        fn({ key, code: key, repeat: false, preventDefault() {} });
+      }
+    },
+  };
+
+  let titleShown = 0;
+  let overlaysHidden = 0;
+  const openedTestCases = [];
+  const mockPerf = {
+    visible: false,
+    toggle() {
+      this.visible = !this.visible;
+    },
+    hide() {
+      this.visible = false;
+    },
+  };
+  const mockShowcase = { els: { modal: makeEl(true) }, hideModal() { this.els.modal.classList.add('hidden'); } };
+  const mockTestCases = {
+    returnTarget: 'debug',
+    els: { modal: makeEl(true) },
+    open(target, tab) {
+      this.returnTarget = target;
+      this.els.modal.classList.remove('hidden');
+      openedTestCases.push({ target, tab });
+    },
+    hideModal() {
+      this.els.modal.classList.add('hidden');
+    },
+  };
+
+  const debugMenu = new DebugMenuUI(
+    {
+      showTitleModal: () => {
+        titleShown += 1;
+      },
+      hideOverlaysForModal: () => {
+        overlaysHidden += 1;
+      },
+    },
+    {
+      doc: { getElementById: (id) => domMap[id] || null },
+      win: mockWin,
+      debugShowcaseUI: mockShowcase,
+      testCasesUI: mockTestCases,
+      perfUI: mockPerf,
+    }
+  );
+
+  // Hidden by default
+  assertEqual(debugMenu.debugEnabled, false, 'debug mode starts disabled');
+  assertEqual(domMap['btn-open-debug-menu'].classList.contains('hidden'), true, 'Debug main menu button hidden by default');
+  assertEqual(domMap['debug-menu-modal'].classList.contains('hidden'), true, 'Debug submenu modal hidden by default');
+  assertEqual(domMap['btn-perf-toggle'].classList.contains('hidden'), true, 'HUD Perf button hidden by default');
+  assertEqual(domMap['btn-pause-testcases'].classList.contains('hidden'), true, 'Pause Test Cases button hidden by default');
+
+  // Press F8 -> reveals Debug button & debug controls
+  mockWin.dispatchKey('F8');
+  assertEqual(debugMenu.debugEnabled, true, 'F8 enables debug mode');
+  assertEqual(domMap['btn-open-debug-menu'].classList.contains('hidden'), false, 'Debug main menu button visible after F8');
+  assertEqual(domMap['btn-perf-toggle'].classList.contains('hidden'), false, 'HUD Perf button visible after F8');
+  assertEqual(domMap['btn-pause-testcases'].classList.contains('hidden'), false, 'Pause Test Cases button visible after F8');
+
+  // Click Debug button -> opens Debug submenu modal
+  domMap['btn-open-debug-menu'].click();
+  assertEqual(overlaysHidden, 1, 'hides title/overlays when opening Debug submenu');
+  assertEqual(domMap['debug-menu-modal'].classList.contains('hidden'), false, 'Debug submenu opens');
+
+  // Toggle Perf from Debug submenu
+  domMap['btn-debug-perf'].click();
+  assertEqual(mockPerf.visible, true, 'Perf button toggles Performance Profiler on');
+  assertEqual(domMap['debug-perf-status'].textContent, 'On', 'Perf status badge updates to On');
+
+  // Open AI-vs-AI Simulator directly from Debug submenu
+  domMap['btn-open-aisim'].click();
+  assertEqual(openedTestCases.length, 1);
+  assertEqual(openedTestCases[0].target, 'debug');
+  assertEqual(openedTestCases[0].tab, 'aisim');
+
+  // Press F8 again -> hides Debug mode, closes open debug modals & perf overlay, returns to title
+  mockWin.dispatchKey('F8');
+  assertEqual(debugMenu.debugEnabled, false, 'second F8 disables debug mode');
+  assertEqual(domMap['btn-open-debug-menu'].classList.contains('hidden'), true, 'Debug main menu button hidden again');
+  assertEqual(mockTestCases.els.modal.classList.contains('hidden'), true, 'open debug TestCases modal closed on F8 hide');
+  assertEqual(mockPerf.visible, false, 'Performance Profiler hidden on F8 hide');
+  assert(titleShown >= 1, 'returns to Title Menu when hiding Debug mode while in a debug modal');
+
+  debugMenu.destroy();
+
+  // Verify index.html markup structure when `read` is available in JSC
+  if (typeof read === 'function') {
+    const html = read('index.html');
+    assert(html.includes('id="btn-open-debug-menu" class="secondary-btn debug-open-btn main-menu-btn hidden"'), 'Main menu Debug button is hidden by default in index.html');
+    assert(html.includes('id="debug-menu-modal" class="modal-backdrop hidden"'), 'Debug submenu modal exists and is hidden by default');
+    assert(html.includes('id="btn-open-aisim"'), 'Debug submenu exposes Headless AI-vs-AI Simulator');
+    assert(html.includes('id="btn-debug-perf"'), 'Debug submenu exposes Performance Profiler Overlay');
+  }
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`

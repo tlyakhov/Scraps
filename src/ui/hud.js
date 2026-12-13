@@ -11,6 +11,7 @@ import { TrainingUI } from './trainingUI.js';
 import { TeamManagerUI } from './teamManagerUI.js';
 import { CustomModeUI } from './customModeUI.js';
 import { LevelEditorUI } from './levelEditorUI.js';
+import { DebugMenuUI } from './debugMenuUI.js';
 import { DebugShowcaseUI } from './debugShowcaseUI.js';
 import { TestCasesUI } from './testCasesUI.js';
 import { GameOverUI } from './gameOverUI.js';
@@ -155,7 +156,12 @@ export class PaperHUD {
     this.gameOverUI = new GameOverUI(this.nav);
     this.actionReplayUI = new ActionReplayUI(scene, this.nav);
     this.loadingUI = new LoadingUI();
-    this.perfUI = new PerfOverlayUI(scene);
+    this.perfUI = new PerfOverlayUI(scene, () => this.debugMenuUI?.syncPerfStatus());
+    this.debugMenuUI = new DebugMenuUI(this.nav, {
+      debugShowcaseUI: this.debugShowcaseUI,
+      testCasesUI: this.testCasesUI,
+      perfUI: this.perfUI,
+    });
 
     this._bindBattleControls();
     this._animatePinwheel();
@@ -179,6 +185,15 @@ export class PaperHUD {
         this.els.titleModal?.classList.remove('hidden');
       },
       hideTitleModal: () => this.els.titleModal?.classList.add('hidden'),
+      showDebugMenu: () => {
+        if (this.debugMenuUI?.debugEnabled) {
+          this.debugMenuUI.open();
+        } else {
+          this._refreshTitleJoke();
+          this.els.titleModal?.classList.remove('hidden');
+        }
+      },
+      hideDebugMenu: () => this.debugMenuUI?.hideModal(),
       showPauseModal: () => this.els.pauseModal?.classList.remove('hidden'),
       hidePauseModal: () => this.els.pauseModal?.classList.add('hidden'),
       showGameOverModal: () => this.gameOverUI.showModal(),
@@ -189,6 +204,7 @@ export class PaperHUD {
         this.gameOverUI.hideModal();
         this.teamManagerUI.hideModals();
         this.settingsUI.hideModal();
+        this.debugMenuUI?.hideModal();
       },
       hideOverlaysForEditor: () => {
         this.els.titleModal?.classList.add('hidden');
@@ -199,6 +215,7 @@ export class PaperHUD {
         this.settingsUI.hideModal();
         this.trainingUI.hideAll();
         this.customModeUI.hideModal();
+        this.debugMenuUI?.hideModal();
         this.debugShowcaseUI.hideModal();
         this.testCasesUI.hideModal();
       },
@@ -209,6 +226,7 @@ export class PaperHUD {
         this.teamManagerUI.hideModals();
         this.settingsUI.hideModal();
         this.customModeUI.hideModal();
+        this.debugMenuUI?.hideModal();
         this.debugShowcaseUI.hideModal();
         this.testCasesUI.hideModal();
         this.els.hudLayer?.classList.remove('hidden');
@@ -313,6 +331,7 @@ export class PaperHUD {
     this.settingsUI.hideModal();
     this.trainingUI.hideAll();
     this.customModeUI.hideModal();
+    this.debugMenuUI?.hideModal();
     this.debugShowcaseUI.hideModal();
     this.testCasesUI.hideModal();
     this.actionReplayUI.hide();

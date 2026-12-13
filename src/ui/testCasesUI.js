@@ -105,7 +105,7 @@ export class TestCasesUI {
   }
 
   _bindEvents() {
-    this.els.btnOpen?.addEventListener('click', () => this.open('title'));
+    this.els.btnOpen?.addEventListener('click', () => this.open('debug', 'cases'));
     this.els.btnClose?.addEventListener('click', () => this.close());
     this.els.modeTabs?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-tc-tab]');
@@ -256,10 +256,11 @@ export class TestCasesUI {
     this.els.modal?.classList.add('hidden');
   }
 
-  open(returnTarget = 'title') {
+  open(returnTarget = 'debug', initialTab = 'cases') {
     this.returnTarget = returnTarget;
     this.nav.hideOverlaysForModal();
     this.els.modal?.classList.remove('hidden');
+    this._switchTab(initialTab);
 
     const canSnapshot = returnTarget === 'pause' && this.scene.matchRunning;
     this.els.btnSnapshot?.classList.toggle('hidden', !canSnapshot);
@@ -278,6 +279,13 @@ export class TestCasesUI {
     switch (this.returnTarget) {
       case 'pause':
         this.nav.showPauseModal();
+        break;
+      case 'debug':
+        if (typeof this.nav.showDebugMenu === 'function') {
+          this.nav.showDebugMenu();
+        } else {
+          this.nav.showTitleModal();
+        }
         break;
       default:
         this.nav.showTitleModal();

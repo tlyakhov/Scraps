@@ -90,7 +90,7 @@ export class DebugShowcaseUI {
   }
 
   open() {
-    this.nav.hideTitleModal();
+    this.nav.hideOverlaysForModal();
     characterVoices.preloadAll();
     this.els.modal?.classList.remove('hidden');
 
@@ -109,7 +109,11 @@ export class DebugShowcaseUI {
 
   close() {
     this.hideModal();
-    this.nav.showTitleModal();
+    if (typeof this.nav.showDebugMenu === 'function') {
+      this.nav.showDebugMenu();
+    } else {
+      this.nav.showTitleModal();
+    }
   }
 
   _buildSpeciesGrid() {
