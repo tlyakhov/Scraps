@@ -8,13 +8,14 @@ import {
   START_TIME_OPTIONS,
   CUSTOM_MODE_PRESETS,
   SLOT_CONTROL_OPTIONS,
+  DEFAULT_SLOT_CONTROLS,
   normalizeMatchRules,
   isAllAiMatchup,
   matchConfigStore,
 } from '../game/matchConfig.js';
 import { customLevelStore } from '../game/customLevelStore.js';
 import { BIOME_MIX_OPTIONS } from '../game/biomes.js';
-import { escapeHtml, formatTeamRole } from './uiUtils.js';
+import { escapeHtml } from './uiUtils.js';
 
 /**
  * Full-Custom Game Mode Configurator Modal UI.
@@ -219,18 +220,17 @@ export class CustomModeUI {
     });
 
     this.els.btnCmAiDemo?.addEventListener('click', () => {
-      const matchup = teamStore.getMatchup();
-      const currentlyAllAi = isAllAiMatchup(this.draft, matchup.slotTeams);
+      const currentlyAllAi = isAllAiMatchup(this.draft);
       const patch = {};
       if (currentlyAllAi) {
         for (const slotId of TEAM_SLOT_IDS) {
-          patch[`${slotId}Control`] = 'team';
+          patch[`${slotId}Control`] = DEFAULT_SLOT_CONTROLS[slotId];
         }
       } else {
         const defaultCpuSkills = ['cpu_hard', 'cpu_medium', 'cpu_hard', 'cpu_easy'];
         TEAM_SLOT_IDS.forEach((slotId, idx) => {
-          const team = matchup.slotTeams[slotId];
-          patch[`${slotId}Control`] = team?.type === 'cpu' ? 'team' : defaultCpuSkills[idx];
+          const cur = this.draft[`${slotId}Control`];
+          patch[`${slotId}Control`] = cur && cur.startsWith('cpu_') ? cur : defaultCpuSkills[idx];
         });
       }
       this.draft = normalizeMatchRules({ ...this.draft, ...patch });
@@ -362,12 +362,12 @@ export class CustomModeUI {
         ui.team.innerHTML = allTeams
           .map(
             (t) =>
-              `<option value="${t.id}" ${t.id === curTeam?.id ? 'selected' : ''}>${escapeHtml(t.name)} (${formatTeamRole(t)})</option>`
+              `<option value="${t.id}" ${t.id === curTeam?.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`
           )
           .join('');
       }
       if (ui.control) {
-        ui.control.value = r[`${slotId}Control`] || 'team';
+        ui.control.value = r[`${slotId}Control`] || DEFAULT_SLOT_CONTROLS[slotId];
       }
       const cnt = r[`${slotId}CharacterCount`] ?? 4;
       const hp = r[`${slotId}StartHp`] ?? 100;
@@ -383,7 +383,7 @@ export class CustomModeUI {
       ui.spreadVal.textContent = `${spreadPct}%`;
     });
 
-    const allAi = isAllAiMatchup(r, matchup.slotTeams);
+    const allAi = isAllAiMatchup(r);
     this.els.btnCmAiDemo?.classList.toggle('active', allAi);
     if (this.els.btnLaunch) {
       this.els.btnLaunch.textContent = allAi ? 'Watch Custom AI vs AI' : 'Launch Custom Match';

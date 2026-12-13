@@ -40,33 +40,39 @@ const UTILITY_IDS = new Set(UTILITY_WEAPONS.map((w) => w.id));
 // =========================================================================
 
 test('resolveSlotControl and isAllAiMatchup enable AI-vs-AI in Regular and Custom setups', () => {
-  const humanTeam = { id: 'tA', type: 'human', aiSkill: 'medium' };
-  const cpuTeam = { id: 'tB', type: 'cpu', aiSkill: 'medium' };
+  const humanSlot = resolveSlotControl('human', 'teamA');
+  assertEqual(humanSlot.isAI, false, 'human controller resolves to non-AI');
 
-  const defaultA = resolveSlotControl(humanTeam, 'team');
-  assertEqual(defaultA.isAI, false, 'team default preserves human');
-
-  const overrideA = resolveSlotControl(humanTeam, 'cpu_hard');
-  assertEqual(overrideA.isAI, true, 'cpu_hard override switches human slot to AI');
-  assertEqual(overrideA.aiSkill, 'hard', 'cpu_hard override sets skill to hard');
+  const cpuHardSlot = resolveSlotControl('cpu_hard', 'teamA');
+  assertEqual(cpuHardSlot.isAI, true, 'cpu_hard controller sets slot to AI');
+  assertEqual(cpuHardSlot.aiSkill, 'hard', 'cpu_hard controller sets skill to hard');
 
   const rules = normalizeMatchRules({
     teamCount: 2,
     teamAControl: 'cpu_hard',
-    teamBControl: 'team',
+    teamBControl: 'cpu_medium',
   });
   assertEqual(
-    isAllAiMatchup(rules, { teamA: humanTeam, teamB: cpuTeam }),
+    isAllAiMatchup(rules),
     true,
-    'overriding Team A to CPU turns Human vs CPU into an All-AI matchup'
+    'setting both Team A and Team B controllers to CPU makes an All-AI matchup'
   );
+
+  const migrated = normalizeMatchRules({
+    teamCount: 2,
+    teamAControl: 'team',
+    teamBControl: 'team',
+  });
+  assertEqual(migrated.teamAControl, 'human', 'legacy team control migrates slot A to human');
+  assertEqual(migrated.teamBControl, 'cpu_medium', 'legacy team control migrates slot B to cpu_medium');
+  assertEqual(isAllAiMatchup(migrated), false, 'default Human vs CPU matchup is not all-AI');
 
   const showcase = CUSTOM_MODE_PRESETS.find((p) => p.id === 'ai_showcase');
   assert(Boolean(showcase), 'AI vs AI Showcase preset exists in CUSTOM_MODE_PRESETS');
   assertEqual(
-    isAllAiMatchup(showcase.rules, { teamA: humanTeam, teamB: humanTeam }),
+    isAllAiMatchup(showcase.rules),
     true,
-    'AI vs AI Showcase preset resolves to all-AI even with human saved teams'
+    'AI vs AI Showcase preset resolves to all-AI strictly from per-match controllers'
   );
 });
 

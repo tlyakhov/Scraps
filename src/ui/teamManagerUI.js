@@ -8,12 +8,12 @@ import { teamStore, WEAPON_DISPLAY_NAMES } from '../game/teamStore.js';
 import {
   matchConfigStore,
   SLOT_CONTROL_OPTIONS,
+  DEFAULT_SLOT_CONTROLS,
   resolveSlotControl,
   isAllAiMatchup,
 } from '../game/matchConfig.js';
 import { characterVoices } from '../audio/characterVoices.js';
 import {
-  DIFFICULTY_LABELS,
   formatTeamRole,
   pickRandomItem,
   escapeHtml,
@@ -107,9 +107,6 @@ export class TeamManagerUI {
       btnCreateTeam: document.getElementById('btn-create-team'),
       tmTeamList: document.getElementById('tm-team-list'),
       tmNameInput: document.getElementById('tm-name-input'),
-      tmTypeGroup: document.getElementById('tm-type-group'),
-      tmSkillRow: document.getElementById('tm-skill-row'),
-      tmSkillGroup: document.getElementById('tm-skill-group'),
       tmCharacterTabs: document.getElementById('tm-character-tabs'),
       characterPreviewCanvas: document.getElementById('character-preview-canvas'),
       characterPreviewWeapons: document.getElementById('character-preview-weapons'),
@@ -176,18 +173,17 @@ export class TeamManagerUI {
     this.els.btnDmAiDemo?.addEventListener('click', () => {
       const matchup = teamStore.getMatchup();
       const rules = matchConfigStore.getRules();
-      const currentlyAllAi = isAllAiMatchup({ ...rules, teamCount: matchup.teamCount }, matchup.slotTeams);
+      const currentlyAllAi = isAllAiMatchup({ ...rules, teamCount: matchup.teamCount });
       const patch = {};
       if (currentlyAllAi) {
         for (const slotId of TEAM_SLOT_IDS) {
-          patch[`${slotId}Control`] = 'team';
+          patch[`${slotId}Control`] = DEFAULT_SLOT_CONTROLS[slotId];
         }
       } else {
         const defaultCpuSkills = ['cpu_hard', 'cpu_medium', 'cpu_hard', 'cpu_easy'];
         TEAM_SLOT_IDS.forEach((slotId, idx) => {
-          const team = matchup.slotTeams[slotId];
-          const isAlreadyCpu = team?.type === 'cpu';
-          patch[`${slotId}Control`] = isAlreadyCpu ? 'team' : defaultCpuSkills[idx];
+          const cur = rules[`${slotId}Control`];
+          patch[`${slotId}Control`] = cur && cur.startsWith('cpu_') ? cur : defaultCpuSkills[idx];
         });
       }
       matchConfigStore.updateRules(patch);
@@ -250,8 +246,6 @@ export class TeamManagerUI {
     this.els.btnCreateTeam?.addEventListener('click', () => {
       const created = teamStore.createTeam({
         name: pickRandomItem(RANDOM_TEAM_NAMES),
-        type: 'human',
-        aiSkill: 'medium',
       });
       this.editingCharacterSlot = 0;
       this._loadDraftForTeam(created.id);
@@ -259,18 +253,6 @@ export class TeamManagerUI {
       this._renderTeamManager();
       this.els.tmNameInput.focus();
       this.els.tmNameInput.select();
-    });
-
-    this.els.tmTypeGroup?.addEventListener('click', (e) => {
-      const btn = e.target.closest('.choice-pill');
-      if (!btn) return;
-      this._setEditorType(btn.dataset.type);
-    });
-
-    this.els.tmSkillGroup?.addEventListener('click', (e) => {
-      const btn = e.target.closest('.choice-pill');
-      if (!btn) return;
-      this._setEditorSkill(btn.dataset.skill);
     });
 
     this.els.tmCharacterTabs?.addEventListener('click', (e) => {
@@ -347,8 +329,6 @@ export class TeamManagerUI {
       if (!this.editingTeamId) return;
       teamStore.updateTeam(this.editingTeamId, {
         name: this.els.tmNameInput.value.trim() || 'Paper Squad',
-        type: this._draftType,
-        aiSkill: this._draftSkill,
         characters: this.draftCharacters,
       });
       this.els.tmSaveStatus.textContent = 'Saved!';
@@ -445,14 +425,14 @@ export class TeamManagerUI {
       for (const t of teams) {
         const opt = document.createElement('option');
         opt.value = t.id;
-        opt.textContent = `${t.name} (${formatTeamRole(t)})`;
+        opt.textContent = t.name;
         if (t.id === selectedId) opt.selected = true;
         sel.appendChild(opt);
       }
     };
 
-    const fmtSquad = (t, count, controlMode) => {
-      const resolved = resolveSlotControl(t, controlMode);
+    const fmtSquad = (t, count, controlMode, slotId) => {
+      const resolved = resolveSlotControl(controlMode, slotId);
       const baseNames = t.characters
         .slice(0, Math.min(4, count))
         .map((s) => SPECIES_CONFIG[s.species]?.label || s.species);
@@ -467,15 +447,15 @@ export class TeamManagerUI {
       const team = matchup.slotTeams[slotId];
       if (!team) return;
       const countVal = rules[`${slotId}CharacterCount`] ?? 4;
-      const ctrlVal = rules[`${slotId}Control`] || 'team';
+      const ctrlVal = rules[`${slotId}Control`] || DEFAULT_SLOT_CONTROLS[slotId];
       fillSelect(ui.select, team.id);
       if (ui.control) ui.control.value = ctrlVal;
       if (ui.count) ui.count.value = String(countVal);
       if (ui.record) ui.record.textContent = `${team.stats.wins}W – ${team.stats.losses}L`;
-      if (ui.summary) ui.summary.textContent = fmtSquad(team, countVal, ctrlVal);
+      if (ui.summary) ui.summary.textContent = fmtSquad(team, countVal, ctrlVal, slotId);
     });
 
-    const allAi = isAllAiMatchup({ ...rules, teamCount }, matchup.slotTeams);
+    const allAi = isAllAiMatchup({ ...rules, teamCount });
     this.els.btnDmAiDemo?.classList.toggle('active', allAi);
     if (this.els.btnStart) {
       this.els.btnStart.textContent = allAi ? 'Watch AI vs AI Match' : 'Start Deathmatch';
@@ -501,10 +481,14 @@ export class TeamManagerUI {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `tm-team-item ${t.id === this.editingTeamId ? 'selected' : ''}`;
+      const rosterPreview = t.characters
+        .slice(0, 2)
+        .map((m) => SPECIES_CONFIG[m.species]?.label || m.species)
+        .join(', ');
       btn.innerHTML = `
         <span class="tm-item-name">${escapeHtml(t.name)}</span>
         <span class="tm-item-meta">
-          <span>${formatTeamRole(t)}</span>
+          <span>${escapeHtml(rosterPreview)}</span>
           <span>${t.stats.wins}W–${t.stats.losses}L</span>
         </span>
       `;
@@ -521,8 +505,6 @@ export class TeamManagerUI {
     if (!active) return;
 
     this.els.tmNameInput.value = active.name;
-    this._setEditorType(active.type);
-    this._setEditorSkill(active.aiSkill);
     this.els.btnTmDelete.disabled = teams.length <= 2;
 
     this._renderCharacterSlotEditor();
@@ -570,7 +552,9 @@ export class TeamManagerUI {
     this.els.tmAccNeckwear.value = character.accessories.neckwear || 'bandana';
     this.els.tmAccExtra.value = character.accessories.extra || 'none';
 
-    const previewTeamId = this._draftType === 'cpu' ? 'teamB' : 'teamA';
+    const matchup = teamStore.getMatchup();
+    const assignedSlot = TEAM_SLOT_IDS.find((id) => matchup.slotTeams[id]?.id === this.editingTeamId);
+    const previewTeamId = assignedSlot || 'teamA';
     if (!modularAssets.loaded) {
       modularAssets.ensureLoaded().then(() => {
         if (!this.els.teamsModal.classList.contains('hidden')) {
@@ -591,22 +575,6 @@ export class TeamManagerUI {
       this.els.characterPreviewWeapons.textContent = spCfg.uniqueWeapons
         .map((w) => w.shortName)
         .join(' • ');
-    }
-  }
-
-  _setEditorType(type) {
-    this._draftType = type === 'cpu' ? 'cpu' : 'human';
-    for (const pill of this.els.tmTypeGroup.querySelectorAll('.choice-pill')) {
-      pill.classList.toggle('active', pill.dataset.type === this._draftType);
-    }
-    this.els.tmSkillRow.classList.toggle('hidden-row', this._draftType !== 'cpu');
-    this._renderCharacterSlotEditor();
-  }
-
-  _setEditorSkill(skill) {
-    this._draftSkill = DIFFICULTY_LABELS[skill] ? skill : 'medium';
-    for (const pill of this.els.tmSkillGroup.querySelectorAll('.choice-pill')) {
-      pill.classList.toggle('active', pill.dataset.skill === this._draftSkill);
     }
   }
 }

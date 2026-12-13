@@ -46,22 +46,28 @@ export const START_TIME_OPTIONS = [
 ];
 
 export const SLOT_CONTROL_OPTIONS = Object.freeze([
-  { id: 'team', label: 'Team Default' },
   { id: 'human', label: 'Human Player' },
   { id: 'cpu_easy', label: 'CPU (Easy)' },
   { id: 'cpu_medium', label: 'CPU (Medium)' },
   { id: 'cpu_hard', label: 'CPU (Hard)' },
 ]);
 
+export const DEFAULT_SLOT_CONTROLS = Object.freeze({
+  teamA: 'human',
+  teamB: 'cpu_medium',
+  teamC: 'cpu_hard',
+  teamD: 'cpu_easy',
+});
+
 const VALID_SLOT_CONTROLS = new Set(SLOT_CONTROL_OPTIONS.map((o) => o.id));
 
 export const DEFAULT_MATCH_RULES = {
   // Teams & Squads
   teamCount: 2, // 2..4 participating teams
-  teamAControl: 'team', // 'team' | 'human' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard'
-  teamBControl: 'team',
-  teamCControl: 'team',
-  teamDControl: 'team',
+  teamAControl: DEFAULT_SLOT_CONTROLS.teamA, // 'human' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard'
+  teamBControl: DEFAULT_SLOT_CONTROLS.teamB,
+  teamCControl: DEFAULT_SLOT_CONTROLS.teamC,
+  teamDControl: DEFAULT_SLOT_CONTROLS.teamD,
   teamACharacterCount: 4,
   teamBCharacterCount: 4,
   teamCCharacterCount: 4,
@@ -275,14 +281,15 @@ export function normalizeMatchRules(raw = {}) {
   const rawSd = Math.round(clamp(src.suddenDeathTurn, 0, 30, DEFAULT_MATCH_RULES.suddenDeathTurn));
   const suddenDeathTurn = rawSd > 0 && rawSd < 4 ? 4 : rawSd;
 
-  const normControl = (val) => (VALID_SLOT_CONTROLS.has(val) ? val : 'team');
+  const normControl = (val, slotId) =>
+    VALID_SLOT_CONTROLS.has(val) ? val : DEFAULT_SLOT_CONTROLS[slotId];
 
   return {
     teamCount: Math.round(clamp(src.teamCount, 2, 4, DEFAULT_MATCH_RULES.teamCount)),
-    teamAControl: normControl(src.teamAControl),
-    teamBControl: normControl(src.teamBControl),
-    teamCControl: normControl(src.teamCControl),
-    teamDControl: normControl(src.teamDControl),
+    teamAControl: normControl(src.teamAControl, 'teamA'),
+    teamBControl: normControl(src.teamBControl, 'teamB'),
+    teamCControl: normControl(src.teamCControl, 'teamC'),
+    teamDControl: normControl(src.teamDControl, 'teamD'),
     teamACharacterCount: Math.round(clamp(src.teamACharacterCount ?? src.teamAScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamACharacterCount)),
     teamBCharacterCount: Math.round(clamp(src.teamBCharacterCount ?? src.teamBScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamBCharacterCount)),
     teamCCharacterCount: Math.round(clamp(src.teamCCharacterCount ?? src.teamCScrapCount, 1, 8, DEFAULT_MATCH_RULES.teamCCharacterCount)),
@@ -329,7 +336,9 @@ export function getTeamRule(rules, slotId) {
   const r = rules || DEFAULT_MATCH_RULES;
   const key = ['teamA', 'teamB', 'teamC', 'teamD'].includes(slotId) ? slotId : 'teamA';
   return {
-    control: VALID_SLOT_CONTROLS.has(r[`${key}Control`]) ? r[`${key}Control`] : 'team',
+    control: VALID_SLOT_CONTROLS.has(r[`${key}Control`])
+      ? r[`${key}Control`]
+      : DEFAULT_SLOT_CONTROLS[key],
     count: r[`${key}CharacterCount`] ?? DEFAULT_MATCH_RULES.teamACharacterCount,
     startHp: r[`${key}StartHp`] ?? CHARACTER_MAX_HP,
     damageScale: r[`${key}DamageScale`] ?? 1.0,
@@ -338,39 +347,47 @@ export function getTeamRule(rules, slotId) {
 }
 
 /**
- * Resolves effective `{ type, isAI, aiSkill }` for a team slot given the saved team
- * and optional per-match control override (`'team' | 'human' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard'`).
+ * Resolves effective `{ type, isAI, aiSkill }` strictly from the per-match slot
+ * controller (`'human' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard'`).
+ * Teams no longer store a default Human/CPU controller.
  */
-export function resolveSlotControl(teamCfg, controlMode = 'team') {
-  const baseType = teamCfg?.type === 'human' ? 'human' : 'cpu';
-  const baseSkill = ['easy', 'medium', 'hard'].includes(teamCfg?.aiSkill)
-    ? teamCfg.aiSkill
-    : 'medium';
+export function resolveSlotControl(controlMode, fallbackSlotId = 'teamA') {
+  // Support legacy 2-arg `(teamCfg, controlMode)` call shape safely without reading team defaults
+  const mode =
+    typeof controlMode === 'string'
+      ? controlMode
+      : typeof fallbackSlotId === 'string' && VALID_SLOT_CONTROLS.has(fallbackSlotId)
+        ? fallbackSlotId
+        : DEFAULT_SLOT_CONTROLS[fallbackSlotId] || DEFAULT_SLOT_CONTROLS.teamA;
 
-  switch (controlMode) {
+  switch (mode) {
     case 'human':
-      return { type: 'human', isAI: false, aiSkill: baseSkill };
+      return { type: 'human', isAI: false, aiSkill: 'medium' };
     case 'cpu_easy':
       return { type: 'cpu', isAI: true, aiSkill: 'easy' };
     case 'cpu_medium':
       return { type: 'cpu', isAI: true, aiSkill: 'medium' };
     case 'cpu_hard':
       return { type: 'cpu', isAI: true, aiSkill: 'hard' };
-    default:
-      return { type: baseType, isAI: baseType === 'cpu', aiSkill: baseSkill };
+    default: {
+      const defMode = DEFAULT_SLOT_CONTROLS[fallbackSlotId] || DEFAULT_SLOT_CONTROLS.teamA;
+      return defMode === 'human'
+        ? { type: 'human', isAI: false, aiSkill: 'medium' }
+        : resolveSlotControl(defMode, fallbackSlotId);
+    }
   }
 }
 
 /**
- * Returns true when every participating team slot in `rules` + `slotTeams` resolves to CPU.
+ * Returns true when every participating team slot in `rules` is set to a CPU controller.
  */
-export function isAllAiMatchup(rules, slotTeams = {}) {
+export function isAllAiMatchup(rules) {
   const r = rules || DEFAULT_MATCH_RULES;
   const count = Math.max(2, Math.min(4, r.teamCount || 2));
   const slots = ['teamA', 'teamB', 'teamC', 'teamD'].slice(0, count);
   return slots.every((slotId) => {
-    const mode = r[`${slotId}Control`] || 'team';
-    return resolveSlotControl(slotTeams[slotId], mode).isAI;
+    const mode = r[`${slotId}Control`] || DEFAULT_SLOT_CONTROLS[slotId];
+    return resolveSlotControl(mode, slotId).isAI;
   });
 }
 

@@ -25,6 +25,7 @@ import {
 } from './constants.js';
 import {
   DEFAULT_MATCH_RULES,
+  DEFAULT_SLOT_CONTROLS,
   normalizeMatchRules,
   resolveWorldMetrics,
   getTeamRule,
@@ -135,7 +136,14 @@ export class BattleScene extends Phaser.Scene {
     this.slotConfigs = {};
     for (const slotId of TEAM_SLOT_IDS) {
       const t = matchup.slotTeams[slotId] || matchup.teamA;
-      this.slotConfigs[slotId] = { ...t, slotId, isAI: t.type === 'cpu' };
+      const resolvedCtrl = resolveSlotControl(DEFAULT_SLOT_CONTROLS[slotId], slotId);
+      this.slotConfigs[slotId] = {
+        ...t,
+        slotId,
+        type: resolvedCtrl.type,
+        isAI: resolvedCtrl.isAI,
+        aiSkill: resolvedCtrl.aiSkill,
+      };
     }
   }
 
@@ -385,8 +393,8 @@ export class BattleScene extends Phaser.Scene {
           : [],
       };
       slotTeamsSnapshot[slotId] = cloned;
-      const controlMode = baseRules[`${slotId}Control`] || 'team';
-      const resolvedCtrl = resolveSlotControl(cloned, controlMode);
+      const controlMode = baseRules[`${slotId}Control`] || DEFAULT_SLOT_CONTROLS[slotId];
+      const resolvedCtrl = resolveSlotControl(controlMode, slotId);
       this.slotConfigs[slotId] = {
         ...cloned,
         slotId,

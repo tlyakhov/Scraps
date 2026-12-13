@@ -55,8 +55,6 @@ function getDefaultTeams() {
     {
       id: 'team_origami',
       name: 'Team Origami',
-      type: 'human',
-      aiSkill: 'medium',
       characters: [
         makeCharacterMember('capybara', 'Biscuit', { hat: 'none', outfit: 'belt', neckwear: 'bandana', extra: 'none' }),
         makeCharacterMember('giraffe', 'Noodle', { hat: 'beret', outfit: 'striped_tee', neckwear: 'knit_scarf', extra: 'none' }),
@@ -68,8 +66,6 @@ function getDefaultTeams() {
     {
       id: 'team_collage',
       name: 'Team Collage',
-      type: 'cpu',
-      aiSkill: 'medium',
       characters: [
         makeCharacterMember('fox', 'Rusty', { hat: 'sunhat', outfit: 'vest', neckwear: 'bandana', extra: 'none' }),
         makeCharacterMember('bear', 'Barnaby', { hat: 'beanie', outfit: 'overalls', neckwear: 'knit_scarf', extra: 'backpack' }),
@@ -81,8 +77,6 @@ function getDefaultTeams() {
     {
       id: 'team_canopy',
       name: 'Canopy Crew',
-      type: 'cpu',
-      aiSkill: 'hard',
       characters: [
         makeCharacterMember('kangaroo', 'Joey', { hat: 'crown', outfit: 'vest', neckwear: 'cape', extra: 'none' }),
         makeCharacterMember('sloth', 'Dozy', { hat: 'tophat', outfit: 'hoodie', neckwear: 'bowtie', extra: 'none' }),
@@ -94,8 +88,6 @@ function getDefaultTeams() {
     {
       id: 'team_cadets',
       name: 'Confetti Cadets',
-      type: 'cpu',
-      aiSkill: 'easy',
       characters: [
         makeCharacterMember('capybara', 'Tofu', { hat: 'partyhat', outfit: 'striped_tee', neckwear: 'bandana', extra: 'none' }),
         makeCharacterMember('sloth', 'Nappy', { hat: 'sunhat', outfit: 'hoodie', neckwear: 'knit_scarf', extra: 'flower' }),
@@ -130,8 +122,6 @@ function normalizeTeam(raw) {
   return {
     id: raw?.id || `team_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     name: (raw?.name || 'Untitled Scraps').trim().slice(0, 24),
-    type: raw?.type === 'human' ? 'human' : 'cpu',
-    aiSkill: ['easy', 'medium', 'hard'].includes(raw?.aiSkill) ? raw.aiSkill : 'medium',
     characters,
     stats: {
       matches: Math.max(0, Math.floor(s.matches || 0)),
@@ -250,14 +240,12 @@ class TeamStore {
         if (!this.teams.some((t) => t.name === tpl.name)) {
           this.createTeam({
             name: tpl.name,
-            type: tpl.type,
-            aiSkill: tpl.aiSkill,
             characters: tpl.characters,
           });
         }
       }
       while (this.teams.length < desired) {
-        this.createTeam({ name: `Paper Squad ${this.teams.length + 1}`, type: 'cpu', aiSkill: 'medium' });
+        this.createTeam({ name: `Paper Squad ${this.teams.length + 1}` });
       }
     }
     this.matchup = this._buildNormalizedMatchup({
@@ -307,7 +295,7 @@ class TeamStore {
     this._saveMatchup();
   }
 
-  createTeam({ name, type = 'human', aiSkill = 'medium', characters = null }) {
+  createTeam({ name, characters = null } = {}) {
     const pickedSpecies = [...ALL_SPECIES_IDS].sort(() => Math.random() - 0.5).slice(0, 4);
     const members =
       characters ||
@@ -316,8 +304,6 @@ class TeamStore {
     const team = normalizeTeam({
       id: `team_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name: name || `Paper Squad ${this.teams.length + 1}`,
-      type,
-      aiSkill,
       characters: members,
       stats: createEmptyStats(),
     });

@@ -30,6 +30,8 @@ import {
 } from '../src/game/constants.js';
 import {
   DEFAULT_MATCH_RULES,
+  DEFAULT_SLOT_CONTROLS,
+  SLOT_CONTROL_OPTIONS,
   MAP_SIZE_PRESETS,
   normalizeMatchRules,
   getTeamRule,
@@ -1909,6 +1911,33 @@ test('DebugMenuUI hides all debug UIs by default and toggles the Debug submenu w
 
     const baseCss = read('styles/base.css');
     assert(/\.hidden\s*\{[^}]*display\s*:\s*none\s*!important/.test(baseCss), 'styles/base.css defines global .hidden { display: none !important; }');
+  }
+});
+
+test('teams have no stored human/CPU default and controllers are strictly per-match', () => {
+  const teams = teamStore.getAllTeams();
+  assert(teams.length >= 2, 'default teams loaded');
+  for (const t of teams) {
+    assertEqual(t.type, undefined, `team ${t.id} should not store a human/cpu type`);
+    assertEqual(t.aiSkill, undefined, `team ${t.id} should not store a default aiSkill`);
+  }
+
+  assertEqual(
+    SLOT_CONTROL_OPTIONS.some((o) => o.id === 'team'),
+    false,
+    'SLOT_CONTROL_OPTIONS must not offer a Team Default option'
+  );
+  assertEqual(DEFAULT_MATCH_RULES.teamAControl, DEFAULT_SLOT_CONTROLS.teamA);
+  assertEqual(DEFAULT_MATCH_RULES.teamBControl, DEFAULT_SLOT_CONTROLS.teamB);
+
+  const normalized = normalizeMatchRules({ teamAControl: 'team', teamBControl: 'team' });
+  assertEqual(normalized.teamAControl, 'human');
+  assertEqual(normalized.teamBControl, 'cpu_medium');
+
+  if (typeof read === 'function') {
+    const html = read('index.html');
+    assertEqual(html.includes('id="tm-type-group"'), false, 'Team Manager removes Control Type selector');
+    assertEqual(html.includes('id="tm-skill-row"'), false, 'Team Manager removes AI Skill selector');
   }
 });
 
