@@ -19,6 +19,7 @@ import {
   SPECIES_CONFIG,
   BATTLE_PHASE,
   CAMERA_CONFIG,
+  computeCameraZoomBounds,
 } from '../game/constants.js';
 import {
   DEFAULT_MATCH_RULES,
@@ -202,12 +203,11 @@ export class TrainingModeController {
     };
 
     const cam = this.scene.cameras.main;
-    const minZoom = Math.max(
-      CAMERA_CONFIG.MIN_ZOOM_FLOOR,
-      cam.width / (this.scene.worldW || WORLD_W),
-      cam.height / (this.scene.worldH || WORLD_H)
-    );
-    this.scene.targetZoom = Phaser.Math.Clamp(cam.width / 1420, minZoom, 1.12);
+    const W = this.scene.worldW || WORLD_W;
+    const H = this.scene.worldH || WORLD_H;
+    const zb = computeCameraZoomBounds(cam.width, cam.height, W, H);
+    cam.setBounds(-zb.boundsPadX, 0, W + zb.boundsPadX * 2, H);
+    this.scene.targetZoom = Math.min(zb.defaultZoom, zb.isUltrawide ? zb.defaultZoom : 1.12);
     cam.setZoom(this.scene.targetZoom);
     const midX = (playerScrap.x + dummyScrap.x) * 0.5;
     const midY = (playerScrap.y + dummyScrap.y) * 0.5 - 50;

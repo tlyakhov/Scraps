@@ -184,6 +184,9 @@ export const CAMERA_CONFIG = Object.freeze({
   DEFAULT_ZOOM_MIN: 0.96,
   DEFAULT_ZOOM_MAX: 1.18,
   DEFAULT_ZOOM_REF_WIDTH: 1420,
+  DEFAULT_ZOOM_REF_HEIGHT: 860,
+  ULTRAWIDE_ASPECT_THRESHOLD: 2.1,
+  ULTRAWIDE_ART_PAD_X: 2400,
   WHEEL_ZOOM_SENSITIVITY: 0.0006,
   DRAG_START_THRESHOLD_PX: 6,
   MANUAL_PAN_HOLD_SEC: 2.6,
@@ -198,6 +201,63 @@ export const CAMERA_CONFIG = Object.freeze({
   FLYING_SCRAP_Y_OFFSET: -30,
   ACTIVE_SCRAP_Y_OFFSET: -45,
 });
+
+/**
+ * Computes safe, aspect-aware camera zoom limits and horizontal camera bounds padding
+ * for any display aspect ratio — from standard 16:9 up to 32:9 ultrawide (5120x1440).
+ *
+ * On standard displays (`aspect <= 2.1`), `minZoom` prevents revealing empty space past
+ * `[0 .. worldW]`. On ultrawide displays (`aspect > 2.1`), the diorama sky, mountains,
+ * clouds, stars, and ocean waves extend by `ULTRAWIDE_ART_PAD_X` on each side so the
+ * camera frames vertically without over-zooming, keeping the battlefield comfortably
+ * centered while showcasing the full ultrawide panorama.
+ *
+ * @param {number} camWidth - Active Phaser camera viewport width in buffer pixels.
+ * @param {number} camHeight - Active Phaser camera viewport height in buffer pixels.
+ * @param {number} [worldW=WORLD_W] - Playable island world width.
+ * @param {number} [worldH=WORLD_H] - Playable world height.
+ * @returns {{minZoom:number, maxZoom:number, defaultZoom:number, boundsPadX:number, isUltrawide:boolean}}
+ */
+export function computeCameraZoomBounds(camWidth, camHeight, worldW = WORLD_W, worldH = WORLD_H) {
+  const safeCamW = Math.max(320, camWidth || 1280);
+  const safeCamH = Math.max(240, camHeight || 720);
+  const safeWorldW = Math.max(800, worldW || WORLD_W);
+  const safeWorldH = Math.max(600, worldH || WORLD_H);
+
+  const aspect = safeCamW / safeCamH;
+  const isUltrawide = aspect > CAMERA_CONFIG.ULTRAWIDE_ASPECT_THRESHOLD;
+  const minZoomY = safeCamH / safeWorldH;
+
+  let minZoom;
+  if (isUltrawide) {
+    const extendedW = safeWorldW + CAMERA_CONFIG.ULTRAWIDE_ART_PAD_X * 2;
+    minZoom = Math.max(CAMERA_CONFIG.MIN_ZOOM_FLOOR, minZoomY, safeCamW / extendedW);
+  } else {
+    minZoom = Math.max(CAMERA_CONFIG.MIN_ZOOM_FLOOR, safeCamW / safeWorldW, minZoomY);
+  }
+
+  const maxZoom = Math.max(CAMERA_CONFIG.MAX_ZOOM, Number((minZoom * 1.45).toFixed(3)));
+  const rawDefault = isUltrawide
+    ? safeCamH / CAMERA_CONFIG.DEFAULT_ZOOM_REF_HEIGHT
+    : safeCamW / CAMERA_CONFIG.DEFAULT_ZOOM_REF_WIDTH;
+  const defaultCeil = isUltrawide ? Math.min(maxZoom, Math.max(1.32, minZoom * 1.18)) : CAMERA_CONFIG.DEFAULT_ZOOM_MAX;
+  const defaultZoom = Math.max(
+    Math.max(minZoom, CAMERA_CONFIG.DEFAULT_ZOOM_MIN),
+    Math.min(defaultCeil, rawDefault)
+  );
+
+  // Horizontal bounds padding allows ultrawide cameras to center the island symmetrically
+  // when visible world width exceeds `safeWorldW` instead of pinning flush to x = 0.
+  const maxVisibleW = safeCamW / minZoom;
+  const boundsPadX = isUltrawide
+    ? Math.min(
+        CAMERA_CONFIG.ULTRAWIDE_ART_PAD_X - 80,
+        Math.max(0, Math.ceil((maxVisibleW - safeWorldW) * 0.5) + 48)
+      )
+    : 0;
+
+  return { minZoom, maxZoom, defaultZoom, boundsPadX, isUltrawide };
+}
 
 /**
  * Turn flow, timing, and input control constants.

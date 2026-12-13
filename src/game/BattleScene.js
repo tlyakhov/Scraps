@@ -15,6 +15,7 @@ import {
   SPECIES_CONFIG,
   BATTLE_PHASE,
   CAMERA_CONFIG,
+  computeCameraZoomBounds,
   TURN_CONFIG,
   COMBAT_CONFIG,
   DAMAGE_CAUSE,
@@ -241,12 +242,11 @@ export class BattleScene extends Phaser.Scene {
   _updateDefaultZoom() {
     const cam = this.cameras.main;
     if (!cam) return;
-    const minZoom = Math.max(
-      CAMERA_CONFIG.MIN_ZOOM_FLOOR,
-      cam.width / (this.worldW || WORLD_W),
-      cam.height / (this.worldH || WORLD_H)
-    );
-    this.targetZoom = Phaser.Math.Clamp(this.targetZoom, minZoom, CAMERA_CONFIG.MAX_ZOOM);
+    const W = this.worldW || WORLD_W;
+    const H = this.worldH || WORLD_H;
+    const zb = computeCameraZoomBounds(cam.width, cam.height, W, H);
+    cam.setBounds(-zb.boundsPadX, 0, W + zb.boundsPadX * 2, H);
+    this.targetZoom = Phaser.Math.Clamp(this.targetZoom, zb.minZoom, zb.maxZoom);
   }
 
   togglePause() {
@@ -704,8 +704,9 @@ export class BattleScene extends Phaser.Scene {
     };
 
     const cam = this.cameras.main;
-    const minZoom = Math.max(0.42, cam.width / this.worldW, cam.height / this.worldH);
-    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, minZoom, 1.18);
+    const zb = computeCameraZoomBounds(cam.width, cam.height, this.worldW, this.worldH);
+    cam.setBounds(-zb.boundsPadX, 0, this.worldW + zb.boundsPadX * 2, this.worldH);
+    this.targetZoom = zb.defaultZoom;
     cam.setZoom(this.targetZoom);
     cam.centerOn(this.worldW / 2, Math.round(this.worldH * 0.55));
 

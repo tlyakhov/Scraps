@@ -51,10 +51,25 @@ function syncBackbufferToWindow() {
 }
 
 let resizeTimer = null;
-window.addEventListener('resize', () => {
+function scheduleViewportSync(delayMs = 60) {
   if (resizeTimer) clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(syncBackbufferToWindow, 60);
+  resizeTimer = setTimeout(() => {
+    syncBackbufferToWindow();
+    battleScene._updateDefaultZoom?.();
+  }, delayMs);
+}
+
+window.addEventListener('resize', () => scheduleViewportSync(60));
+document.addEventListener('fullscreenchange', () => {
+  syncBackbufferToWindow();
+  battleScene._updateDefaultZoom?.();
+  // macOS fullscreen transitions animate window dimensions asynchronously; resync once settled
+  setTimeout(() => {
+    syncBackbufferToWindow();
+    battleScene._updateDefaultZoom?.();
+  }, 160);
 });
+document.addEventListener('webkitfullscreenchange', () => scheduleViewportSync(80));
 
 graphicsSettings.subscribe((preset) => {
   syncBackbufferToWindow();

@@ -96,11 +96,11 @@ export class PaperSkyBirds {
     const { W, wy } = this._getWorldSize();
     switch (stratum) {
       case 'far':
-        return { minX: -120, maxX: W * 0.65 + 480, minY: 64, maxY: Math.max(240, wy * 0.62) };
+        return { minX: -1400, maxX: W + 1400, minY: 64, maxY: Math.max(240, wy * 0.62) };
       case 'mid':
-        return { minX: -120, maxX: W * 0.8 + 420, minY: 74, maxY: Math.max(280, wy * 0.72) };
+        return { minX: -1200, maxX: W + 1200, minY: 74, maxY: Math.max(280, wy * 0.72) };
       default:
-        return { minX: 90, maxX: W - 90, minY: 90, maxY: Math.max(280, wy - 190) };
+        return { minX: -480, maxX: W + 480, minY: 90, maxY: Math.max(280, wy - 190) };
     }
   }
 

@@ -28,6 +28,8 @@ export class SettingsUI {
       presetBtns: Array.from(document.querySelectorAll('.settings-preset-btn')),
       presetDesc: document.getElementById('settings-preset-desc'),
 
+      optFullscreen: document.getElementById('opt-fullscreen'),
+      optFullscreenHint: document.getElementById('opt-fullscreen-hint'),
       optMarineLife: document.getElementById('opt-marine-life'),
       optSkyBirds: document.getElementById('opt-sky-birds'),
       optFloatingConfetti: document.getElementById('opt-floating-confetti'),
@@ -135,6 +137,15 @@ export class SettingsUI {
     bindGfxToggle(this.els.optLightingShaders, 'useLightingShaders');
     bindGfxToggle(this.els.optGlassShader, 'useGlassShader');
 
+    // Fullscreen Mode toggle (standard + Safari webkit fallback)
+    this.els.optFullscreen?.addEventListener('change', () => {
+      const wantFullscreen = !!this.els.optFullscreen.checked;
+      this.setFullscreen(wantFullscreen);
+    });
+    const onFullscreenChange = () => this.syncFullscreen();
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
     this.els.optSfxEnabled?.addEventListener('change', () => {
       sfx.unlock();
       sfx.setEnabled(this.els.optSfxEnabled.checked);
@@ -214,9 +225,81 @@ export class SettingsUI {
   }
 
   syncAll() {
+    this.syncFullscreen();
     this.syncGraphics(graphicsSettings.getSettings());
     this.syncSfx(sfx.getState());
     this.syncMusic(lofiMusic.getState());
+  }
+
+  /**
+   * Returns whether the browser Fullscreen API is supported on the current device.
+   *
+   * @returns {boolean}
+   */
+  isFullscreenSupported() {
+    if (typeof document === 'undefined') return false;
+    const root = document.documentElement;
+    return !!(
+      (document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+      root &&
+      (typeof root.requestFullscreen === 'function' || typeof root.webkitRequestFullscreen === 'function')
+    );
+  }
+
+  /**
+   * Returns whether the game is currently running in browser fullscreen mode.
+   *
+   * @returns {boolean}
+   */
+  isFullscreenActive() {
+    if (typeof document === 'undefined') return false;
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  /**
+   * Enters or exits browser fullscreen mode cleanly from a Settings toggle gesture.
+   *
+   * @param {boolean} enabled - Desired fullscreen state.
+   */
+  async setFullscreen(enabled) {
+    if (!this.isFullscreenSupported()) {
+      this.syncFullscreen();
+      return;
+    }
+    try {
+      if (enabled && !this.isFullscreenActive()) {
+        const root = document.documentElement;
+        if (typeof root.requestFullscreen === 'function') {
+          await root.requestFullscreen({ navigationUI: 'hide' }).catch(() => root.requestFullscreen());
+        } else if (typeof root.webkitRequestFullscreen === 'function') {
+          root.webkitRequestFullscreen();
+        }
+      } else if (!enabled && this.isFullscreenActive()) {
+        if (typeof document.exitFullscreen === 'function') {
+          await document.exitFullscreen();
+        } else if (typeof document.webkitExitFullscreen === 'function') {
+          document.webkitExitFullscreen();
+        }
+      }
+    } catch {
+      // Browser blocked or aborted fullscreen request; resync checkbox to actual DOM state
+    } finally {
+      this.syncFullscreen();
+    }
+  }
+
+  /**
+   * Synchronizes the Settings Fullscreen switch with the live browser fullscreen state.
+   */
+  syncFullscreen() {
+    const el = this.els.optFullscreen;
+    if (!el) return;
+    const supported = this.isFullscreenSupported();
+    el.disabled = !supported;
+    el.checked = supported && this.isFullscreenActive();
+    if (this.els.optFullscreenHint && !supported) {
+      this.els.optFullscreenHint.textContent = 'Fullscreen is not supported by this browser';
+    }
   }
 
   syncGraphics(cfg) {

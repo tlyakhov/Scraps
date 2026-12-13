@@ -61,16 +61,18 @@ export class BattleEffectsPresenter {
 
   initWindLeaves(worldW = WORLD_W, waterY = WATER_Y) {
     this.clearWindLeaves();
+    const padX = 1100;
+    const spanW = worldW + padX * 2;
     const leafCount = Math.max(
       FX_CONFIG.WIND_LEAF_MIN_COUNT,
-      Math.round(FX_CONFIG.WIND_LEAF_BASE_COUNT * (worldW / WORLD_W))
+      Math.round(FX_CONFIG.WIND_LEAF_BASE_COUNT * (spanW / WORLD_W))
     );
     const maxLeafY = Math.max(120, waterY - 220);
 
     for (let i = 0; i < leafCount; i++) {
       const leaf = this.scene.add
         .image(
-          Math.random() * worldW,
+          -padX + Math.random() * spanW,
           100 + Math.random() * maxLeafY,
           'mod_fx_confetti_0'
         )
@@ -91,7 +93,7 @@ export class BattleEffectsPresenter {
 
   updateWindLeaves(dt, timeSec, wind, worldW = WORLD_W) {
     if (!this.windLeavesVisible || !this.windLeaves.length) return;
-    const wrapMargin = 20;
+    const wrapMargin = 1120;
     for (const leaf of this.windLeaves) {
       leaf.x += (wind * 0.55 + 12) * dt;
       leaf.y += Math.sin(timeSec * 2 + leaf.phase) * 14 * dt;

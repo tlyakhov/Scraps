@@ -5,6 +5,7 @@ import {
   WORLD_H,
   BATTLE_PHASE,
   CAMERA_CONFIG,
+  computeCameraZoomBounds,
   TURN_CONFIG,
   UTILITY_CONFIG,
 } from './constants.js';
@@ -190,15 +191,16 @@ export class BattleInputController {
     sc.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
       if (sc.isPaused) return;
       const cam = sc.cameras.main;
-      const minZoom = Math.max(
-        CAMERA_CONFIG.MIN_ZOOM_FLOOR,
-        cam.width / (sc.worldW || WORLD_W),
-        cam.height / (sc.worldH || WORLD_H)
+      const zb = computeCameraZoomBounds(
+        cam.width,
+        cam.height,
+        sc.worldW || WORLD_W,
+        sc.worldH || WORLD_H
       );
       sc.targetZoom = Phaser.Math.Clamp(
         sc.targetZoom - dy * CAMERA_CONFIG.WHEEL_ZOOM_SENSITIVITY,
-        minZoom,
-        CAMERA_CONFIG.MAX_ZOOM
+        zb.minZoom,
+        zb.maxZoom
       );
     });
   }

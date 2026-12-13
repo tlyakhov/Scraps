@@ -23,9 +23,9 @@ export const GRAPHICS_PRESETS = Object.freeze({
   high: Object.freeze({
     id: 'high',
     label: 'High',
-    desc: 'Native resolution, full shaders, wildlife & floating confetti',
+    desc: 'Native resolution (up to 5120x1440 ultrawide), full shaders, wildlife & confetti',
     scaleFactor: 1.0,
-    maxBufferDim: 4096,
+    maxBufferDim: 5120,
     minBufferW: 480,
     minBufferH: 300,
     useLightingShaders: true,
@@ -80,14 +80,19 @@ export function computeRenderBufferSize(winW, winH, presetId = 'balanced') {
   if (longEdge * scale > preset.maxBufferDim) {
     scale = preset.maxBufferDim / longEdge;
   }
-  scale = Math.max(0.35, Math.min(1.0, scale));
+  // Preserve exact aspect ratio (including 32:9 ultrawide!) by lifting scale uniformly
+  // if either dimension would otherwise fall below the minimum floor.
+  const minScaleW = preset.minBufferW / safeW;
+  const minScaleH = preset.minBufferH / safeH;
+  scale = Math.max(0.35, minScaleW, minScaleH, scale);
+  scale = Math.min(1.0, scale);
 
-  const w = Math.max(preset.minBufferW, Math.round(safeW * scale));
-  const h = Math.max(preset.minBufferH, Math.round(safeH * scale));
+  const w = Math.min(safeW, Math.round(safeW * scale));
+  const h = Math.min(safeH, Math.round(safeH * scale));
   return {
-    width: Math.min(safeW, w),
-    height: Math.min(safeH, h),
-    scale: Math.min(safeW, w) / safeW,
+    width: w,
+    height: h,
+    scale: w / safeW,
   };
 }
 

@@ -20,6 +20,7 @@
  */
 
 import { graphicsSettings } from '../game/graphicsSettings.js';
+import { CAMERA_CONFIG } from '../game/constants.js';
 
 const MAX_LIGHTS = 16;
 const MAX_SCRAPS = 16;
@@ -28,13 +29,13 @@ const LIGHTING_PERF_CONFIG = Object.freeze({
   TERRAIN_FBO_SCALE: 0.5,
   TERRAIN_FBO_MIN_W: 320,
   TERRAIN_FBO_MIN_H: 180,
-  TERRAIN_FBO_MAX_W: 768,
+  TERRAIN_FBO_MAX_W: 1152,
   TERRAIN_FBO_MAX_H: 480,
 
   ATMO_FBO_SCALE: 0.25,
   ATMO_FBO_MIN_W: 200,
   ATMO_FBO_MIN_H: 112,
-  ATMO_FBO_MAX_W: 420,
+  ATMO_FBO_MAX_W: 640,
   ATMO_FBO_MAX_H: 256,
 
   LIGHT_CULL_PAD_PX: 96,
@@ -443,9 +444,10 @@ export class LandscapeLightingSystem {
       }
     }
 
-    // Graceful Canvas fallback if WebGL is disabled
+    // Graceful Canvas fallback if WebGL is disabled (extended across full 32:9 ultrawide span)
+    const padX = CAMERA_CONFIG.ULTRAWIDE_ART_PAD_X;
     this.fallbackScrim = this.scene.add
-      .rectangle(0, 0, this.worldW, this.worldH, 0x132046, 0)
+      .rectangle(-padX, -260, this.worldW + padX * 2, this.worldH + 520, 0x132046, 0)
       .setOrigin(0, 0)
       .setDepth(37.8);
     this.isWebGL = false;

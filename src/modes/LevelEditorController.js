@@ -14,6 +14,7 @@ import {
   GRAVITY,
   BATTLE_PHASE,
   CAMERA_CONFIG,
+  computeCameraZoomBounds,
 } from '../game/constants.js';
 import {
   normalizeMatchRules,
@@ -208,16 +209,17 @@ export class LevelEditorController {
     this.scene._syncAmbientGraphicsVisibility();
     this.scene.scraps = [];
 
+    const zb = computeCameraZoomBounds(cam.width, cam.height, this.scene.worldW, this.scene.worldH);
+    cam.setBounds(-zb.boundsPadX, 0, this.scene.worldW + zb.boundsPadX * 2, this.scene.worldH);
     if (preserveCamera) {
-      this.scene.targetZoom = prevZoom;
-      cam.setZoom(prevZoom);
+      this.scene.targetZoom = Phaser.Math.Clamp(prevZoom, zb.minZoom, zb.maxZoom);
+      cam.setZoom(this.scene.targetZoom);
       cam.scrollX = prevScrollX;
       cam.scrollY = prevScrollY;
     } else {
-      const fitZoom = Math.max(
-        CAMERA_CONFIG.MIN_ZOOM_FLOOR,
-        Math.min(0.82, cam.width / this.scene.worldW)
-      );
+      const fitZoom = zb.isUltrawide
+        ? zb.minZoom
+        : Math.max(zb.minZoom, Math.min(0.82, cam.width / this.scene.worldW));
       this.scene.targetZoom = fitZoom;
       cam.setZoom(fitZoom);
       cam.centerOn(this.scene.worldW * 0.5, this.scene.worldH * 0.56);

@@ -21,6 +21,8 @@ import {
   GRAVITY,
   RETREAT_DURATION,
   RAGDOLL_CONFIG,
+  CAMERA_CONFIG,
+  computeCameraZoomBounds,
   TURN_CONFIG,
   TEAM_SLOT_IDS,
   stepDayNightPhase,
@@ -459,6 +461,34 @@ test('computeRenderBufferSize preserves window aspect ratio and respects preset 
   const origAspect = 2560 / 1440;
   const bufAspect = fast.width / fast.height;
   assertNear(bufAspect, origAspect, 0.02, 'buffer aspect ratio should match window aspect ratio');
+});
+
+test('computeRenderBufferSize and computeCameraZoomBounds support 32:9 ultrawide (5120x1440) without distortion', () => {
+  const highUW = computeRenderBufferSize(5120, 1440, 'high');
+  assertEqual(highUW.width, 5120, 'high preset supports native 5120px ultrawide width');
+  assertEqual(highUW.height, 1440, 'high preset supports native 1440px ultrawide height');
+
+  const balUW = computeRenderBufferSize(5120, 1440, 'balanced');
+  assertNear(balUW.width / balUW.height, 5120 / 1440, 0.02, 'balanced preset preserves exact 32:9 aspect ratio');
+
+  const compactUW = computeRenderBufferSize(2560, 720, 'fast');
+  assertNear(compactUW.width / compactUW.height, 2560 / 720, 0.03, 'fast preset preserves 32:9 ratio without vertical squashing');
+
+  const zbUW = computeCameraZoomBounds(5120, 1440, WORLD_W, WORLD_H);
+  assertEqual(zbUW.isUltrawide, true, '5120x1440 is classified as ultrawide');
+  assert(zbUW.minZoom <= zbUW.defaultZoom && zbUW.defaultZoom <= zbUW.maxZoom, 'zoom bounds remain strictly ordered on 32:9');
+  assert(
+    zbUW.boundsPadX > 0 && zbUW.boundsPadX < CAMERA_CONFIG.ULTRAWIDE_ART_PAD_X,
+    'horizontal camera pad stays safely inside extended diorama art'
+  );
+  assert(
+    5120 / zbUW.minZoom <= WORLD_W + CAMERA_CONFIG.ULTRAWIDE_ART_PAD_X * 2,
+    'visible ultrawide viewport stays fully covered by extended diorama art'
+  );
+
+  const zb16x9 = computeCameraZoomBounds(1280, 720, WORLD_W, WORLD_H);
+  assertEqual(zb16x9.isUltrawide, false, '1280x720 stays standard aspect');
+  assertEqual(zb16x9.boundsPadX, 0, 'standard 16:9 uses zero horizontal pad');
 });
 
 test('graphicsSettings.setPreset("fast") turns off shaders & ambient wildlife while "high" enables them', () => {

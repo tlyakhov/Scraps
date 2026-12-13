@@ -64,7 +64,9 @@ export class PaperMarineLife {
     const W = this.scene.worldW || WORLD_W;
     const wy = this.scene.waterY || WATER_Y;
     const colH = this._getWaterColumnDepth();
-    const count = Math.max(18, Math.round(28 * (W / WORLD_W)));
+    const padX = 1100;
+    const spanW = W + padX * 2;
+    const count = Math.max(24, Math.round(28 * (spanW / WORLD_W)));
 
     // 3 submerged parallax strata interleaved cleanly between translucent water layers:
     //   water_mid (depth 36, y+2) -> water_front (depth 40, y+18) -> water_glaze (depth 42, y+34)
@@ -110,7 +112,7 @@ export class PaperMarineLife {
       const st = strata[i % strata.length];
       const depthOffset = st.minOff + Math.random() * Math.max(16, st.maxOff - st.minOff);
       const baseY = wy + depthOffset;
-      const x = Math.random() * W;
+      const x = -padX + Math.random() * spanW;
       const dir = Math.random() < 0.5 ? 1 : -1;
       const baseSpeed = (st.name === 'deep' ? 20 : st.name === 'mid' ? 26 : 32) + Math.random() * 22;
       const scale = (st.scaleMin + Math.random() * st.scaleSpan) / 1.5;
@@ -151,7 +153,8 @@ export class PaperMarineLife {
     const wy = this.scene.waterY || WATER_Y;
     const isDolphin = forcedType ? forcedType === 'dolphin' : Math.random() < 0.55;
     const dir = Math.random() < 0.5 ? 1 : -1;
-    const startX = dir === 1 ? -140 : W + 140;
+    const padX = 1150;
+    const startX = dir === 1 ? -padX : W + padX;
     const speed = isDolphin ? 185 : 155;
     const bankId = isDolphin ? 'mod_marine_dolphin' : 'mod_marine_shark';
     const frames = modularAssets.getFrames(bankId);
@@ -251,7 +254,7 @@ export class PaperMarineLife {
         }
       }
 
-      if ((v.dir === 1 && v.x > W + 220) || (v.dir === -1 && v.x < -220)) {
+      if ((v.dir === 1 && v.x > W + 1240) || (v.dir === -1 && v.x < -1240)) {
         v.sprite.destroy();
         this.visitor = null;
         this.nextVisitorTimer = 14 + Math.random() * 12;
@@ -297,8 +300,8 @@ export class PaperMarineLife {
       f.baseY = wy + (f.depthOffset ?? 36);
       f.y = Math.max(wy + f.minSubmerge, Math.min(wy + maxSubmerge, f.y + f.vy * dt));
 
-      if (f.x > W + 70) f.x = -60;
-      if (f.x < -70) f.x = W + 60;
+      if (f.x > W + 1140) f.x = -1120;
+      if (f.x < -1140) f.x = W + 1120;
 
       const tilt = Phaser.Math.Clamp(f.vy * 0.003 * f.dir, -0.35, 0.35);
       f.sprite.setPosition(f.x, f.y);
