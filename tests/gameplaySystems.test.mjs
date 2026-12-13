@@ -58,6 +58,8 @@ import {
   LOFI_MOOD_STATE,
   LOFI_SONG_ARRANGEMENT,
   TOTAL_SONG_BARS,
+  JAZZ_QUOTATIONS,
+  getThemeQuotationIds,
   resolveSongPosition,
   createInitialLofiMoodState,
   computeLofiMoodTarget,
@@ -591,6 +593,58 @@ test('LOFI_THEMES defines 8 distinct themes arranged as 104-bar A/B/Bridge songs
   }
   const pos = resolveSongPosition(0);
   assertEqual(pos.section.id, 'intro', 'bar 0 should resolve to intro');
+});
+
+test('LOFI_THEMES weaves at least 20 distinct Jazz standard quotations with lyrical phrasing', () => {
+  const catalogIds = Object.keys(JAZZ_QUOTATIONS);
+  assert(catalogIds.length >= 20, `expected >= 20 jazz quotations in catalog, got ${catalogIds.length}`);
+  assert(JAZZ_QUOTATIONS.the_lick && JAZZ_QUOTATIONS.take_five, 'must include The Lick and Take Five quotations');
+
+  // Verify exact hallmark semitone interval DNA of "The Lick" (D E F G E C D -> +2,+1,+2,-3,-4,+2)
+  const lickSemis = JAZZ_QUOTATIONS.the_lick.notes.map((n) => n[1]);
+  const lickDiffs = lickSemis.slice(1).map((v, i) => v - lickSemis[i]);
+  assertEqual(lickDiffs.join(','), '2,1,2,-3,-4,2', 'The Lick interval DNA must be exact');
+
+  // Verify exact hallmark semitone interval DNA of "Take Five" (+5,+2,+1,+1,-2,-2,-5)
+  const t5Semis = JAZZ_QUOTATIONS.take_five.notes.map((n) => n[1]);
+  const t5Diffs = t5Semis.slice(1).map((v, i) => v - t5Semis[i]);
+  assertEqual(t5Diffs.join(','), '5,2,1,1,-2,-2,-5', 'Take Five opening sax motif DNA must be exact');
+
+  // Verify all 8 themes embed >= 3 distinct quotations each and >= 20 unique quotations globally
+  const embeddedGlobal = new Set();
+  const bridgeSignatures = new Set();
+
+  for (const theme of LOFI_THEMES) {
+    const qIds = getThemeQuotationIds(theme);
+    assert(qIds.length >= 3, `theme ${theme.id} should embed >= 3 jazz quotations, got ${qIds.length}`);
+    for (const qid of qIds) embeddedGlobal.add(qid);
+
+    let hasHeldLyricalNote = false;
+    let hasSlideArticulation = false;
+    for (const partKey of ['A', 'B', 'bridge']) {
+      const mel = theme.sections[partKey].melody;
+      const minNotes = partKey === 'bridge' ? 32 : 18;
+      assert(mel.length >= minNotes, `${theme.id}.${partKey} should have >= ${minNotes} phrased notes, got ${mel.length}`);
+      for (const n of mel) {
+        assert(n.note >= 57 && n.note <= 88, `${theme.id}.${partKey} note ${n.note} within singing lead range`);
+        if (n.dur >= 5) hasHeldLyricalNote = true;
+        if (n.slide) hasSlideArticulation = true;
+      }
+    }
+    assert(hasHeldLyricalNote, `theme ${theme.id} must include sustained lyrical target notes`);
+    assert(hasSlideArticulation, `theme ${theme.id} must include expressive pitch-scoop slides`);
+
+    // Verify bridges are individually composed rather than transposed clones of one template
+    const br = theme.sections.bridge.melody;
+    const relContour = br.slice(1, 16).map((n, i) => `${n.note - br[i].note}@${n.step}`).join('|');
+    bridgeSignatures.add(relContour);
+  }
+
+  assert(
+    embeddedGlobal.size >= 20,
+    `expected >= 20 unique jazz quotations woven across themes, got ${embeddedGlobal.size}`
+  );
+  assertEqual(bridgeSignatures.size, LOFI_THEMES.length, 'every theme must have its own unique Bridge melody');
 });
 
 test('computeLofiMoodTarget keeps evenly balanced full-HP teams at low chill intensity', () => {

@@ -7,6 +7,14 @@
  * multi-bar melody, and adaptive intensity/drama calculation can be deterministically tested.
  */
 
+import {
+  JAZZ_QUOTATIONS,
+  THEME_MELODIES,
+  getThemeQuotationIds,
+} from './jazzMelodies.js';
+
+export { JAZZ_QUOTATIONS, getThemeQuotationIds };
+
 export const LOFI_MOOD_STATE = Object.freeze({
   CHILL: 'chill',
   GROOVING: 'grooving',
@@ -272,195 +280,6 @@ function makeProg(specs) {
 }
 
 /**
- * Compiles compact `[bar, step, semitoneOffsetFromRoot, durSteps, vel?]` tuples into
- * an immutable array of multi-bar melody notes.
- */
-function makePhrase(rootLeadMidi, tuples) {
-  return Object.freeze(
-    tuples.map(([bar, step, semi, dur, vel = 0.85]) =>
-      Object.freeze({
-        bar,
-        step,
-        note: rootLeadMidi + semi,
-        dur,
-        vel,
-      })
-    )
-  );
-}
-
-// Reusable 8-bar chill melody archetypes (each transposed & sculpted uniquely per theme!)
-// Every archetype has a true 8-bar antecedent (bars 0..3) + consequent (bars 4..7) arc with breathing rests.
-const MELODY_ARC = {
-  // Major 9th lyrical arcs (semitones from tonic major root)
-  majA_rain: [
-    [0, 2, 16, 4, 0.86], [0, 8, 14, 3, 0.8], [0, 12, 12, 4, 0.84],
-    [1, 4, 11, 5, 0.82], [1, 11, 7, 4, 0.74],
-    [2, 2, 9, 4, 0.84], [2, 8, 12, 3, 0.86], [2, 12, 14, 4, 0.9],
-    [3, 4, 12, 6, 0.82],
-    [4, 2, 17, 4, 0.9], [4, 8, 16, 3, 0.84], [4, 12, 14, 4, 0.82],
-    [5, 3, 12, 4, 0.84], [5, 10, 9, 5, 0.78],
-    [6, 2, 14, 3, 0.86], [6, 7, 16, 4, 0.9], [6, 13, 14, 3, 0.8],
-    [7, 2, 12, 8, 0.85],
-  ],
-  majB_rain: [
-    [0, 0, 17, 6, 0.92], [0, 8, 19, 4, 0.94], [0, 13, 16, 3, 0.84],
-    [1, 2, 14, 6, 0.86], [1, 10, 12, 4, 0.8],
-    [2, 0, 16, 5, 0.9], [2, 7, 19, 5, 0.95], [2, 14, 21, 2, 0.86],
-    [3, 2, 19, 8, 0.88],
-    [4, 2, 17, 4, 0.88], [4, 8, 16, 4, 0.86], [4, 13, 14, 3, 0.82],
-    [5, 2, 12, 5, 0.84], [5, 10, 14, 5, 0.86],
-    [6, 0, 16, 6, 0.92], [6, 8, 14, 4, 0.84],
-    [7, 2, 12, 10, 0.86],
-  ],
-  majBridge_16: [
-    // First 8 bars: reflective minor-leaning jazz solo
-    [0, 2, 12, 5, 0.82], [0, 10, 14, 4, 0.85],
-    [1, 2, 16, 4, 0.88], [1, 8, 15, 4, 0.84], [1, 13, 12, 3, 0.78],
-    [2, 0, 14, 6, 0.86], [2, 10, 9, 4, 0.78],
-    [3, 4, 11, 7, 0.84],
-    [4, 2, 12, 4, 0.86], [4, 8, 16, 4, 0.9], [4, 14, 17, 2, 0.85],
-    [5, 2, 19, 6, 0.92], [5, 10, 16, 4, 0.84],
-    [6, 2, 14, 5, 0.86], [6, 9, 12, 5, 0.82],
-    [7, 2, 11, 8, 0.84],
-    // Second 8 bars: climbing answer + smooth dominant turnaround
-    [8, 0, 16, 4, 0.9], [8, 6, 19, 5, 0.94], [8, 13, 21, 3, 0.88],
-    [9, 2, 19, 5, 0.9], [9, 10, 17, 5, 0.86],
-    [10, 2, 16, 4, 0.88], [10, 8, 14, 4, 0.84], [10, 14, 16, 2, 0.8],
-    [11, 2, 14, 8, 0.86],
-    [12, 0, 17, 5, 0.92], [12, 8, 16, 4, 0.88], [12, 13, 14, 3, 0.82],
-    [13, 2, 12, 6, 0.86], [13, 10, 14, 4, 0.84],
-    [14, 2, 16, 4, 0.9], [14, 8, 14, 4, 0.85],
-    [15, 2, 11, 6, 0.82], [15, 10, 12, 5, 0.86],
-  ],
-
-  majA_sunset: [
-    [0, 1, 14, 4, 0.86], [0, 7, 16, 5, 0.9],
-    [1, 2, 12, 4, 0.82], [1, 9, 10, 5, 0.78],
-    [2, 0, 12, 4, 0.84], [2, 6, 14, 4, 0.88], [2, 12, 16, 4, 0.9],
-    [3, 4, 14, 7, 0.84],
-    [4, 2, 19, 4, 0.92], [4, 8, 16, 4, 0.86], [4, 14, 14, 2, 0.8],
-    [5, 2, 12, 5, 0.84], [5, 10, 14, 4, 0.82],
-    [6, 1, 17, 5, 0.9], [6, 8, 16, 4, 0.86], [6, 13, 14, 3, 0.82],
-    [7, 2, 12, 9, 0.86],
-  ],
-  majB_sunset: [
-    [0, 2, 17, 5, 0.92], [0, 9, 19, 5, 0.94],
-    [1, 2, 16, 5, 0.88], [1, 10, 14, 4, 0.82],
-    [2, 2, 12, 4, 0.84], [2, 8, 14, 4, 0.88], [2, 13, 16, 3, 0.9],
-    [3, 0, 19, 8, 0.92],
-    [4, 2, 21, 5, 0.94], [4, 9, 19, 4, 0.88], [4, 14, 17, 2, 0.84],
-    [5, 2, 16, 6, 0.88], [5, 11, 14, 4, 0.82],
-    [6, 2, 12, 4, 0.86], [6, 8, 16, 5, 0.9],
-    [7, 2, 14, 8, 0.85],
-  ],
-
-  majA_sunny: [
-    [0, 2, 16, 3, 0.88], [0, 6, 19, 4, 0.92], [0, 12, 16, 3, 0.82],
-    [1, 2, 14, 5, 0.84], [1, 10, 11, 4, 0.78],
-    [2, 2, 12, 4, 0.86], [2, 8, 14, 3, 0.86], [2, 12, 16, 4, 0.9],
-    [3, 4, 14, 6, 0.84],
-    [4, 0, 19, 5, 0.92], [4, 7, 21, 4, 0.94], [4, 13, 19, 3, 0.86],
-    [5, 2, 16, 5, 0.88], [5, 10, 14, 4, 0.82],
-    [6, 2, 12, 4, 0.86], [6, 8, 14, 4, 0.88], [6, 13, 16, 3, 0.84],
-    [7, 2, 12, 8, 0.86],
-  ],
-  majB_sunny: [
-    [0, 0, 19, 4, 0.92], [0, 6, 21, 5, 0.95], [0, 13, 19, 3, 0.86],
-    [1, 2, 17, 5, 0.9], [1, 10, 16, 4, 0.86],
-    [2, 2, 14, 4, 0.86], [2, 8, 16, 4, 0.9], [2, 13, 19, 3, 0.92],
-    [3, 2, 16, 8, 0.88],
-    [4, 2, 17, 4, 0.9], [4, 8, 19, 4, 0.92], [4, 13, 16, 3, 0.86],
-    [5, 2, 14, 6, 0.86], [5, 11, 12, 4, 0.82],
-    [6, 0, 16, 5, 0.9], [6, 7, 14, 5, 0.86],
-    [7, 2, 12, 9, 0.86],
-  ],
-
-  // Minor 9th / Dorian chill arcs (semitones from tonic minor root)
-  minA_night: [
-    [0, 2, 15, 5, 0.88], [0, 10, 14, 4, 0.82],
-    [1, 2, 12, 5, 0.84], [1, 10, 10, 4, 0.78],
-    [2, 0, 12, 4, 0.84], [2, 6, 15, 5, 0.9], [2, 13, 17, 3, 0.86],
-    [3, 2, 14, 8, 0.84],
-    [4, 2, 19, 5, 0.92], [4, 9, 17, 4, 0.86], [4, 14, 15, 2, 0.82],
-    [5, 2, 14, 5, 0.86], [5, 10, 12, 4, 0.8],
-    [6, 2, 15, 4, 0.88], [6, 8, 14, 4, 0.84], [6, 13, 10, 3, 0.78],
-    [7, 2, 12, 9, 0.86],
-  ],
-  minB_night: [
-    [0, 0, 17, 5, 0.92], [0, 7, 19, 5, 0.95], [0, 14, 17, 2, 0.86],
-    [1, 2, 15, 6, 0.9], [1, 10, 14, 4, 0.84],
-    [2, 2, 19, 5, 0.94], [2, 9, 22, 4, 0.94], [2, 14, 19, 2, 0.86],
-    [3, 2, 17, 8, 0.88],
-    [4, 2, 15, 4, 0.88], [4, 8, 17, 4, 0.9], [4, 13, 15, 3, 0.84],
-    [5, 2, 14, 6, 0.86], [5, 10, 12, 4, 0.82],
-    [6, 0, 15, 5, 0.9], [6, 8, 14, 4, 0.85],
-    [7, 2, 11, 8, 0.84],
-  ],
-  minBridge_16: [
-    [0, 2, 17, 5, 0.88], [0, 10, 15, 4, 0.84],
-    [1, 2, 14, 6, 0.86], [1, 11, 12, 4, 0.8],
-    [2, 0, 15, 5, 0.88], [2, 8, 19, 5, 0.92],
-    [3, 2, 17, 8, 0.86],
-    [4, 2, 15, 4, 0.86], [4, 8, 14, 4, 0.84], [4, 13, 12, 3, 0.8],
-    [5, 2, 11, 6, 0.84], [5, 10, 14, 5, 0.86],
-    [6, 2, 15, 5, 0.88], [6, 9, 12, 5, 0.84],
-    [7, 4, 14, 7, 0.84],
-    [8, 0, 19, 5, 0.92], [8, 7, 22, 5, 0.95], [8, 14, 19, 2, 0.86],
-    [9, 2, 17, 5, 0.9], [9, 10, 15, 5, 0.86],
-    [10, 2, 14, 4, 0.86], [10, 8, 15, 4, 0.88], [10, 13, 17, 3, 0.86],
-    [11, 2, 15, 8, 0.88],
-    [12, 0, 17, 5, 0.9], [12, 8, 15, 4, 0.86], [12, 13, 14, 3, 0.82],
-    [13, 2, 12, 5, 0.84], [13, 10, 11, 5, 0.84],
-    [14, 2, 14, 4, 0.88], [14, 8, 15, 4, 0.86],
-    [15, 2, 11, 6, 0.82], [15, 10, 12, 5, 0.86],
-  ],
-
-  minA_tea: [
-    [0, 0, 19, 4, 0.88], [0, 6, 15, 4, 0.84], [0, 12, 14, 3, 0.82],
-    [1, 2, 17, 6, 0.88], [1, 11, 15, 4, 0.82],
-    [2, 2, 12, 4, 0.84], [2, 8, 14, 4, 0.86], [2, 13, 15, 3, 0.86],
-    [3, 2, 11, 8, 0.84],
-    [4, 2, 12, 4, 0.86], [4, 8, 15, 5, 0.9], [4, 14, 17, 2, 0.84],
-    [5, 2, 19, 6, 0.92], [5, 10, 15, 4, 0.84],
-    [6, 2, 14, 4, 0.86], [6, 8, 12, 4, 0.82], [6, 13, 11, 3, 0.8],
-    [7, 2, 12, 8, 0.86],
-  ],
-  minB_tea: [
-    [0, 2, 17, 5, 0.9], [0, 9, 19, 5, 0.94],
-    [1, 2, 20, 5, 0.94], [1, 10, 19, 4, 0.88],
-    [2, 0, 15, 5, 0.88], [2, 7, 17, 5, 0.9], [2, 14, 15, 2, 0.84],
-    [3, 2, 14, 8, 0.86],
-    [4, 2, 15, 4, 0.88], [4, 8, 17, 5, 0.9], [4, 14, 19, 2, 0.86],
-    [5, 2, 17, 5, 0.88], [5, 10, 15, 4, 0.84],
-    [6, 2, 14, 5, 0.86], [6, 9, 12, 4, 0.82],
-    [7, 2, 11, 9, 0.84],
-  ],
-
-  // Delicate high-register counter-melody sparkle motifs (8 bars, very sparse!)
-  counterMaj: [
-    [0, 10, 24, 3, 0.45],
-    [1, 14, 23, 2, 0.42],
-    [2, 10, 21, 4, 0.46],
-    [3, 12, 19, 4, 0.44],
-    [4, 10, 24, 3, 0.48],
-    [5, 12, 21, 4, 0.45],
-    [6, 10, 23, 3, 0.48],
-    [7, 8, 24, 6, 0.46],
-  ],
-  counterMin: [
-    [0, 10, 22, 3, 0.45],
-    [1, 12, 19, 4, 0.44],
-    [2, 10, 24, 3, 0.46],
-    [3, 12, 23, 4, 0.44],
-    [4, 10, 22, 4, 0.48],
-    [5, 12, 19, 4, 0.45],
-    [6, 10, 20, 3, 0.46],
-    [7, 8, 19, 6, 0.46],
-  ],
-};
-
-/**
  * 8 handcrafted chill lo-fi hip-hop themes, each with full A, B, and Bridge sections,
  * distinct 8-bar chord progressions, dramatic low-HP modal reharmonizations, multi-bar
  * composed melodies (8 bars for A & B, 16-bar solo for Bridge), and counter-melodies.
@@ -490,8 +309,8 @@ export const LOFI_THEMES = Object.freeze([
           [5, 'min9'], [4, 'm7b5'], [2, 'min9'], [9, 'min9'],
           [10, 'min9'], [9, 'm7b5'], [7, 'min9'], [0, 'dom7alt'],
         ]),
-        melody: makePhrase(65, MELODY_ARC.majA_rain),
-        counter: makePhrase(65, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.paper_rain.A,
+        counter: THEME_MELODIES.paper_rain.counter,
       }),
       B: Object.freeze({
         chords: makeProg([
@@ -502,8 +321,8 @@ export const LOFI_THEMES = Object.freeze([
           [10, 'min9'], [0, 'dom7alt'], [9, 'min9'], [2, 'min9'],
           [7, 'm7b5'], [0, 'dom7alt'], [5, 'min9'], [0, 'dom7sus4'],
         ]),
-        melody: makePhrase(65, MELODY_ARC.majB_rain),
-        counter: makePhrase(65, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.paper_rain.B,
+        counter: THEME_MELODIES.paper_rain.counter,
       }),
       bridge: Object.freeze({
         chords: makeProg([
@@ -514,8 +333,8 @@ export const LOFI_THEMES = Object.freeze([
           [2, 'min9'], [11, 'm7b5'], [10, 'min9'], [9, 'dom7alt'],
           [2, 'min9'], [7, 'min9'], [4, 'm7b5'], [0, 'dom7alt'],
         ]),
-        melody: makePhrase(65, MELODY_ARC.majBridge_16),
-        counter: makePhrase(65, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.paper_rain.bridge,
+        counter: THEME_MELODIES.paper_rain.counter,
       }),
     }),
     drums: Object.freeze({
@@ -551,8 +370,8 @@ export const LOFI_THEMES = Object.freeze([
           [0, 'min9'], [8, 'maj9'], [5, 'min9'], [7, 'dom7alt'],
           [0, 'min9'], [2, 'm7b5'], [5, 'min9'], [10, 'dom7alt'],
         ]),
-        melody: makePhrase(63, MELODY_ARC.majA_sunset),
-        counter: makePhrase(63, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.origami_sunset.A,
+        counter: THEME_MELODIES.origami_sunset.counter,
       }),
       B: Object.freeze({
         chords: makeProg([
@@ -563,8 +382,8 @@ export const LOFI_THEMES = Object.freeze([
           [8, 'min9'], [7, 'm7b5'], [5, 'min9'], [0, 'min9'],
           [8, 'maj9'], [2, 'm7b5'], [0, 'min9'], [7, 'dom7alt'],
         ]),
-        melody: makePhrase(63, MELODY_ARC.majB_sunset),
-        counter: makePhrase(63, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.origami_sunset.B,
+        counter: THEME_MELODIES.origami_sunset.counter,
       }),
       bridge: Object.freeze({
         chords: makeProg([
@@ -575,8 +394,8 @@ export const LOFI_THEMES = Object.freeze([
           [0, 'min9'], [8, 'min9'], [2, 'm7b5'], [7, 'dom7alt'],
           [5, 'min9'], [2, 'm7b5'], [7, 'dom7alt'], [10, 'dom7sus4'],
         ]),
-        melody: makePhrase(63, MELODY_ARC.majBridge_16),
-        counter: makePhrase(63, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.origami_sunset.bridge,
+        counter: THEME_MELODIES.origami_sunset.counter,
       }),
     }),
     drums: Object.freeze({
@@ -612,8 +431,8 @@ export const LOFI_THEMES = Object.freeze([
           [2, 'min9'], [10, 'maj9'], [4, 'm7b5'], [9, 'dom7alt'],
           [2, 'min9'], [5, 'min9'], [4, 'm7b5'], [9, 'dom7alt'],
         ]),
-        melody: makePhrase(60, MELODY_ARC.majA_rain),
-        counter: makePhrase(60, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.cardboard_cafe.A,
+        counter: THEME_MELODIES.cardboard_cafe.counter,
       }),
       B: Object.freeze({
         chords: makeProg([
@@ -624,8 +443,8 @@ export const LOFI_THEMES = Object.freeze([
           [5, 'min9'], [4, 'm7b5'], [2, 'min9'], [9, 'min9'],
           [5, 'min9'], [7, 'dom7alt'], [9, 'min9'], [7, 'dom7alt'],
         ]),
-        melody: makePhrase(60, MELODY_ARC.majB_sunset),
-        counter: makePhrase(60, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.cardboard_cafe.B,
+        counter: THEME_MELODIES.cardboard_cafe.counter,
       }),
       bridge: Object.freeze({
         chords: makeProg([
@@ -636,8 +455,8 @@ export const LOFI_THEMES = Object.freeze([
           [9, 'min9'], [5, 'min9'], [2, 'm7b5'], [4, 'dom7alt'],
           [9, 'min9'], [2, 'm7b5'], [5, 'min9'], [7, 'dom7alt'],
         ]),
-        melody: makePhrase(60, MELODY_ARC.majBridge_16),
-        counter: makePhrase(60, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.cardboard_cafe.bridge,
+        counter: THEME_MELODIES.cardboard_cafe.counter,
       }),
     }),
     drums: Object.freeze({
@@ -673,8 +492,8 @@ export const LOFI_THEMES = Object.freeze([
           [0, 'min9'], [11, 'm7b5'], [8, 'maj9'], [7, 'dom7alt'],
           [5, 'min9'], [2, 'm7b5'], [8, 'min9'], [7, 'dom7alt'],
         ]),
-        melody: makePhrase(60, MELODY_ARC.minA_night),
-        counter: makePhrase(60, MELODY_ARC.counterMin),
+        melody: THEME_MELODIES.midnight_desk.A,
+        counter: THEME_MELODIES.midnight_desk.counter,
       }),
       B: Object.freeze({
         chords: makeProg([
@@ -685,8 +504,8 @@ export const LOFI_THEMES = Object.freeze([
           [8, 'maj9'], [2, 'm7b5'], [0, 'min9'], [5, 'min9'],
           [2, 'm7b5'], [7, 'dom7alt'], [8, 'min9'], [7, 'dom7alt'],
         ]),
-        melody: makePhrase(60, MELODY_ARC.minB_night),
-        counter: makePhrase(60, MELODY_ARC.counterMin),
+        melody: THEME_MELODIES.midnight_desk.B,
+        counter: THEME_MELODIES.midnight_desk.counter,
       }),
       bridge: Object.freeze({
         chords: makeProg([
@@ -697,8 +516,8 @@ export const LOFI_THEMES = Object.freeze([
           [5, 'min9'], [2, 'm7b5'], [0, 'min9'], [8, 'min9'],
           [2, 'm7b5'], [7, 'dom7alt'], [0, 'min9'], [7, 'dom7alt'],
         ]),
-        melody: makePhrase(60, MELODY_ARC.minBridge_16),
-        counter: makePhrase(60, MELODY_ARC.counterMin),
+        melody: THEME_MELODIES.midnight_desk.bridge,
+        counter: THEME_MELODIES.midnight_desk.counter,
       }),
     }),
     drums: Object.freeze({
@@ -734,8 +553,8 @@ export const LOFI_THEMES = Object.freeze([
           [4, 'min9'], [0, 'maj9'], [9, 'min9'], [11, 'dom7alt'],
           [4, 'min9'], [6, 'm7b5'], [9, 'min9'], [2, 'dom7alt'],
         ]),
-        melody: makePhrase(67, MELODY_ARC.majA_sunny),
-        counter: makePhrase(67, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.autumn_collage.A,
+        counter: THEME_MELODIES.autumn_collage.counter,
       }),
       B: Object.freeze({
         chords: makeProg([
@@ -746,8 +565,8 @@ export const LOFI_THEMES = Object.freeze([
           [0, 'min9'], [2, 'dom7alt'], [11, 'min9'], [4, 'min9'],
           [9, 'm7b5'], [2, 'dom7alt'], [4, 'min9'], [11, 'dom7sus4'],
         ]),
-        melody: makePhrase(67, MELODY_ARC.majB_sunny),
-        counter: makePhrase(67, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.autumn_collage.B,
+        counter: THEME_MELODIES.autumn_collage.counter,
       }),
       bridge: Object.freeze({
         chords: makeProg([
@@ -758,8 +577,8 @@ export const LOFI_THEMES = Object.freeze([
           [4, 'min9'], [0, 'min9'], [6, 'm7b5'], [11, 'dom7alt'],
           [4, 'min9'], [9, 'min9'], [6, 'm7b5'], [2, 'dom7alt'],
         ]),
-        melody: makePhrase(67, MELODY_ARC.majBridge_16),
-        counter: makePhrase(67, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.autumn_collage.bridge,
+        counter: THEME_MELODIES.autumn_collage.counter,
       }),
     }),
     drums: Object.freeze({
@@ -795,8 +614,8 @@ export const LOFI_THEMES = Object.freeze([
           [11, 'min9'], [4, 'min9'], [1, 'm7b5'], [6, 'dom7alt'],
           [7, 'min9'], [4, 'min9'], [1, 'm7b5'], [6, 'dom7alt'],
         ]),
-        melody: makePhrase(59, MELODY_ARC.minA_night),
-        counter: makePhrase(59, MELODY_ARC.counterMin),
+        melody: THEME_MELODIES.inkwell_drift.A,
+        counter: THEME_MELODIES.inkwell_drift.counter,
       }),
       B: Object.freeze({
         chords: makeProg([
@@ -807,8 +626,8 @@ export const LOFI_THEMES = Object.freeze([
           [7, 'min9'], [1, 'm7b5'], [11, 'min9'], [4, 'min9'],
           [1, 'm7b5'], [6, 'dom7alt'], [7, 'min9'], [6, 'dom7alt'],
         ]),
-        melody: makePhrase(59, MELODY_ARC.minB_tea),
-        counter: makePhrase(59, MELODY_ARC.counterMin),
+        melody: THEME_MELODIES.inkwell_drift.B,
+        counter: THEME_MELODIES.inkwell_drift.counter,
       }),
       bridge: Object.freeze({
         chords: makeProg([
@@ -819,8 +638,8 @@ export const LOFI_THEMES = Object.freeze([
           [4, 'min9'], [1, 'm7b5'], [11, 'min9'], [7, 'min9'],
           [1, 'm7b5'], [6, 'dom7alt'], [11, 'min9'], [6, 'dom7alt'],
         ]),
-        melody: makePhrase(59, MELODY_ARC.minBridge_16),
-        counter: makePhrase(59, MELODY_ARC.counterMin),
+        melody: THEME_MELODIES.inkwell_drift.bridge,
+        counter: THEME_MELODIES.inkwell_drift.counter,
       }),
     }),
     drums: Object.freeze({
@@ -856,8 +675,8 @@ export const LOFI_THEMES = Object.freeze([
           [11, 'min9'], [7, 'min9'], [4, 'min9'], [9, 'dom7sus4'],
           [11, 'min9'], [1, 'm7b5'], [4, 'min9'], [9, 'dom7alt'],
         ]),
-        melody: makePhrase(62, MELODY_ARC.majA_sunny),
-        counter: makePhrase(62, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.meadow_tape.A,
+        counter: THEME_MELODIES.meadow_tape.counter,
       }),
       B: Object.freeze({
         chords: makeProg([
@@ -868,8 +687,8 @@ export const LOFI_THEMES = Object.freeze([
           [7, 'min9'], [9, 'dom7alt'], [6, 'm7b5'], [11, 'min9'],
           [4, 'min9'], [9, 'dom7alt'], [11, 'min9'], [9, 'dom7sus4'],
         ]),
-        melody: makePhrase(62, MELODY_ARC.majB_rain),
-        counter: makePhrase(62, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.meadow_tape.B,
+        counter: THEME_MELODIES.meadow_tape.counter,
       }),
       bridge: Object.freeze({
         chords: makeProg([
@@ -880,8 +699,8 @@ export const LOFI_THEMES = Object.freeze([
           [11, 'min9'], [7, 'min9'], [1, 'm7b5'], [6, 'dom7alt'],
           [11, 'min9'], [4, 'min9'], [1, 'm7b5'], [9, 'dom7alt'],
         ]),
-        melody: makePhrase(62, MELODY_ARC.majBridge_16),
-        counter: makePhrase(62, MELODY_ARC.counterMaj),
+        melody: THEME_MELODIES.meadow_tape.bridge,
+        counter: THEME_MELODIES.meadow_tape.counter,
       }),
     }),
     drums: Object.freeze({
@@ -917,8 +736,8 @@ export const LOFI_THEMES = Object.freeze([
           [9, 'min9'], [5, 'min9'], [2, 'm7b5'], [4, 'dom7alt'],
           [9, 'min9'], [11, 'm7b5'], [2, 'min9'], [4, 'dom7alt'],
         ]),
-        melody: makePhrase(57, MELODY_ARC.minA_tea),
-        counter: makePhrase(57, MELODY_ARC.counterMin),
+        melody: THEME_MELODIES.scissors_and_tea.A,
+        counter: THEME_MELODIES.scissors_and_tea.counter,
       }),
       B: Object.freeze({
         chords: makeProg([
@@ -929,8 +748,8 @@ export const LOFI_THEMES = Object.freeze([
           [5, 'min9'], [11, 'm7b5'], [9, 'min9'], [2, 'min9'],
           [11, 'm7b5'], [4, 'dom7alt'], [5, 'min9'], [4, 'dom7alt'],
         ]),
-        melody: makePhrase(57, MELODY_ARC.minB_tea),
-        counter: makePhrase(57, MELODY_ARC.counterMin),
+        melody: THEME_MELODIES.scissors_and_tea.B,
+        counter: THEME_MELODIES.scissors_and_tea.counter,
       }),
       bridge: Object.freeze({
         chords: makeProg([
@@ -941,8 +760,8 @@ export const LOFI_THEMES = Object.freeze([
           [2, 'min9'], [11, 'm7b5'], [9, 'min9'], [5, 'min9'],
           [11, 'm7b5'], [4, 'dom7alt'], [9, 'min9'], [4, 'dom7alt'],
         ]),
-        melody: makePhrase(57, MELODY_ARC.minBridge_16),
-        counter: makePhrase(57, MELODY_ARC.counterMin),
+        melody: THEME_MELODIES.scissors_and_tea.bridge,
+        counter: THEME_MELODIES.scissors_and_tea.counter,
       }),
     }),
     drums: Object.freeze({

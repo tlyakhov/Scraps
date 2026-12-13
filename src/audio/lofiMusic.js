@@ -563,39 +563,45 @@ class LofiMusicEngine {
 
       let shouldPlay = true;
       let notePitch = m.note;
-      let noteVol = (0.155 + mood.leadDensity * 0.055) * (m.vel || 0.85);
+      let noteVol = (0.165 + mood.leadDensity * 0.055) * (m.vel || 0.86);
 
       switch (section.leadMode) {
         case 'sparse':
-          // Intro / Breakdown / Outro: let melody float in gently on select bars
+          // Intro / Breakdown / Outro: play complete, unbroken 4-bar lyrical phrases
+          // rather than dropping alternate notes (which would fragment jazz phrasing!)
           shouldPlay =
-            (section.id === 'intro' && barInSec >= 4 && i % 2 === 0) ||
-            (section.id === 'breakdown' && i % 2 === 0) ||
-            (section.id === 'outro' && barInSec < 5 && i % 2 === 0);
-          noteVol *= 0.78;
+            (section.id === 'intro' && barInSec >= 4) ||
+            (section.id === 'breakdown' && barInSec >= 2 && barInSec < 6) ||
+            (section.id === 'outro' && barInSec < 4);
+          noteVol *= section.id === 'outro' ? Math.max(0.45, 0.82 - barInSec * 0.1) : 0.8;
           break;
         case 'ornament':
-          // Verse A3: playful subtle octave lift on tail phrases
-          if (barInSec >= 4 && i % 4 === 0 && mood.intensity > 0.32) {
+          // Verse A3: playful subtle octave lift on non-quoted tail phrases (keep jazz quotes intact!)
+          if (!m.quoteId && barInSec >= 4 && i % 4 === 0 && mood.intensity > 0.32) {
             notePitch += 12;
-            noteVol *= 0.82;
+            noteVol *= 0.84;
           }
           break;
         case 'solo':
           // 16-bar Bridge Solo: expressive full phrasing on secondary lead voice
-          noteVol *= 1.06;
+          noteVol *= 1.08;
           break;
         default:
-          // Main A/B chorus & verse melody (play reliably so listener hears the full 8-bar tune!)
-          if (section.id === 'B3' && barInSec >= 8 && i % 5 === 0) {
+          // Main A/B chorus & verse melody (keep jazz quotations intact & recognizable!)
+          if (!m.quoteId && section.id === 'B3' && barInSec >= 8 && i % 5 === 0) {
             notePitch += 12;
-            noteVol *= 0.85;
+            noteVol *= 0.86;
           }
           break;
       }
 
       if (shouldPlay) {
-        this._playLead(ctx, notePitch, t, stepDur * (m.dur + 0.9), noteVol, melVoice);
+        // Subtle behind-the-beat jazz pocket on syncopated melody subdivisions
+        const pocketLag = step % 4 >= 2 ? 0.006 : 0;
+        this._playLead(ctx, notePitch, t + pocketLag, stepDur * (m.dur + 0.75), noteVol, melVoice, {
+          slide: m.slide || 0,
+          durSteps: m.dur,
+        });
       }
     }
 
@@ -836,50 +842,137 @@ class LofiMusicEngine {
     osc.stop(t + duration + 0.03);
   }
 
-  _playLead(ctx, midi, t, duration, volume, voiceOverride = null) {
+  /**
+   * Synthesizes an expressive lo-fi jazz lead note with optional pitch-scoop (`slide`),
+   * lyrical sustain-then-release envelope, subtle warmth overtone, and delayed vibrato
+   * on held notes (`durSteps >= 4`) so melodies sing instead of decaying mechanically.
+   *
+   * @param {AudioContext} ctx - Shared Web Audio context.
+   * @param {number} midi - Target MIDI pitch.
+   * @param {number} t - Scheduled Web Audio start time (seconds).
+   * @param {number} duration - Note duration (seconds).
+   * @param {number} volume - Peak amplitude.
+   * @param {string|null} [voiceOverride=null] - Optional voice override (`muted_horn`, `jazz_flute`, `kalimba`, `rhodes_bell`).
+   * @param {{slide?:number, durSteps?:number}} [articulation={}] - Expressive phrasing metadata.
+   */
+  _playLead(ctx, midi, t, duration, volume, voiceOverride = null, articulation = {}) {
     const freq = midiToFreq(midi);
     const voice = voiceOverride || this.theme.leadVoice;
-    const wobble = (this.theme.tapeWobbleCents || 6) * 1.1;
+    const wobble = (this.theme.tapeWobbleCents || 6) * 1.05;
+    const slide = articulation?.slide || 0;
+    const durSteps = articulation?.durSteps || 2;
+    const safeDur = Math.max(0.08, duration);
 
     const osc = ctx.createOscillator();
     const flt = ctx.createBiquadFilter();
     const gain = ctx.createGain();
     flt.type = 'lowpass';
 
-    let attack = 0.025;
+    let attack = 0.022;
+    let isSustainedVoice = false;
+    let overtoneLevel = 0;
+
     switch (voice) {
       case 'muted_horn':
         osc.type = 'sawtooth';
-        flt.frequency.setValueAtTime(720, t);
-        flt.frequency.linearRampToValueAtTime(1250, t + 0.14);
-        flt.frequency.exponentialRampToValueAtTime(640, t + duration);
-        flt.Q.value = 1.6;
-        attack = 0.065;
+        flt.frequency.setValueAtTime(680, t);
+        flt.frequency.linearRampToValueAtTime(1420, t + Math.min(0.16, safeDur * 0.32));
+        flt.frequency.exponentialRampToValueAtTime(620, t + safeDur);
+        flt.Q.value = 1.75;
+        attack = 0.055;
+        isSustainedVoice = true;
+        overtoneLevel = 0.22;
         break;
       case 'jazz_flute':
         osc.type = 'sine';
-        flt.frequency.setValueAtTime(2100, t);
-        attack = 0.055;
+        flt.frequency.setValueAtTime(2250, t);
+        flt.frequency.exponentialRampToValueAtTime(1350, t + safeDur);
+        attack = 0.048;
+        isSustainedVoice = true;
+        overtoneLevel = 0.14;
         break;
       case 'kalimba':
         osc.type = 'triangle';
-        flt.frequency.setValueAtTime(2500, t);
-        flt.frequency.exponentialRampToValueAtTime(820, t + Math.min(duration, 0.45));
+        flt.frequency.setValueAtTime(2600, t);
+        flt.frequency.exponentialRampToValueAtTime(840, t + Math.min(safeDur, 0.48));
         attack = 0.005;
+        overtoneLevel = 0.1;
         break;
       default: // 'rhodes_bell'
         osc.type = 'sine';
-        flt.frequency.setValueAtTime(2300, t);
+        flt.frequency.setValueAtTime(2400, t);
+        flt.frequency.exponentialRampToValueAtTime(1100, t + safeDur);
         attack = 0.012;
+        isSustainedVoice = durSteps >= 4;
+        overtoneLevel = 0.16;
         break;
     }
 
-    osc.frequency.setValueAtTime(freq, t);
-    osc.detune.setValueAtTime((Math.random() - 0.5) * wobble, t);
+    // Soulful jazz pitch-scoop (e.g. blue-note or muted-horn bend into target pitch)
+    if (slide !== 0) {
+      const startFreq = midiToFreq(midi + slide);
+      const slideSec = voice === 'kalimba' ? 0.026 : 0.056;
+      osc.frequency.setValueAtTime(startFreq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq, t + Math.min(slideSec, safeDur * 0.4));
+    } else {
+      osc.frequency.setValueAtTime(freq, t);
+    }
+    const baseDetune = (Math.random() - 0.5) * wobble;
+    osc.detune.setValueAtTime(baseDetune, t);
 
+    // Optional soft 2nd-harmonic warmth oscillator so horns/flutes/bells have lyrical body
+    let osc2 = null;
+    if (overtoneLevel > 0) {
+      osc2 = ctx.createOscillator();
+      osc2.type = voice === 'muted_horn' ? 'triangle' : 'sine';
+      const harmRatio = voice === 'muted_horn' ? 1.0 : 2.0;
+      if (slide !== 0) {
+        osc2.frequency.setValueAtTime(midiToFreq(midi + slide) * harmRatio, t);
+        osc2.frequency.exponentialRampToValueAtTime(
+          freq * harmRatio,
+          t + Math.min(0.056, safeDur * 0.4)
+        );
+      } else {
+        osc2.frequency.setValueAtTime(freq * harmRatio, t);
+      }
+      osc2.detune.setValueAtTime(baseDetune + (voice === 'muted_horn' ? -4 : 3), t);
+      const g2 = ctx.createGain();
+      g2.gain.value = overtoneLevel;
+      osc2.connect(g2);
+      g2.connect(flt);
+    }
+
+    // Subtle delayed jazz vibrato LFO on sustained horn/flute notes (`durSteps >= 4`)
+    let vibOsc = null;
+    if (isSustainedVoice && durSteps >= 4 && safeDur >= 0.34 && (voice === 'muted_horn' || voice === 'jazz_flute')) {
+      vibOsc = ctx.createOscillator();
+      const vibGain = ctx.createGain();
+      vibOsc.type = 'sine';
+      vibOsc.frequency.setValueAtTime(5.1, t);
+      const vibDepthCents = voice === 'jazz_flute' ? 10.5 : 8.5;
+      vibGain.gain.setValueAtTime(0.0001, t);
+      vibGain.gain.setValueAtTime(0.0001, t + Math.min(0.14, safeDur * 0.3));
+      vibGain.gain.linearRampToValueAtTime(vibDepthCents, t + Math.min(0.32, safeDur * 0.65));
+      vibOsc.connect(vibGain);
+      vibGain.connect(osc.detune);
+      if (osc2) vibGain.connect(osc2.detune);
+      vibOsc.start(t);
+      vibOsc.stop(t + safeDur + 0.05);
+    }
+
+    // Singing sustain-then-release phrasing contour vs percussive pluck decay
+    const atkEnd = t + Math.min(attack, safeDur * 0.35);
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(volume, t + attack);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    gain.gain.linearRampToValueAtTime(volume, atkEnd);
+    if (isSustainedVoice && safeDur > 0.24) {
+      const sustainEnd = t + safeDur * 0.68;
+      const sustainLevel = voice === 'muted_horn' || voice === 'jazz_flute' ? volume * 0.84 : volume * 0.56;
+      gain.gain.linearRampToValueAtTime(sustainLevel, sustainEnd);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + safeDur);
+    } else {
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.42), t + safeDur * 0.5);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + safeDur);
+    }
 
     osc.connect(flt);
     flt.connect(gain);
@@ -887,7 +980,11 @@ class LofiMusicEngine {
     if (this._delayNode) gain.connect(this._delayNode);
 
     osc.start(t);
-    osc.stop(t + duration + 0.04);
+    osc.stop(t + safeDur + 0.05);
+    if (osc2) {
+      osc2.start(t);
+      osc2.stop(t + safeDur + 0.05);
+    }
   }
 
   _playDramaticPad(ctx, chord, t, duration, volume) {
