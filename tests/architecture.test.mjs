@@ -356,15 +356,22 @@ export function buildArchitectureSuite() {
     sim.stepTurnStateMachine(0.25);
     assertEqual(host.phase, BATTLE_PHASE.PLAYING, 'transitions TURN_INTRO -> PLAYING');
 
-    // 3. Fire standard weapon -> FIRING
-    sim.resolveWeaponShot({ id: 'rocket' }, { fired: true, allowRetreat: true });
-    assertEqual(host.phase, BATTLE_PHASE.FIRING, 'transitions PLAYING -> FIRING');
+    // 3. Fire standard weapon -> enters RETREAT immediately while projectiles fly
+    sim.resolveWeaponShot({ id: 'rocket', kind: 'rocket' }, { fired: true, allowRetreat: true });
+    assertEqual(host.phase, BATTLE_PHASE.RETREAT, 'standard weapon enters RETREAT immediately on fire');
+    assertNear(host.retreatTimer, 3.0, 0.001, 'sets retreatTimer immediately from retreatDuration');
 
-    // 4. Projectile settles -> RETREAT
+    // 4. Grappling Hook exception: waits in FIRING until grapple completes, then enters RETREAT
+    host.phase = BATTLE_PHASE.PLAYING;
+    sim.resolveWeaponShot(
+      { id: 'grappling_hook', kind: 'grapple' },
+      { fired: true, allowRetreat: true, asyncAction: true }
+    );
+    assertEqual(host.phase, BATTLE_PHASE.FIRING, 'grappling hook stays in FIRING while swinging');
     hasProj = false;
     sim.stepTurnStateMachine(0.05);
-    assertEqual(host.phase, BATTLE_PHASE.RETREAT, 'transitions FIRING -> RETREAT');
-    assertNear(host.retreatTimer, 3.0, 0.001, 'sets retreatTimer from retreatDuration');
+    assertEqual(host.phase, BATTLE_PHASE.RETREAT, 'grappling hook transitions FIRING -> RETREAT after completion');
+    assertNear(host.retreatTimer, 3.0, 0.001, 'sets retreatTimer after grapple completes');
 
     // 5. Active Scrap takes damage during RETREAT -> immediately interrupts to SETTLING
     const dmgRes = sim.interruptActiveTurnOnDamage(characterA);

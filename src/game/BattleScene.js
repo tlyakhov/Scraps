@@ -1813,8 +1813,12 @@ export class BattleScene extends Phaser.Scene {
 
     let focusX = this.camTargetX;
     let focusY = this.camTargetY;
-    const proj = this.weapons?.getFocusObject();
-    const flyingCharacter = !proj
+    // During RETREAT, keep the camera focused on the retreating active character so the
+    // player can steer/jump safely while projectiles fly; pan to remaining projectiles in SETTLING.
+    const keepOnRetreating =
+      this.phase === BATTLE_PHASE.RETREAT && this.activeCharacter && this.activeCharacter.alive;
+    const proj = keepOnRetreating ? null : this.weapons?.getFocusObject();
+    const flyingCharacter = !proj && !keepOnRetreating
       ? this.characters.find((s) => s.alive && (s.isRagdoll || ((s.isKnocked || s.isTumbling) && !s.grounded)))
       : null;
     if (proj) {

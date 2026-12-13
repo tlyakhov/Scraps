@@ -473,8 +473,26 @@ export class MatchSimulation {
   }
 
   /**
+   * Starts `BATTLE_PHASE.RETREAT` immediately on the host (shared by immediate post-shot
+   * retreat and post-grapple retreat).
+   */
+  _enterRetreatPhase() {
+    const host = this.host;
+    host._allowRetreatAfterShot = false;
+    this._setHostPhase(BATTLE_PHASE.RETREAT);
+    host.retreatTimer = host.retreatDuration;
+    if (host.activeCharacter?.isAI && typeof host.ai?.startRetreat === 'function') {
+      host.ai.startRetreat(host.activeCharacter);
+    }
+  }
+
+  /**
    * Applies canonical post-shot phase and continuation-flag transitions shared by both
    * live `BattleScene` and `HeadlessBattleSimulator`.
+   *
+   * All turn-ending weapons enter `RETREAT` immediately upon firing so players must
+   * scramble to cover while projectiles fly; Grappling Hook is the sole exception
+   * (waits in `FIRING` until the grapple swing completes before entering `RETREAT`).
    *
    * @param {object} weapon - Fired weapon definition.
    * @param {object} result - Result returned by `WeaponSystem.fireWeapon()`.
@@ -482,6 +500,14 @@ export class MatchSimulation {
    */
   resolveWeaponShot(weapon, result, { isTrainingMode = false, onSyncWeapon = null, onStandardShot = null } = {}) {
     const host = this.host;
+    const isGrapple = weapon?.kind === 'grapple' || !!result.asyncAction;
+    const canRetreatNow =
+      !isTrainingMode &&
+      !isGrapple &&
+      !!result.allowRetreat &&
+      host.retreatDuration > 0 &&
+      !!host.activeCharacter?.alive;
+
     if (result.keepTurn) {
       host._multiShotActive = false;
       host._allowRetreatAfterShot = false;
@@ -504,14 +530,23 @@ export class MatchSimulation {
         host._multiShotActive = false;
         host.shotsRemainingThisTurn = 0;
         host._resumePlayingAfterShot = !!isTrainingMode;
-        this._setHostPhase(BATTLE_PHASE.FIRING);
-        host._allowRetreatAfterShot = !isTrainingMode;
+        if (canRetreatNow) {
+          this._enterRetreatPhase();
+          onStandardShot?.();
+        } else {
+          this._setHostPhase(BATTLE_PHASE.FIRING);
+          host._allowRetreatAfterShot = !isTrainingMode && !!result.allowRetreat;
+        }
       }
     } else {
       host._multiShotActive = false;
       host._resumePlayingAfterShot = !!isTrainingMode;
-      host._allowRetreatAfterShot = isTrainingMode ? false : !!result.allowRetreat;
-      this._setHostPhase(BATTLE_PHASE.FIRING);
+      if (canRetreatNow) {
+        this._enterRetreatPhase();
+      } else {
+        host._allowRetreatAfterShot = isTrainingMode ? false : !!result.allowRetreat;
+        this._setHostPhase(BATTLE_PHASE.FIRING);
+      }
       onStandardShot?.();
     }
   }
@@ -669,11 +704,7 @@ export class MatchSimulation {
             host.activeCharacter?.alive &&
             host.retreatDuration > 0
           ) {
-            this._setHostPhase(BATTLE_PHASE.RETREAT);
-            host.retreatTimer = host.retreatDuration;
-            if (host.activeCharacter.isAI && typeof host.ai.startRetreat === 'function') {
-              host.ai.startRetreat(host.activeCharacter);
-            }
+            this._enterRetreatPhase();
             hooks.onPhaseChanged?.();
           } else {
             this._setHostPhase(BATTLE_PHASE.SETTLING);
@@ -684,6 +715,9 @@ export class MatchSimulation {
         return;
 
       case BATTLE_PHASE.RETREAT:
+        if (host.weapons.hasActiveProjectiles()) {
+          hooks.onFiringInput?.();
+        }
         host.retreatTimer -= dt;
         if (host.activeCharacter?.alive) {
           if (host.activeCharacter.isAI) {
