@@ -2,6 +2,20 @@
 
 import { sfx } from './sfx.js';
 import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js';
+import { createFlagBits, defineBitmaskAccessors } from '../core/bitmask.js';
+
+/**
+ * 6-bit engine state bitmask for `LofiMusicEngine`.
+ * Packs playback/configuration booleans into a single integer (`this.flags`).
+ */
+export const LOFI_ENGINE_FLAGS = createFlagBits([
+  'ENABLED',
+  'AUTO_THEME',
+  'PAUSED',
+  'RUNNING',
+  'WANTS_PLAYBACK',
+  'INITIALIZED_GRAPH',
+]);
 import {
   LOFI_THEMES,
   LOFI_MOOD_CONFIG,
@@ -73,17 +87,12 @@ export const LOFI_MIX_CONFIG = Object.freeze({
  */
 class LofiMusicEngine {
   constructor() {
-    this.enabled = true;
+    this.flags = LOFI_ENGINE_FLAGS.ENABLED | LOFI_ENGINE_FLAGS.AUTO_THEME;
     this.volume = SEQUENCER_CONFIG.DEFAULT_VOLUME;
-    this.autoTheme = true;
     this.themeIndex = 0;
     this.theme = LOFI_THEMES[0];
 
     this.mood = createInitialLofiMoodState();
-    this.isPaused = false;
-    this.isRunning = false;
-    this._wantsPlayback = false;
-    this.initializedGraph = false;
 
     this._timerId = null;
     this._nextStepTime = 0;
@@ -1193,6 +1202,15 @@ class LofiMusicEngine {
     osc.stop(t + 0.3);
   }
 }
+
+defineBitmaskAccessors(LofiMusicEngine.prototype, 'flags', {
+  enabled: LOFI_ENGINE_FLAGS.ENABLED,
+  autoTheme: LOFI_ENGINE_FLAGS.AUTO_THEME,
+  isPaused: LOFI_ENGINE_FLAGS.PAUSED,
+  isRunning: LOFI_ENGINE_FLAGS.RUNNING,
+  _wantsPlayback: LOFI_ENGINE_FLAGS.WANTS_PLAYBACK,
+  initializedGraph: LOFI_ENGINE_FLAGS.INITIALIZED_GRAPH,
+});
 
 export const lofiMusic = new LofiMusicEngine();
 export { LOFI_THEMES, getLofiThemeById };

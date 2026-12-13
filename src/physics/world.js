@@ -1,6 +1,6 @@
 'use strict';
 
-import { RigidBody, CAT_TERRAIN, CAT_ALL } from './body.js';
+import { RigidBody, BODY_FLAGS, CAT_TERRAIN, CAT_ALL } from './body.js';
 import { CircleShape } from './shapes.js';
 import { SpatialHashGrid } from './broadphase.js';
 import { collideBodies, collideBodyWithTerrain } from './narrowphase.js';
@@ -165,9 +165,15 @@ export class PhysicsWorld {
 
     // 0. Propagate wakeup across active joints & check crater-carved ground beneath sleeping bodies
     if (terrain) {
+      const sleepGroundMask =
+        BODY_FLAGS.SLEEPING |
+        BODY_FLAGS.STATIC_OR_KINEMATIC |
+        BODY_FLAGS.IN_WATER |
+        BODY_FLAGS.COLLIDE_TERRAIN;
+      const sleepGroundReq = BODY_FLAGS.SLEEPING | BODY_FLAGS.COLLIDE_TERRAIN;
       for (let i = 0; i < this.bodies.length; i++) {
         const b = this.bodies[i];
-        if (!b.sleeping || b.isStatic || b.isKinematic || b.inWater || !b.collideTerrain) continue;
+        if ((b.flags & sleepGroundMask) !== sleepGroundReq) continue;
         // Only check ground loss on bodies that actually rested on terrain when they fell asleep
         if (b._sleptOnTerrain) {
           const r = b.shape.boundingRadius || 8;
@@ -288,18 +294,18 @@ export class PhysicsWorld {
     const pairs = this.broadphase.getCandidatePairs();
     for (let i = 0; i < pairs.length; i++) {
       const [a, b] = pairs[i];
-      if (a.bullet || b.bullet) continue; // Bullets handled via swept CCD
+      if (((a.flags | b.flags) & BODY_FLAGS.BULLET) !== 0) continue; // Bullets handled via swept CCD
       const m = collideBodies(a, b);
       if (!m) continue;
 
-      if (a.isSensor || b.isSensor) {
+      if (((a.flags | b.flags) & BODY_FLAGS.SENSOR) !== 0) {
         if (a.onBodyContact) a.onBodyContact(b, m);
         if (b.onBodyContact) b.onBodyContact(a, m);
         continue;
       }
 
       // Island-consistent wakeup: if either dynamic body is awake, wake the touching partner!
-      if (!a.isStatic && !b.isStatic && a.sleeping !== b.sleeping) {
+      if (((a.flags | b.flags) & BODY_FLAGS.STATIC) === 0 && ((a.flags ^ b.flags) & BODY_FLAGS.SLEEPING) !== 0) {
         a.wake();
         b.wake();
       }
@@ -309,14 +315,15 @@ export class PhysicsWorld {
 
     // 2b. Body vs Continuous SDF Terrain manifolds
     if (terrain) {
+      const terrainCollideMask = BODY_FLAGS.SKIP_INTEGRATE | BODY_FLAGS.COLLIDE_TERRAIN;
       for (let i = 0; i < this.bodies.length; i++) {
         const b = this.bodies[i];
-        if (b.isStatic || b.isKinematic || b.sleeping || b.bullet || !b.collideTerrain) continue;
+        if ((b.flags & terrainCollideMask) !== BODY_FLAGS.COLLIDE_TERRAIN) continue;
         const m = collideBodyWithTerrain(b, terrain, this.terrainBody);
         if (m) {
           manifolds.push(m);
           if (m.normalY < -0.35) {
-            b.grounded = true;
+            b.flags |= BODY_FLAGS.GROUNDED;
             b.groundNormalX = m.normalX;
             b.groundNormalY = m.normalY;
             b.groundBiome = m.biome || null;
@@ -333,7 +340,7 @@ export class PhysicsWorld {
     // 4. Integrate positions & angles for non-bullet dynamic bodies
     for (let i = 0; i < this.bodies.length; i++) {
       const b = this.bodies[i];
-      if (b.isStatic || b.isKinematic || b.sleeping || b.bullet) continue;
+      if ((b.flags & BODY_FLAGS.SKIP_INTEGRATE) !== 0) continue;
 
       b.x += b.vx * dt;
       b.y += b.vy * dt;
@@ -407,7 +414,7 @@ export class PhysicsWorld {
     // Build dynamic contact + joint adjacency graph so touching stacks sleep & wake as unified islands!
     const adj = new Map();
     const linkBodies = (u, v) => {
-      if (u.isStatic || v.isStatic || u.isKinematic || v.isKinematic) return;
+      if (((u.flags | v.flags) & BODY_FLAGS.STATIC_OR_KINEMATIC) !== 0) return;
       let lu = adj.get(u);
       if (!lu) { lu = []; adj.set(u, lu); }
       lu.push(v);
@@ -425,16 +432,17 @@ export class PhysicsWorld {
     }
 
     // Update per-body sleep timers and damp micro-velocities as bodies settle
+    const sleepEligibleMask = BODY_FLAGS.ALLOW_SLEEP | BODY_FLAGS.IN_WATER;
     for (let i = 0; i < this.bodies.length; i++) {
       const b = this.bodies[i];
-      if (b.isStatic || b.isKinematic || b.bullet) continue;
+      if ((b.flags & BODY_FLAGS.SKIP_SLEEP_EVAL) !== 0) continue;
       b.updateAABB();
 
-      if (!b.allowSleep || b.inWater) {
+      if ((b.flags & sleepEligibleMask) !== BODY_FLAGS.ALLOW_SLEEP) {
         b.sleepTime = 0;
         continue;
       }
-      if (b.sleeping) continue;
+      if ((b.flags & BODY_FLAGS.SLEEPING) !== 0) continue;
 
       const speed = Math.hypot(b.vx, b.vy);
       if (speed < this.sleepLinearThreshold && Math.abs(b.omega) < this.sleepAngularThreshold) {
@@ -453,7 +461,7 @@ export class PhysicsWorld {
     const visited = new Set();
     for (let i = 0; i < this.bodies.length; i++) {
       const start = this.bodies[i];
-      if (start.isStatic || start.isKinematic || start.bullet || start.sleeping || visited.has(start)) {
+      if ((start.flags & BODY_FLAGS.SKIP_INTEGRATE) !== 0 || visited.has(start)) {
         continue;
       }
       const island = [];
@@ -465,9 +473,9 @@ export class PhysicsWorld {
       while (queue.length > 0) {
         const cur = queue.pop();
         island.push(cur);
-        if (!cur.allowSleep || cur.inWater) {
+        if ((cur.flags & sleepEligibleMask) !== BODY_FLAGS.ALLOW_SLEEP) {
           canSleepIsland = false;
-        } else if (!cur.sleeping && cur.sleepTime < minSleep) {
+        } else if ((cur.flags & BODY_FLAGS.SLEEPING) === 0 && cur.sleepTime < minSleep) {
           minSleep = cur.sleepTime;
         }
         const neighbors = adj.get(cur);
@@ -599,7 +607,7 @@ export class PhysicsWorld {
 
     for (let i = 0; i < candidates.length; i++) {
       const b = candidates[i];
-      if (b.isStatic || b.isKinematic) continue;
+      if ((b.flags & BODY_FLAGS.STATIC_OR_KINEMATIC) !== 0) continue;
       if (filter && !filter(b)) continue;
 
       const dx = b.x - x;

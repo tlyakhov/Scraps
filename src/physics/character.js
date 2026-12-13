@@ -1,6 +1,55 @@
 'use strict';
 
 import { clamp } from './math2d.js';
+import { createFlagBits, defineBitmaskAccessors } from '../core/bitmask.js';
+
+/**
+ * 7-bit event bitmask for `CharacterStepEvents` returned by `stepCharacter()`.
+ * Packs all 7 per-tick event booleans into a single integer (`events.flags`)
+ * so callers can check impacts/transitions with a single bitwise AND.
+ */
+const CHARACTER_EVENT_BITS = createFlagBits([
+  'DROWNED',
+  'BOUNCED',
+  'LANDED',
+  'HIT_WALL',
+  'HIT_CEILING',
+  'SLIDING',
+  'STARTED_TUMBLE',
+]);
+
+export const CHARACTER_EVENT_FLAGS = Object.freeze({
+  ...CHARACTER_EVENT_BITS,
+  ANY_COLLISION:
+    CHARACTER_EVENT_BITS.BOUNCED | CHARACTER_EVENT_BITS.HIT_WALL | CHARACTER_EVENT_BITS.HIT_CEILING,
+});
+
+/**
+ * Compact per-tick character simulation event struct backed by a single bitmask integer.
+ */
+export class CharacterStepEvents {
+  constructor() {
+    this.flags = 0;
+    this.hitScrap = null;
+    this.fallDist = 0;
+    this.impactVx = 0;
+    this.impactVy = 0;
+    this.impactSpeed = 0;
+    this.impactNormalX = 0;
+    this.impactNormalY = -1;
+    this.biome = null;
+  }
+}
+
+defineBitmaskAccessors(CharacterStepEvents.prototype, 'flags', {
+  drowned: CHARACTER_EVENT_FLAGS.DROWNED,
+  bounced: CHARACTER_EVENT_FLAGS.BOUNCED,
+  landed: CHARACTER_EVENT_FLAGS.LANDED,
+  hitWall: CHARACTER_EVENT_FLAGS.HIT_WALL,
+  hitCeiling: CHARACTER_EVENT_FLAGS.HIT_CEILING,
+  sliding: CHARACTER_EVENT_FLAGS.SLIDING,
+  startedTumble: CHARACTER_EVENT_FLAGS.STARTED_TUMBLE,
+});
 
 /**
  * Named physics tuning constants for art-hull character locomotion,
@@ -511,23 +560,7 @@ export class CharacterController {
     const grav = this.world.gravity;
     const maxStep = opts.maxStep ?? 13;
 
-    const events = {
-      drowned: false,
-      bounced: false,
-      landed: false,
-      hitWall: false,
-      hitCeiling: false,
-      hitScrap: null,
-      sliding: false,
-      startedTumble: false,
-      fallDist: 0,
-      impactVx: 0,
-      impactVy: 0,
-      impactSpeed: 0,
-      impactNormalX: 0,
-      impactNormalY: -1,
-      biome: null,
-    };
+    const events = new CharacterStepEvents();
 
     if (!ch.grounded) {
       ch.vy += grav * dt;

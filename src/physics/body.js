@@ -3,6 +3,7 @@
 import { CircleShape } from './shapes.js';
 import { EPSILON, crossVV } from './math2d.js';
 import { lerp, lerpAngle } from './timestep.js';
+import { createFlagBits, defineBitmaskAccessors } from '../core/bitmask.js';
 
 export const CAT_TERRAIN = 1 << 0;
 export const CAT_SCRAP = 1 << 1;
@@ -12,6 +13,34 @@ export const CAT_PROJECTILE = 1 << 4;
 export const CAT_MINE = 1 << 5;
 export const CAT_WALKER = 1 << 6;
 export const CAT_ALL = 0xffffffff;
+
+/**
+ * 12-bit state/configuration bitmask for `RigidBody`.
+ * Replaces 12 separate boolean properties per body with one 32-bit integer (`body.flags`)
+ * so inner physics loops can test multiple states with a single bitwise AND.
+ */
+const BODY_FLAG_BITS = createFlagBits([
+  'STATIC',
+  'KINEMATIC',
+  'FIXED_ROTATION',
+  'SENSOR',
+  'BULLET',
+  'COLLIDE_TERRAIN',
+  'RESPOND_TO_WATER',
+  'ALLOW_SLEEP',
+  'SLEEPING',
+  'GROUNDED',
+  'IN_WATER',
+  'WAS_IN_WATER',
+]);
+
+export const BODY_FLAGS = Object.freeze({
+  ...BODY_FLAG_BITS,
+  STATIC_OR_KINEMATIC: BODY_FLAG_BITS.STATIC | BODY_FLAG_BITS.KINEMATIC,
+  SKIP_INTEGRATE:
+    BODY_FLAG_BITS.STATIC | BODY_FLAG_BITS.KINEMATIC | BODY_FLAG_BITS.SLEEPING | BODY_FLAG_BITS.BULLET,
+  SKIP_SLEEP_EVAL: BODY_FLAG_BITS.STATIC | BODY_FLAG_BITS.KINEMATIC | BODY_FLAG_BITS.BULLET,
+});
 
 let nextBodyId = 1;
 
@@ -48,15 +77,25 @@ export class RigidBody {
     this.fy = 0;
     this.torque = 0;
 
-    // Body type & mass properties
-    this.isStatic = !!opts.isStatic;
-    this.isKinematic = !!opts.isKinematic;
-    this.fixedRotation = !!opts.fixedRotation;
-    this.isSensor = !!opts.isSensor;
-    this.bullet = !!opts.bullet; // Swept CCD sub-stepping against terrain & fast targets
-    this.collideTerrain = opts.collideTerrain !== undefined ? !!opts.collideTerrain : !this.isStatic;
+    // Packed 12-bit body type, collision, sleep, and live simulation state bitmask
+    let flags = 0;
+    if (opts.isStatic) flags |= BODY_FLAGS.STATIC;
+    if (opts.isKinematic) flags |= BODY_FLAGS.KINEMATIC;
+    if (opts.fixedRotation) flags |= BODY_FLAGS.FIXED_ROTATION;
+    if (opts.isSensor) flags |= BODY_FLAGS.SENSOR;
+    if (opts.bullet) flags |= BODY_FLAGS.BULLET; // Swept CCD sub-stepping against terrain & fast targets
+    if (opts.collideTerrain !== undefined ? opts.collideTerrain : !(flags & BODY_FLAGS.STATIC)) {
+      flags |= BODY_FLAGS.COLLIDE_TERRAIN;
+    }
+    if (opts.respondToWater !== undefined ? opts.respondToWater : true) {
+      flags |= BODY_FLAGS.RESPOND_TO_WATER;
+    }
+    if (opts.allowSleep !== undefined ? opts.allowSleep : (flags & BODY_FLAGS.STATIC_OR_KINEMATIC) === 0) {
+      flags |= BODY_FLAGS.ALLOW_SLEEP;
+    }
+    this.flags = flags;
 
-    if (this.isStatic || this.isKinematic) {
+    if ((this.flags & BODY_FLAGS.STATIC_OR_KINEMATIC) !== 0) {
       this.mass = 0;
       this.invMass = 0;
       this.inertia = 0;
@@ -65,7 +104,7 @@ export class RigidBody {
       const m = Number.isFinite(opts.mass) ? Math.max(0.05, opts.mass) : 1.0;
       this.mass = m;
       this.invMass = 1 / m;
-      if (this.fixedRotation) {
+      if ((this.flags & BODY_FLAGS.FIXED_ROTATION) !== 0) {
         this.inertia = 0;
         this.invInertia = 0;
       } else {
@@ -89,7 +128,6 @@ export class RigidBody {
     this.waterSinkSpeed = opts.waterSinkSpeed ?? 26;
     this.waterFlutter = opts.waterFlutter ?? 0;
     this.waterPhase = opts.waterPhase ?? Math.random() * Math.PI * 2;
-    this.respondToWater = opts.respondToWater !== undefined ? !!opts.respondToWater : true;
 
     // Collision filtering
     this.category = opts.category ?? CAT_DEBRIS;
@@ -97,17 +135,12 @@ export class RigidBody {
     this.groupIndex = opts.groupIndex ?? 0; // Same negative groupIndex => no collision between members
 
     // Sleeping for rock-solid zero-jitter stacks
-    this.allowSleep = opts.allowSleep !== undefined ? !!opts.allowSleep : !this.isStatic && !this.isKinematic;
-    this.sleeping = false;
     this.sleepTime = 0;
 
     // Live simulation telemetry
-    this.grounded = false;
     this.groundNormalX = 0;
     this.groundNormalY = -1;
     this.groundBiome = null;
-    this.inWater = false;
-    this.wasInWater = false;
     this.lastImpactSpeed = 0;
     this.age = 0;
 
@@ -232,15 +265,15 @@ export class RigidBody {
   }
 
   wake() {
-    if (this.sleeping) {
-      this.sleeping = false;
+    if ((this.flags & BODY_FLAGS.SLEEPING) !== 0) {
+      this.flags &= ~BODY_FLAGS.SLEEPING;
       this.sleepTime = 0;
     }
   }
 
   sleep() {
-    if (!this.allowSleep || this.isStatic) return;
-    this.sleeping = true;
+    if ((this.flags & (BODY_FLAGS.ALLOW_SLEEP | BODY_FLAGS.STATIC)) !== BODY_FLAGS.ALLOW_SLEEP) return;
+    this.flags |= BODY_FLAGS.SLEEPING;
     this.vx = 0;
     this.vy = 0;
     this.omega = 0;
@@ -278,6 +311,21 @@ export class RigidBody {
     this.torque = 0;
   }
 }
+
+defineBitmaskAccessors(RigidBody.prototype, 'flags', {
+  isStatic: BODY_FLAGS.STATIC,
+  isKinematic: BODY_FLAGS.KINEMATIC,
+  fixedRotation: BODY_FLAGS.FIXED_ROTATION,
+  isSensor: BODY_FLAGS.SENSOR,
+  bullet: BODY_FLAGS.BULLET,
+  collideTerrain: BODY_FLAGS.COLLIDE_TERRAIN,
+  respondToWater: BODY_FLAGS.RESPOND_TO_WATER,
+  allowSleep: BODY_FLAGS.ALLOW_SLEEP,
+  sleeping: BODY_FLAGS.SLEEPING,
+  grounded: BODY_FLAGS.GROUNDED,
+  inWater: BODY_FLAGS.IN_WATER,
+  wasInWater: BODY_FLAGS.WAS_IN_WATER,
+});
 
 export function resetBodyIdCounter() {
   nextBodyId = 1;

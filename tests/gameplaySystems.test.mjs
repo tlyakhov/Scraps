@@ -56,9 +56,23 @@ import { buildAssetManifestPlan } from '../src/art/assetPixelUtils.js';
 import { TEAMS } from '../src/game/constants.js';
 import {
   GRAPHICS_PRESETS,
+  GRAPHICS_FLAGS,
   computeRenderBufferSize,
   graphicsSettings,
 } from '../src/game/graphicsSettings.js';
+import {
+  createFlagBits,
+  hasFlag,
+  hasAnyFlag,
+  hasAllFlags,
+  hasNoneFlags,
+  setFlag,
+  toggleFlag,
+  defineBitmaskAccessors,
+} from '../src/core/bitmask.js';
+import { RigidBody, BODY_FLAGS, CharacterStepEvents, CHARACTER_EVENT_FLAGS } from '../src/physics/index.js';
+import { HeadlessScrap } from '../src/sim/HeadlessScrap.js';
+import { SCRAP_FLAGS, REPLAY_SCRAP_FLAGS, packReplayScrapFlags } from '../src/sim/scrapFlags.js';
 import { sfx } from '../src/audio/sfx.js';
 import {
   scrapVoices,
@@ -67,7 +81,7 @@ import {
   getVoiceClipUrls,
   selectVoiceClipUrl,
 } from '../src/audio/scrapVoices.js';
-import { lofiMusic, LOFI_MIX_CONFIG } from '../src/audio/lofiMusic.js';
+import { lofiMusic, LOFI_MIX_CONFIG, LOFI_ENGINE_FLAGS } from '../src/audio/lofiMusic.js';
 import {
   LOFI_THEMES,
   LOFI_MOOD_STATE,
@@ -1646,6 +1660,103 @@ test('scrapVoices resolves species-specific human voice clips, alternates varian
     scrapVoices.bufferCache = prevBufCache;
     scrapVoices.activeSourceByEntity = prevActive;
   }
+});
+
+test('bitmask utilities pack flags into 32-bit integers and support single-op checks', () => {
+  const BITS = createFlagBits(['A', 'B', 'C', 'D', 'E']);
+  assertEqual(BITS.A, 1);
+  assertEqual(BITS.E, 16);
+
+  let mask = 0;
+  mask = setFlag(mask, BITS.A | BITS.D, true);
+  assertEqual(hasFlag(mask, BITS.A), true);
+  assertEqual(hasFlag(mask, BITS.B), false);
+  assertEqual(hasAllFlags(mask, BITS.A | BITS.D), true);
+  assertEqual(hasAllFlags(mask, BITS.A | BITS.B), false);
+  assertEqual(hasAnyFlag(mask, BITS.B | BITS.D), true);
+  assertEqual(hasNoneFlags(mask, BITS.B | BITS.C), true);
+
+  mask = toggleFlag(mask, BITS.D);
+  assertEqual(hasFlag(mask, BITS.D), false);
+
+  let threw = false;
+  try {
+    createFlagBits(Array.from({ length: 32 }, (_, i) => `F${i}`));
+  } catch (err) {
+    threw = err instanceof RangeError;
+  }
+  assertEqual(threw, true, 'rejects >31 bits to keep bitmasks within non-negative 32-bit Smi range');
+
+  class Dummy {
+    constructor() {
+      this.flags = BITS.A;
+    }
+  }
+  defineBitmaskAccessors(Dummy.prototype, 'flags', { a: BITS.A, b: BITS.B, c: BITS.C });
+  const d = new Dummy();
+  assertEqual(Object.prototype.hasOwnProperty.call(d, 'a'), false, 'flag stored in bitmask, not own boolean slot');
+  assertEqual(d.a, true);
+  assertEqual(d.b, false);
+  d.b = true;
+  assertEqual(d.flags, BITS.A | BITS.B);
+  assertEqual(d.hasAllFlags(BITS.A | BITS.B), true);
+});
+
+test('structs with >4 boolean flags store compact integer bitmasks with zero own boolean slots', () => {
+  // 1. RigidBody (12 flags)
+  const body = new RigidBody({ isStatic: false, bullet: true, fixedRotation: true });
+  assertEqual(typeof body.flags, 'number');
+  assertEqual(Object.prototype.hasOwnProperty.call(body, 'bullet'), false);
+  assertEqual(Object.prototype.hasOwnProperty.call(body, 'sleeping'), false);
+  assertEqual((body.flags & (BODY_FLAGS.BULLET | BODY_FLAGS.FIXED_ROTATION)) === (BODY_FLAGS.BULLET | BODY_FLAGS.FIXED_ROTATION), true);
+  assertEqual(body.bullet, true);
+  assertEqual(body.isStatic, false);
+  body.sleep();
+  assertEqual((body.flags & BODY_FLAGS.SLEEPING) !== 0, true);
+  body.wake();
+  assertEqual((body.flags & BODY_FLAGS.SLEEPING) === 0, true);
+
+  // 2. CharacterStepEvents (7 flags)
+  const ev = new CharacterStepEvents();
+  assertEqual(ev.flags, 0);
+  assertEqual(Object.prototype.hasOwnProperty.call(ev, 'hitWall'), false);
+  ev.hitWall = true;
+  ev.bounced = true;
+  assertEqual((ev.flags & CHARACTER_EVENT_FLAGS.ANY_COLLISION) !== 0, true);
+  assertEqual(ev.hasAllFlags(CHARACTER_EVENT_FLAGS.HIT_WALL | CHARACTER_EVENT_FLAGS.BOUNCED), true);
+
+  // 3. HeadlessScrap (15+ flags via shared SCRAP_FLAGS) + ActionReplay packReplayScrapFlags (13 flags)
+  const hs = new HeadlessScrap({ rules: {}, simTime: 0 }, { id: 's1', teamId: 'teamA', species: 'capybara', x: 100, y: 100 });
+  assertEqual(Object.prototype.hasOwnProperty.call(hs, 'alive'), false);
+  assertEqual(Object.prototype.hasOwnProperty.call(hs, 'isRagdoll'), false);
+  assertEqual((hs.flags & SCRAP_FLAGS.ALIVE_GROUNDED) === SCRAP_FLAGS.ALIVE_GROUNDED, true);
+  hs.isCharging = true;
+  hs.isActive = true;
+  const repFlags = packReplayScrapFlags(hs);
+  assertEqual((repFlags & REPLAY_SCRAP_FLAGS.ACTIVE_CHARGING) === REPLAY_SCRAP_FLAGS.ACTIVE_CHARGING, true);
+  assertEqual((repFlags & REPLAY_SCRAP_FLAGS.GROUNDED) !== 0, true);
+  assertEqual((repFlags & REPLAY_SCRAP_FLAGS.RAGDOLL) === 0, true);
+
+  // 4. GraphicsSettingsStore & GRAPHICS_PRESETS (5 flags)
+  assertEqual(GRAPHICS_PRESETS.high.flags, GRAPHICS_FLAGS.ALL);
+  assertEqual(GRAPHICS_PRESETS.fast.flags, GRAPHICS_FLAGS.NONE);
+  assertEqual(Object.prototype.hasOwnProperty.call(GRAPHICS_PRESETS.high, 'showSkyBirds'), false);
+  const prevGfx = graphicsSettings.getSettings();
+  try {
+    const snap = graphicsSettings.setPreset('fast');
+    assertEqual(snap.flags, GRAPHICS_FLAGS.NONE);
+    const updated = graphicsSettings.setOption('showSkyBirds', true);
+    assertEqual(updated.flags, GRAPHICS_FLAGS.SHOW_SKY_BIRDS);
+    assertEqual(updated.showSkyBirds, true);
+    assertEqual(updated.useLightingShaders, false);
+  } finally {
+    graphicsSettings.setPreset(prevGfx.presetId);
+  }
+
+  // 5. LofiMusicEngine (6 flags)
+  assertEqual(typeof lofiMusic.flags, 'number');
+  assertEqual(Object.prototype.hasOwnProperty.call(lofiMusic, 'enabled'), false);
+  assertEqual((lofiMusic.flags & LOFI_ENGINE_FLAGS.ENABLED) !== 0, lofiMusic.enabled);
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`

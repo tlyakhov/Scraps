@@ -51,8 +51,38 @@ import { MatchSimulation } from '../sim/MatchSimulation.js';
 
 import { HeadlessScrap } from '../sim/HeadlessScrap.js';
 import { aggregateHeadlessReports } from '../sim/headlessReports.js';
+import { createFlagBits, defineBitmaskAccessors } from '../core/bitmask.js';
 
 export { HeadlessScrap, aggregateHeadlessReports };
+
+/**
+ * 9-bit state bitmask for `HeadlessBattleSimulator`.
+ * Packs match lifecycle, option, and turn shot-continuation flags into a single integer (`this.stateFlags`).
+ */
+const HEADLESS_SIM_FLAG_BITS = createFlagBits([
+  'MATCH_RUNNING',
+  'FINISHED',
+  'CANCELLED',
+  'FAST_INTRO',
+  'RECORD_TURN_LOG',
+  'ALLOW_RETREAT_AFTER_SHOT',
+  'RESUME_PLAYING_AFTER_SHOT',
+  'MULTI_SHOT_ACTIVE',
+  'TURN_ENDED_BY_DAMAGE',
+]);
+
+export const HEADLESS_SIM_FLAGS = Object.freeze({
+  ...HEADLESS_SIM_FLAG_BITS,
+  SHOT_CONTINUATION_MASK:
+    HEADLESS_SIM_FLAG_BITS.ALLOW_RETREAT_AFTER_SHOT |
+    HEADLESS_SIM_FLAG_BITS.RESUME_PLAYING_AFTER_SHOT |
+    HEADLESS_SIM_FLAG_BITS.MULTI_SHOT_ACTIVE,
+  TURN_SHOT_STATE_MASK:
+    HEADLESS_SIM_FLAG_BITS.ALLOW_RETREAT_AFTER_SHOT |
+    HEADLESS_SIM_FLAG_BITS.RESUME_PLAYING_AFTER_SHOT |
+    HEADLESS_SIM_FLAG_BITS.MULTI_SHOT_ACTIVE |
+    HEADLESS_SIM_FLAG_BITS.TURN_ENDED_BY_DAMAGE,
+});
 
 export const HEADLESS_SIM_CONFIG = Object.freeze({
   FIXED_DT: FIXED_TIMESTEP_DT,
@@ -234,8 +264,10 @@ export class HeadlessBattleSimulator {
     this.maxTurns = Math.max(4, options.maxTurns ?? HEADLESS_SIM_CONFIG.DEFAULT_MAX_TURNS);
     this.maxSimSec = Math.max(30, options.maxSimSec ?? HEADLESS_SIM_CONFIG.DEFAULT_MAX_SIM_SEC);
     this.fixedDt = options.fixedDt ?? HEADLESS_SIM_CONFIG.FIXED_DT;
-    this.recordTurnLog = options.recordTurnLog !== false;
-    this.fastIntro = options.fastIntro !== false;
+    this.stateFlags =
+      HEADLESS_SIM_FLAGS.MATCH_RUNNING |
+      (options.recordTurnLog !== false ? HEADLESS_SIM_FLAGS.RECORD_TURN_LOG : 0) |
+      (options.fastIntro !== false ? HEADLESS_SIM_FLAGS.FAST_INTRO : 0);
 
     const metrics = resolveWorldMetrics(this.rules);
     this.worldW = metrics.worldW;
@@ -412,16 +444,10 @@ export class HeadlessBattleSimulator {
     this.settleTimer = 0;
     this.introTimer = 0;
     this.shotsRemainingThisTurn = 1;
-    this._multiShotActive = false;
-    this._resumePlayingAfterShot = false;
-    this._allowRetreatAfterShot = false;
-    this._turnEndedByDamage = false;
     this._activeTurnEntry = null;
 
     this.phase = BATTLE_PHASE.TURN_INTRO;
     this._phaseElapsedSec = 0;
-    this.matchRunning = true;
-    this.finished = false;
     this.winnerSlot = null;
     this.outcome = null; // 'win' | 'draw' | 'timeout'
 
@@ -577,10 +603,7 @@ export class HeadlessBattleSimulator {
 
     this.turnTimer = this.turnDuration;
     this.shotsRemainingThisTurn = 1;
-    this._multiShotActive = false;
-    this._resumePlayingAfterShot = false;
-    this._allowRetreatAfterShot = false;
-    this._turnEndedByDamage = false;
+    this.stateFlags &= ~HEADLESS_SIM_FLAGS.TURN_SHOT_STATE_MASK;
 
     this._activeTurnEntry = {
       turn: this.turnNumber,
@@ -740,18 +763,17 @@ export class HeadlessBattleSimulator {
   }
 
   _handleActiveScrapTurnEndingDamage(scrap) {
-    if (this._turnEndedByDamage) return;
+    if ((this.stateFlags & HEADLESS_SIM_FLAGS.TURN_ENDED_BY_DAMAGE) !== 0) return;
     const wasPlaying = this.phase === BATTLE_PHASE.PLAYING;
     const wasRetreat = this.phase === BATTLE_PHASE.RETREAT;
     const wasFiringResumable =
       this.phase === BATTLE_PHASE.FIRING &&
-      (this._resumePlayingAfterShot || this._allowRetreatAfterShot || this._multiShotActive);
+      (this.stateFlags & HEADLESS_SIM_FLAGS.SHOT_CONTINUATION_MASK) !== 0;
     if (!wasPlaying && !wasRetreat && !wasFiringResumable) return;
 
-    this._turnEndedByDamage = true;
-    this._multiShotActive = false;
-    this._resumePlayingAfterShot = false;
-    this._allowRetreatAfterShot = false;
+    this.stateFlags =
+      (this.stateFlags & ~HEADLESS_SIM_FLAGS.SHOT_CONTINUATION_MASK) |
+      HEADLESS_SIM_FLAGS.TURN_ENDED_BY_DAMAGE;
     this.shotsRemainingThisTurn = 0;
 
     if (scrap) {
@@ -1053,6 +1075,18 @@ export class HeadlessBattleSimulator {
     };
   }
 }
+
+defineBitmaskAccessors(HeadlessBattleSimulator.prototype, 'stateFlags', {
+  matchRunning: HEADLESS_SIM_FLAGS.MATCH_RUNNING,
+  finished: HEADLESS_SIM_FLAGS.FINISHED,
+  cancelled: HEADLESS_SIM_FLAGS.CANCELLED,
+  fastIntro: HEADLESS_SIM_FLAGS.FAST_INTRO,
+  recordTurnLog: HEADLESS_SIM_FLAGS.RECORD_TURN_LOG,
+  _allowRetreatAfterShot: HEADLESS_SIM_FLAGS.ALLOW_RETREAT_AFTER_SHOT,
+  _resumePlayingAfterShot: HEADLESS_SIM_FLAGS.RESUME_PLAYING_AFTER_SHOT,
+  _multiShotActive: HEADLESS_SIM_FLAGS.MULTI_SHOT_ACTIVE,
+  _turnEndedByDamage: HEADLESS_SIM_FLAGS.TURN_ENDED_BY_DAMAGE,
+});
 
 /**
  * Convenience function: runs a single headless AI-vs-AI match at maximum speed.

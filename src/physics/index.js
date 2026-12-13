@@ -13,6 +13,7 @@ export {
 } from './shapes.js';
 export {
   RigidBody,
+  BODY_FLAGS,
   CAT_TERRAIN,
   CAT_SCRAP,
   CAT_DEBRIS,
@@ -38,7 +39,7 @@ export {
   createHumanoidRagdoll,
   createScrapRagdoll,
 } from './ragdoll.js';
-export { CharacterController } from './character.js';
+export { CharacterController, CharacterStepEvents, CHARACTER_EVENT_FLAGS } from './character.js';
 export { PhysicsWorld } from './world.js';
 export {
   FIXED_TIMESTEP_HZ,

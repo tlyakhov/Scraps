@@ -75,6 +75,42 @@ import {
   MatchSimulation,
   formatTurnEndDamageNotice,
 } from '../sim/MatchSimulation.js';
+import { createFlagBits, defineBitmaskAccessors } from '../core/bitmask.js';
+
+/**
+ * 10-bit state bitmask for `BattleScene`.
+ * Packs all scene/mode/turn boolean flags into a single integer (`this.stateFlags`)
+ * for compact storage and single-instruction composite mode & shot-continuation checks.
+ */
+const BATTLE_SCENE_FLAG_BITS = createFlagBits([
+  'ASSETS_READY',
+  'MATCH_RUNNING',
+  'PAUSED',
+  'TRAINING_MODE',
+  'EDITOR_MODE',
+  'CUSTOM_MODE',
+  'ALLOW_RETREAT_AFTER_SHOT',
+  'RESUME_PLAYING_AFTER_SHOT',
+  'MULTI_SHOT_ACTIVE',
+  'TURN_ENDED_BY_DAMAGE',
+]);
+
+export const BATTLE_SCENE_FLAGS = Object.freeze({
+  ...BATTLE_SCENE_FLAG_BITS,
+  LIVE_MATCH_MASK:
+    BATTLE_SCENE_FLAG_BITS.MATCH_RUNNING |
+    BATTLE_SCENE_FLAG_BITS.TRAINING_MODE |
+    BATTLE_SCENE_FLAG_BITS.EDITOR_MODE,
+  SHOT_CONTINUATION_MASK:
+    BATTLE_SCENE_FLAG_BITS.ALLOW_RETREAT_AFTER_SHOT |
+    BATTLE_SCENE_FLAG_BITS.RESUME_PLAYING_AFTER_SHOT |
+    BATTLE_SCENE_FLAG_BITS.MULTI_SHOT_ACTIVE,
+  TURN_SHOT_STATE_MASK:
+    BATTLE_SCENE_FLAG_BITS.ALLOW_RETREAT_AFTER_SHOT |
+    BATTLE_SCENE_FLAG_BITS.RESUME_PLAYING_AFTER_SHOT |
+    BATTLE_SCENE_FLAG_BITS.MULTI_SHOT_ACTIVE |
+    BATTLE_SCENE_FLAG_BITS.TURN_ENDED_BY_DAMAGE,
+});
 
 /**
  * Main Phaser 4 Battle Scene for Scraps.
@@ -84,6 +120,7 @@ import {
 export class BattleScene extends Phaser.Scene {
   constructor() {
     super({ key: 'BattleScene' });
+    this.stateFlags = 0;
     this.hudCallbacks = null;
     this.sim = new MatchSimulation(this);
     this.ecs = this.sim.ecs;
@@ -107,11 +144,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create() {
-    this.assetsReady = false;
+    this.stateFlags = 0;
     this._pendingStartOptions = null;
     this._pendingTestCase = null;
     this.activeTestCase = null;
-    this.isCustomMode = false;
     this.rules = normalizeMatchRules(DEFAULT_MATCH_RULES);
     this.worldW = WORLD_W;
     this.worldH = WORLD_H;
@@ -132,7 +168,6 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
     this.cameras.main.setBackgroundColor('#E8E4DA');
 
-    this.isPaused = false;
     this.manualCamTimer = 0;
     this.camTargetX = WORLD_W / 2;
     this.camTargetY = 740;
@@ -149,7 +184,6 @@ export class BattleScene extends Phaser.Scene {
 
     this.scale.on('resize', () => this._updateDefaultZoom());
 
-    this.matchRunning = false;
     this.phase = BATTLE_PHASE.TITLE;
     this.bgObjects = [];
     this.waterLayers = [];
@@ -165,13 +199,11 @@ export class BattleScene extends Phaser.Scene {
     this.skyBirds = null;
     this.scrapDebris = null;
     this.fx = null;
-    this.isTrainingMode = false;
     this.activeTrainingScenario = null;
     this._pendingTrainingScenario = null;
     this.lastMatchSetup = null;
     this.matchTelemetry = null;
     this.atmosphereTimeSec = 0;
-    this.isEditorMode = false;
     this.editorLevel = null;
     this._pendingEditorLevel = null;
     this.editorUndoStack = [];
@@ -1035,20 +1067,19 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _handleActiveScrapTurnEndingDamage(scrap, amount, hitSource = null) {
-    if (this._turnEndedByDamage) return;
+    if ((this.stateFlags & BATTLE_SCENE_FLAGS.TURN_ENDED_BY_DAMAGE) !== 0) return;
 
     const wasPlaying = this.phase === BATTLE_PHASE.PLAYING;
     const wasRetreat = this.phase === BATTLE_PHASE.RETREAT;
     const wasFiringResumable =
       this.phase === BATTLE_PHASE.FIRING &&
-      (this._resumePlayingAfterShot || this._allowRetreatAfterShot || this._multiShotActive);
+      (this.stateFlags & BATTLE_SCENE_FLAGS.SHOT_CONTINUATION_MASK) !== 0;
 
     if (!wasPlaying && !wasRetreat && !wasFiringResumable) return;
 
-    this._turnEndedByDamage = true;
-    this._multiShotActive = false;
-    this._resumePlayingAfterShot = false;
-    this._allowRetreatAfterShot = false;
+    this.stateFlags =
+      (this.stateFlags & ~BATTLE_SCENE_FLAGS.SHOT_CONTINUATION_MASK) |
+      BATTLE_SCENE_FLAGS.TURN_ENDED_BY_DAMAGE;
     this.shotsRemainingThisTurn = 0;
 
     if (scrap) {
@@ -2046,3 +2077,16 @@ export class BattleScene extends Phaser.Scene {
     this.perf?.markEndSpike('hud.emitState', _perfHudStart);
   }
 }
+
+defineBitmaskAccessors(BattleScene.prototype, 'stateFlags', {
+  assetsReady: BATTLE_SCENE_FLAGS.ASSETS_READY,
+  matchRunning: BATTLE_SCENE_FLAGS.MATCH_RUNNING,
+  isPaused: BATTLE_SCENE_FLAGS.PAUSED,
+  isTrainingMode: BATTLE_SCENE_FLAGS.TRAINING_MODE,
+  isEditorMode: BATTLE_SCENE_FLAGS.EDITOR_MODE,
+  isCustomMode: BATTLE_SCENE_FLAGS.CUSTOM_MODE,
+  _allowRetreatAfterShot: BATTLE_SCENE_FLAGS.ALLOW_RETREAT_AFTER_SHOT,
+  _resumePlayingAfterShot: BATTLE_SCENE_FLAGS.RESUME_PLAYING_AFTER_SHOT,
+  _multiShotActive: BATTLE_SCENE_FLAGS.MULTI_SHOT_ACTIVE,
+  _turnEndedByDamage: BATTLE_SCENE_FLAGS.TURN_ENDED_BY_DAMAGE,
+});

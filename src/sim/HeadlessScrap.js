@@ -26,7 +26,11 @@ import {
   SPECIES_CONFIG,
   getWeaponsForSpecies,
 } from '../game/constants.js';
-import { createScrapRagdoll } from '../physics/index.js';
+import { createScrapRagdoll, CHARACTER_EVENT_FLAGS } from '../physics/index.js';
+import { defineBitmaskAccessors } from '../core/bitmask.js';
+import { SCRAP_FLAGS, SCRAP_FLAG_ACCESSOR_MAP } from './scrapFlags.js';
+
+export { SCRAP_FLAGS };
 
 const KNOCK_LAUNCH_GRACE_SEC = 0.14;
 
@@ -54,15 +58,17 @@ export class HeadlessScrap {
     this.id = config.id;
     this.teamId = config.teamId;
     this.team = TEAMS[config.teamId] || TEAMS.teamA;
-    this.isAI = config.isAI !== false;
+    // Single 16-bit bitmask storing all Scrap boolean state flags
+    this.flags =
+      SCRAP_FLAGS.ALIVE |
+      SCRAP_FLAGS.GROUNDED |
+      (config.isAI !== false ? SCRAP_FLAGS.AI : 0);
     this.species = SPECIES_CONFIG[config.species] ? config.species : 'capybara';
     this.speciesConfig = SPECIES_CONFIG[this.species];
     this.name = config.name || this.speciesConfig.defaultName;
 
     this.maxHp = config.maxHp ?? 100;
     this.hp = config.hp ?? this.maxHp;
-    this.alive = true;
-    this.drowned = false;
 
     this.x = config.x;
     this.y = config.y;
@@ -73,15 +79,6 @@ export class HeadlessScrap {
     this.aimAngle = -0.35;
     this.groundAngle = 0;
     this.currentRotation = 0;
-    this.grounded = true;
-    this.isKnocked = false;
-    this.isSliding = false;
-    this.isTumbling = false;
-    this.isBackflipping = false;
-    this.isGrappling = false;
-    this.isWalkingNow = false;
-    this.isActive = false;
-    this.isCharging = false;
     this.chargeRatio = 0;
     this.fallStartY = config.y;
     this.launchGraceTimer = 0;
@@ -91,11 +88,9 @@ export class HeadlessScrap {
     this.lastHitInfo = null;
 
     this.ragdoll = null;
-    this.isRagdoll = false;
     this.ragdollAge = 0;
     this.ragdollSettleTimer = 0;
     this.ragdollRecoveryTimer = 0;
-    this.ragdollCanDomino = false;
 
     this.hull = buildUniformHull();
 
@@ -109,7 +104,6 @@ export class HeadlessScrap {
       return copy;
     });
     this.selectedWeaponIndex = 0;
-    this._pendingResetToRocket = false;
   }
 
   get centerX() {
@@ -177,15 +171,17 @@ export class HeadlessScrap {
   }
 
   jump(backflip = false) {
-    if (!this.alive || !this.grounded || this.isKnocked || this.isTumbling || this.isRagdoll) {
+    if ((this.flags & SCRAP_FLAGS.JUMP_CHECK_MASK) !== SCRAP_FLAGS.ALIVE_GROUNDED) {
       return false;
     }
-    this.grounded = false;
-    this.isSliding = false;
-    this.isTumbling = false;
+    this.flags &= ~SCRAP_FLAGS.CLEAR_ON_JUMP;
+    if (backflip) {
+      this.flags |= SCRAP_FLAGS.BACKFLIPPING;
+    } else {
+      this.flags &= ~SCRAP_FLAGS.BACKFLIPPING;
+    }
     this.y -= 3;
     this.fallStartY = this.y;
-    this.isBackflipping = backflip;
 
     const biome = this.scene.terrainPhysics?.getBiomeDefAt?.(this.x, this.y + 6);
     const moveScale = this.scene.rules?.movementScale || 1.0;
@@ -224,19 +220,14 @@ export class HeadlessScrap {
 
     const impMag = Math.hypot(impulseX, impulseY);
     if (impMag > 20) {
-      if (this.isRagdoll && this.ragdoll) {
+      if ((this.flags & SCRAP_FLAGS.RAGDOLL) !== 0 && this.ragdoll) {
         const spin = (impulseX >= 0 ? 1 : -1) * Math.min(7.5, 2.5 + impMag * 0.012);
         this.ragdoll.applyBlastVelocity(impulseX, impulseY, spin);
         this.ragdollSettleTimer = 0;
-        this.ragdollCanDomino = true;
-        this.isKnocked = true;
+        this.flags |= SCRAP_FLAGS.RAGDOLL_CAN_DOMINO | SCRAP_FLAGS.KNOCKED;
       } else {
-        if (this.grounded) this.y -= 5;
-        this.grounded = false;
-        this.isKnocked = true;
-        this.isSliding = false;
-        this.isTumbling = false;
-        this.isBackflipping = false;
+        if ((this.flags & SCRAP_FLAGS.GROUNDED) !== 0) this.y -= 5;
+        this.flags = (this.flags & ~SCRAP_FLAGS.CLEAR_ON_KNOCK_LAUNCH) | SCRAP_FLAGS.KNOCKED;
         this.launchGraceTimer = KNOCK_LAUNCH_GRACE_SEC;
         this.vx += impulseX;
         this.vy = Math.min(this.vy + impulseY, impulseY);
@@ -268,14 +259,10 @@ export class HeadlessScrap {
   }
 
   isSettled() {
-    if (!this.alive) return true;
+    if ((this.flags & SCRAP_FLAGS.ALIVE) === 0) return true;
     return (
-      this.grounded &&
-      !this.isRagdoll &&
+      (this.flags & SCRAP_FLAGS.SETTLED_CHECK_MASK) === SCRAP_FLAGS.GROUNDED &&
       this.ragdollRecoveryTimer <= 0 &&
-      !this.isGrappling &&
-      !this.isTumbling &&
-      !this.isSliding &&
       Math.abs(this.vx) < COMBAT_CONFIG.SETTLED_VEL_EPS &&
       Math.abs(this.vy) < COMBAT_CONFIG.SETTLED_VEL_EPS &&
       Math.abs(this.slideVx) < COMBAT_CONFIG.SETTLED_SLIDE_EPS
@@ -439,12 +426,7 @@ export class HeadlessScrap {
       ragdoll.destroy();
       this.ragdoll = null;
     }
-    this.isRagdoll = false;
-    this.isKnocked = false;
-    this.isTumbling = false;
-    this.isSliding = false;
-    this.isBackflipping = false;
-    this.ragdollCanDomino = false;
+    this.flags &= ~SCRAP_FLAGS.CLEAR_ON_RAGDOLL_EXIT;
     this.vx = 0;
     this.vy = 0;
     this.slideVx = 0;
@@ -504,14 +486,17 @@ export class HeadlessScrap {
         return;
       }
 
-      const hitAnything = !!(ev.bounced || ev.landed || ev.hitWall || ev.hitCeiling || ev.hitScrap);
-      const tumbleCollision = (wasTumblingOrKnocked || this.isTumbling) && hitAnything;
+      const hitAnything =
+        (ev.flags & (CHARACTER_EVENT_FLAGS.ANY_COLLISION | CHARACTER_EVENT_FLAGS.LANDED)) !== 0 ||
+        !!ev.hitScrap;
+      const tumbleCollision =
+        (wasTumblingOrKnocked || (this.flags & SCRAP_FLAGS.TUMBLING) !== 0) && hitAnything;
       const fallGroundCollision =
-        (ev.landed || ev.bounced) &&
+        (ev.flags & (CHARACTER_EVENT_FLAGS.LANDED | CHARACTER_EVENT_FLAGS.BOUNCED)) !== 0 &&
         (ev.fallDist >= RAGDOLL_CONFIG.FALL_DIST_TRIGGER_PX ||
           ev.impactVy >= RAGDOLL_CONFIG.FALL_IMPACT_VY_TRIGGER);
       const fallWallCollision =
-        ev.hitWall &&
+        (ev.flags & CHARACTER_EVENT_FLAGS.HIT_WALL) !== 0 &&
         (ev.fallDist >= RAGDOLL_CONFIG.WALL_FALL_DIST_PX ||
           (ev.impactSpeed >= RAGDOLL_CONFIG.WALL_IMPACT_SPEED_TRIGGER &&
             ev.impactVy >= RAGDOLL_CONFIG.WALL_FALL_MIN_VY));
@@ -531,3 +516,5 @@ export class HeadlessScrap {
     this.isWalkingNow = false;
   }
 }
+
+defineBitmaskAccessors(HeadlessScrap.prototype, 'flags', SCRAP_FLAG_ACCESSOR_MAP);

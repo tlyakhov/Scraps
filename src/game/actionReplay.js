@@ -4,6 +4,9 @@ import { FIXED_TIMESTEP_DT, lerp, lerpAngle } from '../physics/timestep.js';
 import { RENDER_DEPTH, WATER_Y } from './constants.js';
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices } from '../audio/scrapVoices.js';
+import { REPLAY_SCRAP_FLAGS, packReplayScrapFlags } from '../sim/scrapFlags.js';
+
+export { REPLAY_SCRAP_FLAGS };
 
 export const REPLAY_CONFIG = Object.freeze({
   WINDOW_SEC: 10.0,
@@ -290,7 +293,7 @@ export class ActionReplayController {
 
       scraps.push({
         id: s.id,
-        alive: !!s.alive,
+        flags: packReplayScrapFlags(s),
         x: s.x,
         y: s.y,
         facing: s.facing,
@@ -298,22 +301,10 @@ export class ActionReplayController {
         rot: s.currentRotation || 0,
         hp: s.hp,
         maxHp: s.maxHp,
-        isActive: !!s.isActive,
-        isRagdoll: !!s.isRagdoll,
-        grounded: !!s.grounded,
-        isSliding: !!s.isSliding,
-        isWalking: !!(s.wasWalkingLastTick || s.isWalkingNow),
-        isKnocked: !!s.isKnocked,
-        isTumbling: !!s.isTumbling,
-        isBackflipping: !!s.isBackflipping,
-        shootPose: s.shootPoseTimer > 0,
-        hurtActive: s.hurtTimer > 0,
         walkPhase: s.walkAnimTimer || 0,
         tumblePhase: s.tumbleAnimTimer || 0,
         aimAngle: s.aimAngle || 0,
         weaponId: weapon?.id || null,
-        weaponVisible: !!s.view?.weaponVisible,
-        isCharging: !!s.isCharging,
         chargeRatio: s.chargeRatio || 0,
         ragdollParts,
       });
@@ -661,7 +652,8 @@ export class ActionReplayController {
       if (!live?.view) continue;
       const sb = bScrapMap.get(sa.id) || sa;
 
-      if (!sa.alive) {
+      const saFlags = sa.flags ?? 0;
+      if ((saFlags & REPLAY_SCRAP_FLAGS.ALIVE) === 0) {
         live.view.applyReplayHidden();
         continue;
       }
@@ -669,13 +661,13 @@ export class ActionReplayController {
       const x = lerp(sa.x, sb.x, alpha);
       const y = lerp(sa.y, sb.y, alpha);
 
-      if (sa.isRagdoll && Array.isArray(sa.ragdollParts) && sa.ragdollParts.length > 0) {
+      if ((saFlags & REPLAY_SCRAP_FLAGS.RAGDOLL) !== 0 && Array.isArray(sa.ragdollParts) && sa.ragdollParts.length > 0) {
         live.view.applyReplayRagdollTag({
           x,
           y,
           hp: sb.hp,
           maxHp: sb.maxHp,
-          isActive: sa.isActive,
+          isActive: (saFlags & REPLAY_SCRAP_FLAGS.ACTIVE) !== 0,
           timeMs,
         });
         const bPartMap = new Map();
@@ -704,21 +696,11 @@ export class ActionReplayController {
             rot: lerpAngle(sa.rot, sb.rot, alpha),
             hp: sb.hp,
             maxHp: sb.maxHp,
-            isActive: sa.isActive,
-            grounded: sa.grounded,
-            isSliding: sa.isSliding,
-            isWalking: sa.isWalking,
-            isKnocked: sa.isKnocked,
-            isTumbling: sa.isTumbling,
-            isBackflipping: sa.isBackflipping,
-            shootPose: sa.shootPose,
-            hurtActive: sa.hurtActive,
+            flags: saFlags,
             walkPhase: lerp(sa.walkPhase, sb.walkPhase, alpha),
             tumblePhase: lerp(sa.tumblePhase, sb.tumblePhase, alpha),
             aimAngle: lerpAngle(sa.aimAngle, sb.aimAngle, alpha),
             weaponId: sa.weaponId,
-            weaponVisible: sa.weaponVisible,
-            isCharging: sa.isCharging,
             chargeRatio: lerp(sa.chargeRatio, sb.chargeRatio, alpha),
           },
           renderDt,

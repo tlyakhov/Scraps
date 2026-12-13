@@ -15,6 +15,7 @@ import { ScrapRig } from './scrapRig.js';
 import { ScrapRagdollView } from './scrapRagdollView.js';
 import { getHeldWeaponTextureKey } from './weaponArt.js';
 import { lerp, lerpAngle } from '../physics/timestep.js';
+import { REPLAY_SCRAP_FLAGS } from '../sim/scrapFlags.js';
 
 const POINTER_OFFSET_Y = -34;
 const POINTER_BASE_SCALE = 0.44;
@@ -766,17 +767,22 @@ export class ScrapView {
     this.rig.setVisible(true);
     this.tagContainer.setVisible(true);
 
+    // Decode packed 13-bit replay state flags with single bitwise checks
+    const flags = pose.flags ?? 0;
+    const grounded = (flags & REPLAY_SCRAP_FLAGS.GROUNDED) !== 0;
+    const isActive = (flags & REPLAY_SCRAP_FLAGS.ACTIVE) !== 0;
+
     let mode = 'idle';
-    if (pose.shootPose) mode = 'shoot';
-    else if (!pose.grounded) {
-      mode = pose.isKnocked || pose.isTumbling || pose.isBackflipping ? 'tumble' : 'jump';
-    } else if (pose.isSliding) mode = 'jump';
-    else if (pose.isWalking) mode = 'walk';
+    if ((flags & REPLAY_SCRAP_FLAGS.SHOOT_POSE) !== 0) mode = 'shoot';
+    else if (!grounded) {
+      mode = (flags & REPLAY_SCRAP_FLAGS.TUMBLE_MODE_MASK) !== 0 ? 'tumble' : 'jump';
+    } else if ((flags & REPLAY_SCRAP_FLAGS.SLIDING) !== 0) mode = 'jump';
+    else if ((flags & REPLAY_SCRAP_FLAGS.WALKING) !== 0) mode = 'walk';
 
     let yVisualOffset = 0;
-    if (pose.grounded && pose.isSliding) {
+    if ((flags & REPLAY_SCRAP_FLAGS.GROUNDED_SLIDING) === REPLAY_SCRAP_FLAGS.GROUNDED_SLIDING) {
       yVisualOffset = FX_CONFIG.SLIDE_CROUCH_OFFSET_PX;
-    } else if (pose.grounded && pose.isWalking) {
+    } else if ((flags & REPLAY_SCRAP_FLAGS.GROUNDED_WALKING) === REPLAY_SCRAP_FLAGS.GROUNDED_WALKING) {
       const bounceAmp =
         this.rig.locomotion === 'bipedal'
           ? FX_CONFIG.WALK_BIPED_BOUNCE_PX
@@ -785,7 +791,7 @@ export class ScrapView {
     }
 
     const weaponAimActive =
-      pose.isActive && pose.weaponVisible && !pose.isKnocked && !pose.isTumbling && !pose.isWalking;
+      (flags & REPLAY_SCRAP_FLAGS.WEAPON_AIM_MASK) === REPLAY_SCRAP_FLAGS.WEAPON_AIM_REQ;
     this.rig.updateVisuals(renderDt, {
       x: pose.x,
       y: pose.y + yVisualOffset,
@@ -794,8 +800,8 @@ export class ScrapView {
       mode,
       walkPhase: pose.walkPhase,
       tumblePhase: pose.tumblePhase,
-      hurtActive: pose.hurtActive,
-      grounded: pose.grounded,
+      hurtActive: (flags & REPLAY_SCRAP_FLAGS.HURT_ACTIVE) !== 0,
+      grounded,
       groundAngle: pose.groundAngle,
       time: timeMs,
       weaponAimActive,
@@ -826,10 +832,10 @@ export class ScrapView {
     }
 
     this._drawReplayHpTag(pose.hp, pose.maxHp);
-    const hudLayout = this._syncHeadHudTransform(pose.x, pose.y, pose.isActive, timeMs);
+    const hudLayout = this._syncHeadHudTransform(pose.x, pose.y, isActive, timeMs);
 
     this.aimGfx.clear();
-    if (pose.isActive && pose.isCharging) {
+    if ((flags & REPLAY_SCRAP_FLAGS.ACTIVE_CHARGING) === REPLAY_SCRAP_FLAGS.ACTIVE_CHARGING) {
       const invZ = hudLayout.invZoom;
       const barW = 42 * invZ;
       const barH = 6 * invZ;
