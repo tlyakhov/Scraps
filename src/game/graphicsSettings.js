@@ -101,13 +101,14 @@ export const GRAPHICS_PRESETS = Object.freeze({
 });
 
 export const GRAPHICS_PRESET_ORDER = Object.freeze(['high', 'balanced', 'fast']);
+export const DEFAULT_GRAPHICS_PRESET = 'high';
 
 /**
  * Pure helper computing the exact internal WebGL backbuffer size for a window & preset,
  * preserving exact window aspect ratio (zero letterboxing under Phaser.Scale.FIT).
  */
-export function computeRenderBufferSize(winW, winH, presetId = 'balanced') {
-  const preset = GRAPHICS_PRESETS[presetId] || GRAPHICS_PRESETS.balanced;
+export function computeRenderBufferSize(winW, winH, presetId = DEFAULT_GRAPHICS_PRESET) {
+  const preset = GRAPHICS_PRESETS[presetId] || GRAPHICS_PRESETS[DEFAULT_GRAPHICS_PRESET];
   const safeW = Math.max(320, Math.round(winW || 1280));
   const safeH = Math.max(240, Math.round(winH || 720));
 
@@ -141,7 +142,7 @@ class GraphicsSettingsStore {
   }
 
   _buildStateForPreset(presetId) {
-    const preset = GRAPHICS_PRESETS[presetId] || GRAPHICS_PRESETS.balanced;
+    const preset = GRAPHICS_PRESETS[presetId] || GRAPHICS_PRESETS[DEFAULT_GRAPHICS_PRESET];
     return {
       presetId: preset.id,
       flags: preset.flags,
@@ -174,7 +175,7 @@ class GraphicsSettingsStore {
     } catch {
       // ignore restricted storage errors
     }
-    return this._buildStateForPreset('balanced');
+    return this._buildStateForPreset(DEFAULT_GRAPHICS_PRESET);
   }
 
   _save() {
@@ -201,7 +202,7 @@ class GraphicsSettingsStore {
   }
 
   getPreset() {
-    return GRAPHICS_PRESETS[this._presetId] || GRAPHICS_PRESETS.balanced;
+    return GRAPHICS_PRESETS[this._presetId] || GRAPHICS_PRESETS[DEFAULT_GRAPHICS_PRESET];
   }
 
   getFlags() {
@@ -255,7 +256,7 @@ class GraphicsSettingsStore {
   }
 
   resetDefaults() {
-    return this.setPreset('balanced');
+    return this.setPreset(DEFAULT_GRAPHICS_PRESET);
   }
 
   cyclePreset() {

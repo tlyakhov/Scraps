@@ -143,7 +143,7 @@ export class PerfOverlayUI {
 
     if (this.els.metaLine) {
       this.els.metaLine.textContent =
-        `${c.renderer || '?'} (${c.quality || 'Balanced'}) • Backbuffer ${c.canvasW || 0}×${c.canvasH || 0} • ` +
+        `${c.renderer || '?'} (${c.quality || 'High'}) • Backbuffer ${c.canvasW || 0}×${c.canvasH || 0} • ` +
         `Tiles ${c.visibleTerrainTiles ?? '?'}/${c.totalTerrainTiles ?? '?'} • Drops >33ms: ${snap.slowFrames33ms}`;
     }
 

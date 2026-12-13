@@ -3106,13 +3106,13 @@ test('Graphics settings toggles, independent SFX/Music controls, and Settings UI
 
   const defCfg = graphicsSettings.resetDefaults();
   assert(
-    defCfg.presetId === 'balanced' &&
+    defCfg.presetId === 'high' &&
       defCfg.showMarineLife &&
       defCfg.showSkyBirds &&
       defCfg.showFloatingConfetti &&
       defCfg.useLightingShaders &&
       defCfg.useGlassShader,
-    'resetDefaults restores Balanced preset with all scene features enabled'
+    'resetDefaults restores High preset with all scene features enabled'
   );
 
   // 2. Independent SFX & Music volume + On/Off toggles
