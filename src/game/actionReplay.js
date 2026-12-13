@@ -205,9 +205,10 @@ export class ActionReplayController {
 
     // Temporary replay presentation layers (destroyed cleanly on stop)
     this.projSprites = new Map(); // id -> { sprite, fuseText }
-    this.debrisSprites = new Map(); // id -> sprite
-    this.ragdollPartSprites = new Map(); // `${scrapId}:${partName}` -> sprite
+    this.debrisSprites = new Map(); // id -> container | sprite
+    this.ragdollPartSprites = new Map(); // `${scrapId}:${partName}` -> { container, backContainer, sprites }
     this.grappleGfx = null;
+    this.grappleHookSprite = null;
   }
 
   reset() {
@@ -252,24 +253,37 @@ export class ActionReplayController {
         for (const pv of s.view.ragdollView.partViews) {
           const b = pv.body;
           if (!b) continue;
+          const csx = pv.container?.scaleX ?? 1;
+          const csy = pv.container?.scaleY ?? 1;
+          const mapChild = (ch, parentSX, parentSY) => ({
+            key: ch.texture.key,
+            lx: (ch.x ?? 0) * parentSX,
+            ly: (ch.y ?? 0) * parentSY,
+            lrot: ch.rotation ?? 0,
+            ox: ch.originX ?? 0.5,
+            oy: ch.originY ?? 0.5,
+            sx: (ch.scaleX ?? 1) * parentSX,
+            sy: (ch.scaleY ?? 1) * parentSY,
+            flipX: !!ch.flipX,
+            tint: ch.tintTopLeft ?? 0xffffff,
+          });
           const sprites = pv.container?.list || [];
           const texKeys = sprites
             .filter((ch) => ch && ch.texture?.key)
-            .map((ch) => ({
-              key: ch.texture.key,
-              ox: ch.originX ?? 0.5,
-              oy: ch.originY ?? 0.5,
-              sx: ch.scaleX ?? 1,
-              sy: ch.scaleY ?? 1,
-              flipX: !!ch.flipX,
-              tint: ch.tintTopLeft ?? 0xffffff,
-            }));
+            .map((ch) => mapChild(ch, csx, csy));
+          const bcsx = pv.backContainer?.scaleX ?? 1;
+          const bcsy = pv.backContainer?.scaleY ?? 1;
+          const backTexKeys = (pv.backContainer?.list || [])
+            .filter((ch) => ch && ch.texture?.key)
+            .map((ch) => mapChild(ch, bcsx, bcsy));
           ragdollParts.push({
             name: pv.name,
+            zOrder: pv.zOrder ?? 0,
             x: b.x,
             y: b.y,
             angle: b.angle,
             texKeys,
+            backTexKeys,
           });
         }
       }
@@ -358,12 +372,29 @@ export class ActionReplayController {
     let grapple = null;
     if (ws?.activeGrapple && ws.activeGrapple.owner?.alive) {
       const g = ws.activeGrapple;
-      grapple = {
-        sx: g.owner.centerX,
-        sy: g.owner.centerY,
-        ax: g.x,
-        ay: g.y,
-      };
+      const isReeling = g.phase === 'reeling';
+      const ax = isReeling ? g.anchorX : g.hookX;
+      const ay = isReeling ? g.anchorY : g.hookY;
+      if (Number.isFinite(ax) && Number.isFinite(ay)) {
+        const curDist = Math.hypot(ax - g.owner.centerX, ay - g.owner.centerY);
+        const sag = isReeling
+          ? Math.max(0, Math.min(26, ((g.restLength || 0) - curDist) * 0.22))
+          : Math.min(22, curDist * 0.09);
+        grapple = {
+          sx: g.owner.centerX,
+          sy: g.owner.centerY,
+          ax,
+          ay,
+          rot:
+            g.hookSprite?.rotation ??
+            Math.atan2(ay - g.owner.centerY, ax - g.owner.centerX),
+          texKey: g.hookSprite?.texture?.key || 'proj_grapple_hook',
+          scaleX: g.hookSprite?.scaleX ?? 0.84,
+          scaleY: g.hookSprite?.scaleY ?? 0.84,
+          anchored: isReeling && sag < 2,
+          sag,
+        };
+      }
     }
 
     const debris = [];
@@ -374,17 +405,40 @@ export class ActionReplayController {
         if (!b) continue;
         const firstSp = p.colorSprites?.[0];
         if (!firstSp?.texture?.key) continue;
+        // ScrapDebrisSystem stores the world scale (~0.24) on `p.container` while child
+        // `colorSprites` sit at local scale ~1.0; capture container scale + all child layers
+        // so shattered Scrap body parts (and XX-eye head overlays) render at exact 1:1 size!
+        const csx = p.container?.scaleX ?? 1;
+        const csy = p.container?.scaleY ?? 1;
+        const sprites = (p.colorSprites || [])
+          .filter((sp) => sp && sp.texture?.key)
+          .map((sp) => ({
+            key: sp.texture.key,
+            lx: sp.x ?? 0,
+            ly: sp.y ?? 0,
+            lrot: sp.rotation ?? 0,
+            ox: sp.originX ?? 0.5,
+            oy: sp.originY ?? 0.5,
+            sx: sp.scaleX ?? 1,
+            sy: sp.scaleY ?? 1,
+            flipX: !!sp.flipX,
+            tint: sp.tintTopLeft ?? 0xffffff,
+          }));
         debris.push({
           id: `deb_${b.id}`,
           texKey: firstSp.texture.key,
           x: b.x,
           y: b.y,
           angle: b.angle,
-          scaleX: firstSp.scaleX ?? 1,
-          scaleY: firstSp.scaleY ?? 1,
+          scaleX: csx * (firstSp.scaleX ?? 1),
+          scaleY: csy * (firstSp.scaleY ?? 1),
+          contScaleX: csx,
+          contScaleY: csy,
           flipX: !!firstSp.flipX,
           inWater: !!p.inWater,
+          zDepth: p.baseDepth ?? (RENDER_DEPTH.DEBRIS || 24),
           tint: firstSp.tintTopLeft ?? 0xffffff,
+          sprites,
         });
       }
     }
@@ -672,7 +726,7 @@ export class ActionReplayController {
         );
       }
     }
-    this._pruneSpriteMap(this.ragdollPartSprites, activeRagdollKeys);
+    this._pruneRagdollMap(activeRagdollKeys);
 
     // Projectiles, mines & airstrike planes
     const bProjMap = new Map();
@@ -691,6 +745,7 @@ export class ActionReplayController {
         const sp = sc.add
           .image(px, py, pa.texKey)
           .setScale(pa.scaleX, pa.scaleY)
+          .setRotation(prot)
           .setFlipX(pa.flipX)
           .setDepth(RENDER_DEPTH.PROJECTILE);
         entry = { sprite: sp, fuseText: null };
@@ -729,24 +784,64 @@ export class ActionReplayController {
       }
     }
 
-    // Grapple rope
+    // Grapple rope + grappling hook sprite
     if (frameA.grapple) {
       const ga = frameA.grapple;
       const gb = frameB.grapple || ga;
+      const sx = lerp(ga.sx, gb.sx, alpha);
+      const sy = lerp(ga.sy, gb.sy, alpha);
+      const ax = lerp(ga.ax, gb.ax, alpha);
+      const ay = lerp(ga.ay, gb.ay, alpha);
+      const sag = lerp(ga.sag ?? 0, gb.sag ?? ga.sag ?? 0, alpha);
+      const hookRot = lerpAngle(
+        ga.rot ?? Math.atan2(ay - sy, ax - sx),
+        gb.rot ?? ga.rot ?? Math.atan2(ay - sy, ax - sx),
+        alpha
+      );
+
       if (!this.grappleGfx) {
-        this.grappleGfx = sc.add.graphics().setDepth(RENDER_DEPTH.PROJECTILE - 0.5);
+        this.grappleGfx = sc.add.graphics().setDepth(RENDER_DEPTH.PROJECTILE - 1);
       }
-      this.grappleGfx.clear();
-      this.grappleGfx.lineStyle(2.4, 0x5c4632, 0.92);
-      this.grappleGfx.beginPath();
-      this.grappleGfx.moveTo(lerp(ga.sx, gb.sx, alpha), lerp(ga.sy, gb.sy, alpha));
-      this.grappleGfx.lineTo(lerp(ga.ax, gb.ax, alpha), lerp(ga.ay, gb.ay, alpha));
-      this.grappleGfx.strokePath();
-    } else if (this.grappleGfx) {
-      this.grappleGfx.clear();
+      if (sc.weapons?.fx?.drawGrappleRope) {
+        sc.weapons.fx.drawGrappleRope(this.grappleGfx, sx, sy, ax, ay, !!ga.anchored, sag);
+      } else {
+        this.grappleGfx.clear();
+        this.grappleGfx.lineStyle(2.4, 0x5c4632, 0.92);
+        this.grappleGfx.beginPath();
+        this.grappleGfx.moveTo(sx, sy);
+        this.grappleGfx.lineTo(ax, ay);
+        this.grappleGfx.strokePath();
+      }
+
+      const hookTex = ga.texKey || 'proj_grapple_hook';
+      if (sc.textures.exists(hookTex)) {
+        if (!this.grappleHookSprite) {
+          this.grappleHookSprite = sc.add
+            .image(ax, ay, hookTex)
+            .setScale(ga.scaleX ?? 0.84, ga.scaleY ?? 0.84)
+            .setRotation(hookRot)
+            .setDepth(RENDER_DEPTH.PROJECTILE);
+        } else {
+          if (this.grappleHookSprite.texture?.key !== hookTex) {
+            this.grappleHookSprite.setTexture(hookTex);
+          }
+          this.grappleHookSprite
+            .setVisible(true)
+            .setPosition(ax, ay)
+            .setScale(ga.scaleX ?? 0.84, ga.scaleY ?? 0.84)
+            .setRotation(hookRot);
+        }
+      }
+    } else {
+      if (this.grappleGfx) {
+        this.grappleGfx.clear();
+      }
+      if (this.grappleHookSprite) {
+        this.grappleHookSprite.setVisible(false);
+      }
     }
 
-    // Shattered paper debris pieces
+    // Shattered paper debris pieces (rendered at exact container scale + child overlays!)
     const bDebMap = new Map();
     for (const bd of frameB.debris) bDebMap.set(bd.id, bd);
     const activeDebIds = new Set();
@@ -757,39 +852,103 @@ export class ActionReplayController {
       const dx = lerp(da.x, db.x, alpha);
       const dy = lerp(da.y, db.y, alpha);
       const dang = lerpAngle(da.angle, db.angle, alpha);
-      let sp = this.debrisSprites.get(da.id);
-      if (!sp) {
-        sp = sc.add
-          .image(dx, dy, da.texKey)
-          .setScale(da.scaleX, da.scaleY)
-          .setFlipX(da.flipX)
-          .setTint(da.tint)
-          .setDepth(da.inWater ? 37.2 : RENDER_DEPTH.DEBRIS || 24);
-        this.debrisSprites.set(da.id, sp);
+      const depth = da.inWater ? 37.2 : da.zDepth ?? (RENDER_DEPTH.DEBRIS || 24);
+      let obj = this.debrisSprites.get(da.id);
+      if (!obj) {
+        if (Array.isArray(da.sprites) && da.sprites.length > 0) {
+          const cont = sc.add
+            .container(dx, dy)
+            .setScale(da.contScaleX ?? da.scaleX, da.contScaleY ?? da.scaleY)
+            .setRotation(dang)
+            .setDepth(depth);
+          for (const ch of da.sprites) {
+            if (!ch.key || !sc.textures.exists(ch.key)) continue;
+            const img = sc.add
+              .image(ch.lx ?? 0, ch.ly ?? 0, ch.key)
+              .setOrigin(ch.ox ?? 0.5, ch.oy ?? 0.5)
+              .setScale(ch.sx ?? 1, ch.sy ?? 1)
+              .setRotation(ch.lrot ?? 0)
+              .setFlipX(!!ch.flipX)
+              .setTint(ch.tint ?? 0xffffff);
+            cont.add(img);
+          }
+          obj = cont;
+        } else {
+          obj = sc.add
+            .image(dx, dy, da.texKey)
+            .setScale(da.scaleX, da.scaleY)
+            .setRotation(dang)
+            .setFlipX(da.flipX)
+            .setTint(da.tint)
+            .setDepth(depth);
+        }
+        this.debrisSprites.set(da.id, obj);
       } else {
-        sp.setPosition(dx, dy).setRotation(dang).setDepth(da.inWater ? 37.2 : RENDER_DEPTH.DEBRIS || 24);
+        obj.setPosition(dx, dy).setRotation(dang).setDepth(depth);
       }
     }
     this._pruneSpriteMap(this.debrisSprites, activeDebIds);
   }
 
   _syncReplayRagdollPart(key, partSpec, x, y, angle) {
-    let cont = this.ragdollPartSprites.get(key);
-    if (!cont) {
-      cont = this.scene.add.container(x, y).setDepth(RENDER_DEPTH.SCRAP_RIG);
+    let entry = this.ragdollPartSprites.get(key);
+    const depth = RENDER_DEPTH.SCRAP_RIG + (partSpec.zOrder ?? 0) * 0.04;
+    if (!entry) {
+      const cont = this.scene.add.container(x, y).setDepth(depth);
+      const sprites = [];
       for (const tk of partSpec.texKeys || []) {
         if (!this.scene.textures.exists(tk.key)) continue;
         const sp = this.scene.add
-          .image(0, 0, tk.key)
-          .setOrigin(tk.ox, tk.oy)
-          .setScale(tk.sx, tk.sy)
-          .setFlipX(tk.flipX)
-          .setTint(tk.tint);
+          .image(tk.lx ?? 0, tk.ly ?? 0, tk.key)
+          .setOrigin(tk.ox ?? 0.5, tk.oy ?? 0.5)
+          .setScale(tk.sx ?? 1, tk.sy ?? 1)
+          .setRotation(tk.lrot ?? 0)
+          .setFlipX(!!tk.flipX)
+          .setTint(tk.tint ?? 0xffffff);
         cont.add(sp);
+        sprites.push(sp);
       }
-      this.ragdollPartSprites.set(key, cont);
+      let backCont = null;
+      if (Array.isArray(partSpec.backTexKeys) && partSpec.backTexKeys.length > 0) {
+        backCont = this.scene.add.container(x, y).setDepth(RENDER_DEPTH.SCRAP_RIG - 0.18);
+        for (const tk of partSpec.backTexKeys) {
+          if (!this.scene.textures.exists(tk.key)) continue;
+          const sp = this.scene.add
+            .image(tk.lx ?? 0, tk.ly ?? 0, tk.key)
+            .setOrigin(tk.ox ?? 0.5, tk.oy ?? 0.5)
+            .setScale(tk.sx ?? 1, tk.sy ?? 1)
+            .setRotation(tk.lrot ?? 0)
+            .setFlipX(!!tk.flipX)
+            .setTint(tk.tint ?? 0xffffff);
+          backCont.add(sp);
+        }
+      }
+      entry = { container: cont, backContainer: backCont, sprites };
+      this.ragdollPartSprites.set(key, entry);
+    } else if (Array.isArray(partSpec.texKeys)) {
+      // Keep animated ragdoll textures (e.g. shock/hurt face frames) synced across ticks!
+      for (let i = 0; i < Math.min(entry.sprites.length, partSpec.texKeys.length); i++) {
+        const sp = entry.sprites[i];
+        const tk = partSpec.texKeys[i];
+        if (tk?.key && sp.texture?.key !== tk.key && this.scene.textures.exists(tk.key)) {
+          sp.setTexture(tk.key);
+        }
+      }
     }
-    cont.setPosition(x, y).setRotation(angle);
+    entry.container.setPosition(x, y).setRotation(angle).setDepth(depth);
+    if (entry.backContainer) {
+      entry.backContainer.setPosition(x, y).setRotation(angle);
+    }
+  }
+
+  _pruneRagdollMap(keepIds) {
+    for (const [id, entry] of this.ragdollPartSprites.entries()) {
+      if (!keepIds.has(id)) {
+        entry.container?.destroy(true);
+        entry.backContainer?.destroy(true);
+        this.ragdollPartSprites.delete(id);
+      }
+    }
   }
 
   _pruneSpriteMap(map, keepIds) {
@@ -807,13 +966,20 @@ export class ActionReplayController {
       if (entry.fuseText) entry.fuseText.destroy();
     }
     this.projSprites.clear();
-    for (const sp of this.debrisSprites.values()) sp.destroy();
+    for (const obj of this.debrisSprites.values()) obj.destroy(true);
     this.debrisSprites.clear();
-    for (const cont of this.ragdollPartSprites.values()) cont.destroy(true);
+    for (const entry of this.ragdollPartSprites.values()) {
+      entry.container?.destroy(true);
+      entry.backContainer?.destroy(true);
+    }
     this.ragdollPartSprites.clear();
     if (this.grappleGfx) {
       this.grappleGfx.destroy();
       this.grappleGfx = null;
+    }
+    if (this.grappleHookSprite) {
+      this.grappleHookSprite.destroy();
+      this.grappleHookSprite = null;
     }
   }
 
@@ -872,6 +1038,10 @@ export class ActionReplayController {
     }
     for (const a of ws.airplanes) {
       if (a.sprite) a.sprite.setVisible(visible);
+    }
+    if (ws.activeGrapple) {
+      if (ws.activeGrapple.ropeGfx) ws.activeGrapple.ropeGfx.setVisible(visible);
+      if (ws.activeGrapple.hookSprite) ws.activeGrapple.hookSprite.setVisible(visible);
     }
   }
 

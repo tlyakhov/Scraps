@@ -46,6 +46,7 @@ import {
 import {
   REPLAY_CONFIG,
   ActionReplayRecorder,
+  ActionReplayController,
   sampleReplayClip,
 } from '../src/game/actionReplay.js';
 import { ScrapRig, sanitizeSquashFactor } from '../src/art/scrapRig.js';
@@ -1311,6 +1312,160 @@ test('ScrapRig mounts species-tailored outfit 1:1 on bodyPos with uniform (0.5, 
     assertNear(rig.outfitBaseScaleX, 0.5, 1e-6, 'species outfit uses uniform 0.5 scaleX');
     assertNear(rig.outfitBaseScaleY, 0.5, 1e-6, 'species outfit uses uniform 0.5 scaleY');
   });
+});
+
+test('ActionReplayController preserves exact debris container scale and child overlays during replay', () => {
+  const scene = createMockTransformScene();
+  scene.matchRunning = true;
+  scene.isTrainingMode = false;
+  scene.isEditorMode = false;
+  scene.dayPhase = 0.25;
+  scene.waterY = 980;
+  scene.cameras = { main: { scrollX: 0, scrollY: 0, width: 1280, height: 720, zoom: 1, centerOn() {}, setZoom() {} } };
+  scene.scraps = [];
+  scene.weapons = { airplanes: [], projectiles: [], mines: [], activeGrapple: null };
+  scene.scrapDebris = {
+    pieces: [
+      {
+        body: { id: 77, x: 640, y: 520, angle: 0.65 },
+        container: { scaleX: -0.24, scaleY: 0.24 },
+        baseDepth: 27.4,
+        inWater: false,
+        colorSprites: [
+          {
+            texture: { key: 'mod_scrap_capybara_head' },
+            x: 0,
+            y: 0,
+            rotation: 0,
+            originX: 0.5,
+            originY: 0.5,
+            scaleX: 1,
+            scaleY: 1,
+            flipX: false,
+            tintTopLeft: 0xffffff,
+          },
+          {
+            texture: { key: 'mod_scrap_capybara_face_hurt_1' },
+            x: 8,
+            y: 4,
+            rotation: 0,
+            originX: 0.5,
+            originY: 0.5,
+            scaleX: 1,
+            scaleY: 1,
+            flipX: false,
+            tintTopLeft: 0xffffff,
+          },
+        ],
+      },
+    ],
+  };
+
+  // Add setTint stub to mock images created during replay rendering
+  const origImage = scene.add.image;
+  scene.add.image = (x, y, key) => {
+    const img = origImage(x, y, key);
+    img.setTint = () => img;
+    return img;
+  };
+
+  const ctrl = new ActionReplayController(scene);
+  ctrl.beginTurn();
+  for (let t = 0; t < REPLAY_CONFIG.MIN_CLIP_FRAMES; t++) {
+    ctrl.captureTick(t * 2, t * 0.033, true);
+  }
+  const frame = ctrl.recorder.finalizeClip().frames[0];
+  assertEqual(frame.debris.length, 1, 'one shattered debris piece recorded');
+  assertNear(frame.debris[0].scaleX, -0.24, 1e-6, 'effective debris scaleX includes container scale (-0.24, not 1.0)');
+  assertNear(frame.debris[0].scaleY, 0.24, 1e-6, 'effective debris scaleY includes container scale (0.24, not 1.0)');
+  assertEqual(frame.debris[0].sprites.length, 2, 'head debris preserves both head and XX-eye face overlay layers');
+
+  ctrl._renderInterpolatedFrame(frame, frame, 0.5, 0.016, 1000);
+  const rendered = ctrl.debrisSprites.get('deb_77');
+  assert(rendered, 'replay debris container rendered');
+  assertNear(rendered.scaleX, -0.24, 1e-6, 'rendered replay debris keeps exact -0.24 scaleX');
+  assertNear(rendered.scaleY, 0.24, 1e-6, 'rendered replay debris keeps exact 0.24 scaleY');
+  assertNear(rendered.rotation, 0.65, 1e-6, 'rendered replay debris applies initial rotation');
+  assertEqual(rendered.list.length, 2, 'rendered replay debris container includes both head and face overlay');
+  ctrl._clearReplayVisuals();
+});
+
+test('ActionReplayController records and renders both grappling hook rope and hook sprite', () => {
+  const scene = createMockTransformScene();
+  scene.matchRunning = true;
+  scene.isTrainingMode = false;
+  scene.isEditorMode = false;
+  scene.dayPhase = 0.25;
+  scene.waterY = 980;
+  scene.cameras = { main: { scrollX: 0, scrollY: 0, width: 1280, height: 720, zoom: 1, centerOn() {}, setZoom() {} } };
+  scene.scraps = [];
+  scene.scrapDebris = { pieces: [] };
+
+  let drawnRopeArgs = null;
+  const activeGrapple = {
+    owner: { alive: true, centerX: 300, centerY: 500 },
+    phase: 'flying',
+    hookX: 460,
+    hookY: 360,
+    anchorX: 300,
+    anchorY: 500,
+    restLength: 0,
+    hookSprite: {
+      texture: { key: 'proj_grapple_hook' },
+      rotation: -0.72,
+      scaleX: 0.84,
+      scaleY: 0.84,
+    },
+  };
+  scene.weapons = {
+    airplanes: [],
+    projectiles: [],
+    mines: [],
+    activeGrapple,
+    fx: {
+      drawGrappleRope(gfx, x0, y0, x1, y1, anchored, sag) {
+        drawnRopeArgs = { x0, y0, x1, y1, anchored, sag };
+      },
+    },
+  };
+
+  const ctrl = new ActionReplayController(scene);
+  ctrl.beginTurn();
+  ctrl.captureTick(0, 0, true);
+
+  // Switch grapple to reeling at anchor point and capture remaining frames
+  activeGrapple.phase = 'reeling';
+  activeGrapple.anchorX = 500;
+  activeGrapple.anchorY = 320;
+  activeGrapple.hookSprite.rotation = -0.82;
+  for (let t = 1; t < REPLAY_CONFIG.MIN_CLIP_FRAMES; t++) {
+    ctrl.captureTick(t * 2, t * 0.033, true);
+  }
+
+  const [f0, f1] = ctrl.recorder.finalizeClip().frames;
+  assert(f0.grapple && Number.isFinite(f0.grapple.ax) && Number.isFinite(f0.grapple.ay), 'flying grapple records finite hookX/hookY');
+  assertEqual(f0.grapple.ax, 460, 'flying grapple uses hookX');
+  assertEqual(f0.grapple.ay, 360, 'flying grapple uses hookY');
+  assertEqual(f0.grapple.texKey, 'proj_grapple_hook', 'grapple captures hook texture key');
+  assertEqual(f1.grapple.ax, 500, 'reeling grapple uses anchorX');
+  assertEqual(f1.grapple.ay, 320, 'reeling grapple uses anchorY');
+
+  ctrl._renderInterpolatedFrame(f0, f1, 0.5, 0.016, 1000);
+  assert(drawnRopeArgs, 'drawGrappleRope called during replay');
+  assertNear(drawnRopeArgs.x1, 480, 1e-6, 'grapple rope endpoint X interpolates cleanly');
+  assertNear(drawnRopeArgs.y1, 340, 1e-6, 'grapple rope endpoint Y interpolates cleanly');
+  assert(ctrl.grappleHookSprite, 'grappleHookSprite created during replay');
+  assertEqual(ctrl.grappleHookSprite.texture.key, 'proj_grapple_hook', 'hook sprite uses proj_grapple_hook texture');
+  assertNear(ctrl.grappleHookSprite.x, 480, 1e-6, 'hook sprite X interpolates cleanly');
+  assertNear(ctrl.grappleHookSprite.y, 340, 1e-6, 'hook sprite Y interpolates cleanly');
+  assertNear(ctrl.grappleHookSprite.scaleX, 0.84, 1e-6, 'hook sprite preserves 0.84 scale');
+
+  // When grapple ends, hook sprite hides cleanly
+  const noGrappleFrame = { ...f1, grapple: null };
+  ctrl._renderInterpolatedFrame(noGrappleFrame, noGrappleFrame, 0, 0.016, 1020);
+  assertEqual(ctrl.grappleHookSprite.visible, false, 'hook sprite hidden when no grapple is active');
+  ctrl._clearReplayVisuals();
+  assertEqual(ctrl.grappleHookSprite, null, 'hook sprite cleaned up on replay end');
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`
