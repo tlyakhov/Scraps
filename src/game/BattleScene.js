@@ -804,41 +804,21 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
-    const aliveSlots = slots.filter((id) => this.scraps.some((s) => s.alive && s.teamId === id));
-    const startedMultiTeams =
-      slots.filter((id) => (this._initialTeamCounts?.[id] || 0) > 0).length >= 2;
-
-    if (aliveSlots.length === 0 || (startedMultiTeams && aliveSlots.length === 1)) {
-      const winnerSlot = aliveSlots.length === 1 ? aliveSlots[0] : 'draw';
-      this._triggerGameOver(winnerSlot);
+    const next = this.sim.selectNextTurnActor({
+      activeSlotIds: this.activeSlotIds,
+      currentTeamId: this.currentTeamId,
+      teamTurnIndex: this.teamTurnIndex,
+      scraps: this.scraps,
+      initialTeamCounts: this._initialTeamCounts,
+    });
+    if (next.gameOver) {
+      this._triggerGameOver(next.winnerSlot);
       return;
     }
 
-    const prevIdx = this.currentTeamId ? slots.indexOf(this.currentTeamId) : -1;
-    let nextTeamId = aliveSlots[0];
-    for (let step = 1; step <= slots.length; step++) {
-      const cand = slots[(prevIdx + step + slots.length) % slots.length];
-      if (aliveSlots.includes(cand)) {
-        nextTeamId = cand;
-        break;
-      }
-    }
-    this.currentTeamId = nextTeamId;
+    this.currentTeamId = next.nextTeamId;
     achievementStore.onTurnStart(this.currentTeamId);
-    const teamScraps = this.scraps.filter((s) => s.teamId === this.currentTeamId);
-
-    let idx = this.teamTurnIndex[this.currentTeamId] ?? -1;
-    let nextScrap = null;
-    for (let step = 1; step <= teamScraps.length; step++) {
-      const cand = teamScraps[(idx + step) % teamScraps.length];
-      if (cand.alive) {
-        this.teamTurnIndex[this.currentTeamId] = (idx + step) % teamScraps.length;
-        nextScrap = cand;
-        break;
-      }
-    }
-    if (!nextScrap) return;
+    const nextScrap = next.nextScrap;
 
     if (this.activeScrap) this.activeScrap.setActive(false);
     this.activeScrap = nextScrap;
@@ -859,13 +839,21 @@ export class BattleScene extends Phaser.Scene {
     this.matchStats.turns = this.turnNumber;
     this.actionReplay?.beginTurn();
 
-    // Sudden Death rising water!
-    if (this.rules?.suddenDeathTurn > 0 && this.turnNumber >= this.rules.suddenDeathTurn) {
-      const nextWater = Math.max(Math.round(this.worldH * 0.28), this.targetWaterY - 26);
-      if (nextWater < this.targetWaterY) {
-        this.targetWaterY = nextWater;
-        this.spawnDamageNumber(this.worldW * 0.5, this.targetWaterY - 40, 'SUDDEN DEATH! WATER RISING!', '#2E6F8E');
-      }
+    // Sudden Death rising water (canonical step shared via MatchSimulation)
+    const sd = this.sim.computeSuddenDeathWaterStep(
+      this.turnNumber,
+      this.targetWaterY,
+      this.worldH,
+      this.rules
+    );
+    if (sd.rose) {
+      this.targetWaterY = sd.nextWaterY;
+      this.spawnDamageNumber(
+        this.worldW * 0.5,
+        this.targetWaterY - 40,
+        'SUDDEN DEATH! WATER RISING!',
+        '#2E6F8E'
+      );
     }
 
     this.turnTimer = this.turnDuration;
@@ -908,16 +896,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   endTurnEarly() {
-    if (!this.matchRunning) return;
-    if (this.phase === 'PLAYING' || this.phase === 'RETREAT') {
-      if (this.activeScrap) {
-        this.activeScrap.isCharging = false;
-        this.activeScrap.chargeRatio = 0;
-      }
-      this.ai.cancel();
-      this._multiShotActive = false;
-      this.phase = 'SETTLING';
-      this.settleTimer = 0.55;
+    if (this.sim.endTurnEarly({ settleSec: 0.55 })) {
       this.emitHudState();
     }
   }
@@ -945,44 +924,21 @@ export class BattleScene extends Phaser.Scene {
       if (scStat) scStat.shotsFired += 1;
     }
 
-    if (result.keepTurn) {
-      this._multiShotActive = false;
-      this._allowRetreatAfterShot = false;
-      if (result.asyncAction) {
-        this._resumePlayingAfterShot = true;
-        this.phase = BATTLE_PHASE.FIRING;
-      } else {
-        this._resumePlayingAfterShot = false;
-        this.activeScrap.ensureValidWeapon();
+    this.sim.resolveWeaponShot(weapon, result, {
+      isTrainingMode: this.isTrainingMode,
+      onSyncWeapon: () => {
         this.activeScrap.selectWeapon(this.activeScrap.selectedWeaponIndex, false);
-      }
-    } else if (result.isMultiShot) {
-      if (!this._multiShotActive) {
-        this._multiShotActive = true;
-        this.shotsRemainingThisTurn = (weapon.shotsPerTurn || 2) - 1;
-        this.activeScrap.consumeSelectedAmmo();
-        this.phase = BATTLE_PHASE.FIRING;
-        this._resumePlayingAfterShot = true;
-      } else {
-        this._multiShotActive = false;
-        this.shotsRemainingThisTurn = 0;
-        this._resumePlayingAfterShot = !!this.isTrainingMode;
-        this.phase = BATTLE_PHASE.FIRING;
-        this._allowRetreatAfterShot = !this.isTrainingMode;
-      }
-    } else {
-      this._multiShotActive = false;
-      this._resumePlayingAfterShot = !!this.isTrainingMode;
-      this._allowRetreatAfterShot = this.isTrainingMode ? false : !!result.allowRetreat;
-      this.phase = BATTLE_PHASE.FIRING;
-      if (!this.isTrainingMode) {
-        this.time.delayedCall(TURN_CONFIG.WEAPON_HIDE_DELAY_MS, () => {
-          if (this.phase === BATTLE_PHASE.FIRING || this.phase === BATTLE_PHASE.RETREAT) {
-            this.activeScrap?.setWeaponVisible(false);
-          }
-        });
-      }
-    }
+      },
+      onStandardShot: () => {
+        if (!this.isTrainingMode) {
+          this.time.delayedCall(TURN_CONFIG.WEAPON_HIDE_DELAY_MS, () => {
+            if (this.phase === BATTLE_PHASE.FIRING || this.phase === BATTLE_PHASE.RETREAT) {
+              this.activeScrap?.setWeaponVisible(false);
+            }
+          });
+        }
+      },
+    });
 
     this.emitHudState();
     return true;
@@ -1067,33 +1023,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _handleActiveScrapTurnEndingDamage(scrap, amount, hitSource = null) {
-    if ((this.stateFlags & BATTLE_SCENE_FLAGS.TURN_ENDED_BY_DAMAGE) !== 0) return;
-
-    const wasPlaying = this.phase === BATTLE_PHASE.PLAYING;
-    const wasRetreat = this.phase === BATTLE_PHASE.RETREAT;
-    const wasFiringResumable =
-      this.phase === BATTLE_PHASE.FIRING &&
-      (this.stateFlags & BATTLE_SCENE_FLAGS.SHOT_CONTINUATION_MASK) !== 0;
-
-    if (!wasPlaying && !wasRetreat && !wasFiringResumable) return;
-
-    this.stateFlags =
-      (this.stateFlags & ~BATTLE_SCENE_FLAGS.SHOT_CONTINUATION_MASK) |
-      BATTLE_SCENE_FLAGS.TURN_ENDED_BY_DAMAGE;
-    this.shotsRemainingThisTurn = 0;
-
-    if (scrap) {
-      scrap.isCharging = false;
-      scrap.chargeRatio = 0;
-      scrap.setWeaponVisible(false);
-    }
-    this.ai?.cancel();
+    const { interrupted, wasRetreat } = this.sim.interruptActiveTurnOnDamage(scrap);
+    if (!interrupted) return;
     this.fx?.clearAirstrikeReticle();
-
-    if (wasPlaying || wasRetreat) {
-      this.phase = BATTLE_PHASE.SETTLING;
-      this.settleTimer = TURN_CONFIG.SETTLE_AFTER_DAMAGE_SEC;
-    }
 
     const notice = this._formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat);
     if (this.hudCallbacks?.onTurnEndNotice) {
@@ -1776,12 +1708,8 @@ export class BattleScene extends Phaser.Scene {
     }
 
     perf?.begin('atmo.cloudsWater');
-    // Smooth frame-rate-independent Sudden Death rising tide!
-    if (Math.abs(this.targetWaterY - this.waterY) > 0.25) {
-      const waterBlend = 1 - Math.exp(-TURN_CONFIG.WATER_RISE_LERP_RATE * rawDt);
-      this.waterY += (this.targetWaterY - this.waterY) * waterBlend;
-      if (this.terrainPhysics) this.terrainPhysics.waterY = this.waterY;
-    }
+    // Smooth frame-rate-independent Sudden Death rising tide (shared via MatchSimulation)
+    this.sim.stepSuddenDeathWater(rawDt);
 
     for (const w of this.waterLayers) {
       w.baseY = this.waterY + (w.yOffset ?? 0);
@@ -1809,137 +1737,45 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _updateTurnStateMachine(dt) {
-    switch (this.phase) {
-      case BATTLE_PHASE.TURN_INTRO:
-        this.introTimer -= dt;
-        if (this.introTimer <= 0) {
-          this.phase = BATTLE_PHASE.PLAYING;
-          if (this.activeScrap && this.activeScrap.isAI) {
-            this.ai.startTurn(this.activeScrap);
-          }
-          this.emitHudState();
+    this.sim.stepTurnStateMachine(dt, {
+      isTrainingMode: this.isTrainingMode,
+      onPhaseChanged: () => this.emitHudState(),
+      onTurnTimerTick: (turnTimer) => {
+        const secCeil = Math.ceil(turnTimer);
+        if (
+          secCeil <= TURN_CONFIG.URGENT_TICK_START_SEC &&
+          secCeil > 0 &&
+          secCeil < this.lastTickSecond
+        ) {
+          this.lastTickSecond = secCeil;
+          sfx.playBeep(secCeil === 1 ? 940 : 660);
         }
-        return;
-
-      case BATTLE_PHASE.PLAYING: {
-        if (!this.activeScrap || !this.activeScrap.alive) {
-          this.ai.cancel();
-          this.phase = BATTLE_PHASE.SETTLING;
-          this.settleTimer = TURN_CONFIG.SETTLE_AFTER_DEATH_SEC;
-          this.emitHudState();
-          return;
-        }
-
-        if (!this.isTrainingMode) {
-          this.turnTimer = Math.max(0, this.turnTimer - dt);
-          const secCeil = Math.ceil(this.turnTimer);
-          if (
-            secCeil <= TURN_CONFIG.URGENT_TICK_START_SEC &&
-            secCeil > 0 &&
-            secCeil < this.lastTickSecond
-          ) {
-            this.lastTickSecond = secCeil;
-            sfx.playBeep(secCeil === 1 ? 940 : 660);
-          }
-
-          if (this.turnTimer <= 0) {
-            this.activeScrap.isCharging = false;
-            this.activeScrap.chargeRatio = 0;
-            this.ai.cancel();
-            this.fx?.clearAirstrikeReticle();
-            this.phase = BATTLE_PHASE.SETTLING;
-            this.settleTimer = TURN_CONFIG.SETTLE_AFTER_TIMEOUT_SEC;
-            this.emitHudState();
-            return;
-          }
-        }
-
-        if (!this.activeScrap.isAI) {
-          this.inputController.handleHumanControls(dt, true);
-        } else {
-          this.ai.update(dt);
-        }
-
-        this._throttledHudSync(dt);
-        return;
-      }
-
-      case BATTLE_PHASE.FIRING:
+      },
+      onTurnTimeout: () => {
+        this.fx?.clearAirstrikeReticle();
+      },
+      onHumanPlayingInput: (stepDt) => {
+        this.inputController.handleHumanControls(stepDt, true);
+      },
+      onPlayingTick: (stepDt) => {
+        this._throttledHudSync(stepDt);
+      },
+      onFiringInput: () => {
         this.inputController.handleFiringInput();
-
-        if (!this.weapons.hasActiveProjectiles()) {
-          if (
-            this._resumePlayingAfterShot &&
-            this.activeScrap?.alive &&
-            (this.isTrainingMode || this.turnTimer > 1)
-          ) {
-            this._resumePlayingAfterShot = false;
-            this.phase = BATTLE_PHASE.PLAYING;
-            if (this.isTrainingMode) {
-              this.shotsRemainingThisTurn = 1;
-              this._multiShotActive = false;
-              this._turnEndedByDamage = false;
-            }
-            this.activeScrap.ensureValidWeapon();
-            this.activeScrap.selectWeapon(this.activeScrap.selectedWeaponIndex, false);
-            if (this.isTrainingMode) {
-              this.activeScrap.setWeaponVisible(true);
-            }
-            if (this.activeScrap.isAI) this.ai.startTurn(this.activeScrap);
-            this.emitHudState();
-          } else if (
-            !this.isTrainingMode &&
-            this._allowRetreatAfterShot &&
-            this.activeScrap?.alive &&
-            this.retreatDuration > 0
-          ) {
-            this.phase = BATTLE_PHASE.RETREAT;
-            this.retreatTimer = this.retreatDuration;
-            if (this.activeScrap.isAI) {
-              this.ai.startRetreat(this.activeScrap);
-            }
-            this.emitHudState();
-          } else {
-            this.phase = BATTLE_PHASE.SETTLING;
-            this.settleTimer = TURN_CONFIG.SETTLE_AFTER_SHOT_SEC;
-            this.emitHudState();
-          }
+      },
+      onResumePlaying: () => {
+        this.activeScrap.selectWeapon(this.activeScrap.selectedWeaponIndex, false);
+        if (this.isTrainingMode) {
+          this.activeScrap.setWeaponVisible(true);
         }
-        return;
-
-      case BATTLE_PHASE.RETREAT:
-        this.retreatTimer -= dt;
-        if (this.activeScrap?.alive) {
-          if (!this.activeScrap.isAI) {
-            this.inputController.handleHumanControls(dt, false);
-          } else {
-            this.ai.updateRetreat(dt);
-          }
-        }
-        if (this.retreatTimer <= 0 || !this.activeScrap?.alive) {
-          this.phase = BATTLE_PHASE.SETTLING;
-          this.settleTimer = TURN_CONFIG.SETTLE_AFTER_RETREAT_SEC;
-          this.emitHudState();
-        }
-        this._throttledHudSync(dt);
-        return;
-
-      case BATTLE_PHASE.SETTLING: {
-        const allSettled =
-          !this.weapons.hasActiveProjectiles() && this.scraps.every((s) => s.isSettled());
-
-        if (allSettled) {
-          this.settleTimer -= dt;
-          if (this.settleTimer <= 0) this._beginNextTurn();
-        } else {
-          this.settleTimer = Math.max(this.settleTimer, TURN_CONFIG.SETTLE_MIN_REMAINING_SEC);
-        }
-        return;
-      }
-
-      default:
-        return;
-    }
+      },
+      onHumanRetreatInput: (stepDt) => {
+        this.inputController.handleHumanControls(stepDt, false);
+      },
+      onRetreatTick: (stepDt) => {
+        this._throttledHudSync(stepDt);
+      },
+    });
   }
 
   _updateCamera(dt) {

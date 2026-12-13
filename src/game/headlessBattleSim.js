@@ -529,12 +529,16 @@ export class HeadlessBattleSimulator {
   _beginNextTurn() {
     this._finalizeActiveTurnLog();
 
-    const slots = this.activeSlotIds;
-    const aliveSlots = slots.filter((id) => this.scraps.some((s) => s.alive && s.teamId === id));
-    const startedMultiTeams = slots.filter((id) => (this._initialTeamCounts[id] || 0) > 0).length >= 2;
-
-    if (aliveSlots.length === 0 || (startedMultiTeams && aliveSlots.length === 1)) {
-      this._finishMatch(aliveSlots.length === 1 ? aliveSlots[0] : 'draw', aliveSlots.length === 1 ? 'win' : 'draw');
+    const next = this.sim.selectNextTurnActor({
+      activeSlotIds: this.activeSlotIds,
+      currentTeamId: this.currentTeamId,
+      teamTurnIndex: this.teamTurnIndex,
+      scraps: this.scraps,
+      initialTeamCounts: this._initialTeamCounts,
+    });
+    if (next.gameOver) {
+      const outcome = next.winnerSlot !== 'draw' ? 'win' : 'draw';
+      this._finishMatch(next.winnerSlot, outcome);
       return;
     }
 
@@ -543,31 +547,8 @@ export class HeadlessBattleSimulator {
       return;
     }
 
-    const prevIdx = this.currentTeamId ? slots.indexOf(this.currentTeamId) : -1;
-    let nextTeamId = aliveSlots[0];
-    for (let step = 1; step <= slots.length; step++) {
-      const cand = slots[(prevIdx + step + slots.length) % slots.length];
-      if (aliveSlots.includes(cand)) {
-        nextTeamId = cand;
-        break;
-      }
-    }
-    this.currentTeamId = nextTeamId;
-    const teamScraps = this.scraps.filter((s) => s.teamId === this.currentTeamId);
-    const idx = this.teamTurnIndex[this.currentTeamId] ?? -1;
-    let nextScrap = null;
-    for (let step = 1; step <= teamScraps.length; step++) {
-      const cand = teamScraps[(idx + step) % teamScraps.length];
-      if (cand.alive) {
-        this.teamTurnIndex[this.currentTeamId] = (idx + step) % teamScraps.length;
-        nextScrap = cand;
-        break;
-      }
-    }
-    if (!nextScrap) {
-      this._finishMatch('draw', 'draw');
-      return;
-    }
+    this.currentTeamId = next.nextTeamId;
+    const nextScrap = next.nextScrap;
 
     if (this.activeScrap) this.activeScrap.setActive(false);
     this.activeScrap = nextScrap;
@@ -590,15 +571,15 @@ export class HeadlessBattleSimulator {
       this.teamStats[this.currentTeamId].turnsTaken += 1;
     }
 
-    // Sudden Death rising water
-    if (this.rules.suddenDeathTurn > 0 && this.turnNumber >= this.rules.suddenDeathTurn) {
-      const nextWater = Math.max(
-        Math.round(this.worldH * TURN_CONFIG.SUDDEN_DEATH_MIN_WATER_Y_FRAC),
-        this.targetWaterY - TURN_CONFIG.SUDDEN_DEATH_RISE_STEP_PX
-      );
-      if (nextWater < this.targetWaterY) {
-        this.targetWaterY = nextWater;
-      }
+    // Sudden Death rising water (canonical step shared via MatchSimulation)
+    const sd = this.sim.computeSuddenDeathWaterStep(
+      this.turnNumber,
+      this.targetWaterY,
+      this.worldH,
+      this.rules
+    );
+    if (sd.rose) {
+      this.targetWaterY = sd.nextWaterY;
     }
 
     this.turnTimer = this.turnDuration;
@@ -631,17 +612,7 @@ export class HeadlessBattleSimulator {
   }
 
   endTurnEarly() {
-    if (!this.matchRunning) return;
-    if (this.phase === BATTLE_PHASE.PLAYING || this.phase === BATTLE_PHASE.RETREAT) {
-      if (this.activeScrap) {
-        this.activeScrap.isCharging = false;
-        this.activeScrap.chargeRatio = 0;
-      }
-      this.ai.cancel();
-      this._multiShotActive = false;
-      this._setPhase(BATTLE_PHASE.SETTLING);
-      this.settleTimer = 0.2;
-    }
+    this.sim.endTurnEarly({ settleSec: 0.2 });
   }
 
   fireActiveWeapon(powerRatio, targetPoint = null) {
@@ -671,36 +642,7 @@ export class HeadlessBattleSimulator {
       this._activeTurnEntry.power = Number((powerRatio ?? 0).toFixed(2));
     }
 
-    if (result.keepTurn) {
-      this._multiShotActive = false;
-      this._allowRetreatAfterShot = false;
-      if (result.asyncAction) {
-        this._resumePlayingAfterShot = true;
-        this._setPhase(BATTLE_PHASE.FIRING);
-      } else {
-        this._resumePlayingAfterShot = false;
-        this.activeScrap.ensureValidWeapon();
-      }
-    } else if (result.isMultiShot) {
-      if (!this._multiShotActive) {
-        this._multiShotActive = true;
-        this.shotsRemainingThisTurn = (weapon.shotsPerTurn || 2) - 1;
-        this.activeScrap.consumeSelectedAmmo();
-        this._setPhase(BATTLE_PHASE.FIRING);
-        this._resumePlayingAfterShot = true;
-      } else {
-        this._multiShotActive = false;
-        this.shotsRemainingThisTurn = 0;
-        this._resumePlayingAfterShot = false;
-        this._setPhase(BATTLE_PHASE.FIRING);
-        this._allowRetreatAfterShot = true;
-      }
-    } else {
-      this._multiShotActive = false;
-      this._resumePlayingAfterShot = false;
-      this._allowRetreatAfterShot = !!result.allowRetreat;
-      this._setPhase(BATTLE_PHASE.FIRING);
-    }
+    this.sim.resolveWeaponShot(weapon, result, { isTrainingMode: false });
     return true;
   }
 
@@ -763,30 +705,9 @@ export class HeadlessBattleSimulator {
   }
 
   _handleActiveScrapTurnEndingDamage(scrap) {
-    if ((this.stateFlags & HEADLESS_SIM_FLAGS.TURN_ENDED_BY_DAMAGE) !== 0) return;
-    const wasPlaying = this.phase === BATTLE_PHASE.PLAYING;
-    const wasRetreat = this.phase === BATTLE_PHASE.RETREAT;
-    const wasFiringResumable =
-      this.phase === BATTLE_PHASE.FIRING &&
-      (this.stateFlags & HEADLESS_SIM_FLAGS.SHOT_CONTINUATION_MASK) !== 0;
-    if (!wasPlaying && !wasRetreat && !wasFiringResumable) return;
-
-    this.stateFlags =
-      (this.stateFlags & ~HEADLESS_SIM_FLAGS.SHOT_CONTINUATION_MASK) |
-      HEADLESS_SIM_FLAGS.TURN_ENDED_BY_DAMAGE;
-    this.shotsRemainingThisTurn = 0;
-
-    if (scrap) {
-      scrap.isCharging = false;
-      scrap.chargeRatio = 0;
-    }
-    this.ai.cancel();
-    if (this._activeTurnEntry) {
+    const { interrupted } = this.sim.interruptActiveTurnOnDamage(scrap);
+    if (interrupted && this._activeTurnEntry) {
       this._activeTurnEntry.endedByDamage = true;
-    }
-    if (wasPlaying || wasRetreat) {
-      this._setPhase(BATTLE_PHASE.SETTLING);
-      this.settleTimer = TURN_CONFIG.SETTLE_AFTER_DAMAGE_SEC;
     }
   }
 
@@ -854,93 +775,18 @@ export class HeadlessBattleSimulator {
       return;
     }
 
-    switch (this.phase) {
-      case BATTLE_PHASE.TURN_INTRO:
-        this.introTimer -= dt;
-        if (this.introTimer <= 0) {
-          this._setPhase(BATTLE_PHASE.PLAYING);
-          if (this.activeScrap?.alive && this.activeScrap.isAI) {
-            this.ai.startTurn(this.activeScrap);
-          }
+    this.sim.stepTurnStateMachine(dt, {
+      isTrainingMode: false,
+      onTurnTimeout: () => {
+        this.telemetry.turnsTimedOut += 1;
+        if (this.teamStats[this.currentTeamId]) {
+          this.teamStats[this.currentTeamId].turnsTimedOut += 1;
         }
-        return;
-
-      case BATTLE_PHASE.PLAYING:
-        if (!this.activeScrap || !this.activeScrap.alive) {
-          this.ai.cancel();
-          this._setPhase(BATTLE_PHASE.SETTLING);
-          this.settleTimer = TURN_CONFIG.SETTLE_AFTER_DEATH_SEC;
-          return;
+        if (this._activeTurnEntry) {
+          this._activeTurnEntry.timedOut = true;
         }
-        this.turnTimer = Math.max(0, this.turnTimer - dt);
-        if (this.turnTimer <= 0) {
-          this.activeScrap.isCharging = false;
-          this.activeScrap.chargeRatio = 0;
-          this.ai.cancel();
-          this.telemetry.turnsTimedOut += 1;
-          if (this.teamStats[this.currentTeamId]) {
-            this.teamStats[this.currentTeamId].turnsTimedOut += 1;
-          }
-          if (this._activeTurnEntry) {
-            this._activeTurnEntry.timedOut = true;
-          }
-          this._setPhase(BATTLE_PHASE.SETTLING);
-          this.settleTimer = TURN_CONFIG.SETTLE_AFTER_TIMEOUT_SEC;
-          return;
-        }
-        this.ai.update(dt);
-        return;
-
-      case BATTLE_PHASE.FIRING:
-        if (!this.weapons.hasActiveProjectiles()) {
-          if (this._resumePlayingAfterShot && this.activeScrap?.alive && this.turnTimer > 1) {
-            this._resumePlayingAfterShot = false;
-            this._setPhase(BATTLE_PHASE.PLAYING);
-            this.activeScrap.ensureValidWeapon();
-            if (this.activeScrap.isAI) this.ai.startTurn(this.activeScrap);
-          } else if (
-            this._allowRetreatAfterShot &&
-            this.activeScrap?.alive &&
-            this.retreatDuration > 0
-          ) {
-            this._setPhase(BATTLE_PHASE.RETREAT);
-            this.retreatTimer = this.retreatDuration;
-            if (this.activeScrap.isAI && typeof this.ai.startRetreat === 'function') {
-              this.ai.startRetreat(this.activeScrap);
-            }
-          } else {
-            this._setPhase(BATTLE_PHASE.SETTLING);
-            this.settleTimer = TURN_CONFIG.SETTLE_AFTER_SHOT_SEC;
-          }
-        }
-        return;
-
-      case BATTLE_PHASE.RETREAT:
-        this.retreatTimer -= dt;
-        if (this.activeScrap?.alive && this.activeScrap.isAI && typeof this.ai.updateRetreat === 'function') {
-          this.ai.updateRetreat(dt);
-        }
-        if (this.retreatTimer <= 0 || !this.activeScrap?.alive) {
-          this._setPhase(BATTLE_PHASE.SETTLING);
-          this.settleTimer = TURN_CONFIG.SETTLE_AFTER_RETREAT_SEC;
-        }
-        return;
-
-      case BATTLE_PHASE.SETTLING: {
-        const allSettled =
-          !this.weapons.hasActiveProjectiles() && this.scraps.every((s) => s.isSettled());
-        if (allSettled) {
-          this.settleTimer -= dt;
-          if (this.settleTimer <= 0) this._beginNextTurn();
-        } else {
-          this.settleTimer = Math.max(this.settleTimer, TURN_CONFIG.SETTLE_MIN_REMAINING_SEC);
-        }
-        return;
-      }
-
-      default:
-        return;
-    }
+      },
+    });
   }
 
   _finishMatch(winnerSlot, outcome) {
@@ -964,13 +810,8 @@ export class HeadlessBattleSimulator {
     this.tickCount += 1;
     this.time.now = this.simTime * 1000;
 
-    // Smooth Sudden Death rising tide
-    if (Math.abs(this.targetWaterY - this.waterY) > 0.25) {
-      const waterBlend = 1 - Math.exp(-TURN_CONFIG.WATER_RISE_LERP_RATE * dt);
-      this.waterY += (this.targetWaterY - this.waterY) * waterBlend;
-      this.terrainPhysics.waterY = this.waterY;
-      this.physicsWorld.waterY = this.waterY;
-    }
+    // Smooth Sudden Death rising tide (shared via MatchSimulation)
+    this.sim.stepSuddenDeathWater(dt);
 
     this._flushDelayedCalls();
 

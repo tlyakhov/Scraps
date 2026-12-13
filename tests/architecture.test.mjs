@@ -26,6 +26,9 @@ import {
   formatTurnEndDamageNotice,
   evaluateTeamSurvival,
 } from '../src/sim/MatchSimulation.js';
+import { ScrapEntity } from '../src/sim/ScrapEntity.js';
+import { HeadlessScrap } from '../src/sim/HeadlessScrap.js';
+import { BATTLE_PHASE } from '../src/game/constants.js';
 import {
   createEmptyTeamLog,
   createMatchTelemetry,
@@ -274,6 +277,104 @@ export function buildArchitectureSuite() {
     assert(bus.listenerCount() >= 4, 'registers audio event subscriptions');
     reactor.destroy();
     assertEqual(bus.listenerCount(), 0, 'destroy() removes all audio subscriptions');
+  });
+
+  // --- Unified ScrapEntity & HeadlessScrap ---
+  runner.test('HeadlessScrap inherits all core simulation methods directly from unified ScrapEntity', () => {
+    const mockSim = { rules: {}, simTime: 0, telemetry: { ragdollTriggers: 0 }, scraps: [] };
+    const hs = new HeadlessScrap(mockSim, {
+      id: 'u1',
+      teamId: 'teamA',
+      species: 'kangaroo',
+      x: 400,
+      y: 300,
+    });
+    assert(hs instanceof ScrapEntity, 'HeadlessScrap extends ScrapEntity');
+    assertEqual(HeadlessScrap.prototype.walk, ScrapEntity.prototype.walk, 'shares walk() implementation');
+    assertEqual(HeadlessScrap.prototype.jump, ScrapEntity.prototype.jump, 'shares jump() implementation');
+    assertEqual(HeadlessScrap.prototype.applyDamage, ScrapEntity.prototype.applyDamage, 'shares applyDamage()');
+    assertEqual(HeadlessScrap.prototype.stepSimulation, ScrapEntity.prototype.stepSimulation, 'shares stepSimulation()');
+    assertEqual(HeadlessScrap.prototype.enterRagdoll, ScrapEntity.prototype.enterRagdoll, 'shares enterRagdoll()');
+    assertEqual(HeadlessScrap.prototype.exitRagdoll, ScrapEntity.prototype.exitRagdoll, 'shares exitRagdoll()');
+  });
+
+  // --- Unified MatchSimulation Turn State Machine ---
+  runner.test('MatchSimulation drives full TURN_INTRO -> PLAYING -> FIRING -> RETREAT -> SETTLING cycle', () => {
+    const scrapA = {
+      id: 'a0',
+      teamId: 'teamA',
+      alive: true,
+      isAI: false,
+      isCharging: false,
+      chargeRatio: 0,
+      ensureValidWeapon() {},
+      consumeSelectedAmmo() {},
+      setWeaponVisible() {},
+      isSettled: () => true,
+    };
+    const scrapB = { ...scrapA, id: 'b0', teamId: 'teamB' };
+    let hasProj = true;
+    let nextTurns = 0;
+
+    const host = {
+      phase: BATTLE_PHASE.TURN_INTRO,
+      matchRunning: true,
+      introTimer: 0.2,
+      turnTimer: 10,
+      retreatDuration: 3.0,
+      retreatTimer: 0,
+      settleTimer: 0,
+      shotsRemainingThisTurn: 1,
+      _multiShotActive: false,
+      _resumePlayingAfterShot: false,
+      _allowRetreatAfterShot: false,
+      _turnEndedByDamage: false,
+      activeScrap: scrapA,
+      scraps: [scrapA, scrapB],
+      weapons: { hasActiveProjectiles: () => hasProj },
+      ai: { startTurn() {}, update() {}, cancel() {}, startRetreat() {}, updateRetreat() {} },
+      _beginNextTurn() {
+        nextTurns += 1;
+      },
+    };
+    const sim = new MatchSimulation(host);
+
+    // 1. Actor rotation
+    const teamTurnIndex = { teamA: -1, teamB: -1 };
+    const pick1 = sim.selectNextTurnActor({
+      activeSlotIds: ['teamA', 'teamB'],
+      currentTeamId: null,
+      teamTurnIndex,
+      scraps: host.scraps,
+      initialTeamCounts: { teamA: 1, teamB: 1 },
+    });
+    assertEqual(pick1.gameOver, false);
+    assertEqual(pick1.nextTeamId, 'teamA');
+    assertEqual(pick1.nextScrap, scrapA);
+
+    // 2. TURN_INTRO -> PLAYING
+    sim.stepTurnStateMachine(0.25);
+    assertEqual(host.phase, BATTLE_PHASE.PLAYING, 'transitions TURN_INTRO -> PLAYING');
+
+    // 3. Fire standard weapon -> FIRING
+    sim.resolveWeaponShot({ id: 'rocket' }, { fired: true, allowRetreat: true });
+    assertEqual(host.phase, BATTLE_PHASE.FIRING, 'transitions PLAYING -> FIRING');
+
+    // 4. Projectile settles -> RETREAT
+    hasProj = false;
+    sim.stepTurnStateMachine(0.05);
+    assertEqual(host.phase, BATTLE_PHASE.RETREAT, 'transitions FIRING -> RETREAT');
+    assertNear(host.retreatTimer, 3.0, 0.001, 'sets retreatTimer from retreatDuration');
+
+    // 5. Active Scrap takes damage during RETREAT -> immediately interrupts to SETTLING
+    const dmgRes = sim.interruptActiveTurnOnDamage(scrapA);
+    assertEqual(dmgRes.interrupted, true, 'damage interrupts active retreat');
+    assertEqual(dmgRes.wasRetreat, true, 'reports wasRetreat accurately');
+    assertEqual(host.phase, BATTLE_PHASE.SETTLING, 'transitions RETREAT -> SETTLING on damage');
+
+    // 6. Settling timer expires -> calls _beginNextTurn
+    sim.stepTurnStateMachine(2.0);
+    assertEqual(nextTurns, 1, 'advances cleanly to next turn once settled');
   });
 
   return runner;
