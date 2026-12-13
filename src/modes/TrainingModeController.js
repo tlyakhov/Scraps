@@ -21,6 +21,7 @@ import {
   CAMERA_CONFIG,
 } from '../game/constants.js';
 import {
+  DEFAULT_MATCH_RULES,
   normalizeMatchRules,
   resolveWorldMetrics,
 } from '../game/matchConfig.js';
