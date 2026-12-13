@@ -4,38 +4,23 @@
     <circle cx="45" cy="11" r="9" fill="#26170E"/>
   </g>
   <circle cx="45" cy="11" r="9" fill="url(#pg96)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <circle cx="45" cy="11" r="9" fill="none"/>
-  </g>
   <circle cx="45" cy="12" r="4.5" fill="#A67A5A"/>
   <defs><linearGradient id="pg97" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#A58168"/><stop offset="52%" stop-color="#8C5F43"/><stop offset="100%" stop-color="#744E36"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <polygon points="8,30 15,13 32,7 49,13 56,30 49,47 31,52 14,47" fill="#26170E"/>
   </g>
   <polygon points="8,30 15,13 32,7 49,13 56,30 49,47 31,52 14,47" fill="url(#pg97)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <polygon points="8,30 15,13 32,7 49,13 56,30 49,47 31,52 14,47" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <polygon points="8,30 15,13 32,7 49,13 56,30 49,47 31,52 14,47" fill="none"/>
-  </g>
   <polygon points="15,13 32,7 49,13 54,26 10,26" fill="#FFFDF6" opacity="0.22"/>
   <defs><linearGradient id="pg98" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#9E7A62"/><stop offset="52%" stop-color="#82563C"/><stop offset="100%" stop-color="#6D4730"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <circle cx="15" cy="12" r="9.5" fill="#26170E"/>
   </g>
   <circle cx="15" cy="12" r="9.5" fill="url(#pg98)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <circle cx="15" cy="12" r="9.5" fill="none"/>
-  </g>
   <circle cx="15" cy="13" r="4.8" fill="#BA8E6D"/>
   <defs><linearGradient id="pg99" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#DEBB99"/><stop offset="52%" stop-color="#D5A982"/><stop offset="100%" stop-color="#AC8666"/></linearGradient></defs>
   <g transform="translate(1,1.5)" opacity="0.22">
     <ellipse cx="38.5" cy="37.5" rx="13.2" ry="10.2" fill="#26170E"/>
   </g>
   <ellipse cx="38.5" cy="37.5" rx="13.2" ry="10.2" fill="url(#pg99)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <ellipse cx="38.5" cy="37.5" rx="13.2" ry="10.2" fill="none"/>
-  </g>
   <path d="M27,34 Q27,42 35,46" fill="none" stroke="#F8ECDA" stroke-width="1.15" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.56"/>
 </svg>

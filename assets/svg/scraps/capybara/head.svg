@@ -4,20 +4,11 @@
     <ellipse cx="18" cy="10" rx="5.4" ry="6.4" transform="rotate(-14 18 10)" fill="#26170E"/>
   </g>
   <ellipse cx="18" cy="10" rx="5.4" ry="6.4" transform="rotate(-14 18 10)" fill="url(#pg3)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <ellipse cx="18" cy="10" rx="5.4" ry="6.4" transform="rotate(-14 18 10)" fill="none"/>
-  </g>
   <defs><linearGradient id="pg4" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#D3A67F"/><stop offset="52%" stop-color="#C68E60"/><stop offset="100%" stop-color="#A1714C"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <path d="M7,20 L13,8 L29,6 L62,8 L71,16 L71,32 L60,41 L19,41 L7,34 Z" fill="#26170E"/>
   </g>
   <path d="M7,20 L13,8 L29,6 L62,8 L71,16 L71,32 L60,41 L19,41 L7,34 Z" fill="url(#pg4)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <path d="M7,20 L13,8 L29,6 L62,8 L71,16 L71,32 L60,41 L19,41 L7,34 Z" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <path d="M7,20 L13,8 L29,6 L62,8 L71,16 L71,32 L60,41 L19,41 L7,34 Z" fill="none"/>
-  </g>
   <polygon points="13,8 29,6 62,8 56,19 20,18" fill="#FFFDF6" opacity="0.26"/>
   <polygon points="7,34 19,41 60,41 71,32 56,19 20,18" fill="#2C180C" opacity="0.14"/>
   <defs><linearGradient id="pg5" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#B68B6B"/><stop offset="52%" stop-color="#A16C47"/><stop offset="100%" stop-color="#845839"/></linearGradient></defs>
@@ -28,8 +19,5 @@
     <ellipse cx="11" cy="11" rx="5.8" ry="7.2" transform="rotate(-22 11 11)" fill="#26170E"/>
   </g>
   <ellipse cx="11" cy="11" rx="5.8" ry="7.2" transform="rotate(-22 11 11)" fill="url(#pg6)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <ellipse cx="11" cy="11" rx="5.8" ry="7.2" transform="rotate(-22 11 11)" fill="none"/>
-  </g>
   <ellipse cx="11" cy="12" rx="2.7" ry="4.0" transform="rotate(-22 11 12)" fill="#E0B896"/>
 </svg>

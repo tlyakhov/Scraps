@@ -36,13 +36,13 @@
   <g transform="translate(3,4)" opacity="0.14">
     <path d="M74,16 L83,10 L89,18 L100,15 L103,26 L116,26 L115,38 L128,44 L122,55 L134,64 L123,74 L129,85 L114,90 L108,100 L94,96 L83,103 L73,94 L60,101 L48,93 L34,99 L26,88 L12,84 L18,72 L8,61 L19,52 L14,40 L27,35 L28,23 L41,23 L48,13 L59,18 L66,9 Z" fill="#26170E"/>
   </g>
-  <path d="M74,16 L83,10 L89,18 L100,15 L103,26 L116,26 L115,38 L128,44 L122,55 L134,64 L123,74 L129,85 L114,90 L108,100 L94,96 L83,103 L73,94 L60,101 L48,93 L34,99 L26,88 L12,84 L18,72 L8,61 L19,52 L14,40 L27,35 L28,23 L41,23 L48,13 L59,18 L66,9 Z" fill="url(#oakDeep)" stroke="#362217" stroke-opacity="0.48" stroke-width="2.35" stroke-linejoin="round"/>
+  <path d="M74,16 L83,10 L89,18 L100,15 L103,26 L116,26 L115,38 L128,44 L122,55 L134,64 L123,74 L129,85 L114,90 L108,100 L94,96 L83,103 L73,94 L60,101 L48,93 L34,99 L26,88 L12,84 L18,72 L8,61 L19,52 L14,40 L27,35 L28,23 L41,23 L48,13 L59,18 L66,9 Z" fill="url(#oakDeep)"/>
 
   <!-- Gnarled spreading oak trunk with root buttresses & multi-forked limbs -->
   <g transform="translate(2.5,3)" opacity="0.16">
     <path d="M54,170 C60,158 63,140 62,118 L34,92 L39,87 L53,97 L48,79 L53,77 L61,98 L65,68 L74,68 L75,92 L95,70 L99,74 L84,92 L106,88 L108,94 L80,108 C80,132 82,155 92,170 C83,167 76,163 72,167 C67,163 61,167 54,170 Z" fill="#26170E"/>
   </g>
-  <path d="M54,170 C60,158 63,140 62,118 L34,92 L39,87 L53,97 L48,79 L53,77 L61,98 L65,68 L74,68 L75,92 L95,70 L99,74 L84,92 L106,88 L108,94 L80,108 C80,132 82,155 92,170 C83,167 76,163 72,167 C67,163 61,167 54,170 Z" fill="url(#oakTrunk)" stroke="#362217" stroke-opacity="0.54" stroke-width="2.35" stroke-linejoin="round"/>
+  <path d="M54,170 C60,158 63,140 62,118 L34,92 L39,87 L53,97 L48,79 L53,77 L61,98 L65,68 L74,68 L75,92 L95,70 L99,74 L84,92 L106,88 L108,94 L80,108 C80,132 82,155 92,170 C83,167 76,163 72,167 C67,163 61,167 54,170 Z" fill="url(#oakTrunk)"/>
   <!-- Bark crease & subtle wood highlight -->
   <path d="M71,80 C71,108 73,138 79,163" fill="none" stroke="#472E1E" stroke-opacity="0.36" stroke-width="2.35" stroke-linecap="round"/>
   <path d="M66,120 C65,134 63,146 60,158 M75,128 C77,140 79,150 83,159" fill="none" stroke="#BA9576" stroke-opacity="0.38" stroke-width="1.8" stroke-linecap="round"/>
@@ -51,19 +51,19 @@
   <g transform="translate(2.5,3.5)" opacity="0.16">
     <path d="M76,55 L86,47 L95,52 L106,45 L112,55 L125,54 L122,66 L133,74 L121,82 L123,93 L109,94 L101,103 L90,96 L79,98 L75,86 L68,77 L75,67 Z" fill="#26170E"/>
   </g>
-  <path d="M76,55 L86,47 L95,52 L106,45 L112,55 L125,54 L122,66 L133,74 L121,82 L123,93 L109,94 L101,103 L90,96 L79,98 L75,86 L68,77 L75,67 Z" fill="url(#oakMidA)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.35" stroke-linejoin="round"/>
+  <path d="M76,55 L86,47 L95,52 L106,45 L112,55 L125,54 L122,66 L133,74 L121,82 L123,93 L109,94 L101,103 L90,96 L79,98 L75,86 L68,77 L75,67 Z" fill="url(#oakMidA)"/>
 
   <!-- Mid-left spreading oak bough -->
   <g transform="translate(2.5,3.5)" opacity="0.16">
     <path d="M40,42 L51,37 L59,45 L67,54 L63,65 L69,75 L58,83 L55,95 L42,92 L32,99 L24,89 L11,88 L16,76 L7,66 L18,58 L16,46 L29,46 L34,37 Z" fill="#26170E"/>
   </g>
-  <path d="M40,42 L51,37 L59,45 L67,54 L63,65 L69,75 L58,83 L55,95 L42,92 L32,99 L24,89 L11,88 L16,76 L7,66 L18,58 L16,46 L29,46 L34,37 Z" fill="url(#oakMidB)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.35" stroke-linejoin="round"/>
+  <path d="M40,42 L51,37 L59,45 L67,54 L63,65 L69,75 L58,83 L55,95 L42,92 L32,99 L24,89 L11,88 L16,76 L7,66 L18,58 L16,46 L29,46 L34,37 Z" fill="url(#oakMidB)"/>
 
   <!-- Upper sunlit asymmetric oak crown (notched leafy edge + origami ridge shadow) -->
   <g transform="translate(2.5,3.5)" opacity="0.16">
     <path d="M68,8 L77,15 L88,12 L92,23 L104,25 L103,36 L114,43 L105,52 L108,63 L95,67 L89,76 L77,71 L67,78 L58,70 L46,75 L41,64 L29,62 L33,51 L24,42 L35,34 L34,23 L46,21 L52,11 L61,16 Z" fill="#26170E"/>
   </g>
-  <path d="M68,8 L77,15 L88,12 L92,23 L104,25 L103,36 L114,43 L105,52 L108,63 L95,67 L89,76 L77,71 L67,78 L58,70 L46,75 L41,64 L29,62 L33,51 L24,42 L35,34 L34,23 L46,21 L52,11 L61,16 Z" fill="url(#oakBright)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.35" stroke-linejoin="round"/>
+  <path d="M68,8 L77,15 L88,12 L92,23 L104,25 L103,36 L114,43 L105,52 L108,63 L95,67 L89,76 L77,71 L67,78 L58,70 L46,75 L41,64 L29,62 L33,51 L24,42 L35,34 L34,23 L46,21 L52,11 L61,16 Z" fill="url(#oakBright)"/>
   <!-- Origami crease shadow on right half of upper crown -->
   <path d="M68,9 L77,15 L88,12 L92,23 L104,25 L103,36 L114,43 L105,52 L108,63 L95,67 L89,76 L77,71 L67,78 Z" fill="#4D7145" opacity="0.16"/>
 
@@ -71,7 +71,7 @@
   <g transform="translate(2,3)" opacity="0.16">
     <path d="M61,55 L69,48 L75,56 L86,55 L84,65 L93,72 L83,79 L82,88 L71,86 L63,93 L56,85 L45,86 L48,76 L41,68 L51,63 L52,53 Z" fill="#26170E"/>
   </g>
-  <path d="M61,55 L69,48 L75,56 L86,55 L84,65 L93,72 L83,79 L82,88 L71,86 L63,93 L56,85 L45,86 L48,76 L41,68 L51,63 L52,53 Z" fill="url(#oakSprig)" stroke="#362217" stroke-opacity="0.44" stroke-width="2.35" stroke-linejoin="round"/>
+  <path d="M61,55 L69,48 L75,56 L86,55 L84,65 L93,72 L83,79 L82,88 L71,86 L63,93 L56,85 L45,86 L48,76 L41,68 L51,63 L52,53 Z" fill="url(#oakSprig)"/>
 
   <!-- Fine sunlit leaf-vein ribs & paper fold highlights -->
   <path d="M51,29 L62,43 M82,28 L74,44 M30,65 L45,73 M96,68 L111,76 M62,64 L71,78" fill="none" stroke="#EAF5DC" stroke-opacity="0.5" stroke-width="1.8" stroke-linecap="round"/>

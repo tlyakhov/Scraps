@@ -3,25 +3,13 @@
     <path d="M14,33 A14,14 0 0,1 42,33 Z" fill="#26170E"/>
   </g>
   <path d="M14,33 A14,14 0 0,1 42,33 Z" fill="{{TEAM_COLOR}}"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <path d="M14,33 A14,14 0 0,1 42,33 Z" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <path d="M14,33 A14,14 0 0,1 42,33 Z" fill="none"/>
-  </g>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <rect x="13" y="30" width="30" height="7" rx="3.5" fill="#26170E"/>
   </g>
   <rect x="13" y="30" width="30" height="7" rx="3.5" fill="{{TEAM_DARK}}"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <rect x="13" y="30" width="30" height="7" rx="3.5" fill="none"/>
-  </g>
   <defs><linearGradient id="pg109" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FBF5E7"/><stop offset="52%" stop-color="#FAF4E6"/><stop offset="100%" stop-color="#C8BFB2"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <circle cx="28" cy="18" r="5" fill="#26170E"/>
   </g>
   <circle cx="28" cy="18" r="5" fill="url(#pg109)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <circle cx="28" cy="18" r="5" fill="none"/>
-  </g>
 </svg>

@@ -501,10 +501,6 @@ export function redrawFromContours(renderer, dirtyRect = null) {
     for (const run of craterRuns) {
       ctx.beginPath();
       renderer._traceOpenCurve(ctx, run, true);
-      ctx.strokeStyle = 'rgba(56, 34, 18, 0.24)';
-      ctx.lineWidth = 5.4;
-      ctx.stroke();
-
       ctx.strokeStyle = renderer.theme.tornEdge;
       ctx.lineWidth = 2.8;
       ctx.stroke();
@@ -615,16 +611,7 @@ export function redrawFromContours(renderer, dirtyRect = null) {
     renderer._drawBiomeSurfaceRibbon(ctx, item.pts, item.biome);
   }
 
-  // 5. Fine anti-aliased torn-white cut-paper perimeter rim (scaled to match Scrap detail!)
-  ctx.save();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(253, 248, 236, 0.84)';
-  ctx.lineWidth = 1.75;
-  ctx.stroke(clipPath);
-  ctx.restore();
-
-  // 6. Smoothly dissolve glass regions out of opaque canvas so background mountains/sky shine through!
+  // 5. Smoothly dissolve glass regions out of opaque canvas so background mountains/sky shine through!
   if (renderer.glassMaskCanvas) {
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';

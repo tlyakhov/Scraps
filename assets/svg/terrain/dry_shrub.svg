@@ -22,23 +22,23 @@
     <path d="M25,42 L13,34 L20,28 L12,18 L24,22 L27,11 L35,23 L43,19 L39,34 Z" fill="#26170E"/>
     <path d="M56,36 L62,19 L69,25 L79,16 L76,28 L87,27 L77,38 L83,46 L67,43 Z" fill="#26170E"/>
   </g>
-  <path d="M25,42 L13,34 L20,28 L12,18 L24,22 L27,11 L35,23 L43,19 L39,34 Z" fill="url(#dryLeafB)" stroke="#362217" stroke-opacity="0.45" stroke-width="2.2" stroke-linejoin="round"/>
-  <path d="M56,36 L62,19 L69,25 L79,16 L76,28 L87,27 L77,38 L83,46 L67,43 Z" fill="url(#dryLeafB)" stroke="#362217" stroke-opacity="0.45" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M25,42 L13,34 L20,28 L12,18 L24,22 L27,11 L35,23 L43,19 L39,34 Z" fill="url(#dryLeafB)"/>
+  <path d="M56,36 L62,19 L69,25 L79,16 L76,28 L87,27 L77,38 L83,46 L67,43 Z" fill="url(#dryLeafB)"/>
 
   <!-- Connected gnarled woody sagebrush skeleton (all limbs joined seamlessly into trunk!) -->
   <g transform="translate(2,2.5)" opacity="0.16">
     <path d="M39,68 C43,59 44,53 41,47 L16,44 L17,40 L39,42 L20,28 L23,25 L42,37 L44,18 L50,18 L51,38 L71,24 L74,28 L55,42 L79,40 L79,45 L54,48 C55,55 57,61 61,68 C55,66 51,64 48,66 C45,64 43,66 39,68 Z" fill="#26170E"/>
   </g>
-  <path d="M39,68 C43,59 44,53 41,47 L16,44 L17,40 L39,42 L20,28 L23,25 L42,37 L44,18 L50,18 L51,38 L71,24 L74,28 L55,42 L79,40 L79,45 L54,48 C55,55 57,61 61,68 C55,66 51,64 48,66 C45,64 43,66 39,68 Z" fill="url(#dryWood)" stroke="#362217" stroke-opacity="0.52" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M39,68 C43,59 44,53 41,47 L16,44 L17,40 L39,42 L20,28 L23,25 L42,37 L44,18 L50,18 L51,38 L71,24 L74,28 L55,42 L79,40 L79,45 L54,48 C55,55 57,61 61,68 C55,66 51,64 48,66 C45,64 43,66 39,68 Z" fill="url(#dryWood)"/>
 
   <!-- Front crown papery dry sage-leaf cluster -->
   <g transform="translate(1.8,2.2)" opacity="0.15">
     <path d="M34,27 L38,14 L44,19 L49,7 L55,19 L63,14 L60,27 L67,33 L53,33 L47,38 L41,33 L29,33 Z" fill="#26170E"/>
   </g>
-  <path d="M34,27 L38,14 L44,19 L49,7 L55,19 L63,14 L60,27 L67,33 L53,33 L47,38 L41,33 L29,33 Z" fill="url(#dryLeafA)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M34,27 L38,14 L44,19 L49,7 L55,19 L63,14 L60,27 L67,33 L53,33 L47,38 L41,33 L29,33 Z" fill="url(#dryLeafA)"/>
 
   <!-- Lower dry grass & bramble tufts anchored seamlessly around root base -->
-  <path d="M21,67 L13,52 L26,59 L28,47 L36,59 L42,52 L44,67 Z" fill="url(#dryLeafA)" stroke="#362217" stroke-opacity="0.44" stroke-width="2.2" stroke-linejoin="round"/>
-  <path d="M54,67 L60,51 L66,59 L74,47 L73,59 L84,53 L76,67 Z" fill="url(#dryLeafB)" stroke="#362217" stroke-opacity="0.44" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M21,67 L13,52 L26,59 L28,47 L36,59 L42,52 L44,67 Z" fill="url(#dryLeafA)"/>
+  <path d="M54,67 L60,51 L66,59 L74,47 L73,59 L84,53 L76,67 Z" fill="url(#dryLeafB)"/>
   <path d="M49,15 L48,31 M28,23 L34,34 M69,24 L63,35" fill="none" stroke="#F0DFBA" stroke-opacity="0.48" stroke-width="1.5" stroke-linecap="round"/>
 </svg>

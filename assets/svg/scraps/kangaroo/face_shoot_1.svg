@@ -11,5 +11,5 @@
   </g>
   <path d="M46.2,40.4 Q50.5,38.4 54.8,40.4 Q55.2,44.2 50.5,45.6 Q45.8,44.2 46.2,40.4 Z" fill="#352218"/>
   <ellipse cx="49.4" cy="41.4" rx="1.8" ry="0.85" fill="#FFF9EE" opacity="0.45"/>
-  <path d="M46.2,48.6 Q50.5,53.4 55.0,48.4 Z" fill="#7D3428" stroke="#462E22" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M46.2,48.6 Q50.5,53.4 55.0,48.4 Z" fill="#7D3428"/>
 </svg>

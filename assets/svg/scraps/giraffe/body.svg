@@ -4,12 +4,6 @@
     <polygon points="44,37 50,4 64,6 63,40" fill="#26170E"/>
   </g>
   <polygon points="44,37 50,4 64,6 63,40" fill="url(#pg9)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
-    <polygon points="44,37 50,4 64,6 63,40" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <polygon points="44,37 50,4 64,6 63,40" fill="none"/>
-  </g>
   <polygon points="50,4 57,5 55,39 44,37" fill="#FFFDF6" opacity="0.22"/>
   <polygon points="44,34 41,28 46,22 43,16 48,10 47,5 52,4 53,10 49,36" fill="#9A6237"/>
   <polygon points="51,21 60,20 61,27 51,28" fill="#9A6237"/>
@@ -19,12 +13,6 @@
     <path d="M7,41 L16,32 L60,32 L68,41 L66,55 L56,59 L16,59 L5,53 Z" fill="#26170E"/>
   </g>
   <path d="M7,41 L16,32 L60,32 L68,41 L66,55 L56,59 L16,59 L5,53 Z" fill="url(#pg10)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
-    <path d="M7,41 L16,32 L60,32 L68,41 L66,55 L56,59 L16,59 L5,53 Z" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <path d="M7,41 L16,32 L60,32 L68,41 L66,55 L56,59 L16,59 L5,53 Z" fill="none"/>
-  </g>
   <polygon points="16,32 60,32 68,41 7,41" fill="#FFFDF6" opacity="0.24"/>
   <polygon points="16,38 27,36 29,44 17,46" fill="#9A6237"/>
   <polygon points="36,43 47,41 49,49 37,51" fill="#9A6237"/>

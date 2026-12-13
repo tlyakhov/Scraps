@@ -8,16 +8,14 @@
     <path d="M11.2,14.8 Q17.2,12.6 22.8,14.8 L25.6,17.2 Q28.2,18.4 26.8,20.8 Q25.4,22.2 23.6,21.5 L23.8,24.4 Q22.8,26.6 20.6,26.2 Q19.2,27.4 16.8,26.6 Q14.6,27.2 12.8,25.4 Q9.8,24.4 9.6,20.6 Q9.5,16.8 11.2,14.8 Z" fill="#26170E"/>
   </g>
   <path d="M10.4,6.2 Q17.0,2.4 23.6,6.2 L23.0,15.8 Q17.0,18.2 11.0,15.8 Z" fill="url(#bfB1)"/>
-  <path d="M10.4,6.2 Q17.0,2.4 23.6,6.2 L23.0,15.8 Q17.0,18.2 11.0,15.8 Z" fill="none" stroke="#362217" stroke-width="2.15" opacity="0.46" stroke-linejoin="round"/>
   <!-- Shaded far-hand bear claws -->
-  <path d="M25.6,18.4 Q29.4,19.0 30.2,21.4 Q27.6,21.4 25.0,20.4 Z" fill="#D8CBB5" stroke="#452E1E" stroke-width="1.3" stroke-linejoin="round"/>
-  <path d="M21.0,24.8 Q23.2,27.6 24.4,29.6 Q21.2,29.0 19.6,26.2 Z" fill="#D8CBB5" stroke="#452E1E" stroke-width="1.3" stroke-linejoin="round"/>
-  <path d="M17.2,25.4 Q18.6,28.8 19.4,30.6 Q16.4,29.8 15.6,26.4 Z" fill="#D8CBB5" stroke="#452E1E" stroke-width="1.3" stroke-linejoin="round"/>
-  <path d="M13.6,24.6 Q14.0,28.0 14.6,29.6 Q12.0,28.6 11.8,25.2 Z" fill="#CFC1AA" stroke="#452E1E" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M25.6,18.4 Q29.4,19.0 30.2,21.4 Q27.6,21.4 25.0,20.4 Z" fill="#D8CBB5"/>
+  <path d="M21.0,24.8 Q23.2,27.6 24.4,29.6 Q21.2,29.0 19.6,26.2 Z" fill="#D8CBB5"/>
+  <path d="M17.2,25.4 Q18.6,28.8 19.4,30.6 Q16.4,29.8 15.6,26.4 Z" fill="#D8CBB5"/>
+  <path d="M13.6,24.6 Q14.0,28.0 14.6,29.6 Q12.0,28.6 11.8,25.2 Z" fill="#CFC1AA"/>
   <!-- Shaded sculpted Bear hand/paw -->
   <path d="M11.2,14.8 Q17.2,12.6 22.8,14.8 L25.6,17.2 Q28.2,18.4 26.8,20.8 Q25.4,22.2 23.6,21.5 L23.8,24.4 Q22.8,26.6 20.6,26.2 Q19.2,27.4 16.8,26.6 Q14.6,27.2 12.8,25.4 Q9.8,24.4 9.6,20.6 Q9.5,16.8 11.2,14.8 Z" fill="url(#bfB2)"/>
-  <path d="M11.2,14.8 Q17.2,12.6 22.8,14.8 L25.6,17.2 Q28.2,18.4 26.8,20.8 Q25.4,22.2 23.6,21.5 L23.8,24.4 Q22.8,26.6 20.6,26.2 Q19.2,27.4 16.8,26.6 Q14.6,27.2 12.8,25.4 Q9.8,24.4 9.6,20.6 Q9.5,16.8 11.2,14.8 Z" fill="none" stroke="#362217" stroke-width="2.15" opacity="0.48" stroke-linejoin="round"/>
   <ellipse cx="17.2" cy="20.4" rx="4.2" ry="3.0" fill="#6F4A32" opacity="0.34"/>
   <path d="M15.8,24.0 L16.2,26.0 M19.6,23.8 L20.2,25.8" stroke="#4D301E" stroke-width="1.3" stroke-linecap="round" opacity="0.45"/>
-  <circle cx="17.0" cy="6.4" r="1.55" fill="#C9A870" stroke="#4D331B" stroke-width="1.3" opacity="0.78"/>
+  <circle cx="17.0" cy="6.4" r="1.55" fill="#C9A870" opacity="0.78"/>
 </svg>

@@ -4,22 +4,10 @@
     <ellipse cx="28" cy="33" rx="22" ry="5.5" fill="#26170E"/>
   </g>
   <ellipse cx="28" cy="33" rx="22" ry="5.5" fill="url(#pg114)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <ellipse cx="28" cy="33" rx="22" ry="5.5" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <ellipse cx="28" cy="33" rx="22" ry="5.5" fill="none"/>
-  </g>
   <defs><linearGradient id="pg115" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F5E0B2"/><stop offset="52%" stop-color="#F2D9A2"/><stop offset="100%" stop-color="#C2AA7E"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <path d="M17,32 A11,11 0 0,1 39,32 Z" fill="#26170E"/>
   </g>
   <path d="M17,32 A11,11 0 0,1 39,32 Z" fill="url(#pg115)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <path d="M17,32 A11,11 0 0,1 39,32 Z" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <path d="M17,32 A11,11 0 0,1 39,32 Z" fill="none"/>
-  </g>
   <rect x="17" y="29" width="22" height="3.5" rx="1.5" fill="{{TEAM_COLOR}}"/>
 </svg>

@@ -15,7 +15,6 @@
     <path d="M12.93,4 Q17.43,22.5 13.93,38.02 L18.13,38.02 Q21.43,22.5 17.13,4 Z" fill="{{TEAM_DARK}}" opacity="0.88"/>
     <path d="M14.93,6 L66.12,6 L66.12,13.92 L14.93,13.92 Z" fill="#FFFDF6" opacity="0.24"/>
     <path d="M14.93,32.4 L66.12,32.4 L66.12,42 L14.93,42 Z" fill="#2C180C" opacity="0.14"/>
-    <path d="M14.93,4 L66.12,4 Q69.12,22.5 61.12,37.02 Q36.28,40.02 15.93,36.02 Q9.93,22.5 14.93,4 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
   </g>
 </g>
 </svg>

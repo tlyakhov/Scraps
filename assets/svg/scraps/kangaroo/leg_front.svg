@@ -4,8 +4,6 @@
     <path d="M12,4 Q24,3 25,16 L24,31 L36,33 Q40,35 38,39 L12,40 Q8,39 9,33 L10,14 Q10,6 12,4 Z" fill="#26170E"/>
   </g>
   <path d="M12,4 Q24,3 25,16 L24,31 L36,33 Q40,35 38,39 L12,40 Q8,39 9,33 L10,14 Q10,6 12,4 Z" fill="url(#klegF)"/>
-  <path d="M12,4 Q24,3 25,16 L24,31 L36,33 Q40,35 38,39 L12,40 Q8,39 9,33 L10,14 Q10,6 12,4 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" stroke-opacity="0.42" transform="translate(0.5,0.5)"/>
-  <path d="M12,4 Q24,3 25,16 L24,31 L36,33 Q40,35 38,39 L12,40 Q8,39 9,33 L10,14 Q10,6 12,4 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-opacity="0.46" stroke-linejoin="round"/>
   <!-- Kangaroo footpad & cute paper toe detail -->
   <path d="M28,33 L36,33 Q40,35 38,39 L28,39.5 Z" fill="#6B4529" opacity="0.85"/>
 </svg>

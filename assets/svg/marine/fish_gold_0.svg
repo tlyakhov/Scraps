@@ -4,28 +4,16 @@
     <polygon points="13,14 3,6 6,14 3,22" fill="#26170E"/>
   </g>
   <polygon points="13,14 3,6 6,14 3,22" fill="url(#pg226)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
-    <polygon points="13,14 3,6 6,14 3,22" fill="none"/>
-  </g>
   <defs><linearGradient id="pg227" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#E1AC5C"/><stop offset="52%" stop-color="#D99634"/><stop offset="100%" stop-color="#AF782A"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <polygon points="18,8 25,3 27,9" fill="#26170E"/>
   </g>
   <polygon points="18,8 25,3 27,9" fill="url(#pg227)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
-    <polygon points="18,8 25,3 27,9" fill="none"/>
-  </g>
   <defs><linearGradient id="pg228" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F3CA75"/><stop offset="52%" stop-color="#F0BD54"/><stop offset="100%" stop-color="#C09543"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <path d="M11,14 Q22,4 37,13 Q39,14 37,15 Q22,24 11,14 Z" fill="#26170E"/>
   </g>
   <path d="M11,14 Q22,4 37,13 Q39,14 37,15 Q22,24 11,14 Z" fill="url(#pg228)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.05" transform="translate(0.65,0.65)">
-    <path d="M11,14 Q22,4 37,13 Q39,14 37,15 Q22,24 11,14 Z" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
-    <path d="M11,14 Q22,4 37,13 Q39,14 37,15 Q22,24 11,14 Z" fill="none"/>
-  </g>
   <rect x="21" y="9" width="4" height="10" rx="2" fill="#FBF0C9"/>
   <circle cx="31" cy="12.5" r="2.1" fill="#2E231D"/>
   <circle cx="31.6" cy="11.9" r="0.8" fill="#FAF5EA"/>

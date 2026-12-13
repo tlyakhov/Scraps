@@ -4,29 +4,17 @@
     <polygon points="16,17 19,3 28,15" fill="#26170E"/>
   </g>
   <polygon points="16,17 19,3 28,15" fill="url(#pg67)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <polygon points="16,17 19,3 28,15" fill="none"/>
-  </g>
   <defs><linearGradient id="pg68" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F7F1E5"/><stop offset="52%" stop-color="#F5EFE3"/><stop offset="100%" stop-color="#C4BBAF"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <polygon points="10,20 6,5 20,16" fill="#26170E"/>
   </g>
   <polygon points="10,20 6,5 20,16" fill="url(#pg68)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <polygon points="10,20 6,5 20,16" fill="none"/>
-  </g>
   <polygon points="10,17 9,9 16,16" fill="#3C3838"/>
   <defs><linearGradient id="pg69" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F8F2E6"/><stop offset="52%" stop-color="#F6F0E4"/><stop offset="100%" stop-color="#C5BCB0"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <polygon points="10,19 25,10 42,17 57,26 57,36 47,40 15,36" fill="#26170E"/>
   </g>
   <polygon points="10,19 25,10 42,17 57,26 57,36 47,40 15,36" fill="url(#pg69)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <polygon points="10,19 25,10 42,17 57,26 57,36 47,40 15,36" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <polygon points="10,19 25,10 42,17 57,26 57,36 47,40 15,36" fill="none"/>
-  </g>
   <polygon points="10,19 25,10 42,17 55,26 14,25" fill="#FFFDF6" opacity="0.28"/>
   <polygon points="13,20 19,17 22,31 16,33" fill="#3C3838"/>
   <polygon points="23,12 29,12 28,17.5 23,17.5" fill="#3C3838"/>

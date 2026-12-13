@@ -4,12 +4,6 @@
     <polygon points="16,35 28,10 40,35" fill="#26170E"/>
   </g>
   <polygon points="16,35 28,10 40,35" fill="url(#pg116)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <polygon points="16,35 28,10 40,35" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <polygon points="16,35 28,10 40,35" fill="none"/>
-  </g>
   <circle cx="25" cy="27" r="2.2" fill="#F5D06B"/>
   <circle cx="32" cy="31" r="2.2" fill="#E87662"/>
   <defs><linearGradient id="pg117" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F7D987"/><stop offset="52%" stop-color="#F5D06B"/><stop offset="100%" stop-color="#C4A454"/></linearGradient></defs>
@@ -17,7 +11,4 @@
     <circle cx="28" cy="9" r="4.2" fill="#26170E"/>
   </g>
   <circle cx="28" cy="9" r="4.2" fill="url(#pg117)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <circle cx="28" cy="9" r="4.2" fill="none"/>
-  </g>
 </svg>

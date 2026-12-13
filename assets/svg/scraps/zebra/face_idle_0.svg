@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 62 48" width="62" height="48">
   <g transform="translate(29.8,24.6) scale(0.9,0.9)">
     <ellipse cx="0" cy="0.6" rx="5.8" ry="5.4" fill="#3B2316" opacity="0.11"/>
-    <ellipse cx="0" cy="0" rx="4.6" ry="5.1" fill="#261811" stroke="#5C3D28" stroke-width="1.25"/>
+    <ellipse cx="0" cy="0" rx="4.6" ry="5.1" fill="#261811"/>
     <circle cx="1.6" cy="-1.8" r="1.85" fill="#FFFDF6" opacity="0.48"/>
     <circle cx="-1.4" cy="1.8" r="0.9" fill="#F8DFC0" opacity="0.32"/>
     <path d="M-4.6,-6.0 Q0,-8.0 4.6,-5.6" fill="none" stroke="#3C3838" stroke-width="1.9" stroke-linecap="round"/>

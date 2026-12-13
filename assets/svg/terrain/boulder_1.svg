@@ -4,12 +4,6 @@
     <polygon points="10,44 16,22 30,12 48,18 54,44" fill="#26170E"/>
   </g>
   <polygon points="10,44 16,22 30,12 48,18 54,44" fill="url(#pg151)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1" transform="translate(0.65,0.65)">
-    <polygon points="10,44 16,22 30,12 48,18 54,44" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
-    <polygon points="10,44 16,22 30,12 48,18 54,44" fill="none"/>
-  </g>
   <polygon points="10,44 16,22 30,12 28,36" fill="#A89B92"/>
   <polygon points="30,12 48,18 54,44 30,44" fill="#6A5F58" opacity="0.75"/>
 </svg>

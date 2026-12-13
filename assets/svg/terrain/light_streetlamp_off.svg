@@ -14,42 +14,42 @@
   <g transform="translate(3,4)" opacity="0.2">
     <polygon points="48,66 64,66 66,188 46,188" fill="#26170E"/>
   </g>
-  <polygon points="48,66 56,66 56,188 46,188" fill="url(#slOffL)" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
-  <polygon points="56,66 64,66 66,188 56,188" fill="url(#slOffR)" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="48,66 56,66 56,188 46,188" fill="url(#slOffL)"/>
+  <polygon points="56,66 64,66 66,188 56,188" fill="url(#slOffR)"/>
 
   <!-- Stepped folded-cardstock pedestal base -->
   <g transform="translate(3,3.5)" opacity="0.2">
     <polygon points="36,182 76,182 82,208 30,208" fill="#26170E"/>
   </g>
-  <polygon points="36,182 56,182 56,208 30,208" fill="url(#slOffL)" stroke="#261C15" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
-  <polygon points="56,182 76,182 82,208 56,208" fill="url(#slOffR)" stroke="#261C15" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
-  <polygon points="41,173 71,173 75,184 37,184" fill="url(#slOffL)" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="36,182 56,182 56,208 30,208" fill="url(#slOffL)"/>
+  <polygon points="56,182 76,182 82,208 56,208" fill="url(#slOffR)"/>
+  <polygon points="41,173 71,173 75,184 37,184" fill="url(#slOffL)"/>
   <polygon points="56,173 71,173 75,184 56,184" fill="#2B323A" opacity="0.34"/>
-  <circle cx="56" cy="178.5" r="2.6" fill="#B89B62" stroke="#4D3316" stroke-width="1.55"/>
+  <circle cx="56" cy="178.5" r="2.6" fill="#B89B62"/>
 
   <!-- Mid-post paper sleeve ring -->
-  <polygon points="44,116 68,116 67,125 45,125" fill="url(#slOffL)" stroke="#261C15" stroke-opacity="0.5" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="44,116 68,116 67,125 45,125" fill="url(#slOffL)"/>
   <polygon points="56,116 68,116 67,125 56,125" fill="#2B323A" opacity="0.34"/>
 
   <!-- Cut-paper scrollwork crossbar bracket -->
   <g transform="translate(2.5,3)" opacity="0.2">
     <path d="M31,73 L40,65 L72,65 L81,73 L74,77 L66,72 L46,72 L38,77 Z" fill="#26170E"/>
   </g>
-  <path d="M31,73 L40,65 L72,65 L81,73 L74,77 L66,72 L46,72 L38,77 Z" fill="url(#slOffL)" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
-  <circle cx="38" cy="71" r="2.2" fill="#B89B62" stroke="#4D3316" stroke-width="1.55"/>
-  <circle cx="74" cy="71" r="2.2" fill="#B89B62" stroke="#4D3316" stroke-width="1.55"/>
+  <path d="M31,73 L40,65 L72,65 L81,73 L74,77 L66,72 L46,72 L38,77 Z" fill="url(#slOffL)"/>
+  <circle cx="38" cy="71" r="2.2" fill="#B89B62"/>
+  <circle cx="74" cy="71" r="2.2" fill="#B89B62"/>
 
   <!-- Unlit matte frosted-vellum lantern panes -->
   <g transform="translate(3,4)" opacity="0.2">
     <polygon points="29,29 83,29 74,67 38,67" fill="#26170E"/>
   </g>
-  <polygon points="29,29 44,29 46,67 38,67" fill="#C7D5DC" stroke="#3B2718" stroke-opacity="0.48" stroke-width="2.3" stroke-linejoin="round"/>
-  <polygon points="68,29 83,29 74,67 66,67" fill="#B2C2CB" stroke="#3B2718" stroke-opacity="0.48" stroke-width="2.3" stroke-linejoin="round"/>
-  <polygon points="44,29 68,29 66,67 46,67" fill="#DAE5EB" stroke="#3B2718" stroke-opacity="0.48" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="29,29 44,29 46,67 38,67" fill="#C7D5DC"/>
+  <polygon points="68,29 83,29 74,67 66,67" fill="#B2C2CB"/>
+  <polygon points="44,29 68,29 66,67 46,67" fill="#DAE5EB"/>
   <!-- Quiet daytime paper mantle & diagonal vellum glint -->
   <polygon points="47,33 54,33 51,60 47,60" fill="#F2F8FB" opacity="0.65"/>
   <polygon points="56,43 60,51 56,59 52,51" fill="#8A98A1"/>
-  <polygon points="35,64 77,64 74,70 38,70" fill="url(#slOffR)" stroke="#261C15" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="35,64 77,64 74,70 38,70" fill="url(#slOffR)"/>
   <line x1="44" y1="29" x2="46" y2="65" stroke="#363F48" stroke-width="2.3"/>
   <line x1="68" y1="29" x2="66" y2="65" stroke="#363F48" stroke-width="2.3"/>
 
@@ -57,10 +57,10 @@
   <g transform="translate(3,4)" opacity="0.2">
     <polygon points="20,31 56,12 92,31 85,35 27,35" fill="#26170E"/>
   </g>
-  <polygon points="20,31 56,12 56,33 25,33" fill="url(#slOffL)" stroke="#261C15" stroke-opacity="0.55" stroke-width="2.3" stroke-linejoin="round"/>
-  <polygon points="56,12 92,31 87,33 56,33" fill="url(#slOffR)" stroke="#261C15" stroke-opacity="0.55" stroke-width="2.3" stroke-linejoin="round"/>
-  <polygon points="42,17 56,6 56,18 42,18" fill="#7D8892" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
-  <polygon points="56,6 70,17 70,18 56,18" fill="#3D4650" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
-  <polygon points="56,2 60,7 56,11 52,7" fill="#B89B62" stroke="#4D3316" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="20,31 56,12 56,33 25,33" fill="url(#slOffL)"/>
+  <polygon points="56,12 92,31 87,33 56,33" fill="url(#slOffR)"/>
+  <polygon points="42,17 56,6 56,18 42,18" fill="#7D8892"/>
+  <polygon points="56,6 70,17 70,18 56,18" fill="#3D4650"/>
+  <polygon points="56,2 60,7 56,11 52,7" fill="#B89B62"/>
   <path d="M25,29 L54,14 M49,72 L48,170" fill="none" stroke="#B6C2CC" stroke-opacity="0.45" stroke-width="1.95" stroke-linecap="round"/>
 </svg>

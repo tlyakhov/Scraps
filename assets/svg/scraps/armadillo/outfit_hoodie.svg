@@ -12,12 +12,9 @@
     <path d="M29.4,30 L42.6,31.5 L40.6,45.64 Q34.5,48.14 26.4,44.64 Z" fill="#26170E" opacity="0.18" transform="translate(0.9,1.2)"/>
     <path d="M29.4,30 L42.6,31.5 L40.6,45.64 Q34.5,48.14 26.4,44.64 Z" fill="{{TEAM_DARK}}"/>
     <path d="M29.4,30 L42.6,31.5 L40.6,45.64 Q34.5,48.14 26.4,44.64 Z" fill="none" stroke="#FAF2E0" stroke-width="1.4" stroke-dasharray="2.3,1.9" opacity="0.62"/>
-    <path d="M13.8,5 L63,5 Q66,29.08 58,50.24 Q34.8,53.24 14.8,49.24 Q8.8,30 13.8,5 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
   </g>
   <path d="M48,16 Q38,3 24,8 Q18,14 27,20 Q38,23 49,21 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.4)"/>
   <path d="M48,16 Q38,3 24,8 Q18,14 27,20 Q38,23 49,21 Z" fill="{{TEAM_COLOR}}"/>
-  <path d="M48,16 Q38,3 24,8 Q18,14 27,20 Q38,23 49,21 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M48,16 Q38,3 24,8 Q18,14 27,20 Q38,23 49,21 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
   <path d="M44,17 Q35,9 27,13 Q34,19 45,19 Z" fill="{{TEAM_DARK}}" opacity="0.72"/>
   <path d="M56,29 Q58.2,36.08 57,41.88" fill="none" stroke="#FAF4E6" stroke-width="1.8" stroke-linecap="round"/>
   <path d="M53.4,30 Q54.8,36.08 54,40.33" fill="none" stroke="#EFE6D2" stroke-width="1.6" stroke-linecap="round"/>

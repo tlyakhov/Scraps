@@ -315,18 +315,12 @@ export class TerrainArtRenderer {
     for (const bx of cleatXs) {
       ctx.fillStyle = '#855129';
       ctx.fillRect(bx - 5.5, -hh, 11, hh * 2);
-      ctx.strokeStyle = 'rgba(250, 240, 222, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx - 5, -hh + 1, 10, hh * 2 - 2);
 
       for (const ny of [-thickness * 0.24, thickness * 0.24]) {
         ctx.fillStyle = '#EBD082';
         ctx.beginPath();
         ctx.arc(bx, ny, 2.3, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#6A421F';
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
       }
     }
 

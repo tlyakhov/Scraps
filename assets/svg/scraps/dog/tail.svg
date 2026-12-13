@@ -4,11 +4,5 @@
     <path d="M20,32 Q4,20 12,4 Q24,2 26,18 Q28,30 20,32 Z" fill="#26170E"/>
   </g>
   <path d="M20,32 Q4,20 12,4 Q24,2 26,18 Q28,30 20,32 Z" fill="url(#pg27)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
-    <path d="M20,32 Q4,20 12,4 Q24,2 26,18 Q28,30 20,32 Z" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <path d="M20,32 Q4,20 12,4 Q24,2 26,18 Q28,30 20,32 Z" fill="none"/>
-  </g>
   <circle cx="15" cy="10" r="5.5" fill="#F6E8D2"/>
 </svg>

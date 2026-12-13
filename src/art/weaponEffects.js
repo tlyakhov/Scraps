@@ -179,14 +179,11 @@ export class WeaponEffectsPresenter {
       ropeGfx.strokePath();
     };
 
-    strokeRope(4.2, GRAPPLE_ROPE_OUTLINE_COLOR, 0.72);
-    strokeRope(2.1, GRAPPLE_ROPE_CORE_COLOR, 0.96);
+    strokeRope(2.4, GRAPPLE_ROPE_CORE_COLOR, 0.96);
 
     if (anchored) {
-      ropeGfx.fillStyle(GRAPPLE_ANCHOR_RING_COLOR, 0.9);
-      ropeGfx.fillCircle(x1, y1, 4.5);
-      ropeGfx.lineStyle(2, GRAPPLE_ROPE_OUTLINE_COLOR, 0.85);
-      ropeGfx.strokeCircle(x1, y1, 5.5);
+      ropeGfx.fillStyle(GRAPPLE_ANCHOR_RING_COLOR, 0.92);
+      ropeGfx.fillCircle(x1, y1, 4.8);
     }
   }
 }

@@ -7,20 +7,14 @@
 <g transform="translate(12,12)">
   <path d="M34.3,5.5 Q38.1,22.5 34.3,39.5 Q38,41.3 41.7,39.5 Q45.5,22.5 41.7,5.5 Q38,3.9 34.3,5.5 Z" fill="#26170E" opacity="0.20" transform="translate(1.3,1.6)"/>
   <path d="M34.3,5.5 Q38.1,22.5 34.3,39.5 Q38,41.3 41.7,39.5 Q45.5,22.5 41.7,5.5 Q38,3.9 34.3,5.5 Z" fill="url(#bl1_fox)"/>
-  <path d="M34.3,5.5 Q38.1,22.5 34.3,39.5 Q38,41.3 41.7,39.5 Q45.5,22.5 41.7,5.5 Q38,3.9 34.3,5.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M34.3,5.5 Q38.1,22.5 34.3,39.5 Q38,41.3 41.7,39.5 Q45.5,22.5 41.7,5.5 Q38,3.9 34.3,5.5 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
   <path d="M38,8 Q41.8,22.5 38,37" fill="none" stroke="#E8D2A4" stroke-width="1.4" stroke-dasharray="2.4,2.1" opacity="0.68"/>
   <path d="M24.8,23 L34.3,23 L35.3,32.5 Q29.55,36 23.8,32.5 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.5)"/>
   <path d="M24.8,23 L34.3,23 L35.3,32.5 Q29.55,36 23.8,32.5 Z" fill="url(#bl2_fox)"/>
-  <path d="M24.8,23 L34.3,23 L35.3,32.5 Q29.55,36 23.8,32.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M24.8,23 L34.3,23 L35.3,32.5 Q29.55,36 23.8,32.5 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
-  <path d="M23.3,22.6 L35.8,22.6 L34.8,28.2 Q29.55,29.8 24.3,28.2 Z" fill="url(#bl1_fox)" stroke="#362217" stroke-width="1.5" opacity="0.92"/>
-  <circle cx="29.55" cy="27.8" r="1.45" fill="#F2C14E" stroke="#6E4A1E" stroke-width="1.25"/>
-  <path d="M36.73,14 L45.73,14 L45.73,17.6 L36.73,17.6 Z" fill="{{TEAM_COLOR}}" stroke="#362217" stroke-width="1.5" opacity="0.95"/>
+  <path d="M23.3,22.6 L35.8,22.6 L34.8,28.2 Q29.55,29.8 24.3,28.2 Z" fill="url(#bl1_fox)" opacity="0.92"/>
+  <circle cx="29.55" cy="27.8" r="1.45" fill="#F2C14E"/>
+  <path d="M36.73,14 L45.73,14 L45.73,17.6 L36.73,17.6 Z" fill="{{TEAM_COLOR}}" opacity="0.95"/>
   <path d="M36.25,16.6 L47.05,16.6 L47.05,25.4 L36.25,25.4 Z" fill="#26170E" opacity="0.20" transform="translate(0.9,1.2)"/>
   <path d="M36.25,16.6 L47.05,16.6 L47.05,25.4 L36.25,25.4 Z" fill="url(#br_fox)"/>
-  <path d="M36.25,16.6 L47.05,16.6 L47.05,25.4 L36.25,25.4 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M36.25,16.6 L47.05,16.6 L47.05,25.4 L36.25,25.4 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
   <path d="M38.85,18.9 L44.45,18.9 L44.45,23.1 L38.85,23.1 Z" fill="#6E4A32"/>
   <line x1="37.85" y1="21" x2="42.45" y2="21" stroke="#FCE08D" stroke-width="1.5" stroke-linecap="round"/>
 </g>

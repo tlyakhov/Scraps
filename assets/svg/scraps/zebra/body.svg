@@ -4,32 +4,17 @@
     <polygon points="41,32 36,10 51,4 54,34" fill="#26170E"/>
   </g>
   <polygon points="41,32 36,10 51,4 54,34" fill="url(#pg64)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <polygon points="41,32 36,10 51,4 54,34" fill="none"/>
-  </g>
   <defs><linearGradient id="pg65" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F7F1E5"/><stop offset="52%" stop-color="#F5EFE3"/><stop offset="100%" stop-color="#C4BBAF"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <polygon points="44,39 48,7 64,10 63,41" fill="#26170E"/>
   </g>
   <polygon points="44,39 48,7 64,10 63,41" fill="url(#pg65)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
-    <polygon points="44,39 48,7 64,10 63,41" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <polygon points="44,39 48,7 64,10 63,41" fill="none"/>
-  </g>
   <polygon points="47,18 61,16 61,21 47,23" fill="#423E3E"/>
   <defs><linearGradient id="pg66" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F7F1E5"/><stop offset="52%" stop-color="#F5EFE3"/><stop offset="100%" stop-color="#C4BBAF"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <polygon points="7,30 15,21 59,21 66,31 63,47 54,53 16,53 6,44" fill="#26170E"/>
   </g>
   <polygon points="7,30 15,21 59,21 66,31 63,47 54,53 16,53 6,44" fill="url(#pg66)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
-    <polygon points="7,30 15,21 59,21 66,31 63,47 54,53 16,53 6,44" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <polygon points="7,30 15,21 59,21 66,31 63,47 54,53 16,53 6,44" fill="none"/>
-  </g>
   <polygon points="15,21 59,21 66,31 7,30" fill="#FFFDF6" opacity="0.3"/>
   <polygon points="15,21 22,21 19,44 14,42" fill="#423E3E"/>
   <polygon points="29,21 36,21 33,44 28,42" fill="#423E3E"/>

@@ -8,15 +8,9 @@
     <rect x="8.2" y="13" width="5.8" height="14" rx="2.9" fill="#26170E"/>
   </g>
   <rect x="8.2" y="13" width="5.8" height="14" rx="2.9" fill="url(#pg187)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
-    <rect x="8.2" y="13" width="5.8" height="14" rx="2.9" fill="none"/>
-  </g>
   <defs><linearGradient id="pg188" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#8F6C56"/><stop offset="52%" stop-color="#6F442C"/><stop offset="100%" stop-color="#5E3924"/></linearGradient></defs>
   <g transform="translate(1,1.5)" opacity="0.12">
     <rect x="26" y="9" width="6.2" height="15" rx="3.1" fill="#26170E"/>
   </g>
   <rect x="26" y="9" width="6.2" height="15" rx="3.1" fill="url(#pg188)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
-    <rect x="26" y="9" width="6.2" height="15" rx="3.1" fill="none"/>
-  </g>
 </svg>

@@ -14,20 +14,20 @@
   <g transform="translate(3,4)" opacity="0.2">
     <polygon points="33,92 63,92 71,158 25,158" fill="#26170E"/>
   </g>
-  <polygon points="33,92 48,92 48,158 25,158" fill="url(#cbStoneL)" stroke="#2F3B45" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
-  <polygon points="48,92 63,92 71,158 48,158" fill="url(#cbStoneR)" stroke="#2F3B45" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="33,92 48,92 48,158 25,158" fill="url(#cbStoneL)"/>
+  <polygon points="48,92 63,92 71,158 48,158" fill="url(#cbStoneR)"/>
 
   <!-- Stepped folded base slab with paper edge bevel -->
   <g transform="translate(3,3.5)" opacity="0.2">
     <polygon points="21,150 75,150 79,166 17,166" fill="#26170E"/>
   </g>
-  <polygon points="21,150 48,150 48,166 17,166" fill="url(#cbStoneL)" stroke="#2F3B45" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
-  <polygon points="48,150 75,150 79,166 48,166" fill="url(#cbStoneR)" stroke="#2F3B45" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="21,150 48,150 48,166 17,166" fill="url(#cbStoneL)"/>
+  <polygon points="48,150 75,150 79,166 48,166" fill="url(#cbStoneR)"/>
 
   <!-- Side companion origami paper-crystal shards -->
-  <polygon points="29,94 15,66 32,74 37,94" fill="#7AD4E3" stroke="#285866" stroke-opacity="0.5" stroke-width="1.7" stroke-linejoin="round"/>
+  <polygon points="29,94 15,66 32,74 37,94" fill="#7AD4E3"/>
   <polygon points="29,94 15,66 25,79" fill="#CEF8FF" opacity="0.72"/>
-  <polygon points="67,94 81,68 65,75 59,94" fill="#63BECF" stroke="#285866" stroke-opacity="0.5" stroke-width="1.7" stroke-linejoin="round"/>
+  <polygon points="67,94 81,68 65,75 59,94" fill="#63BECF"/>
   <polygon points="67,94 81,68 71,80" fill="#B5F1FC" opacity="0.58"/>
 
   <!-- Multi-faceted 3D origami glowing paper prism crystal (frame 0) -->
@@ -35,18 +35,18 @@
     <polygon points="48,12 73,50 61,94 35,94 23,50" fill="#26170E"/>
   </g>
   <!-- 6 distinct folded origami facets -->
-  <polygon points="48,12 23,50 38,53" fill="#E3FCFF" stroke="#2A6575" stroke-opacity="0.48" stroke-width="1.7" stroke-linejoin="round"/>
-  <polygon points="48,12 38,53 58,53" fill="#B6F4FF" stroke="#2A6575" stroke-opacity="0.48" stroke-width="1.7" stroke-linejoin="round"/>
-  <polygon points="48,12 58,53 73,50" fill="#77D9EA" stroke="#2A6575" stroke-opacity="0.48" stroke-width="1.7" stroke-linejoin="round"/>
-  <polygon points="23,50 38,53 35,94" fill="#9CE9F7" stroke="#2A6575" stroke-opacity="0.48" stroke-width="1.7" stroke-linejoin="round"/>
-  <polygon points="38,53 58,53 61,94 35,94" fill="#F2FEFF" stroke="#2A6575" stroke-opacity="0.48" stroke-width="1.7" stroke-linejoin="round"/>
-  <polygon points="58,53 73,50 61,94" fill="#5FC5D9" stroke="#2A6575" stroke-opacity="0.48" stroke-width="1.7" stroke-linejoin="round"/>
+  <polygon points="48,12 23,50 38,53" fill="#E3FCFF"/>
+  <polygon points="48,12 38,53 58,53" fill="#B6F4FF"/>
+  <polygon points="48,12 58,53 73,50" fill="#77D9EA"/>
+  <polygon points="23,50 38,53 35,94" fill="#9CE9F7"/>
+  <polygon points="38,53 58,53 61,94 35,94" fill="#F2FEFF"/>
+  <polygon points="58,53 73,50 61,94" fill="#5FC5D9"/>
   <!-- Inner bright cut-paper diamond core -->
   <polygon points="48,28 56,53 48,79 40,53" fill="#FFFFFF" opacity="0.72"/>
 
   <!-- Folded collar cradle holding crystal with brass corner brads -->
-  <polygon points="27,88 69,88 65,100 31,100" fill="url(#cbStoneL)" stroke="#2F3B45" stroke-opacity="0.56" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="27,88 69,88 65,100 31,100" fill="url(#cbStoneL)"/>
   <polygon points="48,88 69,88 65,100 48,100" fill="#3D4B57" opacity="0.34"/>
-  <circle cx="37" cy="94" r="2.1" fill="#E6B964" stroke="#4D3316" stroke-width="1.55"/>
-  <circle cx="59" cy="94" r="2.1" fill="#E6B964" stroke="#4D3316" stroke-width="1.55"/>
+  <circle cx="37" cy="94" r="2.1" fill="#E6B964"/>
+  <circle cx="59" cy="94" r="2.1" fill="#E6B964"/>
 </svg>

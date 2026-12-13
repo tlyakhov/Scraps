@@ -4,11 +4,5 @@
     <ellipse cx="26" cy="28" rx="17" ry="9" transform="rotate(-10 26 28)" fill="#26170E"/>
   </g>
   <ellipse cx="26" cy="28" rx="17" ry="9" transform="rotate(-10 26 28)" fill="url(#pg113)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <ellipse cx="26" cy="28" rx="17" ry="9" transform="rotate(-10 26 28)" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <ellipse cx="26" cy="28" rx="17" ry="9" transform="rotate(-10 26 28)" fill="none"/>
-  </g>
   <rect x="24" y="17" width="3" height="5" rx="1.5" fill="#5E2B37"/>
 </svg>

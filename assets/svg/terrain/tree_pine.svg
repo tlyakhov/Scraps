@@ -36,42 +36,42 @@
   <g transform="translate(2.5,3)" opacity="0.15">
     <path d="M51,184 C54,174 55,156 55,138 L69,138 C69,156 71,174 75,184 C69,182 65,181 62,183 C59,181 55,182 51,184 Z" fill="#26170E"/>
   </g>
-  <path d="M51,184 C54,174 55,156 55,138 L69,138 C69,156 71,174 75,184 C69,182 65,181 62,183 C59,181 55,182 51,184 Z" fill="url(#pineTrunk)" stroke="#362217" stroke-opacity="0.52" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M51,184 C54,174 55,156 55,138 L69,138 C69,156 71,174 75,184 C69,182 65,181 62,183 C59,181 55,182 51,184 Z" fill="url(#pineTrunk)"/>
   <path d="M62,142 L63,181" fill="none" stroke="#4C3221" stroke-opacity="0.34" stroke-width="2.2" stroke-linecap="round"/>
 
   <!-- Tier 1: sweeping organic asymmetric conifer boughs -->
   <g transform="translate(3,4)" opacity="0.16">
     <path d="M62,92 Q86,122 119,147 L103,146 L110,159 L90,152 L85,163 L72,154 L63,164 L54,154 L41,162 L37,151 L15,159 L22,146 L6,149 Q34,122 62,92 Z" fill="#26170E"/>
   </g>
-  <path d="M62,92 Q86,122 119,147 L103,146 L110,159 L90,152 L85,163 L72,154 L63,164 L54,154 L41,162 L37,151 L15,159 L22,146 L6,149 Q34,122 62,92 Z" fill="url(#pineTier1)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M62,92 Q86,122 119,147 L103,146 L110,159 L90,152 L85,163 L72,154 L63,164 L54,154 L41,162 L37,151 L15,159 L22,146 L6,149 Q34,122 62,92 Z" fill="url(#pineTier1)"/>
   <path d="M62,93 Q86,122 119,147 L103,146 L110,159 L90,152 L85,163 L72,154 L63,164 Z" fill="#3D5B39" opacity="0.21"/>
 
   <!-- Tier 2 -->
   <g transform="translate(3,4)" opacity="0.16">
     <path d="M62,68 Q84,96 111,119 L97,118 L103,130 L85,123 L80,133 L63,127 L47,134 L42,124 L21,131 L27,119 L12,121 Q36,97 62,68 Z" fill="#26170E"/>
   </g>
-  <path d="M62,68 Q84,96 111,119 L97,118 L103,130 L85,123 L80,133 L63,127 L47,134 L42,124 L21,131 L27,119 L12,121 Q36,97 62,68 Z" fill="url(#pineTier2)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M62,68 Q84,96 111,119 L97,118 L103,130 L85,123 L80,133 L63,127 L47,134 L42,124 L21,131 L27,119 L12,121 Q36,97 62,68 Z" fill="url(#pineTier2)"/>
   <path d="M62,69 Q84,96 111,119 L97,118 L103,130 L85,123 L80,133 L63,127 Z" fill="#44653F" opacity="0.21"/>
 
   <!-- Tier 3 -->
   <g transform="translate(2.5,3.5)" opacity="0.16">
     <path d="M62,46 Q81,71 103,92 L89,91 L94,102 L77,96 L62,103 L47,96 L30,103 L35,92 L20,94 Q40,72 62,46 Z" fill="#26170E"/>
   </g>
-  <path d="M62,46 Q81,71 103,92 L89,91 L94,102 L77,96 L62,103 L47,96 L30,103 L35,92 L20,94 Q40,72 62,46 Z" fill="url(#pineTier3)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M62,46 Q81,71 103,92 L89,91 L94,102 L77,96 L62,103 L47,96 L30,103 L35,92 L20,94 Q40,72 62,46 Z" fill="url(#pineTier3)"/>
   <path d="M62,47 Q81,71 103,92 L89,91 L94,102 L77,96 L62,103 Z" fill="#4B6E46" opacity="0.21"/>
 
   <!-- Tier 4 -->
   <g transform="translate(2.5,3.5)" opacity="0.15">
     <path d="M62,25 Q78,48 95,66 L82,66 L86,75 L72,70 L62,76 L52,70 L38,76 L42,66 L29,68 Q45,48 62,25 Z" fill="#26170E"/>
   </g>
-  <path d="M62,25 Q78,48 95,66 L82,66 L86,75 L72,70 L62,76 L52,70 L38,76 L42,66 L29,68 Q45,48 62,25 Z" fill="url(#pineTier4)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M62,25 Q78,48 95,66 L82,66 L86,75 L72,70 L62,76 L52,70 L38,76 L42,66 L29,68 Q45,48 62,25 Z" fill="url(#pineTier4)"/>
   <path d="M62,26 Q78,48 95,66 L82,66 L86,75 L72,70 L62,76 Z" fill="#52774C" opacity="0.21"/>
 
   <!-- Tier 5 (feathered crown spire) -->
   <g transform="translate(2,3)" opacity="0.15">
     <path d="M62,6 Q74,27 86,43 L75,42 L78,50 L62,46 L46,50 L49,42 L38,44 Q50,27 62,6 Z" fill="#26170E"/>
   </g>
-  <path d="M62,6 Q74,27 86,43 L75,42 L78,50 L62,46 L46,50 L49,42 L38,44 Q50,27 62,6 Z" fill="url(#pineTier5)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M62,6 Q74,27 86,43 L75,42 L78,50 L62,46 L46,50 L49,42 L38,44 Q50,27 62,6 Z" fill="url(#pineTier5)"/>
   <path d="M62,7 Q74,27 86,43 L75,42 L78,50 L62,46 Z" fill="#5D8456" opacity="0.21"/>
 
   <!-- Subtle organic needle highlights on left-facing boughs -->

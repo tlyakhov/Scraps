@@ -4,12 +4,6 @@
     <polygon points="7,20 17,6 57,6 68,18 65,33 54,39 18,39 6,30" fill="#26170E"/>
   </g>
   <polygon points="7,20 17,6 57,6 68,18 65,33 54,39 18,39 6,30" fill="url(#pg86)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
-    <polygon points="7,20 17,6 57,6 68,18 65,33 54,39 18,39 6,30" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <polygon points="7,20 17,6 57,6 68,18 65,33 54,39 18,39 6,30" fill="none"/>
-  </g>
   <polygon points="17,6 57,6 68,18 7,20" fill="#FFFDF6" opacity="0.25"/>
   <polygon points="6,30 18,39 54,39 65,33 7,20" fill="#2C180C" opacity="0.14"/>
   <defs><linearGradient id="pg87" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#FBF4E6"/><stop offset="52%" stop-color="#FAF2E4"/><stop offset="100%" stop-color="#C8BDB0"/></linearGradient></defs>

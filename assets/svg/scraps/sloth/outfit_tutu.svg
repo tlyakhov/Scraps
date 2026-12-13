@@ -6,8 +6,6 @@
 <g transform="translate(12,12)">
   <path d="M13,29 Q45.5,33 71,29 L80.5,45.5 Q70.75,53 61,48 Q53.25,54.5 45.5,49.5 Q33.75,54.5 22,48 Q12.25,53 2.5,45.5 Z" fill="#26170E" opacity="0.20" transform="translate(1.4,1.8)"/>
   <path d="M13,29 Q45.5,33 71,29 L80.5,45.5 Q70.75,53 61,48 Q53.25,54.5 45.5,49.5 Q33.75,54.5 22,48 Q12.25,53 2.5,45.5 Z" fill="url(#btu1_sloth)"/>
-  <path d="M13,29 Q45.5,33 71,29 L80.5,45.5 Q70.75,53 61,48 Q53.25,54.5 45.5,49.5 Q33.75,54.5 22,48 Q12.25,53 2.5,45.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M13,29 Q45.5,33 71,29 L80.5,45.5 Q70.75,53 61,48 Q53.25,54.5 45.5,49.5 Q33.75,54.5 22,48 Q12.25,53 2.5,45.5 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
   <path d="M16,30 Q45.5,33.5 68,30 L75.5,42.5 Q61,49.5 45.5,46.5 Q22,49.5 7.5,42.5 Z" fill="url(#btu2_sloth)" opacity="0.90"/>
   <path d="M16,30 Q45.5,33.5 68,30 L75.5,42.5 Q61,49.5 45.5,46.5 Q22,49.5 7.5,42.5 Z" fill="none" stroke="#C78094" stroke-width="1.25" opacity="0.45"/>
   <line x1="29.5" y1="32" x2="22" y2="47.5" stroke="#FFFDF8" stroke-width="1.85" opacity="0.65"/>
@@ -15,10 +13,8 @@
   <line x1="59.5" y1="32" x2="61" y2="47.5" stroke="#FFFDF8" stroke-width="1.85" opacity="0.58"/>
   <path d="M11,25.6 Q45.5,30.6 73,25.6 L73,31.6 Q45.5,36.6 11,31.6 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.4)"/>
   <path d="M11,25.6 Q45.5,30.6 73,25.6 L73,31.6 Q45.5,36.6 11,31.6 Z" fill="{{TEAM_COLOR}}"/>
-  <path d="M11,25.6 Q45.5,30.6 73,25.6 L73,31.6 Q45.5,36.6 11,31.6 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M11,25.6 Q45.5,30.6 73,25.6 L73,31.6 Q45.5,36.6 11,31.6 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
-  <path d="M45.5,30.8 L40,27.3 L40.5,34.3 Z" fill="#FAF4E6" stroke="#362217" stroke-width="1.5"/>
-  <path d="M45.5,30.8 L51,27.3 L50.5,34.3 Z" fill="#FAF4E6" stroke="#362217" stroke-width="1.5"/>
-  <circle cx="45.5" cy="30.8" r="2.4" fill="#FFFDF6" stroke="#362217" stroke-width="1.5"/>
+  <path d="M45.5,30.8 L40,27.3 L40.5,34.3 Z" fill="#FAF4E6"/>
+  <path d="M45.5,30.8 L51,27.3 L50.5,34.3 Z" fill="#FAF4E6"/>
+  <circle cx="45.5" cy="30.8" r="2.4" fill="#FFFDF6"/>
 </g>
 </svg>

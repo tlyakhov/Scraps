@@ -95,7 +95,7 @@ def origami_crease(x1, y1, x2, y2, opacity=0.45):
     return ""
 
 
-def paper_shape(el, bevel=True, shadow=True, sdx=1.8, sdy=2.4, sop=0.22, outline=True, origami_grad=True):
+def paper_shape(el, bevel=False, shadow=True, sdx=1.8, sdy=2.4, sop=0.22, outline=False, origami_grad=True):
     """
     Renders a tactile Laika / LittleBigPlanet / Origami sculpted paper-craft shape:
     - Directional 3-stop warm studio cardstock shading gradient (upper-left key light -> lower-right shade)

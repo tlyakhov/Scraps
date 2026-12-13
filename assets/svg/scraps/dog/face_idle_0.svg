@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 58" width="68" height="58">
   <g transform="translate(37.5,30.0)">
     <ellipse cx="0" cy="0.6" rx="5.8" ry="5.4" fill="#3B2316" opacity="0.11"/>
-    <ellipse cx="0" cy="0" rx="4.6" ry="5.1" fill="#261811" stroke="#5C3D28" stroke-width="1.25"/>
+    <ellipse cx="0" cy="0" rx="4.6" ry="5.1" fill="#261811"/>
     <circle cx="1.6" cy="-1.8" r="1.85" fill="#FFFDF6" opacity="0.48"/>
     <circle cx="-1.4" cy="1.8" r="0.9" fill="#F8DFC0" opacity="0.32"/>
     <path d="M-4.6,-6.0 Q0,-8.0 4.6,-5.6" fill="none" stroke="#4A3327" stroke-width="1.9" stroke-linecap="round"/>
@@ -9,6 +9,6 @@
   <ellipse cx="57.2" cy="34.5" rx="5.2" ry="4.0" fill="#36241B"/>
   <ellipse cx="55.8" cy="33.1" rx="1.9" ry="1.0" fill="#FFF9EE" opacity="0.55"/>
   <path d="M55.0,38.4 L55.0,41.6 M46.5,41.8 Q50.8,45.0 55.0,41.6 Q57.2,43.8 59.5,41.5" fill="none" stroke="#4A3327" stroke-width="2" stroke-linecap="round"/>
-  <rect x="44.8" y="42.5" width="6.4" height="6.8" rx="3.2" fill="#EC7A7A" stroke="#5A2A2A" stroke-width="1.25"/>
+  <rect x="44.8" y="42.5" width="6.4" height="6.8" rx="3.2" fill="#EC7A7A"/>
   <line x1="48.0" y1="43.5" x2="48.0" y2="47.3" stroke="#C65656" stroke-width="1.25" stroke-linecap="round"/>
 </svg>

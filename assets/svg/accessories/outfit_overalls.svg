@@ -4,28 +4,16 @@
     <rect x="19" y="8" width="6.5" height="20" rx="2.5" fill="#26170E"/>
   </g>
   <rect x="19" y="8" width="6.5" height="20" rx="2.5" fill="url(#pg127)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <rect x="19" y="8" width="6.5" height="20" rx="2.5" fill="none"/>
-  </g>
   <defs><linearGradient id="pg128" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#738C9F"/><stop offset="52%" stop-color="#4C6D8A"/><stop offset="100%" stop-color="#44586C"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <rect x="38.5" y="8" width="6.5" height="20" rx="2.5" fill="#26170E"/>
   </g>
   <rect x="38.5" y="8" width="6.5" height="20" rx="2.5" fill="url(#pg128)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <rect x="38.5" y="8" width="6.5" height="20" rx="2.5" fill="none"/>
-  </g>
   <defs><linearGradient id="pg129" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#7E99AF"/><stop offset="52%" stop-color="#5A7E9E"/><stop offset="100%" stop-color="#4E657B"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <path d="M14,22 L50,22 L52,44 Q32,48 12,44 Z" fill="#26170E"/>
   </g>
   <path d="M14,22 L50,22 L52,44 Q32,48 12,44 Z" fill="url(#pg129)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
-    <path d="M14,22 L50,22 L52,44 Q32,48 12,44 Z" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
-    <path d="M14,22 L50,22 L52,44 Q32,48 12,44 Z" fill="none"/>
-  </g>
   <rect x="24" y="27" width="16" height="11" rx="3" fill="#486985"/>
   <circle cx="22.2" cy="23.5" r="2.3" fill="#F2C14E"/>
   <circle cx="41.8" cy="23.5" r="2.3" fill="#F2C14E"/>

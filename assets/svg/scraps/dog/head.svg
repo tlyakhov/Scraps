@@ -4,20 +4,11 @@
     <polygon points="29,22 39,4 48,14 44,26" fill="#26170E"/>
   </g>
   <polygon points="29,22 39,4 48,14 44,26" fill="url(#pg23)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <polygon points="29,22 39,4 48,14 44,26" fill="none"/>
-  </g>
   <defs><linearGradient id="pg24" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#E7B37D"/><stop offset="52%" stop-color="#E09F5E"/><stop offset="100%" stop-color="#B47E4A"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <path d="M9,35 L15,19 L34,15 L52,22 L62,33 L58,46 L44,52 L16,51 L8,43 Z" fill="#26170E"/>
   </g>
   <path d="M9,35 L15,19 L34,15 L52,22 L62,33 L58,46 L44,52 L16,51 L8,43 Z" fill="url(#pg24)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <path d="M9,35 L15,19 L34,15 L52,22 L62,33 L58,46 L44,52 L16,51 L8,43 Z" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <path d="M9,35 L15,19 L34,15 L52,22 L62,33 L58,46 L44,52 L16,51 L8,43 Z" fill="none"/>
-  </g>
   <polygon points="15,19 34,15 52,22 58,32 13,31" fill="#FFFDF6" opacity="0.24"/>
   <defs><linearGradient id="pg25" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F9EEDC"/><stop offset="52%" stop-color="#F7EBD8"/><stop offset="100%" stop-color="#C6B8A7"/></linearGradient></defs>
   <path d="M16,40 Q31,30 61,34 Q61,48 41,51 Q18,51 16,40 Z" fill="url(#pg25)"/>
@@ -30,10 +21,4 @@
     <polygon points="26,20 13,17 6,31 12,42 23,37" fill="#26170E"/>
   </g>
   <polygon points="26,20 13,17 6,31 12,42 23,37" fill="url(#pg26)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <polygon points="26,20 13,17 6,31 12,42 23,37" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <polygon points="26,20 13,17 6,31 12,42 23,37" fill="none"/>
-  </g>
 </svg>

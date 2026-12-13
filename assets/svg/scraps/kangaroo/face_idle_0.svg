@@ -2,14 +2,14 @@
   <g transform="translate(27.5,35.0) scale(0.95,0.95)">
     <ellipse cx="0" cy="0.6" rx="5.6" ry="5.4" fill="#3B2316" opacity="0.11"/>
     <ellipse cx="0" cy="-6.4" rx="3.2" ry="1.5" fill="#EBC99E"/>
-    <ellipse cx="0" cy="0" rx="4.2" ry="4.6" fill="#24160F" stroke="#4D2F1E" stroke-width="1.25"/>
+    <ellipse cx="0" cy="0" rx="4.2" ry="4.6" fill="#24160F"/>
     <circle cx="1.5" cy="-1.5" r="1.7" fill="#FFFDF6" opacity="0.48"/>
     <circle cx="-1.2" cy="1.6" r="0.85" fill="#E8C6A2" opacity="0.32"/>
   </g>
   <g transform="translate(43.5,34.5) scale(0.84,0.90)">
     <ellipse cx="0" cy="0.6" rx="5.6" ry="5.4" fill="#3B2316" opacity="0.11"/>
     <ellipse cx="0" cy="-6.4" rx="3.2" ry="1.5" fill="#EBC99E"/>
-    <ellipse cx="0" cy="0" rx="4.2" ry="4.6" fill="#24160F" stroke="#4D2F1E" stroke-width="1.25"/>
+    <ellipse cx="0" cy="0" rx="4.2" ry="4.6" fill="#24160F"/>
     <circle cx="1.5" cy="-1.5" r="1.7" fill="#FFFDF6" opacity="0.48"/>
     <circle cx="-1.2" cy="1.6" r="0.85" fill="#E8C6A2" opacity="0.32"/>
   </g>

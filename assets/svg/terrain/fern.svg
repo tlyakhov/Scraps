@@ -15,26 +15,26 @@
   </defs>
 
   <!-- Gracefully arching outer pinnate fronds with finer serrated pinnae -->
-  <path d="M54,68 Q34,54 7,52 L17,46 L11,41 L23,41 L20,35 L31,39 L31,33 L41,41 L43,36 L49,49 L52,60 Z" fill="url(#fernBack)" stroke="#362217" stroke-opacity="0.43" stroke-width="2.3" stroke-linejoin="round"/>
-  <path d="M54,68 Q74,54 101,52 L91,46 L97,41 L85,41 L88,35 L77,39 L77,33 L67,41 L65,36 L59,49 L56,60 Z" fill="url(#fernBack)" stroke="#362217" stroke-opacity="0.43" stroke-width="2.3" stroke-linejoin="round"/>
+  <path d="M54,68 Q34,54 7,52 L17,46 L11,41 L23,41 L20,35 L31,39 L31,33 L41,41 L43,36 L49,49 L52,60 Z" fill="url(#fernBack)"/>
+  <path d="M54,68 Q74,54 101,52 L91,46 L97,41 L85,41 L88,35 L77,39 L77,33 L67,41 L65,36 L59,49 L56,60 Z" fill="url(#fernBack)"/>
 
   <!-- Arching mid-left pinnate frond -->
   <g transform="translate(2,2.5)" opacity="0.14">
     <path d="M53,68 Q40,44 15,21 L24,22 L22,14 L31,20 L32,12 L39,21 L42,14 L46,27 L50,24 L50,42 L53,54 Z" fill="#26170E"/>
   </g>
-  <path d="M53,68 Q40,44 15,21 L24,22 L22,14 L31,20 L32,12 L39,21 L42,14 L46,27 L50,24 L50,42 L53,54 Z" fill="url(#fernMid)" stroke="#362217" stroke-opacity="0.45" stroke-width="2.3" stroke-linejoin="round"/>
+  <path d="M53,68 Q40,44 15,21 L24,22 L22,14 L31,20 L32,12 L39,21 L42,14 L46,27 L50,24 L50,42 L53,54 Z" fill="url(#fernMid)"/>
 
   <!-- Arching mid-right pinnate frond -->
   <g transform="translate(2,2.5)" opacity="0.14">
     <path d="M55,68 Q68,44 93,21 L84,22 L86,14 L77,20 L76,12 L69,21 L66,14 L62,27 L58,24 L58,42 L55,54 Z" fill="#26170E"/>
   </g>
-  <path d="M55,68 Q68,44 93,21 L84,22 L86,14 L77,20 L76,12 L69,21 L66,14 L62,27 L58,24 L58,42 L55,54 Z" fill="url(#fernMid)" stroke="#362217" stroke-opacity="0.45" stroke-width="2.3" stroke-linejoin="round"/>
+  <path d="M55,68 Q68,44 93,21 L84,22 L86,14 L77,20 L76,12 L69,21 L66,14 L62,27 L58,24 L58,42 L55,54 Z" fill="url(#fernMid)"/>
 
   <!-- Tall sunlit central serrated frond -->
   <g transform="translate(2,2.5)" opacity="0.15">
     <path d="M54,68 L46,52 L51,49 L44,39 L50,37 L44,27 L50,25 L47,16 L51,14 L54,5 L57,14 L61,16 L58,25 L64,27 L58,37 L64,39 L57,49 L62,52 Z" fill="#26170E"/>
   </g>
-  <path d="M54,68 L46,52 L51,49 L44,39 L50,37 L44,27 L50,25 L47,16 L51,14 L54,5 L57,14 L61,16 L58,25 L64,27 L58,37 L64,39 L57,49 L62,52 Z" fill="url(#fernFront)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.3" stroke-linejoin="round"/>
+  <path d="M54,68 L46,52 L51,49 L44,39 L50,37 L44,27 L50,25 L47,16 L51,14 L54,5 L57,14 L61,16 L58,25 L64,27 L58,37 L64,39 L57,49 L62,52 Z" fill="url(#fernFront)"/>
 
   <!-- Delicate central rachis ribs & coiled fiddlehead curl -->
   <path d="M54,66 L54,12 M53,66 Q41,45 20,24 M55,66 Q67,45 88,24" fill="none" stroke="#E7F4D7" stroke-opacity="0.54" stroke-width="1.55" stroke-linecap="round"/>

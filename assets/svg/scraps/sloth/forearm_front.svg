@@ -8,13 +8,11 @@
     <ellipse cx="17.8" cy="21.0" rx="8.2" ry="7.0" fill="#26170E"/>
   </g>
   <path d="M10.4,5.8 Q17.0,2.2 23.6,5.8 L22.4,19.5 Q17.0,22.5 11.6,19.5 Z" fill="url(#sfF1)"/>
-  <path d="M10.4,5.8 Q17.0,2.2 23.6,5.8 L22.4,19.5 Q17.0,22.5 11.6,19.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.5,0.5)"/>
-  <path d="M10.4,5.8 Q17.0,2.2 23.6,5.8 L22.4,19.5 Q17.0,22.5 11.6,19.5 Z" fill="none" stroke="#362217" stroke-width="2.15" opacity="0.46" stroke-linejoin="round"/>
   <ellipse cx="17.8" cy="21.0" rx="8.2" ry="7.0" fill="url(#sfF2)"/>
   <ellipse cx="17.8" cy="21.0" rx="8.2" ry="7.0" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.5,0.5)"/>
   <ellipse cx="17.8" cy="21.0" rx="8.2" ry="7.0" fill="none" stroke="#362217" stroke-width="2.15" opacity="0.46"/>
   <path d="M14.0,22.6 Q16.0,30.2 22.0,31.2" fill="none" stroke="#F4EBDC" stroke-width="2.05" stroke-linecap="round"/>
   <path d="M17.8,22.6 Q20.8,30.2 25.8,29.6" fill="none" stroke="#EFE4D1" stroke-width="2.05" stroke-linecap="round"/>
   <path d="M21.2,21.6 Q24.8,27.2 27.6,26.2" fill="none" stroke="#E6D9C2" stroke-width="2.05" stroke-linecap="round"/>
-  <circle cx="17.0" cy="6.2" r="1.6" fill="#E8C688" stroke="#5A3D22" stroke-width="1.3" opacity="0.86"/>
+  <circle cx="17.0" cy="6.2" r="1.6" fill="#E8C688" opacity="0.86"/>
 </svg>

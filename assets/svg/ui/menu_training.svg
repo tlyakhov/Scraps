@@ -2,9 +2,9 @@
   <!-- Target shadow -->
   <circle cx="24" cy="27.5" r="16.5" fill="#2A1B12" opacity="0.20"/>
   <!-- Layered cardstock bullseye rings -->
-  <circle cx="23" cy="26" r="16.5" fill="#D65A47" stroke="#4A2619" stroke-width="1.4"/>
-  <circle cx="23" cy="26" r="11.5" fill="#FAF3E5" stroke="#5A3925" stroke-width="1.1"/>
-  <circle cx="23" cy="26" r="6.8" fill="#3B7D8C" stroke="#2D4A52" stroke-width="1.1"/>
+  <circle cx="23" cy="26" r="16.5" fill="#D65A47"/>
+  <circle cx="23" cy="26" r="11.5" fill="#FAF3E5"/>
+  <circle cx="23" cy="26" r="6.8" fill="#3B7D8C"/>
   <circle cx="23" cy="26" r="2.8" fill="#F2B44E"/>
   <!-- Subtle paper fold across target -->
   <path d="M23,9.5 A16.5,16.5 0 0,1 23,42.5 Z" fill="#2A1B12" opacity="0.08"/>
@@ -14,7 +14,7 @@
   </g>
   <line x1="23" y1="26" x2="38.5" y2="10.5" stroke="#5C3B24" stroke-width="2.6" stroke-linecap="round"/>
   <!-- Paper fletching feathers -->
-  <polygon points="34,15 35,7 41,8 38,14" fill="#F2B44E" stroke="#5C3B24" stroke-width="1.1" stroke-linejoin="round"/>
-  <polygon points="34,15 41,14 42,8 37,11" fill="#E38B43" stroke="#5C3B24" stroke-width="1.1" stroke-linejoin="round"/>
+  <polygon points="34,15 35,7 41,8 38,14" fill="#F2B44E"/>
+  <polygon points="34,15 41,14 42,8 37,11" fill="#E38B43"/>
   <circle cx="23" cy="26" r="1.8" fill="#3A2618"/>
 </svg>

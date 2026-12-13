@@ -8,19 +8,14 @@
     <path d="M14.06,30 L61.18,30 Q64.68,43.88 59.18,55.76 Q35.76,58.76 16.06,54.26 Q10.06,44.96 14.06,30 Z" fill="{{TEAM_COLOR}}"/>
     <path d="M14.06,32 L61.18,32 L61.18,39.02 L14.06,39.02 Z" fill="#FFFDF6" opacity="0.22"/>
     <path d="M14.06,50.9 L61.18,50.9 L61.18,59.76 L14.06,59.76 Z" fill="#2C180C" opacity="0.16"/>
-  <path d="M45,29 L63,30 L63,37 L44,36 Z" fill="{{TEAM_DARK}}"/>
-  <path d="M45,29 L63,30 L63,37 L44,36 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>    <path d="M51.26,33.35 L60.26,35.35 L62.42,43.34 L53.12,44.96 Z" fill="{{TEAM_DARK}}"/>
-    <path d="M51.26,33.35 L60.26,35.35 L62.42,43.34 L53.12,44.96 Z" fill="none" stroke="#362217" stroke-width="1.5" stroke-linejoin="round" opacity="0.45"/>
+  <path d="M45,29 L63,30 L63,37 L44,36 Z" fill="{{TEAM_DARK}}"/>    <path d="M51.26,33.35 L60.26,35.35 L62.42,43.34 L53.12,44.96 Z" fill="{{TEAM_DARK}}"/>
     <path d="M17.06,53.56 Q37,56.96 57.18,53.26" fill="none" stroke="#FAF2E0" stroke-width="1.4" stroke-dasharray="2.6,2.1" stroke-linecap="round" opacity="0.72"/>
-    <path d="M14.06,30 L61.18,30 Q64.68,43.88 59.18,55.76 Q35.76,58.76 16.06,54.26 Q10.06,44.96 14.06,30 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
     <path d="M25.22,41.99 L40.1,41.99 L39.1,50.36 Q32.66,52.56 26.22,50.36 Z" fill="#26170E" opacity="0.18" transform="translate(0.9,1.2)"/>
     <path d="M25.22,41.99 L40.1,41.99 L39.1,50.36 Q32.66,52.56 26.22,50.36 Z" fill="{{TEAM_DARK}}"/>
     <path d="M25.22,41.99 L40.1,41.99 L39.1,50.36 Q32.66,52.56 26.22,50.36 Z" fill="none" stroke="#FAF2E0" stroke-width="1.4" stroke-dasharray="2.2,1.9" opacity="0.62"/>
     <path d="M24.42,41.49 L40.9,41.49 L39.7,45 L25.62,45 Z" fill="{{TEAM_COLOR}}"/>
-    <path d="M24.42,41.49 L40.9,41.49 L39.7,45 L25.62,45 Z" fill="none" stroke="#362217" stroke-width="1.5" opacity="0.45"/>
-    <circle cx="56.22" cy="45.5" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="1.25"/>
-    <circle cx="55.62" cy="50.9" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="1.25"/>
+    <circle cx="56.22" cy="45.5" r="2.1" fill="#F2C14E"/>
+    <circle cx="55.62" cy="50.9" r="2.1" fill="#F2C14E"/>
   </g>
-  <path d="M7,41 L16,32 L60,32 L68,41 L66,55 L56,59 L16,59 L5,53 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.24"/>
 </g>
 </svg>

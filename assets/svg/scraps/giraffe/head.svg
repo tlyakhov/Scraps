@@ -4,47 +4,26 @@
     <rect x="19" y="5" width="4.4" height="14" rx="2" fill="#26170E"/>
   </g>
   <rect x="19" y="5" width="4.4" height="14" rx="2" fill="url(#pg11)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <rect x="19" y="5" width="4.4" height="14" rx="2" fill="none"/>
-  </g>
   <defs><linearGradient id="pg12" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#967054"/><stop offset="52%" stop-color="#784A29"/><stop offset="100%" stop-color="#653E22"/></linearGradient></defs>
   <circle cx="21" cy="5" r="4.5" fill="url(#pg12)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <circle cx="21" cy="5" r="4.5" fill="none"/>
-  </g>
   <defs><linearGradient id="pg13" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#D3AC64"/><stop offset="52%" stop-color="#C7963E"/><stop offset="100%" stop-color="#A17832"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <rect x="29" y="4" width="4.4" height="14" rx="2" fill="#26170E"/>
   </g>
   <rect x="29" y="4" width="4.4" height="14" rx="2" fill="url(#pg13)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <rect x="29" y="4" width="4.4" height="14" rx="2" fill="none"/>
-  </g>
   <defs><linearGradient id="pg14" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#967054"/><stop offset="52%" stop-color="#784A29"/><stop offset="100%" stop-color="#653E22"/></linearGradient></defs>
   <circle cx="31" cy="4" r="4.5" fill="url(#pg14)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <circle cx="31" cy="4" r="4.5" fill="none"/>
-  </g>
   <defs><linearGradient id="pg15" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#DDB56A"/><stop offset="52%" stop-color="#D4A246"/><stop offset="100%" stop-color="#AB8138"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <polygon points="18,18 5,14 3,20 15,25" fill="#26170E"/>
   </g>
   <polygon points="18,18 5,14 3,20 15,25" fill="url(#pg15)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <polygon points="18,18 5,14 3,20 15,25" fill="none"/>
-  </g>
   <polygon points="16,20 8,17 7,20 14,23" fill="#F5E4C3"/>
   <defs><linearGradient id="pg16" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F0CD84"/><stop offset="52%" stop-color="#ECC167"/><stop offset="100%" stop-color="#BD9851"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <polygon points="14,19 25,11 40,15 60,23 62,31 53,36 20,34 13,27" fill="#26170E"/>
   </g>
   <polygon points="14,19 25,11 40,15 60,23 62,31 53,36 20,34 13,27" fill="url(#pg16)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
-    <polygon points="14,19 25,11 40,15 60,23 62,31 53,36 20,34 13,27" fill="none"/>
-  </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
-    <polygon points="14,19 25,11 40,15 60,23 62,31 53,36 20,34 13,27" fill="none"/>
-  </g>
   <polygon points="14,19 25,11 40,15 58,23 18,24" fill="#FFFDF6" opacity="0.25"/>
   <polygon points="24,15 31,15 30,21 23,20" fill="#9A6237" opacity="0.82"/>
   <defs><linearGradient id="pg17" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F8EACE"/><stop offset="52%" stop-color="#F6E6C6"/><stop offset="100%" stop-color="#C5B499"/></linearGradient></defs>
