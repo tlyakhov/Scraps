@@ -12,7 +12,7 @@
     <path d="M30.5,2 Q45.5,11.5 58.5,2 L61.5,2 Q45.5,15.5 27.5,2 Z" fill="{{TEAM_DARK}}"/>
     <path d="M7,3 L45.5,3 L45.5,43 L7,43 Z" fill="#FFFDF6" opacity="0.16"/>
     <path d="M45.5,3 L77,3 L77,43 L45.5,43 Z" fill="#2C180C" opacity="0.12"/>
-    <path d="M5,2 L79,2 L79,39.5 Q45.5,44 5,39.5 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+    <path d="M5,2 L79,2 L79,39.5 Q45.5,44 5,39.5 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
   </g>
 </g>
 </svg>

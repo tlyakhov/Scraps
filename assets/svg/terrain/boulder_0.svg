@@ -4,10 +4,10 @@
     <polygon points="8,44 14,16 36,6 54,22 58,44" fill="#26170E"/>
   </g>
   <polygon points="8,44 14,16 36,6 54,22 58,44" fill="url(#pg150)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1" transform="translate(0.65,0.65)">
     <polygon points="8,44 14,16 36,6 54,22 58,44" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <polygon points="8,44 14,16 36,6 54,22 58,44" fill="none"/>
   </g>
   <polygon points="8,44 14,16 36,6 28,32" fill="#ABA59C"/>

@@ -6,19 +6,19 @@
 <g transform="translate(12,12)">
   <path d="M28.5,17 L6,14.2 Q-1,21.55 3.5,25.55 Q-3,35.45 3.5,45.35 Q-1,50.35 7,56.7 L28.5,51.5 Q32.5,34.25 28.5,17 Z" fill="#26170E" opacity="0.20" transform="translate(1.4,1.8)"/>
   <path d="M28.5,17 L6,14.2 Q-1,21.55 3.5,25.55 Q-3,35.45 3.5,45.35 Q-1,50.35 7,56.7 L28.5,51.5 Q32.5,34.25 28.5,17 Z" fill="url(#tu1_armadillo)"/>
-  <path d="M28.5,17 L6,14.2 Q-1,21.55 3.5,25.55 Q-3,35.45 3.5,45.35 Q-1,50.35 7,56.7 L28.5,51.5 Q32.5,34.25 28.5,17 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M28.5,17 L6,14.2 Q-1,21.55 3.5,25.55 Q-3,35.45 3.5,45.35 Q-1,50.35 7,56.7 L28.5,51.5 Q32.5,34.25 28.5,17 Z" fill="none" stroke="#362217" stroke-width="1.3" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M28.5,17 L6,14.2 Q-1,21.55 3.5,25.55 Q-3,35.45 3.5,45.35 Q-1,50.35 7,56.7 L28.5,51.5 Q32.5,34.25 28.5,17 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M28.5,17 L6,14.2 Q-1,21.55 3.5,25.55 Q-3,35.45 3.5,45.35 Q-1,50.35 7,56.7 L28.5,51.5 Q32.5,34.25 28.5,17 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
   <path d="M29,19.5 L10.5,18.7 Q5.5,24.55 9.5,33.45 Q4.5,38.45 9.5,47.35 L11.5,52.2 L29,49 Q32,34.25 29,19.5 Z" fill="url(#tu2_armadillo)" opacity="0.90"/>
-  <path d="M29,19.5 L10.5,18.7 Q5.5,24.55 9.5,33.45 Q4.5,38.45 9.5,47.35 L11.5,52.2 L29,49 Q32,34.25 29,19.5 Z" fill="none" stroke="#C78094" stroke-width="0.9" opacity="0.45"/>
-  <line x1="29.5" y1="21" x2="6" y2="23.55" stroke="#FFFDF8" stroke-width="1.1" opacity="0.65"/>
-  <line x1="30.5" y1="34.25" x2="3" y2="35.45" stroke="#D48499" stroke-width="1.0" opacity="0.45"/>
-  <line x1="29.5" y1="47.5" x2="6" y2="47.35" stroke="#FFFDF8" stroke-width="1.1" opacity="0.55"/>
+  <path d="M29,19.5 L10.5,18.7 Q5.5,24.55 9.5,33.45 Q4.5,38.45 9.5,47.35 L11.5,52.2 L29,49 Q32,34.25 29,19.5 Z" fill="none" stroke="#C78094" stroke-width="1.25" opacity="0.45"/>
+  <line x1="29.5" y1="21" x2="6" y2="23.55" stroke="#FFFDF8" stroke-width="1.85" opacity="0.65"/>
+  <line x1="30.5" y1="34.25" x2="3" y2="35.45" stroke="#D48499" stroke-width="1.25" opacity="0.45"/>
+  <line x1="29.5" y1="47.5" x2="6" y2="47.35" stroke="#FFFDF8" stroke-width="1.85" opacity="0.55"/>
   <path d="M27.1,15.8 Q32.1,34.25 27.1,52.7 L32.9,52.7 Q37.9,34.25 32.9,15.8 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.4)"/>
   <path d="M27.1,15.8 Q32.1,34.25 27.1,52.7 L32.9,52.7 Q37.9,34.25 32.9,15.8 Z" fill="{{TEAM_COLOR}}"/>
-  <path d="M27.1,15.8 Q32.1,34.25 27.1,52.7 L32.9,52.7 Q37.9,34.25 32.9,15.8 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M27.1,15.8 Q32.1,34.25 27.1,52.7 L32.9,52.7 Q37.9,34.25 32.9,15.8 Z" fill="none" stroke="#362217" stroke-width="1.25" stroke-linejoin="round" opacity="0.46"/>
-  <path d="M32.7,32.25 L28.5,28.85 L28.9,35.45 Z" fill="#FAF4E6" stroke="#362217" stroke-width="0.9" opacity="0.95"/>
-  <path d="M32.7,32.25 L36.9,29.05 L36.5,35.65 Z" fill="#FAF4E6" stroke="#362217" stroke-width="0.9" opacity="0.95"/>
-  <circle cx="32.7" cy="32.25" r="2.2" fill="#FFFDF6" stroke="#362217" stroke-width="0.85"/>
+  <path d="M27.1,15.8 Q32.1,34.25 27.1,52.7 L32.9,52.7 Q37.9,34.25 32.9,15.8 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M27.1,15.8 Q32.1,34.25 27.1,52.7 L32.9,52.7 Q37.9,34.25 32.9,15.8 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M32.7,32.25 L28.5,28.85 L28.9,35.45 Z" fill="#FAF4E6" stroke="#362217" stroke-width="1.5" opacity="0.95"/>
+  <path d="M32.7,32.25 L36.9,29.05 L36.5,35.65 Z" fill="#FAF4E6" stroke="#362217" stroke-width="1.5" opacity="0.95"/>
+  <circle cx="32.7" cy="32.25" r="2.2" fill="#FFFDF6" stroke="#362217" stroke-width="1.5"/>
 </g>
 </svg>

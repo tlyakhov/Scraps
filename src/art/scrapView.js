@@ -616,7 +616,7 @@ export class ScrapView {
 
     this.aimGfx.fillStyle(0xf9f3e6, 0.92);
     this.aimGfx.fillCircle(tx, ty, AIM_RETICLE_RADIUS_PX);
-    this.aimGfx.lineStyle(2.5, s.team.accentHex, 1);
+    this.aimGfx.lineStyle(2.0, s.team.accentHex, 1);
     this.aimGfx.strokeCircle(tx, ty, AIM_RETICLE_RADIUS_PX);
     this.aimGfx.fillStyle(s.team.accentHex, 1);
     this.aimGfx.fillCircle(tx, ty, 2.5);
@@ -630,7 +630,7 @@ export class ScrapView {
       const rad = (weapon.digRadius || UTILITY_CONFIG.SHOVEL_DIG_RADIUS_PX) * 0.72;
       const ringColor = s.isCharging ? 0xf2b94b : 0xfaf3e3;
       const ringAlpha = s.isCharging ? 0.76 : 0.5;
-      this.aimGfx.lineStyle(s.isCharging ? 2.1 : 1.8, ringColor, ringAlpha);
+      this.aimGfx.lineStyle(2.0, ringColor, ringAlpha);
       for (let i = 0; i < steps; i++) {
         const d = UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX + i * stepDist;
         this.aimGfx.strokeCircle(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, rad);
@@ -660,7 +660,7 @@ export class ScrapView {
           this.aimGfx.fillStyle(0xf5e2bc, alpha);
           this.aimGfx.fillCircle(px, py, dotR);
           if (this.scene.terrainPhysics?.isSolid(px, py)) {
-            this.aimGfx.lineStyle(2.2, 0xe7ba5e, 0.95);
+            this.aimGfx.lineStyle(2.0, 0xe7ba5e, 0.95);
             this.aimGfx.strokeCircle(px, py, 7.5);
             break;
           }

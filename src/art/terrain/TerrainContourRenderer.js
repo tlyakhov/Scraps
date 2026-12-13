@@ -501,12 +501,12 @@ export function redrawFromContours(renderer, dirtyRect = null) {
     for (const run of craterRuns) {
       ctx.beginPath();
       renderer._traceOpenCurve(ctx, run, true);
-      ctx.strokeStyle = 'rgba(56, 34, 18, 0.26)';
-      ctx.lineWidth = 7.5;
+      ctx.strokeStyle = 'rgba(56, 34, 18, 0.24)';
+      ctx.lineWidth = 5.4;
       ctx.stroke();
 
       ctx.strokeStyle = renderer.theme.tornEdge;
-      ctx.lineWidth = 3.8;
+      ctx.lineWidth = 2.8;
       ctx.stroke();
     }
     ctx.restore();
@@ -619,8 +619,8 @@ export function redrawFromContours(renderer, dirtyRect = null) {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(253, 248, 236, 0.86)';
-  ctx.lineWidth = 2.0;
+  ctx.strokeStyle = 'rgba(253, 248, 236, 0.84)';
+  ctx.lineWidth = 1.75;
   ctx.stroke(clipPath);
   ctx.restore();
 
@@ -665,12 +665,12 @@ export function redrawFromContours(renderer, dirtyRect = null) {
       gCtx.save();
       gCtx.lineJoin = 'round';
       gCtx.lineCap = 'round';
-      gCtx.strokeStyle = 'rgba(230, 252, 255, 0.62)';
-      gCtx.lineWidth = 6.0;
+      gCtx.strokeStyle = 'rgba(230, 252, 255, 0.58)';
+      gCtx.lineWidth = 4.6;
       gCtx.stroke(clipPath);
 
-      gCtx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      gCtx.lineWidth = 2.0;
+      gCtx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+      gCtx.lineWidth = 1.75;
       gCtx.stroke(clipPath);
       gCtx.restore();
 
@@ -682,8 +682,8 @@ export function redrawFromContours(renderer, dirtyRect = null) {
         for (const run of craterRuns) {
           gCtx.beginPath();
           renderer._traceOpenCurve(gCtx, run, true);
-          gCtx.strokeStyle = 'rgba(245, 254, 255, 0.86)';
-          gCtx.lineWidth = 4.2;
+          gCtx.strokeStyle = 'rgba(245, 254, 255, 0.84)';
+          gCtx.lineWidth = 3.2;
           gCtx.stroke();
         }
         gCtx.restore();
@@ -757,7 +757,7 @@ export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
       ctx.fillStyle = '#8AD1E3';
       ctx.fill();
       ctx.strokeStyle = 'rgba(248, 253, 255, 0.82)';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 1.7;
       ctx.lineCap = 'round';
       for (let i = 2; i < run.length - 3; i += 6) {
         const a = run[i];
@@ -814,7 +814,7 @@ export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
       ctx.fillStyle = '#D5DBE0';
       ctx.fill();
       ctx.strokeStyle = 'rgba(72, 78, 86, 0.42)';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.5;
       for (let i = 4; i < run.length - 2; i += 9) {
         const p = run[i];
         ctx.beginPath();
@@ -838,7 +838,7 @@ export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
       ctx.fillStyle = '#E5DDD0';
       ctx.fill();
       ctx.strokeStyle = 'rgba(116, 84, 64, 0.4)';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       for (let i = 3; i < run.length - 2; i += 7) {
         const p = run[i];
         ctx.beginPath();
@@ -859,7 +859,7 @@ export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
 
       ctx.save();
       ctx.strokeStyle = 'rgba(92, 60, 38, 0.32)';
-      ctx.lineWidth = 1.9;
+      ctx.lineWidth = 1.6;
       ctx.lineCap = 'round';
       for (let i = 4; i < run.length - 4; i += 10) {
         const p = run[i];

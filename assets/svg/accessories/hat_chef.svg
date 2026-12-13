@@ -4,10 +4,10 @@
     <path d="M16,26 Q10,20 15,13 Q20,8 28,11 Q36,7 41,13 Q46,20 40,26 Z" fill="#26170E"/>
   </g>
   <path d="M16,26 Q10,20 15,13 Q20,8 28,11 Q36,7 41,13 Q46,20 40,26 Z" fill="url(#pg125)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
     <path d="M16,26 Q10,20 15,13 Q20,8 28,11 Q36,7 41,13 Q46,20 40,26 Z" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <path d="M16,26 Q10,20 15,13 Q20,8 28,11 Q36,7 41,13 Q46,20 40,26 Z" fill="none"/>
   </g>
   <defs><linearGradient id="pg126" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F5EFE2"/><stop offset="52%" stop-color="#F2ECE0"/><stop offset="100%" stop-color="#C2B9AD"/></linearGradient></defs>
@@ -15,7 +15,7 @@
     <rect x="16" y="25" width="24" height="10" rx="2.5" fill="#26170E"/>
   </g>
   <rect x="16" y="25" width="24" height="10" rx="2.5" fill="url(#pg126)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <rect x="16" y="25" width="24" height="10" rx="2.5" fill="none"/>
   </g>
   <line x1="22" y1="26" x2="22" y2="34" stroke="#D8CEBE" stroke-width="1.5"/>

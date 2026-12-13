@@ -4,7 +4,7 @@
     <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="#26170E"/>
   </g>
   <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="url(#pg79)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <ellipse cx="21" cy="14" rx="5.5" ry="12.5" transform="rotate(-10 21 14)" fill="none"/>
   </g>
   <defs><linearGradient id="pg80" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#DFCBB0"/><stop offset="52%" stop-color="#D6BE9F"/><stop offset="100%" stop-color="#AD967C"/></linearGradient></defs>
@@ -12,7 +12,7 @@
     <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="#26170E"/>
   </g>
   <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="url(#pg80)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <ellipse cx="12" cy="16" rx="6" ry="13.5" transform="rotate(-22 12 16)" fill="none"/>
   </g>
   <ellipse cx="12" cy="17" rx="3.0" ry="7.5" transform="rotate(-22 12 17)" fill="#EAB8A8"/>
@@ -21,10 +21,10 @@
     <polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="#26170E"/>
   </g>
   <polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="url(#pg81)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
     <polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <polygon points="9,29 22,19 41,25 60,36 56,46 37,46 11,45" fill="none"/>
   </g>
   <polygon points="9,29 22,19 41,25 57,36 12,35" fill="#FFFDF6" opacity="0.25"/>
@@ -33,7 +33,7 @@
     <polygon points="10,24 23,18 42,25 39,29 24,25 11,29" fill="#26170E"/>
   </g>
   <polygon points="10,24 23,18 42,25 39,29 24,25 11,29" fill="url(#pg82)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <polygon points="10,24 23,18 42,25 39,29 24,25 11,29" fill="none"/>
   </g>
   <path d="M18,22 L17,27 M26,22 L25,27 M34,24 L32,28" stroke="#6E5A49" stroke-width="1.6" opacity="0.65"/>

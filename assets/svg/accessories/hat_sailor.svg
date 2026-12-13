@@ -4,13 +4,13 @@
     <path d="M12,26 Q28,14 44,26 L41,35 L15,35 Z" fill="#26170E"/>
   </g>
   <path d="M12,26 Q28,14 44,26 L41,35 L15,35 Z" fill="url(#pg124)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
     <path d="M12,26 Q28,14 44,26 L41,35 L15,35 Z" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <path d="M12,26 Q28,14 44,26 L41,35 L15,35 Z" fill="none"/>
   </g>
   <rect x="14" y="30" width="28" height="5" rx="2" fill="#2E5F82"/>
-  <path d="M15,33 L9,39 M18,33 L13,39" stroke="#2E5F82" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M15,33 L9,39 M18,33 L13,39" stroke="#2E5F82" stroke-width="1.95" stroke-linecap="round"/>
   <circle cx="28" cy="24" r="2.6" fill="{{TEAM_COLOR}}"/>
 </svg>

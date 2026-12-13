@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 66 56" width="66" height="56">
   <g transform="translate(25.5,25.5) scale(0.94,0.94)">
-    <path d="M-4.6,-4.2 L4.6,4.2 M4.6,-4.2 L-4.6,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round"/>
+    <path d="M-4.6,-4.2 L4.6,4.2 M4.6,-4.2 L-4.6,4.2" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round"/>
   </g>
   <g transform="translate(44.0,25.0) scale(0.84,0.9)">
-    <path d="M-4.6,-4.2 L4.6,4.2 M4.6,-4.2 L-4.6,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round"/>
+    <path d="M-4.6,-4.2 L4.6,4.2 M4.6,-4.2 L-4.6,4.2" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round"/>
   </g>
   <ellipse cx="38.5" cy="42.5" rx="4.4" ry="3.4" fill="#4A3327"/>
   <ellipse cx="38.5" cy="43.7" rx="2.6" ry="1.6" fill="#E57A7A"/>

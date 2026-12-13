@@ -6,10 +6,10 @@
     <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="#26170E"/>
   </g>
   <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="url(#pg146)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="0.95" transform="translate(0.65,0.65)">
     <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.05" stroke-linejoin="round">
     <path d="M84,22 A44,44 0 1,0 108,88 A34,34 0 1,1 84,22 Z" fill="none"/>
   </g>
   <circle cx="52" cy="58" r="5.5" fill="#DFD8BE" opacity="0.72"/>

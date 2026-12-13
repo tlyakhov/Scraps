@@ -22,11 +22,11 @@
   <g transform="translate(3,3.5)" opacity="0.2">
     <polygon points="37,80 51,80 53,170 35,170" fill="#26170E"/>
   </g>
-  <polygon points="37,80 44,80 44,170 35,170" fill="url(#tkPoleL)" stroke="#362217" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
-  <polygon points="44,80 51,80 53,170 44,170" fill="url(#tkPoleR)" stroke="#362217" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="37,80 44,80 44,170 35,170" fill="url(#tkPoleL)" stroke="#362217" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="44,80 51,80 53,170 44,170" fill="url(#tkPoleR)" stroke="#362217" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
   <!-- Cut-paper bamboo node rings & twine wraps -->
-  <polygon points="35,104 53,103 53,109 35,110" fill="#D4AE7C" stroke="#362217" stroke-opacity="0.5" stroke-width="1.7" stroke-linejoin="round"/>
-  <polygon points="34,137 54,138 54,144 34,143" fill="#D4AE7C" stroke="#362217" stroke-opacity="0.5" stroke-width="1.7" stroke-linejoin="round"/>
+  <polygon points="35,104 53,103 53,109 35,110" fill="#D4AE7C" stroke="#362217" stroke-opacity="0.5" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="34,137 54,138 54,144 34,143" fill="#D4AE7C" stroke="#362217" stroke-opacity="0.5" stroke-width="2.3" stroke-linejoin="round"/>
   <path d="M36,105 L52,108 M36,139 L53,142" fill="none" stroke="#6E4926" stroke-width="1.6"/>
 
   <!-- Layered origami paper-cutout flame (3 stacked cut-tissue flame pieces, frame 0) -->
@@ -41,19 +41,19 @@
   <path d="M44,18 L55,34 L59,48 L44,57 L29,48 L33,34 Z" fill="#FFCA4D" stroke="#6E3B0F" stroke-opacity="0.42" stroke-width="1.6" stroke-linejoin="round"/>
   <path d="M44,18 L55,34 L59,48 L44,57 Z" fill="#F29B30" opacity="0.28"/>
   <!-- Inner cream-white origami diamond spark -->
-  <polygon points="44,32 51,45 44,55 37,45" fill="#FFFBE6" stroke="#B87A24" stroke-opacity="0.35" stroke-width="1.2" stroke-linejoin="round"/>
+  <polygon points="44,32 51,45 44,55 37,45" fill="#FFFBE6" stroke="#B87A24" stroke-opacity="0.35" stroke-width="1.5" stroke-linejoin="round"/>
 
   <!-- Woven folded-cardstock tiki basket head -->
   <g transform="translate(3,4)" opacity="0.2">
     <polygon points="23,53 65,53 56,87 32,87" fill="#26170E"/>
   </g>
-  <polygon points="23,53 44,53 44,87 32,87" fill="url(#tkCupL)" stroke="#362217" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
-  <polygon points="44,53 65,53 56,87 44,87" fill="url(#tkCupR)" stroke="#362217" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="23,53 44,53 44,87 32,87" fill="url(#tkCupL)" stroke="#362217" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="44,53 65,53 56,87 44,87" fill="url(#tkCupR)" stroke="#362217" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
   <!-- Crossed woven paper basket strips -->
   <path d="M26,62 L62,62 M29,72 L59,72 M32,80 L56,80" fill="none" stroke="#6B4622" stroke-opacity="0.72" stroke-width="2.1"/>
   <path d="M34,54 L39,86 M54,54 L49,86" fill="none" stroke="#6B4622" stroke-opacity="0.55" stroke-width="1.8"/>
   <!-- Cut-paper woven collar rim with raffia lashing -->
-  <polygon points="21,50 67,50 65,58 23,58" fill="#E3BE8D" stroke="#362217" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="21,50 67,50 65,58 23,58" fill="#E3BE8D" stroke="#362217" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
   <polygon points="44,50 67,50 65,58 44,58" fill="#8C5E30" opacity="0.26"/>
-  <polygon points="30,83 58,83 56,90 32,90" fill="#B5824B" stroke="#362217" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="30,83 58,83 56,90 32,90" fill="#B5824B" stroke="#362217" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
 </svg>

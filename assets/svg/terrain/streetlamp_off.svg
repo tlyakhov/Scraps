@@ -13,30 +13,30 @@
   <g transform="translate(2.5,3)" opacity="0.18">
     <path d="M38,44 C38,24 46,16 64,18 L64,26 C51,25 46,31 46,44 Z" fill="#26170E"/>
   </g>
-  <path d="M38,44 C38,24 46,16 64,18 L64,26 C51,25 46,31 46,44 Z" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
-  <polygon points="44,44 57,26 60,29 45,50" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.48" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M38,44 C38,24 46,16 64,18 L64,26 C51,25 46,31 46,44 Z" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="44,44 57,26 60,29 45,50" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.48" stroke-width="2.3" stroke-linejoin="round"/>
 
   <g transform="translate(2.5,3)" opacity="0.18">
     <polygon points="37,40 48,40 50,160 35,160" fill="#26170E"/>
   </g>
-  <polygon points="37,40 42.5,40 42.5,160 35,160" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
-  <polygon points="42.5,40 48,40 50,160 42.5,160" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
-  <polygon points="34,98 51,98 50,106 35,106" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.5" stroke-width="1.6" stroke-linejoin="round"/>
-  <polygon points="27,154 58,154 62,170 23,170" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="37,40 42.5,40 42.5,160 35,160" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="42.5,40 48,40 50,160 42.5,160" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="34,98 51,98 50,106 35,106" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.5" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="27,154 58,154 62,170 23,170" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
   <polygon points="42.5,154 58,154 62,170 42.5,170" fill="#2A3138" opacity="0.34"/>
-  <circle cx="42.5" cy="161" r="2.2" fill="#B89B62" stroke="#4D3316" stroke-width="1"/>
+  <circle cx="42.5" cy="161" r="2.2" fill="#B89B62" stroke="#4D3316" stroke-width="1.55"/>
 
   <!-- Unlit matte pale-vellum lantern box -->
   <g transform="translate(2.5,3)" opacity="0.16">
     <polygon points="49,25 77,25 71,48 55,48" fill="#26170E"/>
   </g>
-  <polygon points="49,25 77,25 71,48 55,48" fill="#CEDCE3" stroke="#3B2718" stroke-opacity="0.48" stroke-width="1.7" stroke-linejoin="round"/>
+  <polygon points="49,25 77,25 71,48 55,48" fill="#CEDCE3" stroke="#3B2718" stroke-opacity="0.48" stroke-width="2.3" stroke-linejoin="round"/>
   <polygon points="53,27 61,27 59,44 55,44" fill="#EEF5F9" opacity="0.68"/>
   <line x1="57" y1="25" x2="59" y2="48" stroke="#3B444D" stroke-width="2"/>
   <line x1="69" y1="25" x2="67" y2="48" stroke="#3B444D" stroke-width="2"/>
-  <polygon points="53,46 73,46 71,51 55,51" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="53,46 73,46 71,51 55,51" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
 
-  <polygon points="44,26 63,11 63,27 45,27" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.54" stroke-width="1.8" stroke-linejoin="round"/>
-  <polygon points="63,11 82,26 81,27 63,27" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.54" stroke-width="1.8" stroke-linejoin="round"/>
-  <polygon points="63,7 66,11 63,14 60,11" fill="#B89B62" stroke="#4D3316" stroke-width="1.1"/>
+  <polygon points="44,26 63,11 63,27 45,27" fill="url(#bgSlLO)" stroke="#261C15" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="63,11 82,26 81,27 63,27" fill="url(#bgSlRO)" stroke="#261C15" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="63,7 66,11 63,14 60,11" fill="#B89B62" stroke="#4D3316" stroke-width="1.55"/>
 </svg>

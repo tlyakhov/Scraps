@@ -4,7 +4,7 @@
     <rect x="10" y="14" width="26" height="46" rx="2" fill="#26170E"/>
   </g>
   <rect x="10" y="14" width="26" height="46" rx="2" fill="url(#pg198)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <rect x="10" y="14" width="26" height="46" rx="2" fill="none"/>
   </g>
   <line x1="10" y1="24" x2="36" y2="24" stroke="#E8DAC6" stroke-width="1.6"/>
@@ -22,7 +22,7 @@
     <rect x="6" y="8" width="34" height="7.5" rx="2" fill="#26170E"/>
   </g>
   <rect x="6" y="8" width="34" height="7.5" rx="2" fill="url(#pg199)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <rect x="6" y="8" width="34" height="7.5" rx="2" fill="none"/>
   </g>
 </svg>

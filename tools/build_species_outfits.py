@@ -149,11 +149,11 @@ def f(v):
     return f"{v:.2f}".rstrip("0").rstrip(".")
 
 
-def paper_stroke(d, rim=True, shadow=True, sw=1.35):
+def paper_stroke(d, rim=True, shadow=True, sw=2.15):
     parts = []
     if rim:
         parts.append(
-            f'  <path d="{d}" fill="none" stroke="#FFFDF5" stroke-width="1.25" '
+            f'  <path d="{d}" fill="none" stroke="#FFFDF5" stroke-width="1.85" '
             f'opacity="0.44" transform="translate(0.55,0.55)"/>'
         )
     parts.append(
@@ -163,7 +163,7 @@ def paper_stroke(d, rim=True, shadow=True, sw=1.35):
     return "\n".join(parts)
 
 
-def paper_shape(d, fill, rim=True, shadow=True, shadow_off=(1.3, 1.7), sw=1.35):
+def paper_shape(d, fill, rim=True, shadow=True, shadow_off=(1.3, 1.7), sw=2.15):
     parts = []
     if shadow:
         sx, sy = shadow_off

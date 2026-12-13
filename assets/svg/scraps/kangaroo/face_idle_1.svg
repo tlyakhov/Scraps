@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 66" width="68" height="66">
   <g transform="translate(27.5,35.5)">
-    <path d="M-4.6,0.5 Q0,-3.2 4.6,0.5" fill="none" stroke="#35241B" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M-4.6,0.5 Q0,-3.2 4.6,0.5" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round"/>
   </g>
   <g transform="translate(43.5,35.0)">
-    <path d="M-4.0,0.5 Q0,-3.0 4.0,0.5" fill="none" stroke="#35241B" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M-4.0,0.5 Q0,-3.0 4.0,0.5" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round"/>
   </g>
   <path d="M46.2,40.4 Q50.5,38.4 54.8,40.4 Q55.2,44.2 50.5,45.6 Q45.8,44.2 46.2,40.4 Z" fill="#352218"/>
   <ellipse cx="49.4" cy="41.4" rx="1.8" ry="0.85" fill="#FFF9EE" opacity="0.45"/>
-  <path d="M50.5,45.6 L50.5,48.4 M45.6,49.0 Q48.2,51.6 50.5,48.4 Q52.8,51.4 54.8,49.0" fill="none" stroke="#462E22" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M50.5,45.6 L50.5,48.4 M45.6,49.0 Q48.2,51.6 50.5,48.4 Q52.8,51.4 54.8,49.0" fill="none" stroke="#462E22" stroke-width="2" stroke-linecap="round"/>
 </svg>

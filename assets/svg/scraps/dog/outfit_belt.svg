@@ -7,20 +7,20 @@
 <g transform="translate(12,12)">
   <path d="M35.3,6.5 Q39.1,25 35.3,43.5 Q39,45.3 42.7,43.5 Q46.5,25 42.7,6.5 Q39,4.9 35.3,6.5 Z" fill="#26170E" opacity="0.20" transform="translate(1.3,1.6)"/>
   <path d="M35.3,6.5 Q39.1,25 35.3,43.5 Q39,45.3 42.7,43.5 Q46.5,25 42.7,6.5 Q39,4.9 35.3,6.5 Z" fill="url(#bl1_dog)"/>
-  <path d="M35.3,6.5 Q39.1,25 35.3,43.5 Q39,45.3 42.7,43.5 Q46.5,25 42.7,6.5 Q39,4.9 35.3,6.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M35.3,6.5 Q39.1,25 35.3,43.5 Q39,45.3 42.7,43.5 Q46.5,25 42.7,6.5 Q39,4.9 35.3,6.5 Z" fill="none" stroke="#362217" stroke-width="1.3" stroke-linejoin="round" opacity="0.46"/>
-  <path d="M39,9 Q42.8,25 39,41" fill="none" stroke="#E8D2A4" stroke-width="0.95" stroke-dasharray="2.4,2.1" opacity="0.68"/>
+  <path d="M35.3,6.5 Q39.1,25 35.3,43.5 Q39,45.3 42.7,43.5 Q46.5,25 42.7,6.5 Q39,4.9 35.3,6.5 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M35.3,6.5 Q39.1,25 35.3,43.5 Q39,45.3 42.7,43.5 Q46.5,25 42.7,6.5 Q39,4.9 35.3,6.5 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M39,9 Q42.8,25 39,41" fill="none" stroke="#E8D2A4" stroke-width="1.4" stroke-dasharray="2.4,2.1" opacity="0.68"/>
   <path d="M25.8,25.5 L35.3,25.5 L36.3,35 Q30.55,38.5 24.8,35 Z" fill="#26170E" opacity="0.20" transform="translate(1.1,1.5)"/>
   <path d="M25.8,25.5 L35.3,25.5 L36.3,35 Q30.55,38.5 24.8,35 Z" fill="url(#bl2_dog)"/>
-  <path d="M25.8,25.5 L35.3,25.5 L36.3,35 Q30.55,38.5 24.8,35 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M25.8,25.5 L35.3,25.5 L36.3,35 Q30.55,38.5 24.8,35 Z" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round" opacity="0.46"/>
-  <path d="M24.3,25.1 L36.8,25.1 L35.8,30.7 Q30.55,32.3 25.3,30.7 Z" fill="url(#bl1_dog)" stroke="#362217" stroke-width="1.05" opacity="0.92"/>
-  <circle cx="30.55" cy="30.3" r="1.45" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.6"/>
-  <path d="M37.73,16.5 L46.73,16.5 L46.73,20.1 L37.73,20.1 Z" fill="{{TEAM_COLOR}}" stroke="#362217" stroke-width="1.0" opacity="0.95"/>
+  <path d="M25.8,25.5 L35.3,25.5 L36.3,35 Q30.55,38.5 24.8,35 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M25.8,25.5 L35.3,25.5 L36.3,35 Q30.55,38.5 24.8,35 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M24.3,25.1 L36.8,25.1 L35.8,30.7 Q30.55,32.3 25.3,30.7 Z" fill="url(#bl1_dog)" stroke="#362217" stroke-width="1.5" opacity="0.92"/>
+  <circle cx="30.55" cy="30.3" r="1.45" fill="#F2C14E" stroke="#6E4A1E" stroke-width="1.25"/>
+  <path d="M37.73,16.5 L46.73,16.5 L46.73,20.1 L37.73,20.1 Z" fill="{{TEAM_COLOR}}" stroke="#362217" stroke-width="1.5" opacity="0.95"/>
   <path d="M37.25,19.1 L48.05,19.1 L48.05,27.9 L37.25,27.9 Z" fill="#26170E" opacity="0.20" transform="translate(0.9,1.2)"/>
   <path d="M37.25,19.1 L48.05,19.1 L48.05,27.9 L37.25,27.9 Z" fill="url(#br_dog)"/>
-  <path d="M37.25,19.1 L48.05,19.1 L48.05,27.9 L37.25,27.9 Z" fill="none" stroke="#FFFDF5" stroke-width="1.25" opacity="0.44" transform="translate(0.55,0.55)"/>
-  <path d="M37.25,19.1 L48.05,19.1 L48.05,27.9 L37.25,27.9 Z" fill="none" stroke="#362217" stroke-width="1.15" stroke-linejoin="round" opacity="0.46"/>
+  <path d="M37.25,19.1 L48.05,19.1 L48.05,27.9 L37.25,27.9 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" opacity="0.44" transform="translate(0.55,0.55)"/>
+  <path d="M37.25,19.1 L48.05,19.1 L48.05,27.9 L37.25,27.9 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
   <path d="M39.85,21.4 L45.45,21.4 L45.45,25.6 L39.85,25.6 Z" fill="#6E4A32"/>
   <line x1="38.85" y1="23.5" x2="43.45" y2="23.5" stroke="#FCE08D" stroke-width="1.5" stroke-linecap="round"/>
 </g>

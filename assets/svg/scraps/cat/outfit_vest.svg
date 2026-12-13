@@ -9,17 +9,17 @@
     <path d="M14.93,6 L61.29,6 L61.29,15.36 L14.93,15.36 Z" fill="#FFFDF6" opacity="0.22"/>
     <path d="M14.93,31.2 L61.29,31.2 L61.29,41.68 L14.93,41.68 Z" fill="#2C180C" opacity="0.16"/>
     <path d="M51.53,7.8 L60.53,9.8 L62.51,21.12 L53.36,23.28 Z" fill="{{TEAM_DARK}}"/>
-    <path d="M51.53,7.8 L60.53,9.8 L62.51,21.12 L53.36,23.28 Z" fill="none" stroke="#362217" stroke-width="1.05" stroke-linejoin="round" opacity="0.45"/>
-    <path d="M17.93,35.48 Q37.5,38.88 57.29,35.18" fill="none" stroke="#FAF2E0" stroke-width="1.15" stroke-dasharray="2.6,2.1" stroke-linecap="round" opacity="0.72"/>
-    <path d="M14.93,4 L61.29,4 Q64.79,21.84 59.29,37.68 Q36.28,40.68 16.93,36.18 Q10.93,23.28 14.93,4 Z" fill="none" stroke="#362217" stroke-width="1.35" stroke-linejoin="round" opacity="0.46"/>
+    <path d="M51.53,7.8 L60.53,9.8 L62.51,21.12 L53.36,23.28 Z" fill="none" stroke="#362217" stroke-width="1.5" stroke-linejoin="round" opacity="0.45"/>
+    <path d="M17.93,35.48 Q37.5,38.88 57.29,35.18" fill="none" stroke="#FAF2E0" stroke-width="1.4" stroke-dasharray="2.6,2.1" stroke-linecap="round" opacity="0.72"/>
+    <path d="M14.93,4 L61.29,4 Q64.79,21.84 59.29,37.68 Q36.28,40.68 16.93,36.18 Q10.93,23.28 14.93,4 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.46"/>
     <path d="M25.91,19.32 L40.55,19.32 L39.55,30.48 Q33.23,32.68 26.91,30.48 Z" fill="#26170E" opacity="0.18" transform="translate(0.9,1.2)"/>
     <path d="M25.91,19.32 L40.55,19.32 L39.55,30.48 Q33.23,32.68 26.91,30.48 Z" fill="{{TEAM_DARK}}"/>
-    <path d="M25.91,19.32 L40.55,19.32 L39.55,30.48 Q33.23,32.68 26.91,30.48 Z" fill="none" stroke="#FAF2E0" stroke-width="0.95" stroke-dasharray="2.2,1.9" opacity="0.62"/>
+    <path d="M25.91,19.32 L40.55,19.32 L39.55,30.48 Q33.23,32.68 26.91,30.48 Z" fill="none" stroke="#FAF2E0" stroke-width="1.4" stroke-dasharray="2.2,1.9" opacity="0.62"/>
     <path d="M25.11,18.82 L41.35,18.82 L40.15,23.34 L26.31,23.34 Z" fill="{{TEAM_COLOR}}"/>
-    <path d="M25.11,18.82 L41.35,18.82 L40.15,23.34 L26.31,23.34 Z" fill="none" stroke="#362217" stroke-width="1.0" opacity="0.45"/>
-    <circle cx="56.41" cy="24" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.7"/>
-    <circle cx="55.81" cy="31.2" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="0.7"/>
+    <path d="M25.11,18.82 L41.35,18.82 L40.15,23.34 L26.31,23.34 Z" fill="none" stroke="#362217" stroke-width="1.5" opacity="0.45"/>
+    <circle cx="56.41" cy="24" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="1.25"/>
+    <circle cx="55.81" cy="31.2" r="2.1" fill="#F2C14E" stroke="#6E4A1E" stroke-width="1.25"/>
   </g>
-  <path d="M6,33 L12,11 L29,6 L53,6 L68,18 L66,35 L55,42 L18,42 Z" fill="none" stroke="#362217" stroke-width="1.15" stroke-linejoin="round" opacity="0.24"/>
+  <path d="M6,33 L12,11 L29,6 L53,6 L68,18 L66,35 L55,42 L18,42 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round" opacity="0.24"/>
 </g>
 </svg>

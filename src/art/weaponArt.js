@@ -91,7 +91,7 @@ export function generateWeaponAndProjectileTextures(scene) {
     // Pulled elastic paper-rubber bands anchored to Y-fork tips
     ctx.save();
     ctx.strokeStyle = '#D96B52';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(46, 9);
@@ -245,7 +245,7 @@ export function generateWeaponAndProjectileTextures(scene) {
     fillPaperShape(ctx, (c) => ellipsePath(c, 26, 24, 13, 13), '#C76D7E', { shadowBlur: 3 });
     ctx.save();
     ctx.strokeStyle = '#F2C6CF';
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
     ctx.arc(24, 24, 9.5, -0.8, 1.3);
     ctx.stroke();
@@ -650,7 +650,7 @@ export function generateWeaponAndProjectileTextures(scene) {
     fillPaperShape(ctx, (c) => ellipsePath(c, 17, 17, 12, 12), '#C76D7E', { shadowBlur: 3 });
     ctx.save();
     ctx.strokeStyle = '#F2C6CF';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(15, 17, 9, -0.8, 1.3);
     ctx.stroke();

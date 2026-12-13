@@ -27,28 +27,28 @@
   <g transform="translate(2.5,3)" opacity="0.2">
     <polygon points="36,78 65,45 71,50 42,83" fill="#26170E"/>
   </g>
-  <polygon points="36,78 65,45 71,50 42,83" fill="url(#lpWoodRO)" stroke="#362217" stroke-opacity="0.52" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="36,78 65,45 71,50 42,83" fill="url(#lpWoodRO)" stroke="#362217" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
 
   <g transform="translate(3,3.5)" opacity="0.2">
     <polygon points="27,36 42,36 44,186 25,186" fill="#26170E"/>
   </g>
-  <polygon points="27,36 34.5,36 34.5,186 25,186" fill="url(#lpWoodLO)" stroke="#362217" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
-  <polygon points="34.5,36 42,36 44,186 34.5,186" fill="url(#lpWoodRO)" stroke="#362217" stroke-opacity="0.52" stroke-width="1.9" stroke-linejoin="round"/>
-  <polygon points="21,175 48,175 51,187 18,187" fill="#7D583A" stroke="#362217" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="27,36 34.5,36 34.5,186 25,186" fill="url(#lpWoodLO)" stroke="#362217" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="34.5,36 42,36 44,186 34.5,186" fill="url(#lpWoodRO)" stroke="#362217" stroke-opacity="0.52" stroke-width="2.3" stroke-linejoin="round"/>
+  <polygon points="21,175 48,175 51,187 18,187" fill="#7D583A" stroke="#362217" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
   <polygon points="34.5,175 48,175 51,187 34.5,187" fill="#472E1B" opacity="0.28"/>
 
   <g transform="translate(3,3.5)" opacity="0.2">
     <polygon points="22,44 92,35 90,48 22,56" fill="#26170E"/>
   </g>
-  <polygon points="22,44 92,35 90,48 22,56" fill="url(#lpBeamO)" stroke="#362217" stroke-opacity="0.54" stroke-width="1.9" stroke-linejoin="round"/>
+  <polygon points="22,44 92,35 90,48 22,56" fill="url(#lpBeamO)" stroke="#362217" stroke-opacity="0.54" stroke-width="2.3" stroke-linejoin="round"/>
   <polygon points="22,50 91,42 90,48 22,56" fill="#472E1B" opacity="0.22"/>
-  <polygon points="26,41 38,39 40,56 28,58" fill="#EBDDC2" opacity="0.82" stroke="#6E573E" stroke-opacity="0.45" stroke-width="1.2" stroke-linejoin="round"/>
-  <circle cx="34.5" cy="48" r="2.4" fill="#B89B62" stroke="#4D3316" stroke-width="1.1"/>
-  <circle cx="64" cy="46" r="2.1" fill="#B89B62" stroke="#4D3316" stroke-width="1.1"/>
+  <polygon points="26,41 38,39 40,56 28,58" fill="#EBDDC2" opacity="0.82" stroke="#6E573E" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round"/>
+  <circle cx="34.5" cy="48" r="2.4" fill="#B89B62" stroke="#4D3316" stroke-width="1.55"/>
+  <circle cx="64" cy="46" r="2.1" fill="#B89B62" stroke="#4D3316" stroke-width="1.55"/>
 
   <!-- Unlit matte cream rice-paper accordion lantern -->
   <g transform="translate(76, 44)">
-    <line x1="0" y1="0" x2="0" y2="15" stroke="#4D3624" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="0" y1="0" x2="0" y2="15" stroke="#4D3624" stroke-width="2.3" stroke-linecap="round"/>
     <g transform="translate(3,4)" opacity="0.18">
       <polygon points="-14,17 14,17 21,30 16,38 22,49 16,57 19,65 11,72 -11,72 -19,65 -16,57 -22,49 -16,38 -21,30" fill="#26170E"/>
     </g>
@@ -60,6 +60,6 @@
     <polygon points="-19,65 19,65 11,72 -11,72" fill="url(#lpPleatOffB)" stroke="#6B5A46" stroke-opacity="0.5" stroke-width="1.6" stroke-linejoin="round"/>
     <polygon points="-13,12 13,12 15,18 -15,18" fill="#593B25" stroke="#2D1C10" stroke-opacity="0.55" stroke-width="1.7" stroke-linejoin="round"/>
     <polygon points="-11,70 11,70 10,76 -10,76" fill="#593B25" stroke="#2D1C10" stroke-opacity="0.55" stroke-width="1.7" stroke-linejoin="round"/>
-    <polygon points="0,76 5,88 1,86 0,91 -1,86 -5,88" fill="#A65344" stroke="#4D1E14" stroke-opacity="0.46" stroke-width="1.3" stroke-linejoin="round"/>
+    <polygon points="0,76 5,88 1,86 0,91 -1,86 -5,88" fill="#A65344" stroke="#4D1E14" stroke-opacity="0.46" stroke-width="1.5" stroke-linejoin="round"/>
   </g>
 </svg>

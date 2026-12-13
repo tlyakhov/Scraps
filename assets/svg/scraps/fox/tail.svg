@@ -4,10 +4,10 @@
     <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="#26170E"/>
   </g>
   <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="url(#pg91)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
     <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
     <path d="M35,46 Q4,36 6,10 Q20,0 35,18 Q42,32 35,46 Z" fill="none"/>
   </g>
   <polygon points="6,12 15,3 25,13 14,23" fill="#FAF3E6"/>

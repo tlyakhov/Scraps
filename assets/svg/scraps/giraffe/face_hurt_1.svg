@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 48" width="68" height="48">
   <g transform="translate(33.0,22.5) scale(0.96,0.96)">
-    <path d="M-4.6,-4.2 L4.6,4.2 M4.6,-4.2 L-4.6,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round"/>
+    <path d="M-4.6,-4.2 L4.6,4.2 M4.6,-4.2 L-4.6,4.2" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round"/>
   </g>
   <ellipse cx="52.0" cy="32.0" rx="4.4" ry="3.4" fill="#4A3327"/>
   <ellipse cx="52.0" cy="33.2" rx="2.6" ry="1.6" fill="#E57A7A"/>

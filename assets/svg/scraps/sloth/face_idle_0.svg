@@ -13,5 +13,5 @@
   </g>
   <ellipse cx="37.0" cy="30.8" rx="4.2" ry="2.9" fill="#42362E"/>
   <ellipse cx="36.0" cy="29.8" rx="1.4" ry="0.85" fill="#FFF9EE" opacity="0.45"/>
-  <path d="M29.0,36.8 Q36.5,41.6 44.0,36.0" fill="none" stroke="#42362E" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M29.0,36.8 Q36.5,41.6 44.0,36.0" fill="none" stroke="#42362E" stroke-width="2" stroke-linecap="round"/>
 </svg>

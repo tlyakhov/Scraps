@@ -107,7 +107,7 @@ export class BattleEffectsPresenter {
     const g = this.airstrikePreview;
     if (!g) return;
     g.clear();
-    g.lineStyle(2.5, RETICLE_COLOR, 0.85);
+    g.lineStyle(2.0, RETICLE_COLOR, 0.85);
     g.strokeCircle(worldX, worldY, RETICLE_RADIUS_PX);
     g.beginPath();
     g.moveTo(worldX - RETICLE_CROSSHAIR_SPAN_PX, worldY);
@@ -132,9 +132,9 @@ export class BattleEffectsPresenter {
         const r = toolState.radius || 54;
         g.fillStyle(0x6d9c60, 0.22);
         g.fillCircle(worldX, worldY, r);
-        g.lineStyle(2.5, 0x3f6f36, 0.9);
+        g.lineStyle(2.0, 0x3f6f36, 0.9);
         g.strokeCircle(worldX, worldY, r);
-        g.lineStyle(1.5, 0xfaf3e3, 0.8);
+        g.lineStyle(1.4, 0xfaf3e3, 0.8);
         g.strokeCircle(worldX, worldY, Math.max(4, r - 2.5));
         break;
       }
@@ -142,7 +142,7 @@ export class BattleEffectsPresenter {
         const r = toolState.radius || 54;
         g.fillStyle(0xd65a47, 0.18);
         g.fillCircle(worldX, worldY, r);
-        g.lineStyle(2.5, 0xc84b39, 0.9);
+        g.lineStyle(2.0, 0xc84b39, 0.9);
         g.strokeCircle(worldX, worldY, r);
         g.beginPath();
         g.moveTo(worldX - 8, worldY - 8);
@@ -170,7 +170,7 @@ export class BattleEffectsPresenter {
         for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
         g.closePath();
         g.fillPath();
-        g.lineStyle(2.5, 0x5c391e, 0.9);
+        g.lineStyle(2.0, 0x5c391e, 0.9);
         g.strokePath();
         break;
       }
@@ -179,14 +179,14 @@ export class BattleEffectsPresenter {
         const ry = Math.round(rx * 0.78);
         g.fillStyle(0x8a847c, 0.36);
         g.fillEllipse(worldX, worldY, rx * 2, ry * 2);
-        g.lineStyle(2.5, 0x4f4b46, 0.9);
+        g.lineStyle(2.0, 0x4f4b46, 0.9);
         g.strokeEllipse(worldX, worldY, rx * 2, ry * 2);
         break;
       }
       case 'light': {
         g.fillStyle(0xf5c85c, 0.35);
         g.fillCircle(worldX, worldY - 24, 18);
-        g.lineStyle(2.5, 0xd4942a, 0.95);
+        g.lineStyle(2.0, 0xd4942a, 0.95);
         g.strokeCircle(worldX, worldY - 24, 18);
         g.beginPath();
         g.moveTo(worldX, worldY - 6);
@@ -199,7 +199,7 @@ export class BattleEffectsPresenter {
       case 'prop': {
         g.fillStyle(0x76a465, 0.28);
         g.fillCircle(worldX, worldY - 22, 18);
-        g.lineStyle(2.2, 0x4b7740, 0.95);
+        g.lineStyle(2.0, 0x4b7740, 0.95);
         g.strokeCircle(worldX, worldY - 22, 18);
         g.beginPath();
         g.moveTo(worldX - 10, worldY);
@@ -210,7 +210,7 @@ export class BattleEffectsPresenter {
       case 'remove': {
         g.fillStyle(0xd65a47, 0.16);
         g.fillCircle(worldX, worldY, 44);
-        g.lineStyle(2.5, 0xc84b39, 0.9);
+        g.lineStyle(2.0, 0xc84b39, 0.9);
         g.strokeCircle(worldX, worldY, 44);
         g.beginPath();
         g.moveTo(worldX - 12, worldY - 12);
@@ -261,7 +261,7 @@ export class BattleEffectsPresenter {
     g.closePath();
     g.fillPath();
 
-    g.lineStyle(2.5, strokeColor, 0.9);
+    g.lineStyle(2.0, strokeColor, 0.9);
     g.strokePath();
 
     // Center plank seam line & brass nail dots

@@ -4,10 +4,10 @@
     <rect x="16" y="10" width="24" height="22" rx="3" fill="#26170E"/>
   </g>
   <rect x="16" y="10" width="24" height="22" rx="3" fill="url(#pg110)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
     <rect x="16" y="10" width="24" height="22" rx="3" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <rect x="16" y="10" width="24" height="22" rx="3" fill="none"/>
   </g>
   <rect x="16" y="25" width="24" height="5" rx="1" fill="{{TEAM_COLOR}}"/>
@@ -16,10 +16,10 @@
     <rect x="10" y="30" width="36" height="5.5" rx="2.7" fill="#26170E"/>
   </g>
   <rect x="10" y="30" width="36" height="5.5" rx="2.7" fill="url(#pg111)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.5" transform="translate(0.65,0.65)">
     <rect x="10" y="30" width="36" height="5.5" rx="2.7" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <rect x="10" y="30" width="36" height="5.5" rx="2.7" fill="none"/>
   </g>
 </svg>

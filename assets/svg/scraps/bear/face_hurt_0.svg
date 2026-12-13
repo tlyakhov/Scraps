@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 66 56" width="66" height="56">
   <g transform="translate(25.5,25.5) scale(0.94,0.94)">
-    <path d="M-5.0,-4.2 L3.6,0 L-5.0,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-5.0,-4.2 L3.6,0 L-5.0,4.2" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <g transform="translate(44.0,25.0) scale(0.84,0.9)">
-    <path d="M4.8,-4.2 L-3.6,0 L4.8,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4.8,-4.2 L-3.6,0 L4.8,4.2" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <path d="M34.0,44.0 Q38.5,39.9 43.0,44.0" fill="none" stroke="#4A3327" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M34.0,44.0 Q38.5,39.9 43.0,44.0" fill="none" stroke="#4A3327" stroke-width="2" stroke-linecap="round"/>
   <circle cx="19.0" cy="30.7" r="2.6" fill="#7CC2DD"/>
   <path d="M33.0,32.2 Q38.5,30.2 44.0,32.2 Q44.8,36.8 38.5,38.8 Q32.2,36.8 33.0,32.2 Z" fill="#352218"/>
   <ellipse cx="37.0" cy="33.4" rx="2.1" ry="0.95" fill="#FFF9EE" opacity="0.42"/>

@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 58" width="64" height="58">
   <g transform="translate(23.5,33.5)">
-    <path d="M-4.8,0.8 Q0,-3.0 4.8,0.8" fill="none" stroke="#35241B" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M-4.8,0.8 Q0,-3.0 4.8,0.8" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round"/>
   </g>
   <g transform="translate(43.5,33.0) scale(0.86,0.96)">
-    <path d="M-4.8,0.8 Q0,-3.0 4.8,0.8" fill="none" stroke="#35241B" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M-4.8,0.8 Q0,-3.0 4.8,0.8" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round"/>
   </g>
   <polygon points="31.0,37.8 38.0,37.8 34.5,42.0" fill="#E38A84"/>
   <line x1="18.0" y1="39.0" x2="5.0" y2="36.5" stroke="#8C7E72" stroke-width="1.65" stroke-linecap="round"/>

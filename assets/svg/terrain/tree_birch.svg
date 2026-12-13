@@ -28,41 +28,41 @@
     <path d="M84,64 L96,58 L103,66 L115,67 L112,78 L120,87 L107,91 L102,102 L91,95 L81,98 L81,86 L74,77 Z" fill="#26170E"/>
     <path d="M18,54 L28,48 L36,55 L46,53 L47,65 L54,74 L43,79 L37,89 L26,84 L16,87 L16,75 L9,66 Z" fill="#26170E"/>
   </g>
-  <path d="M58,28 L66,18 L73,27 L84,24 L85,36 L96,38 L91,49 L99,58 L87,62 L81,71 L70,66 L61,72 L53,63 L43,66 L44,54 L36,46 L46,40 L48,29 Z" fill="url(#birchDark)" stroke="#362217" stroke-opacity="0.45" stroke-width="1.9" stroke-linejoin="round"/>
-  <path d="M84,64 L96,58 L103,66 L115,67 L112,78 L120,87 L107,91 L102,102 L91,95 L81,98 L81,86 L74,77 Z" fill="url(#birchDark)" stroke="#362217" stroke-opacity="0.45" stroke-width="1.9" stroke-linejoin="round"/>
-  <path d="M18,54 L28,48 L36,55 L46,53 L47,65 L54,74 L43,79 L37,89 L26,84 L16,87 L16,75 L9,66 Z" fill="url(#birchDark)" stroke="#362217" stroke-opacity="0.45" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M58,28 L66,18 L73,27 L84,24 L85,36 L96,38 L91,49 L99,58 L87,62 L81,71 L70,66 L61,72 L53,63 L43,66 L44,54 L36,46 L46,40 L48,29 Z" fill="url(#birchDark)" stroke="#362217" stroke-opacity="0.45" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M84,64 L96,58 L103,66 L115,67 L112,78 L120,87 L107,91 L102,102 L91,95 L81,98 L81,86 L74,77 Z" fill="url(#birchDark)" stroke="#362217" stroke-opacity="0.45" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M18,54 L28,48 L36,55 L46,53 L47,65 L54,74 L43,79 L37,89 L26,84 L16,87 L16,75 L9,66 Z" fill="url(#birchDark)" stroke="#362217" stroke-opacity="0.45" stroke-width="2.2" stroke-linejoin="round"/>
 
   <!-- Graceful slender S-curved silver birch trunk with delicate multi-forked twigs -->
   <g transform="translate(2.5,3)" opacity="0.14">
     <path d="M52,180 C57,164 59,138 57,108 L34,82 L38,79 L56,96 L55,70 L37,48 L41,45 L57,62 L61,32 L67,32 L67,58 L86,38 L90,41 L68,69 L68,86 L95,70 L98,74 L69,97 C70,130 72,162 78,180 C71,178 68,176 65,178 C61,176 57,178 52,180 Z" fill="#26170E"/>
   </g>
-  <path d="M52,180 C57,164 59,138 57,108 L34,82 L38,79 L56,96 L55,70 L37,48 L41,45 L57,62 L61,32 L67,32 L67,58 L86,38 L90,41 L68,69 L68,86 L95,70 L98,74 L69,97 C70,130 72,162 78,180 C71,178 68,176 65,178 C61,176 57,178 52,180 Z" fill="url(#birchBark)" stroke="#362217" stroke-opacity="0.5" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M52,180 C57,164 59,138 57,108 L34,82 L38,79 L56,96 L55,70 L37,48 L41,45 L57,62 L61,32 L67,32 L67,58 L86,38 L90,41 L68,69 L68,86 L95,70 L98,74 L69,97 C70,130 72,162 78,180 C71,178 68,176 65,178 C61,176 57,178 52,180 Z" fill="url(#birchBark)" stroke="#362217" stroke-opacity="0.5" stroke-width="2.2" stroke-linejoin="round"/>
   <!-- Signature horizontal birch bark lenticels -->
-  <path d="M58,108 L65,107 M62,121 L69,120 M57,134 L65,133 M63,147 L71,146 M56,160 L65,159 M65,170 L73,169 M59,82 L65,81" fill="none" stroke="#5A4F45" stroke-opacity="0.72" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M58,108 L65,107 M62,121 L69,120 M57,134 L65,133 M63,147 L71,146 M56,160 L65,159 M65,170 L73,169 M59,82 L65,81" fill="none" stroke="#5A4F45" stroke-opacity="0.72" stroke-width="2.2" stroke-linecap="round"/>
 
   <!-- Mid-left airy weeping leaf spray -->
   <g transform="translate(2,3)" opacity="0.14">
     <path d="M26,34 L36,27 L43,34 L54,32 L54,44 L61,51 L51,58 L46,68 L35,64 L25,70 L23,58 L13,54 L20,44 Z" fill="#26170E"/>
   </g>
-  <path d="M26,34 L36,27 L43,34 L54,32 L54,44 L61,51 L51,58 L46,68 L35,64 L25,70 L23,58 L13,54 L20,44 Z" fill="url(#birchMid)" stroke="#362217" stroke-opacity="0.45" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M26,34 L36,27 L43,34 L54,32 L54,44 L61,51 L51,58 L46,68 L35,64 L25,70 L23,58 L13,54 L20,44 Z" fill="url(#birchMid)" stroke="#362217" stroke-opacity="0.45" stroke-width="2.2" stroke-linejoin="round"/>
 
   <!-- Mid-right airy weeping leaf spray -->
   <g transform="translate(2,3)" opacity="0.14">
     <path d="M76,42 L87,36 L94,44 L106,43 L104,54 L113,62 L102,68 L98,79 L87,74 L77,78 L75,67 L67,60 L75,52 Z" fill="#26170E"/>
   </g>
-  <path d="M76,42 L87,36 L94,44 L106,43 L104,54 L113,62 L102,68 L98,79 L87,74 L77,78 L75,67 L67,60 L75,52 Z" fill="url(#birchMid)" stroke="#362217" stroke-opacity="0.45" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M76,42 L87,36 L94,44 L106,43 L104,54 L113,62 L102,68 L98,79 L87,74 L77,78 L75,67 L67,60 L75,52 Z" fill="url(#birchMid)" stroke="#362217" stroke-opacity="0.45" stroke-width="2.2" stroke-linejoin="round"/>
 
   <!-- Sunlit upper pointed birch spire crown -->
   <g transform="translate(2,3)" opacity="0.15">
     <path d="M64,7 L71,16 L81,15 L83,26 L93,31 L87,41 L91,51 L79,53 L73,62 L63,56 L53,62 L49,52 L38,50 L43,40 L37,30 L48,26 L51,15 L59,17 Z" fill="#26170E"/>
   </g>
-  <path d="M64,7 L71,16 L81,15 L83,26 L93,31 L87,41 L91,51 L79,53 L73,62 L63,56 L53,62 L49,52 L38,50 L43,40 L37,30 L48,26 L51,15 L59,17 Z" fill="url(#birchGold)" stroke="#362217" stroke-opacity="0.46" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M64,7 L71,16 L81,15 L83,26 L93,31 L87,41 L91,51 L79,53 L73,62 L63,56 L53,62 L49,52 L38,50 L43,40 L37,30 L48,26 L51,15 L59,17 Z" fill="url(#birchGold)" stroke="#362217" stroke-opacity="0.46" stroke-width="2.2" stroke-linejoin="round"/>
   <!-- Origami crease shadow on right slope of crown -->
   <path d="M64,8 L71,16 L81,15 L83,26 L93,31 L87,41 L91,51 L79,53 L73,62 L63,56 Z" fill="#9A8B49" opacity="0.15"/>
 
   <!-- Lower-left small pendant spray & fluttering teardrop birch leaves -->
-  <path d="M35,88 L43,83 L48,90 L55,91 L51,99 L43,103 L36,98 L29,99 L33,93 Z" fill="url(#birchGold)" stroke="#362217" stroke-opacity="0.42" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M16,96 Q21,91 25,97 Q20,101 16,96 Z" fill="#E6D98C" stroke="#362217" stroke-opacity="0.4" stroke-width="1.3"/>
-  <path d="M106,105 Q111,100 115,106 Q110,110 106,105 Z" fill="#D5C677" stroke="#362217" stroke-opacity="0.4" stroke-width="1.3"/>
+  <path d="M35,88 L43,83 L48,90 L55,91 L51,99 L43,103 L36,98 L29,99 L33,93 Z" fill="url(#birchGold)" stroke="#362217" stroke-opacity="0.42" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M16,96 Q21,91 25,97 Q20,101 16,96 Z" fill="#E6D98C" stroke="#362217" stroke-opacity="0.4" stroke-width="2.2"/>
+  <path d="M106,105 Q111,100 115,106 Q110,110 106,105 Z" fill="#D5C677" stroke="#362217" stroke-opacity="0.4" stroke-width="2.2"/>
   <path d="M54,28 L63,43 M33,48 L44,56 M84,54 L96,62" fill="none" stroke="#FDF8DF" stroke-opacity="0.58" stroke-width="1.7" stroke-linecap="round"/>
 </svg>

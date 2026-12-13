@@ -3,10 +3,10 @@
     <path d="M20,12 Q36,21 51,13 Q52,19 49,21 Q36,27 21,19 Z" fill="#26170E"/>
   </g>
   <path d="M20,12 Q36,21 51,13 Q52,19 49,21 Q36,27 21,19 Z" fill="{{TEAM_COLOR}}"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
     <path d="M20,12 Q36,21 51,13 Q52,19 49,21 Q36,27 21,19 Z" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
     <path d="M20,12 Q36,21 51,13 Q52,19 49,21 Q36,27 21,19 Z" fill="none"/>
   </g>
   <path d="M22,16 Q36,23 49,17" fill="none" stroke="#F4CA64" stroke-width="1.6" stroke-linecap="round"/>
@@ -15,7 +15,7 @@
     <circle cx="42" cy="19.5" r="4.2" fill="#26170E"/>
   </g>
   <circle cx="42" cy="19.5" r="4.2" fill="url(#pg135)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
     <circle cx="42" cy="19.5" r="4.2" fill="none"/>
   </g>
   <circle cx="42" cy="19.5" r="2.0" fill="#FFF3C4"/>

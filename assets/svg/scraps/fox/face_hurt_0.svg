@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 58" width="68" height="58">
   <g transform="translate(33.5,30.8) scale(0.98,0.98)">
-    <path d="M-5.0,-4.2 L3.6,0 L-5.0,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-5.0,-4.2 L3.6,0 L-5.0,4.2" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <path d="M45.0,46.3 Q49.5,42.199999999999996 54.0,46.3" fill="none" stroke="#4A3327" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M45.0,46.3 Q49.5,42.199999999999996 54.0,46.3" fill="none" stroke="#4A3327" stroke-width="2" stroke-linecap="round"/>
   <circle cx="27.0" cy="36.0" r="2.6" fill="#7CC2DD"/>
   <ellipse cx="61.5" cy="38.2" rx="4.4" ry="3.3" fill="#32251F"/>
   <circle cx="60.5" cy="37.2" r="1.2" fill="#FFF9EE" opacity="0.5"/>

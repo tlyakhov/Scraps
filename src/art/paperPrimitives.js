@@ -61,6 +61,8 @@ export function fillPaperShape(ctx, buildPath, fillColor, opts = {}) {
     shadowY = 3.2,
     shadowAlpha = 0.26,
     bevel = true,
+    outline = bevel,
+    outlineWidth = 1.45,
     grain = true,
     foldLine = null,
   } = opts;
@@ -93,7 +95,7 @@ export function fillPaperShape(ctx, buildPath, fillColor, opts = {}) {
 
   if (foldLine) {
     ctx.strokeStyle = 'rgba(255, 250, 238, 0.25)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(foldLine.x1, foldLine.y1);
     ctx.lineTo(foldLine.x2, foldLine.y2);
@@ -102,25 +104,38 @@ export function fillPaperShape(ctx, buildPath, fillColor, opts = {}) {
 
   if (bevel) {
     ctx.save();
-    ctx.translate(1.0, 1.0);
+    ctx.translate(0.9, 0.9);
     ctx.beginPath();
     buildPath(ctx);
-    ctx.strokeStyle = 'rgba(255, 252, 242, 0.34)';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(255, 253, 245, 0.40)';
+    ctx.lineWidth = 1.35;
     ctx.stroke();
     ctx.restore();
 
     ctx.save();
-    ctx.translate(-1.0, -1.0);
+    ctx.translate(-0.9, -0.9);
     ctx.beginPath();
     buildPath(ctx);
     ctx.strokeStyle = 'rgba(48, 32, 20, 0.14)';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.restore();
   }
 
   ctx.restore();
+
+  // Crisp unified cut-paper outer edge matching Scrap & terrain prop SVG outlines (~1.05 world px)
+  if (outline) {
+    ctx.save();
+    ctx.beginPath();
+    buildPath(ctx);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(54, 34, 23, 0.44)';
+    ctx.lineWidth = outlineWidth;
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 export function roundedRectPath(ctx, x, y, w, h, r) {

@@ -4,7 +4,7 @@
     <rect x="26" y="21" width="5" height="11" rx="2" fill="#26170E"/>
   </g>
   <rect x="26" y="21" width="5" height="11" rx="2" fill="url(#pg166)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <rect x="26" y="21" width="5" height="11" rx="2" fill="none"/>
   </g>
   <defs><linearGradient id="pg167" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#D58D7C"/><stop offset="52%" stop-color="#C96F5D"/><stop offset="100%" stop-color="#A35A4A"/></linearGradient></defs>
@@ -12,7 +12,7 @@
     <path d="M20,23 Q28.5,12 37,23 Z" fill="#26170E"/>
   </g>
   <path d="M20,23 Q28.5,12 37,23 Z" fill="url(#pg167)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <path d="M20,23 Q28.5,12 37,23 Z" fill="none"/>
   </g>
   <circle cx="27" cy="19" r="1.4" fill="#FAF4E6"/>
@@ -22,7 +22,7 @@
     <rect x="13" y="16" width="6.5" height="16" rx="2.5" fill="#26170E"/>
   </g>
   <rect x="13" y="16" width="6.5" height="16" rx="2.5" fill="url(#pg168)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <rect x="13" y="16" width="6.5" height="16" rx="2.5" fill="none"/>
   </g>
   <defs><linearGradient id="pg169" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#DE8B7A"/><stop offset="52%" stop-color="#D56C5A"/><stop offset="100%" stop-color="#AC5847"/></linearGradient></defs>
@@ -30,7 +30,7 @@
     <path d="M4,18 Q16,3 28,18 Z" fill="#26170E"/>
   </g>
   <path d="M4,18 Q16,3 28,18 Z" fill="url(#pg169)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <path d="M4,18 Q16,3 28,18 Z" fill="none"/>
   </g>
   <circle cx="11" cy="12" r="2.2" fill="#FAF4E6"/>

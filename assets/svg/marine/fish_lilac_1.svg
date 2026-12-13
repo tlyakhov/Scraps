@@ -4,7 +4,7 @@
     <polygon points="13,14 5,9 7,14 5,19" fill="#26170E"/>
   </g>
   <polygon points="13,14 5,9 7,14 5,19" fill="url(#pg241)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <polygon points="13,14 5,9 7,14 5,19" fill="none"/>
   </g>
   <defs><linearGradient id="pg242" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#A785AD"/><stop offset="52%" stop-color="#8E649B"/><stop offset="100%" stop-color="#765279"/></linearGradient></defs>
@@ -12,7 +12,7 @@
     <polygon points="18,8 24,4 27,9" fill="#26170E"/>
   </g>
   <polygon points="18,8 24,4 27,9" fill="url(#pg242)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <polygon points="18,8 24,4 27,9" fill="none"/>
   </g>
   <defs><linearGradient id="pg243" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#C8A6CD"/><stop offset="52%" stop-color="#B98EC4"/><stop offset="100%" stop-color="#977198"/></linearGradient></defs>
@@ -20,10 +20,10 @@
     <path d="M11,14 Q22,4 37,13 Q39,14 37,15 Q22,24 11,14 Z" fill="#26170E"/>
   </g>
   <path d="M11,14 Q22,4 37,13 Q39,14 37,15 Q22,24 11,14 Z" fill="url(#pg243)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.05" transform="translate(0.65,0.65)">
     <path d="M11,14 Q22,4 37,13 Q39,14 37,15 Q22,24 11,14 Z" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.2" stroke-linejoin="round">
     <path d="M11,14 Q22,4 37,13 Q39,14 37,15 Q22,24 11,14 Z" fill="none"/>
   </g>
   <rect x="21" y="9" width="4" height="10" rx="2" fill="#EBD9F0"/>

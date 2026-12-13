@@ -4,15 +4,15 @@
     <path d="M7,21 L17,7 L60,7 L71,19 L69,36 L58,43 L19,43 L6,34 Z" fill="#26170E"/>
   </g>
   <path d="M7,21 L17,7 L60,7 L71,19 L69,36 L58,43 L19,43 L6,34 Z" fill="url(#pg21)"/>
-  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.4" transform="translate(0.65,0.65)">
+  <g opacity="0.46" fill="none" stroke="#FFFDF5" stroke-width="1.85" transform="translate(0.65,0.65)">
     <path d="M7,21 L17,7 L60,7 L71,19 L69,36 L58,43 L19,43 L6,34 Z" fill="none"/>
   </g>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="2.15" stroke-linejoin="round">
     <path d="M7,21 L17,7 L60,7 L71,19 L69,36 L58,43 L19,43 L6,34 Z" fill="none"/>
   </g>
   <polygon points="17,7 60,7 71,19 7,21" fill="#FFFDF6" opacity="0.24"/>
   <polygon points="6,34 19,43 58,43 69,36 7,21" fill="#2C180C" opacity="0.13"/>
   <defs><linearGradient id="pg22" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#F7ECD8"/><stop offset="52%" stop-color="#F5E8D3"/><stop offset="100%" stop-color="#C4B6A3"/></linearGradient></defs>
   <ellipse cx="56" cy="27" rx="18" ry="14.5" transform="rotate(-12 56 27)" fill="url(#pg22)"/>
-  <path d="M41,18 Q38,28 45,38" fill="none" stroke="#C28A54" stroke-width="1.25" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.6"/>
+  <path d="M41,18 Q38,28 45,38" fill="none" stroke="#C28A54" stroke-width="1.4" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.6"/>
 </svg>

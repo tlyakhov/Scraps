@@ -43,6 +43,6 @@
 
   <polygon points="27,88 69,88 65,100 31,100" fill="url(#cbStoneL1)" stroke="#2F3B45" stroke-opacity="0.56" stroke-width="1.9" stroke-linejoin="round"/>
   <polygon points="48,88 69,88 65,100 48,100" fill="#3D4B57" opacity="0.34"/>
-  <circle cx="37" cy="94" r="2.1" fill="#F0C772" stroke="#4D3316" stroke-width="1"/>
-  <circle cx="59" cy="94" r="2.1" fill="#F0C772" stroke="#4D3316" stroke-width="1"/>
+  <circle cx="37" cy="94" r="2.1" fill="#F0C772" stroke="#4D3316" stroke-width="1.55"/>
+  <circle cx="59" cy="94" r="2.1" fill="#F0C772" stroke="#4D3316" stroke-width="1.55"/>
 </svg>

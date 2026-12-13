@@ -4,7 +4,7 @@
     <rect x="6" y="8" width="16" height="7" rx="3" transform="rotate(-20 14 11)" fill="#26170E"/>
   </g>
   <rect x="6" y="8" width="16" height="7" rx="3" transform="rotate(-20 14 11)" fill="url(#pg141)"/>
-  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.45" stroke-linejoin="round">
+  <g opacity="0.46" fill="none" stroke="#362217" stroke-width="1.75" stroke-linejoin="round">
     <rect x="6" y="8" width="16" height="7" rx="3" transform="rotate(-20 14 11)" fill="none"/>
   </g>
   <rect x="11" y="8" width="6" height="7" rx="1" transform="rotate(-20 14 11)" fill="#FAF1E2"/>

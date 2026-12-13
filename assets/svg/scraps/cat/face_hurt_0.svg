@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 58" width="64" height="58">
   <g transform="translate(23.5,33.5)">
-    <path d="M-5.0,-4.2 L3.6,0 L-5.0,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-5.0,-4.2 L3.6,0 L-5.0,4.2" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <g transform="translate(43.5,33.0) scale(0.86,0.96)">
-    <path d="M4.8,-4.2 L-3.6,0 L4.8,4.2" fill="none" stroke="#35241B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4.8,-4.2 L-3.6,0 L4.8,4.2" fill="none" stroke="#35241B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <path d="M30.0,46.7 Q34.5,42.6 39.0,46.7" fill="none" stroke="#4A3327" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M30.0,46.7 Q34.5,42.6 39.0,46.7" fill="none" stroke="#4A3327" stroke-width="2" stroke-linecap="round"/>
   <circle cx="17.0" cy="38.7" r="2.6" fill="#7CC2DD"/>
   <polygon points="31.0,37.8 38.0,37.8 34.5,42.0" fill="#E38A84"/>
   <line x1="18.0" y1="39.0" x2="5.0" y2="36.5" stroke="#8C7E72" stroke-width="1.65" stroke-linecap="round"/>

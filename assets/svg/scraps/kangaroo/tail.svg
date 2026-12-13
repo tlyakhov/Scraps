@@ -4,8 +4,8 @@
     <path d="M54,10 Q34,10 14,19 Q4,22 4,26 Q6,32 18,31 Q38,29 54,24 Z" fill="#26170E"/>
   </g>
   <path d="M54,10 Q34,10 14,19 Q4,22 4,26 Q6,32 18,31 Q38,29 54,24 Z" fill="url(#ktail)"/>
-  <path d="M54,10 Q34,10 14,19 Q4,22 4,26 Q6,32 18,31 Q38,29 54,24 Z" fill="none" stroke="#FFFDF5" stroke-width="1.3" stroke-opacity="0.42" transform="translate(0.5,0.5)"/>
-  <path d="M54,10 Q34,10 14,19 Q4,22 4,26 Q6,32 18,31 Q38,29 54,24 Z" fill="none" stroke="#362217" stroke-width="1.45" stroke-opacity="0.46" stroke-linejoin="round"/>
+  <path d="M54,10 Q34,10 14,19 Q4,22 4,26 Q6,32 18,31 Q38,29 54,24 Z" fill="none" stroke="#FFFDF5" stroke-width="1.85" stroke-opacity="0.42" transform="translate(0.5,0.5)"/>
+  <path d="M54,10 Q34,10 14,19 Q4,22 4,26 Q6,32 18,31 Q38,29 54,24 Z" fill="none" stroke="#362217" stroke-width="2.15" stroke-opacity="0.46" stroke-linejoin="round"/>
   <!-- Dark paper tail tip -->
   <path d="M15,19 Q4,22 4,26 Q6,32 16,31 Q13,25 15,19 Z" fill="#6B4529" opacity="0.88"/>
 </svg>
