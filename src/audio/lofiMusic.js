@@ -34,6 +34,27 @@ const SEQUENCER_CONFIG = Object.freeze({
 });
 
 /**
+ * Lo-Fi Mix Balance Constants.
+ * Keeps warm Rhodes/piano chords, bass, and dusty boom-bap drums prominent while
+ * tucking the syncopated jazz lead and counter-melody comfortably inside the groove.
+ */
+export const LOFI_MIX_CONFIG = Object.freeze({
+  CHORD_BASE_GAIN: 0.28,
+  CHORD_INTENSITY_GAIN: 0.055,
+  CHORD_BREAKDOWN_GAIN: 0.31,
+  CHORD_COMP_BASE_GAIN: 0.105,
+  CHORD_COMP_INTENSITY_GAIN: 0.05,
+  BASS_ROOT_GAIN: 0.36,
+  KICK_GAIN: 0.49,
+  SNARE_GAIN: 0.32,
+  HAT_BASE_GAIN: 0.095,
+  LEAD_BASE_GAIN: 0.088,
+  LEAD_DENSITY_GAIN: 0.028,
+  LEAD_SOLO_MULT: 1.04,
+  COUNTER_GAIN: 0.068,
+});
+
+/**
  * Procedural Lo-Fi Hip-Hop Music Engine built on Web Audio API.
  * Shares `sfx.ctx` so audio unlocks cleanly on first user interaction.
  *
@@ -512,8 +533,8 @@ class LofiMusicEngine {
     if (step === 0) {
       const chordVol =
         section.drumMode === 'breakdown' || section.drumMode === 'outro_fade'
-          ? 0.27
-          : 0.23 + mood.intensity * 0.05;
+          ? LOFI_MIX_CONFIG.CHORD_BREAKDOWN_GAIN
+          : LOFI_MIX_CONFIG.CHORD_BASE_GAIN + mood.intensity * LOFI_MIX_CONFIG.CHORD_INTENSITY_GAIN;
       // Subtle voicing lift on Finale B & Bridge for organic harmonic freshness
       const chordNotes =
         section.id === 'B3' && barInSec >= 8
@@ -526,7 +547,8 @@ class LofiMusicEngine {
         this._playDramaticPad(ctx, chord, t, stepDur * 16.5, padAmt * 0.15);
       }
     } else if (step === 10 && (section.chordComp || mood.intensity > 0.42)) {
-      const compGain = 0.085 + mood.intensity * 0.05;
+      const compGain =
+        LOFI_MIX_CONFIG.CHORD_COMP_BASE_GAIN + mood.intensity * LOFI_MIX_CONFIG.CHORD_COMP_INTENSITY_GAIN;
       this._playChord(ctx, chord.notes.slice(1), t, stepDur * 4.5, compGain);
     }
 
@@ -536,15 +558,15 @@ class LofiMusicEngine {
       const outroMuteBass = section.drumMode === 'outro_fade' && barInSec >= 6;
       if (!outroMuteBass) {
         if (step === 0) {
-          this._playBass(ctx, chord.bass, t, stepDur * 7.8, 0.34 * bassLevel);
+          this._playBass(ctx, chord.bass, t, stepDur * 7.8, LOFI_MIX_CONFIG.BASS_ROOT_GAIN * bassLevel);
         } else if (step === 8 && (section.drumMode === 'chorus' || section.drumMode === 'halftime')) {
-          this._playBass(ctx, chord.bass + 7, t, stepDur * 4.0, 0.2 * bassLevel);
+          this._playBass(ctx, chord.bass + 7, t, stepDur * 4.0, 0.21 * bassLevel);
         } else if (step === 10 && (mood.bassMotion > 0.28 || section.part === 'B')) {
           const pickupMidi = mood.drama > 0.48 ? chord.bass + 7 : chord.bass + 12;
-          this._playBass(ctx, pickupMidi, t, stepDur * 4.2, (0.2 + mood.bassMotion * 0.07) * bassLevel);
+          this._playBass(ctx, pickupMidi, t, stepDur * 4.2, (0.21 + mood.bassMotion * 0.07) * bassLevel);
         } else if (step === 14 && (mood.bassMotion > 0.45 || barInSec % 4 === 3)) {
           const approach = nextChord.bass > chord.bass ? nextChord.bass - 2 : nextChord.bass + 2;
-          this._playBass(ctx, approach, t, stepDur * 2.1, (0.17 + mood.bassMotion * 0.06) * bassLevel);
+          this._playBass(ctx, approach, t, stepDur * 2.1, (0.18 + mood.bassMotion * 0.06) * bassLevel);
         }
       }
     }
@@ -552,7 +574,7 @@ class LofiMusicEngine {
     // 3. Section-Aware Dusty Boom-Bap Drums
     this._scheduleSectionDrums(ctx, theme, section, barInSec, step, t, chord, mood);
 
-    // 4. Multi-Bar Composed Melody (8-bar A, 8-bar B, 16-bar Bridge Solo!)
+    // 4. Multi-Bar Syncopated Jazz Melody (tucked comfortably inside the chord & drum pocket!)
     const patternBars = section.part === 'bridge' ? 16 : 8;
     const melBar = barInSec % patternBars;
     const melVoice = section.useSecondaryLead ? theme.secondaryLeadVoice : theme.leadVoice;
@@ -563,7 +585,9 @@ class LofiMusicEngine {
 
       let shouldPlay = true;
       let notePitch = m.note;
-      let noteVol = (0.165 + mood.leadDensity * 0.055) * (m.vel || 0.86);
+      let noteVol =
+        (LOFI_MIX_CONFIG.LEAD_BASE_GAIN + mood.leadDensity * LOFI_MIX_CONFIG.LEAD_DENSITY_GAIN) *
+        (m.vel || 0.86);
 
       switch (section.leadMode) {
         case 'sparse':
@@ -573,31 +597,31 @@ class LofiMusicEngine {
             (section.id === 'intro' && barInSec >= 4) ||
             (section.id === 'breakdown' && barInSec >= 2 && barInSec < 6) ||
             (section.id === 'outro' && barInSec < 4);
-          noteVol *= section.id === 'outro' ? Math.max(0.45, 0.82 - barInSec * 0.1) : 0.8;
+          noteVol *= section.id === 'outro' ? Math.max(0.45, 0.82 - barInSec * 0.1) : 0.78;
           break;
         case 'ornament':
           // Verse A3: playful subtle octave lift on non-quoted tail phrases (keep jazz quotes intact!)
           if (!m.quoteId && barInSec >= 4 && i % 4 === 0 && mood.intensity > 0.32) {
             notePitch += 12;
-            noteVol *= 0.84;
+            noteVol *= 0.82;
           }
           break;
         case 'solo':
           // 16-bar Bridge Solo: expressive full phrasing on secondary lead voice
-          noteVol *= 1.08;
+          noteVol *= LOFI_MIX_CONFIG.LEAD_SOLO_MULT;
           break;
         default:
           // Main A/B chorus & verse melody (keep jazz quotations intact & recognizable!)
           if (!m.quoteId && section.id === 'B3' && barInSec >= 8 && i % 5 === 0) {
             notePitch += 12;
-            noteVol *= 0.86;
+            noteVol *= 0.84;
           }
           break;
       }
 
       if (shouldPlay) {
         // Subtle behind-the-beat jazz pocket on syncopated melody subdivisions
-        const pocketLag = step % 4 >= 2 ? 0.006 : 0;
+        const pocketLag = step % 4 >= 2 ? 0.007 : 0;
         this._playLead(ctx, notePitch, t + pocketLag, stepDur * (m.dur + 0.75), noteVol, melVoice, {
           slide: m.slide || 0,
           durSteps: m.dur,
@@ -617,7 +641,7 @@ class LofiMusicEngine {
           c.note,
           t,
           stepDur * (c.dur + 1.0),
-          0.11 * counterAmt * (c.vel || 0.5),
+          LOFI_MIX_CONFIG.COUNTER_GAIN * counterAmt * (c.vel || 0.5),
           theme.counterVoice
         );
       }
@@ -675,7 +699,7 @@ class LofiMusicEngine {
       const kickVel = halfTime ? (step === 0 ? 0.95 : step === 10 ? 0.55 : 0) : kickArr[step] || 0;
       if (kickVel > 0) {
         const scale = step === 0 ? 1.0 : 0.68 + mood.drumDensity * 0.32;
-        this._playKick(ctx, t, kickVel * scale * 0.44 * drumGainScale);
+        this._playKick(ctx, t, kickVel * scale * LOFI_MIX_CONFIG.KICK_GAIN * drumGainScale);
       }
     }
 
@@ -692,7 +716,11 @@ class LofiMusicEngine {
         const isGhost = !halfTime && step !== 4 && step !== 12 && mode !== 'intro_build' && mode !== 'breakdown';
         if (!isGhost || mood.drumDensity > 0.44 || mode === 'chorus') {
           const vel = snareVel * (isGhost ? 0.55 * mood.drumDensity : 0.85 + mood.intensity * 0.15);
-          this._playSnare(ctx, t + SEQUENCER_CONFIG.SNARE_LAIDBACK_OFFSET_SEC, vel * 0.28 * drumGainScale);
+          this._playSnare(
+            ctx,
+            t + SEQUENCER_CONFIG.SNARE_LAIDBACK_OFFSET_SEC,
+            vel * LOFI_MIX_CONFIG.SNARE_GAIN * drumGainScale
+          );
         }
       }
     }
@@ -700,7 +728,12 @@ class LofiMusicEngine {
     if (playHat) {
       const hatVel = theme.drums.hat[step] || 0;
       if (hatVel > 0) {
-        this._playHat(ctx, t, hatVel * (0.085 + mood.drumDensity * 0.06) * drumGainScale, false);
+        this._playHat(
+          ctx,
+          t,
+          hatVel * (LOFI_MIX_CONFIG.HAT_BASE_GAIN + mood.drumDensity * 0.06) * drumGainScale,
+          false
+        );
       }
 
       const ghostHatVel = theme.drums.ghostHat[step] || 0;
@@ -875,36 +908,36 @@ class LofiMusicEngine {
     switch (voice) {
       case 'muted_horn':
         osc.type = 'sawtooth';
-        flt.frequency.setValueAtTime(680, t);
-        flt.frequency.linearRampToValueAtTime(1420, t + Math.min(0.16, safeDur * 0.32));
-        flt.frequency.exponentialRampToValueAtTime(620, t + safeDur);
-        flt.Q.value = 1.75;
+        flt.frequency.setValueAtTime(620, t);
+        flt.frequency.linearRampToValueAtTime(1180, t + Math.min(0.16, safeDur * 0.32));
+        flt.frequency.exponentialRampToValueAtTime(560, t + safeDur);
+        flt.Q.value = 1.5;
         attack = 0.055;
-        isSustainedVoice = true;
-        overtoneLevel = 0.22;
-        break;
-      case 'jazz_flute':
-        osc.type = 'sine';
-        flt.frequency.setValueAtTime(2250, t);
-        flt.frequency.exponentialRampToValueAtTime(1350, t + safeDur);
-        attack = 0.048;
         isSustainedVoice = true;
         overtoneLevel = 0.14;
         break;
+      case 'jazz_flute':
+        osc.type = 'sine';
+        flt.frequency.setValueAtTime(1780, t);
+        flt.frequency.exponentialRampToValueAtTime(1150, t + safeDur);
+        attack = 0.048;
+        isSustainedVoice = true;
+        overtoneLevel = 0.09;
+        break;
       case 'kalimba':
         osc.type = 'triangle';
-        flt.frequency.setValueAtTime(2600, t);
-        flt.frequency.exponentialRampToValueAtTime(840, t + Math.min(safeDur, 0.48));
+        flt.frequency.setValueAtTime(2200, t);
+        flt.frequency.exponentialRampToValueAtTime(780, t + Math.min(safeDur, 0.48));
         attack = 0.005;
-        overtoneLevel = 0.1;
+        overtoneLevel = 0.08;
         break;
       default: // 'rhodes_bell'
         osc.type = 'sine';
-        flt.frequency.setValueAtTime(2400, t);
-        flt.frequency.exponentialRampToValueAtTime(1100, t + safeDur);
+        flt.frequency.setValueAtTime(1920, t);
+        flt.frequency.exponentialRampToValueAtTime(980, t + safeDur);
         attack = 0.012;
         isSustainedVoice = durSteps >= 4;
-        overtoneLevel = 0.16;
+        overtoneLevel = 0.11;
         break;
     }
 

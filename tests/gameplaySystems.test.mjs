@@ -52,7 +52,7 @@ import {
   graphicsSettings,
 } from '../src/game/graphicsSettings.js';
 import { sfx } from '../src/audio/sfx.js';
-import { lofiMusic } from '../src/audio/lofiMusic.js';
+import { lofiMusic, LOFI_MIX_CONFIG } from '../src/audio/lofiMusic.js';
 import {
   LOFI_THEMES,
   LOFI_MOOD_STATE,
@@ -645,6 +645,33 @@ test('LOFI_THEMES weaves at least 20 distinct Jazz standard quotations with lyri
     `expected >= 20 unique jazz quotations woven across themes, got ${embeddedGlobal.size}`
   );
   assertEqual(bridgeSignatures.size, LOFI_THEMES.length, 'every theme must have its own unique Bridge melody');
+
+  // Verify jazz syncopation (low beat-1 downbeat ratio, high off-quarter syncopation, barline anticipations)
+  for (const theme of LOFI_THEMES) {
+    let total = 0;
+    let downbeats = 0;
+    let offQuarters = 0;
+    let anticipations = 0;
+    for (const partKey of ['A', 'B', 'bridge']) {
+      for (const n of theme.sections[partKey].melody) {
+        total++;
+        if (n.step === 0) downbeats++;
+        if (n.step % 4 !== 0) offQuarters++;
+        if (n.step >= 13 && n.step + n.dur > 16) anticipations++;
+      }
+    }
+    assert(downbeats / total < 0.1, `theme ${theme.id} downbeat ratio (${(downbeats / total).toFixed(2)}) must stay < 10%`);
+    assert(offQuarters / total >= 0.75, `theme ${theme.id} syncopation (${(offQuarters / total).toFixed(2)}) must be >= 75%`);
+    assert(anticipations >= 15, `theme ${theme.id} should weave >= 15 barline anticipations, got ${anticipations}`);
+  }
+
+  // Verify lead melody is mixed comfortably beneath the chords and boom-bap drums
+  assert(
+    LOFI_MIX_CONFIG.LEAD_BASE_GAIN < LOFI_MIX_CONFIG.CHORD_BASE_GAIN * 0.45 &&
+      LOFI_MIX_CONFIG.LEAD_BASE_GAIN < LOFI_MIX_CONFIG.SNARE_GAIN * 0.4 &&
+      LOFI_MIX_CONFIG.LEAD_BASE_GAIN < LOFI_MIX_CONFIG.KICK_GAIN * 0.25,
+    'lead melody gain must sit tucked inside the chord and drum mix'
+  );
 });
 
 test('computeLofiMoodTarget keeps evenly balanced full-HP teams at low chill intensity', () => {
