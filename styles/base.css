@@ -37,6 +37,10 @@ body {
   color: var(--ink);
 }
 
+.hidden {
+  display: none !important;
+}
+
 #game-container {
   position: fixed;
   inset: 0;

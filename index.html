@@ -220,7 +220,7 @@
           <button id="btn-pause" class="icon-btn" title="Pause match (Esc)">Pause</button>
           <button id="btn-skip" class="icon-btn" title="Skip current turn (Tab)">Skip Turn</button>
           <button id="btn-newmap" class="icon-btn" title="Start a fresh match on a new random map">New Map</button>
-          <button id="btn-perf-toggle" class="icon-btn hidden" title="Toggle live game-loop performance profiler (F3)">Perf</button>
+          <button id="btn-perf-toggle" class="icon-btn hidden" hidden title="Toggle live game-loop performance profiler (F3)">Perf</button>
         </div>
       </div>
     </div>
@@ -333,7 +333,7 @@
           <span class="menu-icon-badge"><img src="assets/svg/ui/menu_settings.svg" alt="" class="menu-btn-icon" aria-hidden="true" /></span>
           <span class="menu-btn-label">Settings</span>
         </button>
-        <button id="btn-open-debug-menu" class="secondary-btn debug-open-btn main-menu-btn hidden">
+        <button id="btn-open-debug-menu" class="secondary-btn debug-open-btn main-menu-btn hidden" hidden>
           <span class="menu-icon-badge"><img src="assets/svg/ui/menu_debug.svg" alt="" class="menu-btn-icon" aria-hidden="true" /></span>
           <span class="menu-btn-label">Debug</span>
           <span class="debug-menu-pill">F8</span>
@@ -678,7 +678,7 @@
   </div>
 
   <!-- Hidden Debug Submenu Modal (Revealed on Main Menu by pressing F8) -->
-  <div id="debug-menu-modal" class="modal-backdrop hidden">
+  <div id="debug-menu-modal" class="modal-backdrop hidden" hidden>
     <div class="paper-card title-card debug-menu-card">
       <div class="tape tape-tl"></div>
       <div class="tape tape-tr"></div>
@@ -1568,7 +1568,7 @@
         <button id="btn-pause-settings" class="secondary-btn">Settings</button>
         <button id="btn-pause-training-menu" class="secondary-btn hidden">Choose Training Drill</button>
         <button id="btn-pause-reload-tc" class="secondary-btn hidden">Reload Test Case</button>
-        <button id="btn-pause-testcases" class="secondary-btn hidden">Test Cases / Save State</button>
+        <button id="btn-pause-testcases" class="secondary-btn hidden" hidden>Test Cases / Save State</button>
         <button id="btn-pause-newmap" class="secondary-btn">Restart (New Map)</button>
         <button id="btn-pause-title" class="secondary-btn">Back to Title Screen</button>
       </div>

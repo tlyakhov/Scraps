@@ -37,7 +37,7 @@ export class DebugMenuUI {
     };
 
     this._onKeyDown = (e) => {
-      if (e.key === 'F8' || e.code === 'F8') {
+      if (e.key === 'F8' || e.code === 'F8' || e.keyCode === 119) {
         if (e.repeat) return;
         e.preventDefault?.();
         this.toggleDebugMode();
@@ -63,14 +63,19 @@ export class DebugMenuUI {
       this.syncPerfStatus();
     });
 
-    this._win?.addEventListener('keydown', this._onKeyDown);
+    this._win?.addEventListener('keydown', this._onKeyDown, true);
   }
 
   _syncDebugVisibility() {
     const hide = !this.debugEnabled;
-    this.els.btnOpenMenu?.classList.toggle('hidden', hide);
-    this.els.btnHudPerf?.classList.toggle('hidden', hide);
-    this.els.btnPauseTestCases?.classList.toggle('hidden', hide);
+    const setHidden = (el) => {
+      if (!el) return;
+      el.classList.toggle('hidden', hide);
+      el.hidden = hide;
+    };
+    setHidden(this.els.btnOpenMenu);
+    setHidden(this.els.btnHudPerf);
+    setHidden(this.els.btnPauseTestCases);
   }
 
   /**
@@ -128,11 +133,17 @@ export class DebugMenuUI {
     if (!this.debugEnabled) return;
     this.nav.hideOverlaysForModal();
     this.syncPerfStatus();
-    this.els.modal?.classList.remove('hidden');
+    if (this.els.modal) {
+      this.els.modal.hidden = false;
+      this.els.modal.classList.remove('hidden');
+    }
   }
 
   hideModal() {
-    this.els.modal?.classList.add('hidden');
+    if (this.els.modal) {
+      this.els.modal.hidden = true;
+      this.els.modal.classList.add('hidden');
+    }
   }
 
   close() {
@@ -141,6 +152,6 @@ export class DebugMenuUI {
   }
 
   destroy() {
-    this._win?.removeEventListener('keydown', this._onKeyDown);
+    this._win?.removeEventListener('keydown', this._onKeyDown, true);
   }
 }

@@ -1899,13 +1899,16 @@ test('DebugMenuUI hides all debug UIs by default and toggles the Debug submenu w
 
   debugMenu.destroy();
 
-  // Verify index.html markup structure when `read` is available in JSC
+  // Verify index.html markup & global .hidden CSS rule when `read` is available in JSC
   if (typeof read === 'function') {
     const html = read('index.html');
-    assert(html.includes('id="btn-open-debug-menu" class="secondary-btn debug-open-btn main-menu-btn hidden"'), 'Main menu Debug button is hidden by default in index.html');
-    assert(html.includes('id="debug-menu-modal" class="modal-backdrop hidden"'), 'Debug submenu modal exists and is hidden by default');
+    assert(html.includes('id="btn-open-debug-menu" class="secondary-btn debug-open-btn main-menu-btn hidden" hidden'), 'Main menu Debug button is hidden by default in index.html');
+    assert(html.includes('id="debug-menu-modal" class="modal-backdrop hidden" hidden'), 'Debug submenu modal exists and is hidden by default');
     assert(html.includes('id="btn-open-aisim"'), 'Debug submenu exposes Headless AI-vs-AI Simulator');
     assert(html.includes('id="btn-debug-perf"'), 'Debug submenu exposes Performance Profiler Overlay');
+
+    const baseCss = read('styles/base.css');
+    assert(/\.hidden\s*\{[^}]*display\s*:\s*none\s*!important/.test(baseCss), 'styles/base.css defines global .hidden { display: none !important; }');
   }
 });
 
