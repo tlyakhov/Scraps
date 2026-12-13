@@ -237,7 +237,6 @@ export function createGlassDisplay(renderer) {
   const wantGlassShader = graphicsSettings.getSettings().useGlassShader !== false;
   if (wantGlassShader && isWebGL && typeof renderer.scene.add.shader === 'function') {
     try {
-      const self = this;
       const resArr = [gb.w, gb.h];
       const offArr = [gb.x0, gb.y0];
       const shader = renderer.scene.add.shader(
@@ -246,10 +245,10 @@ export function createGlassDisplay(renderer) {
           fragmentSource: GLASS_TERRAIN_FRAG,
           setupUniforms(setUniform) {
             setUniform('uGlassTex', 0);
-            setUniform('uTime', self.elapsedTime);
+            setUniform('uTime', renderer.elapsedTime);
             setUniform('uResolution', resArr);
             setUniform('uGlassOffset', offArr);
-            setUniform('uTint', self.lightingRgb);
+            setUniform('uTint', renderer.lightingRgb);
           },
         },
         gb.x0,
