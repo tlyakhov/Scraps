@@ -44,11 +44,11 @@ A 2D browser-based, turn-based paper-cutout artillery game built with **Phaser 4
 - **Headless Max-Speed AI Simulator**: Run multi-match AI vs AI sweeps with zero rendering directly from the Debug Lab UI or CLI to measure throughput, weapon variety, win rates, and behavioral anomalies.
 - **Performance Profiler & Scrap Showcase**: Live in-game game-loop profiler (`F3`) and side-by-side Scrap Debug Showcase.
 
-## Running Locally
+## Running Locally & on LAN
 ```bash
 python3 serve.py
 ```
-Then open `http://127.0.0.1:8080/` in your browser.
+Then open `http://127.0.0.1:8080/` locally, or `http://<your-lan-ip>:8080/` from another device on the same network (printed automatically on startup). Optional arguments: `python3 serve.py [port] [host]`.
 
 ## Running Automated Tests
 Using macOS JavaScriptCore (`jsc`):
