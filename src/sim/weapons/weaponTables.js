@@ -1,0 +1,67 @@
+'use strict';
+
+/**
+ * Weapon Simulation Constants & Projectile Texture Mapping.
+ *
+ * Centralizes tuning constants for airstrikes, proximity mines, walkers,
+ * boomerangs, and projectile texture keys shared across ECS weapon systems.
+ */
+
+import { RETREAT_DURATION, COMBAT_CONFIG } from '../../game/constants.js';
+
+export const WEAPON_CONFIG = Object.freeze({
+  SPAWN_MUZZLE_DIST: 24,
+  SPREAD_OFFSETS: [-0.14, 0, 0.14],
+  AIRSTRIKE_DEFAULT_OFFSET_X: 260,
+  AIRSTRIKE_SPAWN_MARGIN_X: 90,
+  AIRSTRIKE_ALTITUDE_Y: 92,
+  AIRSTRIKE_SPEED: 560,
+  AIRSTRIKE_BOMB_SPACING: 36,
+  AIRSTRIKE_EXIT_MARGIN_X: 160,
+  MINE_ARM_TIME_SEC: RETREAT_DURATION,
+  MINE_TRIGGER_FUSE_SEC: 1.25,
+  WALKER_MIN_DETONATE_AGE_SEC: 0.25,
+  WALKER_RUN_SPEED: 155,
+  WALKER_HOP_VX: 162,
+  WALKER_HOP_VY: -205,
+  BOOMERANG_RETURN_ACCEL: COMBAT_CONFIG.BOOMERANG_RETURN_ACCEL,
+  BOOMERANG_SPIN_SPEED: 14,
+  BOUNCY_SPIN_SPEED: 6,
+  DEFAULT_SPIN_SPEED: 4,
+  PROJECTILE_MIN_POWER: 0.0,
+});
+
+export const WEAPON_TEX_MAP = {
+  rocket: 'proj_rocket',
+  grenade: 'proj_grenade',
+  slingshot: 'proj_slingshot',
+  yuzu_cluster: 'proj_yuzu',
+  yuzu_wedge: 'proj_yuzu_wedge',
+  hot_spring: 'proj_geyser',
+  melon_mortar: 'proj_melon',
+  acacia_dart: 'proj_dart',
+  acorn: 'proj_acorn',
+  boomerang_bone: 'proj_bone',
+  zoomie_pup: 'proj_zoomie',
+  squeaky_mine: 'proj_mine',
+  yarn_bomb: 'proj_yarn',
+  triple_claw: 'proj_claw',
+  catnip_napalm: 'proj_napalm',
+  ember: 'proj_ember',
+  // Species weapon projectiles
+  pouch_cluster: 'proj_pouch_cluster',
+  outback_boomerang: 'proj_outback_boomerang',
+  moss_boulder: 'proj_boulder',
+  canopy_mortar: 'proj_melon',
+  moss_mine: 'proj_mine',
+  stampede_runner: 'proj_zoomie',
+  shell_ricochet: 'proj_boulder',
+  burrow_mortar: 'proj_boulder',
+  scute_fan: 'proj_claw',
+  ember_lantern: 'proj_napalm',
+  acorn_sniper: 'proj_dart',
+  leaf_boomerang: 'proj_banana',
+  honeycomb_cluster: 'proj_honeycomb',
+  timber_geyser: 'proj_geyser',
+  pinecone_mortar: 'proj_coconut',
+};

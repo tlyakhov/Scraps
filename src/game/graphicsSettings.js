@@ -1,5 +1,7 @@
 'use strict';
 
+import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js';
+
 /**
  * Persistent Graphics & Performance Settings for Scraps.
  * Controls WebGL backbuffer resolution scaling, FBO shaders, and ambient scene elements
@@ -108,38 +110,30 @@ class GraphicsSettingsStore {
   }
 
   _load() {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
-        if (rawV2) {
-          const parsed = JSON.parse(rawV2);
-          const base = this._buildStateForPreset(parsed?.presetId);
-          for (const key of GRAPHICS_OPTION_KEYS) {
-            if (typeof parsed?.[key] === 'boolean') {
-              base[key] = parsed[key];
-            }
-          }
-          return base;
-        }
-        const legacy = localStorage.getItem(LEGACY_STORAGE_KEY_V1);
-        if (legacy && GRAPHICS_PRESETS[legacy]) {
-          return this._buildStateForPreset(legacy);
+    const parsed = readJsonStorage(STORAGE_KEY_V2, null);
+    if (parsed && typeof parsed === 'object') {
+      const base = this._buildStateForPreset(parsed.presetId);
+      for (const key of GRAPHICS_OPTION_KEYS) {
+        if (typeof parsed[key] === 'boolean') {
+          base[key] = parsed[key];
         }
       }
+      return base;
+    }
+    // Migrate legacy v1 plain string preset ID if present
+    try {
+      const legacy = typeof localStorage !== 'undefined' ? localStorage.getItem(LEGACY_STORAGE_KEY_V1) : null;
+      if (legacy && GRAPHICS_PRESETS[legacy]) {
+        return this._buildStateForPreset(legacy);
+      }
     } catch {
-      // ignore storage errors
+      // ignore restricted storage errors
     }
     return this._buildStateForPreset('balanced');
   }
 
   _save() {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(this._state));
-      }
-    } catch {
-      // ignore storage errors
-    }
+    writeJsonStorage(STORAGE_KEY_V2, this._state);
   }
 
   _emit() {

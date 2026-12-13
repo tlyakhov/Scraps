@@ -23,6 +23,7 @@ const SUITE_MODULES = [
   './aiBehaviors.test.mjs',
   './fieldNavigation.test.mjs',
   './gameplaySystems.test.mjs',
+  './architecture.test.mjs',
   './aiSelfPlay.integration.test.mjs',
 ];
 

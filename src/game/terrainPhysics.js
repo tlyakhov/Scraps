@@ -7,6 +7,13 @@ import {
   realizeWfcTerrain,
   getBiomeMaterialRule,
 } from './wfcTerrainGenerator.js';
+import { buildPresetTerrainLayout } from './terrain/presetTerrainBuilders.js';
+import {
+  findAllGroundSurfaces,
+  collectSpawnCandidates,
+  findSpawnPoints,
+  findMultiTeamSpawnPoints,
+} from './terrain/spawnPlanner.js';
 
 export const BIOME_TRANSITION_CELLS = 1;
 
@@ -168,254 +175,7 @@ export class TerrainPhysics {
   }
 
   _generatePresetLayout(layout, rng) {
-    const W = this.width;
-    const H = this.height;
-    const wySurf = this.waterY;
-    const cols = this.cols;
-    const rows = this.rows;
-    const sx = W / WORLD_W;
-    const fillRatio = Math.max(0.22, Math.min(0.86, this.terrainPct / Math.max(18, 100 - this.waterPct)));
-    const elevScale = Math.max(0.45, Math.min(1.55, fillRatio / 0.477));
-    const availH = Math.max(240, wySurf - 120);
-    const platY = Math.max(170, Math.round(wySurf - Math.min(availH * 0.78, 392 * (H / WORLD_H) * elevScale)));
-
-    this.archetype = layout;
-    this.solidOutcrops = [];
-    this.field.fill(-64);
-
-    const fillSurface = (evalY) => {
-      for (let gy = 1; gy < rows - 1; gy++) {
-        const wy = this._gridToWorldY(gy);
-        const rowOff = gy * cols;
-        for (let gx = 1; gx < cols - 1; gx++) {
-          const wx = this._gridToWorldX(gx);
-          const sy = evalY(wx);
-          const dTop = wy - sy;
-          const dBot = H - 2 - wy;
-          this.field[rowOff + gx] = Math.max(-80, Math.min(80, Math.min(dTop, dBot)));
-        }
-      }
-    };
-
-    const smoothstep = (edge0, edge1, x) => {
-      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-      return t * t * (3 - 2 * t);
-    };
-
-    switch (layout) {
-      case 'flat_cliff': {
-        const padFrac = Math.max(0.06, Math.min(0.28, 0.20 - (fillRatio - 0.48) * 0.25));
-        const xL0 = W * padFrac;
-        const xL1 = xL0 + 105 * sx;
-        const xR1 = W * (1 - padFrac);
-        const xR0 = xR1 - 105 * sx;
-        fillSurface((wx) => {
-          const leftRise = smoothstep(xL0, xL1, wx);
-          const rightDrop = 1 - smoothstep(xR0, xR1, wx);
-          const mask = leftRise * rightDrop;
-          return wySurf + 75 - mask * (wySurf + 75 - platY);
-        });
-        break;
-      }
-
-      case 'steep_overhang': {
-        const lowY = Math.min(wySurf - 110, platY + Math.round(90 * (H / WORLD_H)));
-        const highY = Math.max(180, platY - Math.round(160 * (H / WORLD_H)));
-        const shelfY = Math.min(wySurf - 125, platY + Math.round(60 * (H / WORLD_H)));
-        fillSurface((wx) => {
-          const u = wx / W;
-          if (u < 0.215 || u > 0.82) return wySurf + 70;
-          const leftEdge = smoothstep(0.215, 0.257, u);
-          const rightEdge = 1 - smoothstep(0.778, 0.82, u);
-          let topY = lowY;
-          if (u >= 0.292 && u <= 0.472) {
-            const t = smoothstep(0.292, 0.472, u);
-            topY = lowY - t * (lowY - highY);
-          } else if (u > 0.472 && u <= 0.618) {
-            topY = highY;
-          } else if (u > 0.618) {
-            const t = smoothstep(0.618, 0.66, u);
-            topY = highY + t * (shelfY - highY);
-          }
-          const mask = leftEdge * rightEdge;
-          return wySurf + 75 - mask * (wySurf + 75 - topY);
-        });
-        this._carveEllipseSdf(W * 0.611, (highY + shelfY) * 0.52, 165 * sx, 68 * (H / WORLD_H), rng);
-        const rockSpots = [
-          { cx: Math.round(W * 0.283), rx: 28, ry: 22 },
-          { cx: Math.round(W * 0.719), rx: 30, ry: 24 },
-        ];
-        for (let i = 0; i < rockSpots.length; i++) {
-          const rs = rockSpots[i];
-          const topY = this.findTopGroundY(rs.cx);
-          if (topY !== null) {
-            const cy = topY - rs.ry * 0.22;
-            const poly = this._makeRockPolygon(rs.cx, cy, rs.rx, rs.ry, rng);
-            this._unionPolygonSdf(poly);
-            this.solidOutcrops.push({ cx: rs.cx, cy, rx: rs.rx, ry: rs.ry, variant: i % 3, poly });
-          }
-        }
-        break;
-      }
-
-      case 'twin_towers': {
-        const towerY = Math.max(180, platY - Math.round(75 * (H / WORLD_H)));
-        fillSurface((wx) => {
-          const u = wx / W;
-          const leftIsland = smoothstep(0.194, 0.233, u) * (1 - smoothstep(0.41, 0.444, u));
-          const rightIsland = smoothstep(0.556, 0.59, u) * (1 - smoothstep(0.767, 0.806, u));
-          const centerRock = Math.exp(-Math.pow((u - 0.5) / 0.029, 2)) * 0.52;
-          const elev = Math.max(leftIsland, rightIsland, centerRock);
-          return wySurf + 75 - elev * (wySurf + 75 - towerY);
-        });
-        break;
-      }
-
-      case 'arch_canyon': {
-        fillSurface((wx) => {
-          const u = wx / W;
-          const mask = smoothstep(0.201, 0.25, u) * (1 - smoothstep(0.75, 0.799, u));
-          const gentleArch = Math.sin(Math.max(0, Math.min(1, (u - 0.243) / 0.514)) * Math.PI) * 52;
-          const topY = platY + 5 - gentleArch;
-          return wySurf + 75 - mask * (wySurf + 75 - topY);
-        });
-        this._carveEllipseSdf(W * 0.5, Math.min(wySurf - 55, platY + 175), 295 * sx, Math.min(138, (wySurf - platY) * 0.42), rng);
-        const ledgeY = Math.max(175, platY - 245);
-        this._unionFloatingLedgeSdf(W * 0.361, ledgeY, 165 * sx, 38);
-        this._unionFloatingLedgeSdf(W * 0.639, ledgeY, 165 * sx, 38);
-        this.floatingLedges.push(
-          { lx: W * 0.361, ly: ledgeY, lw: 165 * sx, lh: 38, biome: null },
-          { lx: W * 0.639, ly: ledgeY, lw: 165 * sx, lh: 38, biome: null }
-        );
-        break;
-      }
-
-      case 'training_range': {
-        // Wide, gently rolling meadow firing range — 100% walkable end-to-end
-        const baseY = Math.round(wySurf - 360 * (H / WORLD_H));
-        fillSurface((wx) => {
-          const u = wx / W;
-          const mask = smoothstep(0.14, 0.18, u) * (1 - smoothstep(0.82, 0.86, u));
-          const roll = Math.sin((u - 0.5) * Math.PI * 3.5) * 18;
-          const topY = baseY + roll;
-          return wySurf + 75 - mask * (wySurf + 75 - topY);
-        });
-        break;
-      }
-
-      case 'training_bunker': {
-        // Easily traversable flat range with a central earthen hillock for cover/digging/arc drills
-        const baseY = Math.round(wySurf - 340 * (H / WORLD_H));
-        fillSurface((wx) => {
-          const u = wx / W;
-          const mask = smoothstep(0.15, 0.19, u) * (1 - smoothstep(0.81, 0.85, u));
-          const mound = Math.exp(-Math.pow((u - 0.5) / 0.044, 2)) * 105;
-          const topY = baseY - mound;
-          return wySurf + 75 - mask * (wySurf + 75 - topY);
-        });
-        break;
-      }
-
-      case 'training_cliff': {
-        // Accessible low floor + crisp climbable cliff step (~145px) for Grappling Hook drills
-        const lowY = Math.round(wySurf - 275 * (H / WORLD_H));
-        const highY = Math.round(wySurf - 425 * (H / WORLD_H));
-        fillSurface((wx) => {
-          const u = wx / W;
-          const mask = smoothstep(0.16, 0.2, u) * (1 - smoothstep(0.8, 0.84, u));
-          let topY = lowY;
-          if (u >= 0.47 && u <= 0.5) {
-            topY = lowY - smoothstep(0.47, 0.5, u) * (lowY - highY);
-          } else if (u > 0.5 && u <= 0.68) {
-            topY = highY;
-          } else if (u > 0.68) {
-            topY = highY + smoothstep(0.68, 0.77, u) * (lowY - highY);
-          }
-          return wySurf + 75 - mask * (wySurf + 75 - topY);
-        });
-        break;
-      }
-
-      case 'training_step': {
-        // Flat range terminating in a clean coastal drop-off into water for knockback/drowning drills
-        const baseY = Math.round(wySurf - 320 * (H / WORLD_H));
-        fillSurface((wx) => {
-          const u = wx / W;
-          const leftRise = smoothstep(0.18, 0.22, u);
-          const rightCliff = 1 - smoothstep(0.555, 0.578, u);
-          const mask = leftRise * rightCliff;
-          return wySurf + 75 - mask * (wySurf + 75 - baseY);
-        });
-        break;
-      }
-
-      case 'custom_level': {
-        const lvl = this.customLevel || {};
-        const preset = lvl.basePreset || 'flat_island';
-        this.customBiomeStamps = [];
-        switch (preset) {
-          case 'blank':
-            this.field.fill(-64);
-            break;
-          case 'twin_peaks': {
-            fillSurface((wx) => {
-              const u = wx / W;
-              const mask = smoothstep(0.1, 0.16, u) * (1 - smoothstep(0.84, 0.9, u));
-              const p1 = Math.exp(-Math.pow((u - 0.28) / 0.13, 2)) * 340;
-              const p2 = Math.exp(-Math.pow((u - 0.72) / 0.13, 2)) * 340;
-              const elev = (175 + p1 + p2) * (H / WORLD_H);
-              return wySurf + 60 - mask * (60 + elev);
-            });
-            break;
-          }
-          case 'swiss_cheese': {
-            fillSurface((wx) => {
-              const u = wx / W;
-              const mask = smoothstep(0.12, 0.18, u) * (1 - smoothstep(0.82, 0.88, u));
-              const dome = Math.sin(Math.max(0, Math.min(1, (u - 0.12) / 0.76)) * Math.PI) * 180;
-              const elev = (350 + dome) * (H / WORLD_H);
-              return wySurf + 60 - mask * (60 + elev);
-            });
-            const cRng = createSeededRng(7007);
-            for (const [cx, cy, rx, ry] of [
-              [W * 0.32, wySurf - 220, 88, 60],
-              [W * 0.5, wySurf - 310, 96, 66],
-              [W * 0.68, wySurf - 220, 88, 60],
-              [W * 0.42, wySurf - 140, 72, 50],
-              [W * 0.58, wySurf - 140, 72, 50],
-            ]) {
-              this._carveEllipseSdf(cx, cy, rx * sx, ry * (H / WORLD_H), cRng);
-            }
-            break;
-          }
-          default: {
-            // 'flat_island': clean wide starter island ready for hand-sculpting
-            const baseY = Math.round(wySurf - 365 * (H / WORLD_H));
-            fillSurface((wx) => {
-              const u = wx / W;
-              const mask = smoothstep(0.14, 0.19, u) * (1 - smoothstep(0.81, 0.86, u));
-              return wySurf + 75 - mask * (wySurf + 75 - baseY);
-            });
-            break;
-          }
-        }
-
-        if (Array.isArray(lvl.strokes)) {
-          for (const st of lvl.strokes) {
-            this.applyCustomStroke(st);
-          }
-        }
-        if (Array.isArray(lvl.boulders)) {
-          for (const b of lvl.boulders) {
-            this.addCustomBoulder(b);
-          }
-        }
-        break;
-      }
-
-      default:
-        break;
-    }
+    buildPresetTerrainLayout(this, layout, rng, createSeededRng);
   }
 
   /**
@@ -1176,6 +936,10 @@ export class TerrainPhysics {
         if (vBR === 0) vBR = 1e-5;
         if (vBL === 0) vBL = 1e-5;
 
+        // Build 4-bit Marching Squares case index from corner signs (TL=8, TR=4, BR=2, BL=1).
+        // Ambiguous saddle cases (5 and 10, diagonally opposite solid corners) are disambiguated
+        // via the bilinear cell-center average `(vTL + vTR + vBR + vBL) / 4` (asymptotic decider)
+        // so narrow bridges and cavern pinch-points stay topologically manifold.
         const mask =
           (vTL > 0 ? 8 : 0) |
           (vTR > 0 ? 4 : 0) |
@@ -1250,10 +1014,13 @@ export class TerrainPhysics {
       edgeVisited[k] = 0;
     }
 
-    // Material-aware 3-pass Taubin smoothing:
-    //  - Organic biomes (grass/dirt) receive smooth rolling curves
-    //  - Masonry (concrete/brick) stays crisp & rectangular
-    //  - Glass stays razor-sharp & crystalline
+    // Material-aware 3-pass Taubin low-pass contour smoothing:
+    //   p'_i = p_i + (lambda * w_i) * ((p_{i-1} + p_{i+1}) / 2 - p_i)
+    // Alternating positive shrink passes (lambda = +0.42, +0.35) with a negative inflate
+    // pass (mu = -0.26) removes grid stair-stepping without shrinking island volume.
+    //  - Organic biomes (grass/dirt) receive high w_i for smooth rolling hills
+    //  - Masonry (concrete/brick) uses low w_i to keep crisp rectangular corners
+    //  - Glass uses w_i ~ 0 to preserve razor-sharp crystalline facets
     const flatLimitY = this.height - 6;
     const smoothLoop = (pts) => {
       const n = pts.length;
@@ -1305,260 +1072,21 @@ export class TerrainPhysics {
   }
 
   findAllGroundSurfaces(x) {
-    if (x < 0 || x >= this.width) return [];
-    const surfaces = [];
-    const minY = Math.max(96, Math.round(this.height * 0.1));
-    const maxY = this.waterY - TERRAIN_GEN_CONFIG.SPAWN_MIN_WATER_CLEARANCE_PX;
-    let prevSolid = this.sampleField(x, minY - 4) >= 0;
-    let sawSolidAbove = prevSolid;
-
-    for (let y = minY; y <= maxY; y += TERRAIN_GEN_CONFIG.SPAWN_SCAN_STEP_Y) {
-      const nowSolid = this.sampleField(x, y) >= 0;
-      if (!prevSolid && nowSolid) {
-        let ry = y;
-        while (ry > minY && this.sampleField(x, ry - 1) >= 0) ry -= 1;
-        surfaces.push({ y: ry, isUnderground: sawSolidAbove });
-      }
-      if (nowSolid) sawSolidAbove = true;
-      prevSolid = nowSolid;
-    }
-    return surfaces;
+    return findAllGroundSurfaces(this, x);
   }
 
   _collectSpawnCandidates() {
-    const candidates = [];
-    const margin = Math.max(120, Math.round(this.width * 0.06));
-    const minY = Math.max(120, Math.round(this.height * 0.12));
-    const maxY = this.waterY - TERRAIN_GEN_CONFIG.SPAWN_MIN_WATER_CLEARANCE_PX;
-
-    for (let x = margin; x < this.width - margin; x += TERRAIN_GEN_CONFIG.SPAWN_SCAN_STEP_X) {
-      const surfaces = this.findAllGroundSurfaces(x);
-      for (const surf of surfaces) {
-        const y = surf.y;
-        if (y > maxY || y < minY) continue;
-        // Require solid floor thickness underneath so Scraps stand on real terrain
-        if (
-          !this.isSolid(x, y + 6) ||
-          !this.isSolid(x, y + TERRAIN_GEN_CONFIG.SPAWN_FLOOR_DEPTH_PX)
-        ) {
-          continue;
-        }
-        const yL = this.findGroundNear(x - 16, y, 16, 16);
-        const yR = this.findGroundNear(x + 16, y, 16, 16);
-        if (
-          yL === null ||
-          yR === null ||
-          Math.abs(yL - yR) > TERRAIN_GEN_CONFIG.SPAWN_MAX_LOCAL_SLOPE_PX
-        ) {
-          continue;
-        }
-        let clearSpace = true;
-        for (let h = 8; h <= TERRAIN_GEN_CONFIG.SPAWN_HEADROOM_PX; h += 8) {
-          if (
-            this.isSolid(x - 15, y - h) ||
-            this.isSolid(x, y - h) ||
-            this.isSolid(x + 15, y - h)
-          ) {
-            clearSpace = false;
-            break;
-          }
-        }
-        if (clearSpace) {
-          candidates.push({
-            x,
-            y: Math.min(y, yL, yR),
-            isUnderground: surf.isUnderground,
-          });
-        }
-      }
-    }
-    return candidates;
+    return collectSpawnCandidates(this);
   }
 
   findSpawnPoints(count) {
-    const candidates = this._collectSpawnCandidates();
-    const points = [];
-    if (candidates.length < count) {
-      for (let i = 0; i < count; i++) {
-        const denom = Math.max(1, count - 1);
-        const x = Math.floor(220 + ((this.width - 440) * i) / denom);
-        const y = this.findTopGroundY(x) || Math.round(this.waterY - 220);
-        points.push({ x, y });
-      }
-      return points;
-    }
-
-    const minX = candidates[0].x;
-    const maxX = candidates[candidates.length - 1].x;
-    const span = maxX - minX;
-    for (let i = 0; i < count; i++) {
-      const targetX = minX + (span * (i + 0.5)) / count;
-      let best = candidates[0];
-      let bestDist = Infinity;
-      for (const c of candidates) {
-        const d = Math.abs(c.x - targetX);
-        if (d < bestDist) {
-          bestDist = d;
-          best = c;
-        }
-      }
-      points.push({ x: best.x, y: best.y });
-    }
-    return points;
+    return findSpawnPoints(this, count);
   }
 
-  /**
-   * Computes non-overlapping spawn positions for 2 to 4 teams respecting
-   * independent map-spread ratios (0.10 clustered .. 1.00 full span) and layout ('mixed' | 'opposed').
-   * @param {Array<{ slotId: string, count: number, spread?: number }>} teamSpecs
-   */
   findMultiTeamSpawnPoints(teamSpecs = [], opts = {}) {
-    const specs = (teamSpecs || [])
-      .filter((s) => s && s.slotId && (s.count || 0) > 0)
-      .map((s) => ({
-        slotId: s.slotId,
-        count: Math.max(0, Math.round(s.count)),
-        spread: Math.max(0.1, Math.min(1.0, Number(s.spread) || 0.85)),
-      }));
-
-    const result = {};
-    for (const s of teamSpecs || []) {
-      if (s?.slotId) result[s.slotId] = [];
-    }
-    if (specs.length === 0) return result;
-
-    const spawnLayout = opts.spawnLayout === 'opposed' ? 'opposed' : 'mixed';
-    const totalCount = specs.reduce((acc, s) => acc + s.count, 0);
-    const candidates = this._collectSpawnCandidates();
-    if (candidates.length < 2) {
-      const fallback = this.findSpawnPoints(totalCount);
-      let cursor = 0;
-      for (const s of specs) {
-        result[s.slotId] = fallback.slice(cursor, cursor + s.count);
-        cursor += s.count;
-      }
-      return result;
-    }
-
-    const minX = candidates.reduce((m, c) => Math.min(m, c.x), Infinity);
-    const maxX = candidates.reduce((m, c) => Math.max(m, c.x), -Infinity);
-    const totalSpan = Math.max(120, maxX - minX);
-    const undergroundCandidates = candidates.filter((c) => c.isUnderground);
-    const surfaceCandidates = candidates.filter((c) => !c.isUnderground);
-    const chosenPts = [];
-    let undergroundPicked = 0;
-    const targetUnderground =
-      undergroundCandidates.length > 0
-        ? Math.max(1, Math.round(totalCount * TERRAIN_GEN_CONFIG.UNDERGROUND_SPAWN_SHARE))
-        : 0;
-    let spawnIndex = 0;
-
-    const pickClosestUnused = (targetX, minSep = 38, preferUnderground = false) => {
-      const searchPool = (pool, maxHorizDist = Infinity) => {
-        let best = null;
-        let bestScore = Infinity;
-        for (const c of pool) {
-          const tooClose = chosenPts.some(
-            (pt) => Math.hypot(pt.x - c.x, pt.y - c.y) < minSep
-          );
-          if (tooClose) continue;
-          const d = Math.abs(c.x - targetX);
-          if (d > maxHorizDist) continue;
-          if (d < bestScore) {
-            bestScore = d;
-            best = c;
-          }
-        }
-        return best;
-      };
-
-      let best = null;
-      if (preferUnderground && undergroundCandidates.length > 0) {
-        // Prefer an underground swiss-cheese pocket near this Scrap's target zone (or wider if sparse)
-        best = searchPool(undergroundCandidates, totalSpan * 0.34);
-        if (!best && undergroundPicked === 0) {
-          best = searchPool(undergroundCandidates, totalSpan * 0.65);
-        }
-      } else if (!preferUnderground && surfaceCandidates.length > 0) {
-        best = searchPool(surfaceCandidates, totalSpan * 0.28);
-      }
-
-      if (!best) best = searchPool(candidates, Infinity);
-      if (!best && minSep > 20) return pickClosestUnused(targetX, 20, preferUnderground);
-      if (!best) {
-        best = candidates.reduce((a, b) =>
-          Math.abs(a.x - targetX) < Math.abs(b.x - targetX) ? a : b
-        );
-      }
-      chosenPts.push({ x: best.x, y: best.y });
-      if (best.isUnderground) undergroundPicked++;
-      return { x: best.x, y: best.y, isUnderground: !!best.isUnderground };
-    };
-
-    const pickTeamWindow = (count, centerU, maxWindowFrac, spread) => {
-      const winSpan = totalSpan * maxWindowFrac * spread;
-      const half = winSpan * 0.5;
-      const center = Math.max(minX + half, Math.min(maxX - half, minX + totalSpan * centerU));
-      const start = center - half;
-      const pts = [];
-      for (let i = 0; i < count; i++) {
-        const t = count === 1 ? 0.5 : i / (count - 1);
-        const targetX = start + t * winSpan;
-        const remainingSpawns = Math.max(1, totalCount - spawnIndex);
-        const remainingNeed = Math.max(0, targetUnderground - undergroundPicked);
-        const preferUnderground =
-          remainingNeed > 0 &&
-          (remainingNeed >= remainingSpawns || spawnIndex % 2 === 1);
-        spawnIndex++;
-        pts.push(pickClosestUnused(targetX, spread < 0.25 ? 26 : 38, preferUnderground));
-      }
-      return pts;
-    };
-
-    const n = specs.length;
-    // Shuffle territory indices so no team is pinned to the same side every match
-    const order = specs.map((_, idx) => idx);
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
-    }
-
-    if (spawnLayout === 'opposed') {
-      const zoneFrac = Math.min(0.44, 0.88 / n);
-      for (let i = 0; i < n; i++) {
-        const spec = specs[order[i]];
-        const centerU = (i + 0.5) / n;
-        result[spec.slotId] = pickTeamWindow(spec.count, centerU, zoneFrac, spec.spread);
-      }
-      return result;
-    }
-
-    // 'mixed' layout: if all teams have high spread (>= 0.78), interleave cleanly across the full island!
-    const allHighSpread = specs.every((s) => s.spread >= 0.78);
-    if (allHighSpread) {
-      for (let i = 0; i < n; i++) {
-        const spec = specs[order[i]];
-        const centerOffset = n === 1 ? 0.5 : 0.44 + (i / (n - 1)) * 0.12;
-        result[spec.slotId] = pickTeamWindow(spec.count, centerOffset, 0.94, spec.spread);
-      }
-      return result;
-    }
-
-    // Mixed with tighter custom spreads: distinct randomized anchors across the island
-    for (let i = 0; i < n; i++) {
-      const spec = specs[order[i]];
-      const baseU = 0.16 + ((i + 0.5) / n) * 0.68;
-      const jitter = (Math.random() - 0.5) * (0.14 / Math.max(1, n - 1));
-      const anchor = Math.max(0.14, Math.min(0.86, baseU + jitter));
-      result[spec.slotId] = pickTeamWindow(spec.count, anchor, 0.92, spec.spread);
-    }
-    return result;
+    return findMultiTeamSpawnPoints(this, teamSpecs, opts);
   }
 
-  /**
-   * Computes non-overlapping spawn positions for Team A & Team B respecting
-   * independent map-spread ratios (0.10 clustered .. 1.00 full span) and layout ('mixed' | 'opposed').
-   */
   findTeamSpawnPoints(countA, countB, opts = {}) {
     const res = this.findMultiTeamSpawnPoints(
       [

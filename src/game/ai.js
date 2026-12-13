@@ -1,110 +1,32 @@
 'use strict';
 
-import {
-  GRAVITY,
-  WATER_Y,
-  WORLD_W,
-  COMBAT_CONFIG,
-  UTILITY_CONFIG,
-  computeChargedWeaponSpeed,
-  computeBoomerangAccel,
-  computeShovelDigSteps,
-} from './constants.js';
-
-export const AI_PLANNER_CONFIG = Object.freeze({
-  HORIZON_TURNS: 3,
-  SELF_BLAST_PENALTY_BASE: 3600,
-  ALLY_BLAST_PENALTY_BASE: 1800,
-  UNSAFE_SHOT_THRESHOLD: 2200,
-  RETREAT_SAFE_WALK_MAX_SEC: 2.0,
-  MAX_TARGETS_TO_EVAL: 3,
-  KILL_BONUS_VALUE: 115,
-  DROWN_POTENTIAL_BONUS: 90,
-  HIGH_GROUND_BONUS_PER_100PX: 18,
-  WATER_DANGER_DIST_PX: 155,
-  WATER_ESCAPE_BONUS: 95,
-  BARRIER_THREAT_REDUCTION: 0.62,
-  SHOVEL_CORRIDOR_BONUS: 52,
-  GRAPPLE_VANTAGE_BONUS: 46,
-  AMMO_CONSERVATION_WEIGHT: 5.5,
-  MULTI_SHOT_SECOND_FACTOR: 0.85,
-  CLUSTER_EFFECTIVE_HITS: 1.9,
-  NAPALM_EFFECTIVE_HITS: 1.75,
-  SPREAD_EFFECTIVE_HITS: 2.25,
-  AIRSTRIKE_EFFECTIVE_HITS: 2.0,
-});
-
-export const AI_DIFFICULTY_PROFILES = {
-  easy: {
-    id: 'easy',
-    label: 'Easy',
-    angleJitter: 0.24,
-    powerJitter: 0.25,
-    dartJitter: 0.26,
-    airstrikeFuzz: 125,
-    windReadFactor: 0.35,
-    uniqueWeaponBias: 0.35,
-    refineSearch: false,
-    targetNoise: 160,
-    planNoise: 95,
-    selfSafetyWeight: 0.5,
-    allySafetyWeight: 0.3,
-    wanderChance: 0.48,
-    lookaheadGamma2: 0.1,
-    lookaheadGamma3: 0.05,
-    utilityScale: 0.35,
-  },
-  medium: {
-    id: 'medium',
-    label: 'Medium',
-    angleJitter: 0.085,
-    powerJitter: 0.095,
-    dartJitter: 0.065,
-    airstrikeFuzz: 48,
-    windReadFactor: 0.9,
-    uniqueWeaponBias: 0.62,
-    refineSearch: true,
-    targetNoise: 60,
-    planNoise: 20,
-    selfSafetyWeight: 1.0,
-    allySafetyWeight: 0.85,
-    wanderChance: 0.32,
-    lookaheadGamma2: 0.52,
-    lookaheadGamma3: 0.34,
-    utilityScale: 0.88,
-  },
-  hard: {
-    id: 'hard',
-    label: 'Hard',
-    angleJitter: 0.022,
-    powerJitter: 0.024,
-    dartJitter: 0.016,
-    airstrikeFuzz: 14,
-    windReadFactor: 1.0,
-    uniqueWeaponBias: 0.82,
-    refineSearch: true,
-    deepRefine: true,
-    targetNoise: 12,
-    planNoise: 4,
-    selfSafetyWeight: 1.25,
-    allySafetyWeight: 1.0,
-    wanderChance: 0.18,
-    lookaheadGamma2: 0.72,
-    lookaheadGamma3: 0.52,
-    utilityScale: 1.08,
-  },
-};
-
 /**
- * Multi-turn artillery AI controller with 3-turn lookahead planning (`HORIZON_TURNS = 3`)
- * across ALL available offensive weapons and utility tools (Paper Shovel, Grappling Hook,
- * Wooden Barrier, Paper Slingshot, Rockets, Grenades, and every species' unique arsenal).
+ * Multi-Turn Artillery AI Controller (`AIController`).
  *
- * For each candidate Turn-1 action, projects:
- *   Turn 1: Immediate expected damage, kills, water-knockouts, self/ally safety, & hazard escape
- *   Turn 2: Simulated enemy counter-attack threat (mitigated by kills, barriers, cover & elevation)
- *   Turn 3: Projected follow-up damage & finishability unlocked by tunnels, grapples, or positioning
+ * Plans 3 turns ahead (`HORIZON_TURNS = 3`) using discounted lookahead:
+ *   V = R_t1 - gamma_2 * CounterThreat_t2 + gamma_3 * FollowUp_t3
+ * Delegates trajectory solving to `src/game/ai/aiBallistics.js`, utility tool
+ * setup planning to `src/game/ai/aiUtilityPlanner.js`, and difficulty tuning
+ * to `src/game/ai/aiConfig.js`.
  */
+
+import { WATER_Y, WORLD_W, COMBAT_CONFIG } from './constants.js';
+import { AI_PLANNER_CONFIG, AI_DIFFICULTY_PROFILES } from './ai/aiConfig.js';
+import {
+  hasLineOfSightBetween,
+  simulateBallisticShot,
+  scoreBallisticTrajectory,
+  solveWeaponAim,
+  solveBestSafeShot,
+} from './ai/aiBallistics.js';
+import {
+  planShovelCandidate,
+  planGrappleCandidate,
+  planBarrierCandidate,
+} from './ai/aiUtilityPlanner.js';
+
+export { AI_PLANNER_CONFIG, AI_DIFFICULTY_PROFILES };
+
 export class AIController {
   constructor(scene, difficulty = 'medium') {
     this.scene = scene;
@@ -377,19 +299,7 @@ export class AIController {
   }
 
   _hasLineOfSightBetween(x1, y1, x2, y2) {
-    if (this.scene.physicsWorld) {
-      const ray = this.scene.physicsWorld.raycastTerrain(x1, y1, x2, y2, 8);
-      return !ray.hit;
-    }
-    const terrain = this.scene.terrainPhysics;
-    if (!terrain) return true;
-    const dist = Math.hypot(x2 - x1, y2 - y1);
-    const steps = Math.max(1, Math.ceil(dist / 12));
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      if (terrain.isSolid(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) return false;
-    }
-    return true;
+    return hasLineOfSightBetween(this.scene, x1, y1, x2, y2);
   }
 
   /**
@@ -593,9 +503,18 @@ export class AIController {
 
   /**
    * 3-Turn Lookahead Evaluator (`HORIZON_TURNS = 3`):
-   *   Turn 1: Expected net immediate damage, kills, water knockouts, & self/ally risk
-   *   Turn 2: Worst-case expected enemy counter-attack threat on our team next turn
-   *   Turn 3: Follow-up tactical advantage & finishability on our subsequent turn
+   *   V = R_t1 - gamma_2 * CounterThreat_t2 + gamma_3 * FollowUp_t3
+   *
+   * - Turn 1: Expected net immediate damage, kills, water knockouts, & self/ally risk.
+   * - Turn 2: Worst-case expected enemy counter-attack threat on our team next turn.
+   * - Turn 3: Follow-up tactical advantage & finishability on our subsequent turn.
+   *
+   * @param {object} scrap - Acting AI Scrap.
+   * @param {object} weapon - Candidate weapon definition.
+   * @param {object} sol - Solved aim/power/impact candidate.
+   * @param {object} target - Primary enemy target Scrap.
+   * @param {object[]} enemies - All living enemy Scraps.
+   * @returns {{turn1Value:number, turn2CounterThreat:number, turn3FollowUp:number, totalValue:number, strategy:string}}
    */
   _evaluateThreeTurnPlan(scrap, weapon, sol, target, enemies) {
     const prof = this.profile;
@@ -749,6 +668,11 @@ export class AIController {
   /**
    * Estimates the enemy team's best counter-attack damage & knockout threat on Turn 2
    * given our projected position, living enemies, and any newly built barrier cover.
+   *
+   * @param {object} scrap - Acting AI Scrap.
+   * @param {object[]} enemies - Living enemy Scraps.
+   * @param {{killedEnemy:object|null, posX:number, posY:number, hasNewBarrier:boolean}} state - Projected Turn-2 state.
+   * @returns {number} Worst-case counter-threat score.
    */
   _estimateEnemyCounterThreat(scrap, enemies, state) {
     const wy = this.scene.waterY || WATER_Y;
@@ -778,550 +702,31 @@ export class AIController {
     return state.hasNewBarrier ? maxThreat * (1 - AI_PLANNER_CONFIG.BARRIER_THREAT_REDUCTION) : maxThreat;
   }
 
-  /**
-   * Utility Planner 1: Paper Shovel (`shovel`)
-   * Evaluates digging a charged tunnel toward an occluded enemy or upward out of a buried cavern,
-   * projecting how the newly carved corridor unlocks a clean Turn-3 strike!
-   */
   _planShovelCandidate(scrap, weaponIdx, target, enemies, bestOffenseT1) {
-    const terrain = this.scene.terrainPhysics;
-    if (!terrain) return null;
-    const weapon = scrap.weapons[weaponIdx];
-    const prof = this.profile;
-
-    // Most valuable when direct line-of-sight is blocked and offensive Turn-1 shots are weak/risky
-    const hasLos = this._hasLineOfSight(scrap, target);
-    if (hasLos && bestOffenseT1 > 45) return null;
-
-    const dx = target.centerX - scrap.centerX;
-    const dy = target.centerY - scrap.centerY;
-    const facing = dx >= 0 ? 1 : -1;
-    const rawLocalAngle = Math.atan2(dy, Math.abs(dx));
-    // Bias slightly upward when trapped underground so we breach toward open sky/target!
-    const roofBlocked = terrain.isSolid(scrap.x, scrap.y - 68);
-    const localAngle = Math.max(
-      -1.15,
-      Math.min(0.45, roofBlocked ? Math.min(rawLocalAngle, -0.58) : rawLocalAngle)
-    );
-    const worldAngle = facing === 1 ? localAngle : Math.PI - localAngle;
-
-    // Verify there is actually solid terrain right ahead along the dig ray to carve!
-    const cos = Math.cos(worldAngle);
-    const sin = Math.sin(worldAngle);
-    let solidHits = 0;
-    let endX = scrap.centerX;
-    let endY = scrap.centerY;
-    const desiredPower = roofBlocked ? 0.85 : 0.72;
-    const steps = computeShovelDigSteps(weapon, desiredPower);
-    const maxDist = UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX + steps * UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX;
-
-    for (let d = 16; d <= maxDist; d += 18) {
-      const px = scrap.centerX + cos * d;
-      const py = scrap.centerY + sin * d;
-      if (terrain.isSolid(px, py)) {
-        solidHits++;
-      } else if (solidHits > 0) {
-        endX = px;
-        endY = py;
-        break;
-      }
-      endX = px;
-      endY = py;
-    }
-
-    if (solidHits < 1) return null;
-
-    // Check if breaching through this rock opens Turn-3 LOS toward target or sky!
-    const opensLos = this._hasLineOfSightBetween(endX, endY, target.centerX, target.centerY);
-    const opensSky = !terrain.isSolid(endX, endY - 56);
-    if (!opensLos && !opensSky && bestOffenseT1 > 20) return null;
-
-    const turn1Value = (roofBlocked ? 22 : 10) * prof.utilityScale;
-    const turn2CounterThreat =
-      this._estimateEnemyCounterThreat(scrap, enemies, {
-        killedEnemy: null,
-        posX: scrap.centerX,
-        posY: scrap.centerY,
-        hasNewBarrier: false,
-      }) * 0.72; // tunneling keeps partial cover on Turn 2
-    const turn3FollowUp =
-      ((opensLos ? AI_PLANNER_CONFIG.SHOVEL_CORRIDOR_BONUS + 42 : 0) +
-        (opensSky ? 46 : 0) +
-        (bestOffenseT1 < 15 ? 48 : 0)) *
-      prof.utilityScale;
-
-    const totalValue =
-      turn1Value -
-      prof.lookaheadGamma2 * turn2CounterThreat +
-      prof.lookaheadGamma3 * turn3FollowUp;
-
-    return {
-      weaponIdx,
-      weapon,
-      target,
-      sol: {
-        weaponIdx,
-        target,
-        facing,
-        aimAngle: localAngle,
-        power: desiredPower,
-        score: 0,
-      },
-      lookahead: {
-        turn1Value: Number(turn1Value.toFixed(1)),
-        turn2CounterThreat: Number(turn2CounterThreat.toFixed(1)),
-        turn3FollowUp: Number(turn3FollowUp.toFixed(1)),
-        totalValue: Number(totalValue.toFixed(1)),
-        strategy: 'shovel_corridor',
-      },
-    };
+    return planShovelCandidate(this, scrap, weaponIdx, target, enemies, bestOffenseT1);
   }
 
-  /**
-   * Utility Planner 2: Grappling Hook (`grappling_hook`)
-   * Searches parabolic hook trajectories for elevated ledges / safe upper terrain,
-   * valuing water escape on Turn 1, reduced threat on Turn 2, and high-ground LOS on Turn 3!
-   */
   _planGrappleCandidate(scrap, weaponIdx, target, enemies, bestOffenseT1) {
-    const terrain = this.scene.terrainPhysics;
-    if (!terrain || !this.scene.physicsWorld) return null;
-    const weapon = scrap.weapons[weaponIdx];
-    const prof = this.profile;
-    const wy = this.scene.waterY || WATER_Y;
-
-    const nearWater = scrap.y > wy - AI_PLANNER_CONFIG.WATER_DANGER_DIST_PX;
-    const hasLos = this._hasLineOfSight(scrap, target);
-    if (!nearWater && (hasLos || bestOffenseT1 > 34)) return null;
-
-    const targetDir = target.centerX >= scrap.centerX ? 1 : -1;
-    const tryFacings = nearWater ? [targetDir, -targetDir] : [targetDir];
-    const testAngles = [-1.18, -0.82, -0.52];
-    const testPowers = [0.6, 0.88];
-
-    let bestAnchor = null;
-    let bestScore = -Infinity;
-
-    for (const facing of tryFacings) {
-      for (const localAng of testAngles) {
-        for (const pwr of testPowers) {
-          const worldAngle = facing === 1 ? localAng : Math.PI - localAng;
-          const speed = computeChargedWeaponSpeed(weapon, pwr);
-          const sim = this.scene.physicsWorld.simulateTrajectory({
-            x: scrap.centerX + Math.cos(worldAngle) * 20,
-            y: scrap.centerY + Math.sin(worldAngle) * 20,
-            vx: Math.cos(worldAngle) * speed,
-            vy: Math.sin(worldAngle) * speed,
-            windFactor: 0,
-            gravityFactor: 1.0,
-            wind: 0,
-            bounces: false,
-            maxTime: 1.75,
-            dt: 0.055,
-            targetX: target.centerX,
-            targetY: target.centerY,
-          });
-
-          if (!sim.hitTerrain || sim.hitWater) continue;
-          const ropeLen = Math.hypot(sim.x - scrap.centerX, sim.y - scrap.centerY);
-          if (ropeLen < 95 || ropeLen > (weapon.maxRopeLength || UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX) * 0.9) {
-            continue;
-          }
-          // Anchor should lift us up noticeably AND have clear sky above the landing mantle
-          const heightGain = scrap.y - sim.y;
-          if (heightGain < (nearWater ? 55 : 85)) continue;
-          if (sim.y > wy - 110 || sim.y < 110) continue;
-          if (terrain.isSolid(sim.x, sim.y - 36) || terrain.isSolid(sim.x, sim.y - 62)) continue;
-
-          const newLos = this._hasLineOfSightBetween(sim.x, sim.y - 24, target.centerX, target.centerY);
-          const anchorScore =
-            heightGain * 0.45 +
-            (newLos ? 65 : 0) +
-            (nearWater ? AI_PLANNER_CONFIG.WATER_ESCAPE_BONUS : 0);
-          if (anchorScore > bestScore) {
-            bestScore = anchorScore;
-            bestAnchor = { facing, localAng, pwr, ax: sim.x, ay: sim.y, heightGain, newLos };
-          }
-        }
-      }
-    }
-
-    if (!bestAnchor) return null;
-
-    const turn1Value =
-      ((nearWater ? AI_PLANNER_CONFIG.WATER_ESCAPE_BONUS : 12) +
-        (bestAnchor.heightGain / 100) * AI_PLANNER_CONFIG.HIGH_GROUND_BONUS_PER_100PX) *
-      prof.utilityScale;
-
-    const turn2CounterThreat = this._estimateEnemyCounterThreat(scrap, enemies, {
-      killedEnemy: null,
-      posX: bestAnchor.ax,
-      posY: bestAnchor.ay - 22,
-      hasNewBarrier: false,
-    });
-
-    const turn3FollowUp =
-      ((bestAnchor.newLos ? AI_PLANNER_CONFIG.GRAPPLE_VANTAGE_BONUS + 42 : 18) +
-        (bestOffenseT1 < 22 ? 40 : 0)) *
-      prof.utilityScale;
-
-    const totalValue =
-      turn1Value -
-      prof.lookaheadGamma2 * turn2CounterThreat +
-      prof.lookaheadGamma3 * turn3FollowUp;
-
-    return {
-      weaponIdx,
-      weapon,
-      target,
-      sol: {
-        weaponIdx,
-        target,
-        facing: bestAnchor.facing,
-        aimAngle: bestAnchor.localAng,
-        power: bestAnchor.pwr,
-        score: 0,
-      },
-      lookahead: {
-        turn1Value: Number(turn1Value.toFixed(1)),
-        turn2CounterThreat: Number(turn2CounterThreat.toFixed(1)),
-        turn3FollowUp: Number(turn3FollowUp.toFixed(1)),
-        totalValue: Number(totalValue.toFixed(1)),
-        strategy: nearWater ? 'grapple_escape' : 'grapple_high_ground',
-      },
-    };
+    return planGrappleCandidate(this, scrap, weaponIdx, target, enemies, bestOffenseT1);
   }
 
-  /**
-   * Utility Planner 3: Wooden Barrier (`wood_barrier`)
-   * Builds protective vertical wooden cover directly between an exposed/wounded Scrap
-   * and an enemy with direct LOS, dramatically cutting simulated Turn-2 counter-threat!
-   */
   _planBarrierCandidate(scrap, weaponIdx, target, enemies, bestOffenseT1) {
-    const weapon = scrap.weapons[weaponIdx];
-    const prof = this.profile;
-    const weaponsSys = this.scene.weapons;
-    if (!weaponsSys || typeof weaponsSys.canPlaceBarrier !== 'function') return null;
-
-    // Find the most dangerous enemy currently holding direct LOS on us
-    let threatEnemy = null;
-    let minThreatDist = Infinity;
-    for (let i = 0; i < enemies.length; i++) {
-      const e = enemies[i];
-      if (!this._hasLineOfSight(e, scrap)) continue;
-      const d = Math.hypot(e.centerX - scrap.centerX, e.centerY - scrap.centerY);
-      if (d < minThreatDist) {
-        minThreatDist = d;
-        threatEnemy = e;
-      }
-    }
-
-    const wounded = (scrap.hp || 100) <= (scrap.maxHp || 100) * 0.55;
-    if (!threatEnemy || (!wounded && bestOffenseT1 > 48)) return null;
-
-    const facing = threatEnemy.centerX >= scrap.centerX ? 1 : -1;
-    // Near-vertical barrier angle (-1.38 rad local => vertical wall shielding the Scrap!)
-    const localAngle = -1.38;
-    const worldAngle = facing === 1 ? localAngle : Math.PI - localAngle;
-
-    let validPoint = null;
-    for (const distOff of [58, 76, 94, 48]) {
-      const px = scrap.centerX + facing * distOff;
-      const py = scrap.centerY - 6;
-      if (weaponsSys.canPlaceBarrier(scrap, weapon, px, py, worldAngle)) {
-        validPoint = { x: px, y: py };
-        break;
-      }
-    }
-    if (!validPoint) return null;
-
-    const rawThreat = this._estimateEnemyCounterThreat(scrap, enemies, {
-      killedEnemy: null,
-      posX: scrap.centerX,
-      posY: scrap.centerY,
-      hasNewBarrier: false,
-    });
-    const shieldedThreat = this._estimateEnemyCounterThreat(scrap, enemies, {
-      killedEnemy: null,
-      posX: scrap.centerX,
-      posY: scrap.centerY,
-      hasNewBarrier: true,
-    });
-
-    const threatSaved = Math.max(0, rawThreat - shieldedThreat);
-    const turn1Value = (wounded ? 36 : 16) * prof.utilityScale;
-    const turn2CounterThreat = shieldedThreat;
-    const turn3FollowUp = (threatSaved * 1.45 + (wounded ? 48 : 22) + (bestOffenseT1 < 24 ? 32 : 0)) * prof.utilityScale;
-
-    const totalValue =
-      turn1Value -
-      prof.lookaheadGamma2 * turn2CounterThreat +
-      prof.lookaheadGamma3 * turn3FollowUp;
-
-    return {
-      weaponIdx,
-      weapon,
-      target: threatEnemy,
-      sol: {
-        weaponIdx,
-        target: threatEnemy,
-        facing,
-        aimAngle: localAngle,
-        power: 1.0,
-        score: 0,
-        targetPoint: validPoint,
-      },
-      lookahead: {
-        turn1Value: Number(turn1Value.toFixed(1)),
-        turn2CounterThreat: Number(turn2CounterThreat.toFixed(1)),
-        turn3FollowUp: Number(turn3FollowUp.toFixed(1)),
-        totalValue: Number(totalValue.toFixed(1)),
-        strategy: 'barrier_cover',
-      },
-    };
+    return planBarrierCandidate(this, scrap, weaponIdx, target, enemies, bestOffenseT1);
   }
 
-  /**
-   * Solves the preferred weapon and, if the shot would self-blast (e.g. inside a cave or
-   * behind a steep wall), automatically falls back to shared grenade/rocket/slingshot if safer.
-   */
   _solveBestSafeShot(scrap, primaryIdx, target) {
-    const primary = this._solveForWeapon(scrap, primaryIdx, target);
-    const primaryWeapon = scrap.weapons[primaryIdx];
-    const isBallistic =
-      primaryWeapon &&
-      !primaryWeapon.instantFire &&
-      !primaryWeapon.targetMap &&
-      primaryWeapon.kind !== 'melee' &&
-      primaryWeapon.kind !== 'mine' &&
-      primaryWeapon.kind !== 'walker';
-
-    if (!isBallistic || (primary.score ?? 0) < AI_PLANNER_CONFIG.UNSAFE_SHOT_THRESHOLD) {
-      return primary;
-    }
-
-    let best = primary;
-    const fallbackIndices = [1, 0];
-    for (let i = 0; i < fallbackIndices.length; i++) {
-      const idx = fallbackIndices[i];
-      if (idx === primaryIdx) continue;
-      const w = scrap.weapons[idx];
-      if (!w || w.ammo <= 0 || w.utility) continue;
-      const cand = this._solveForWeapon(scrap, idx, target);
-      if ((cand.score ?? Infinity) < (best.score ?? Infinity) - 120) {
-        best = cand;
-      }
-    }
-
-    if ((best.score ?? 0) >= AI_PLANNER_CONFIG.UNSAFE_SHOT_THRESHOLD) {
-      const altFacing = -(best.facing || 1);
-      for (const idx of [1, 0]) {
-        const w = scrap.weapons[idx];
-        if (!w || w.ammo <= 0 || w.utility) continue;
-        const cand = this._solveForWeapon(scrap, idx, target, altFacing);
-        if ((cand.score ?? Infinity) < (best.score ?? Infinity) - 250) {
-          best = cand;
-        }
-      }
-    }
-    return best;
+    return solveBestSafeShot(this, scrap, primaryIdx, target);
   }
 
   _scoreTrajectory(scrap, weapon, hit, target) {
-    if (hit.earlyBlocked) return 9999;
-
-    const prof = this.profile;
-    const targetDist = hit.impactDist ?? hit.minDist;
-    let score = targetDist;
-    const dangerR = (weapon.blastRadius || 48) + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX + 12;
-
-    const selfDist = Math.hypot(hit.x - scrap.centerX, hit.y - scrap.centerY);
-    if (selfDist < dangerR) {
-      const overlap = dangerR - selfDist;
-      score += (AI_PLANNER_CONFIG.SELF_BLAST_PENALTY_BASE + overlap * 32) * prof.selfSafetyWeight;
-    }
-
-    const scraps = this.scene.scraps || [];
-    for (let i = 0; i < scraps.length; i++) {
-      const ally = scraps[i];
-      if (!ally.alive || ally === scrap || ally.teamId !== scrap.teamId) continue;
-      const allyDist = Math.hypot(hit.x - ally.centerX, hit.y - ally.centerY);
-      if (allyDist < dangerR) {
-        score += (AI_PLANNER_CONFIG.ALLY_BLAST_PENALTY_BASE + (dangerR - allyDist) * 18) * prof.allySafetyWeight;
-      }
-    }
-
-    if (targetDist < (weapon.blastRadius || 46) && selfDist >= dangerR) {
-      score -= 35;
-    }
-    for (let i = 0; i < scraps.length; i++) {
-      const other = scraps[i];
-      if (!other.alive || other === target || other.teamId === scrap.teamId) continue;
-      const d = Math.hypot(hit.x - other.centerX, hit.y - other.centerY);
-      if (d < (weapon.blastRadius || 46) + 16) {
-        score -= 45;
-      }
-    }
-
-    return score;
+    return scoreBallisticTrajectory(this, scrap, weapon, hit, target);
   }
 
   _solveForWeapon(scrap, weaponIdx, target, forcedFacing = null, coarseOnly = false) {
-    const prof = this.profile;
-    const weapon = scrap.weapons[weaponIdx];
-    const dx = target.centerX - scrap.centerX;
-    const dy = target.centerY - scrap.centerY;
-    const facing = forcedFacing !== null ? forcedFacing : dx >= 0 ? 1 : -1;
-
-    const W = this.scene.worldW || WORLD_W;
-    const grav = this.scene.gravity ?? GRAVITY;
-    if (weapon.kind === 'airstrike') {
-      const fuzz = coarseOnly ? 0 : (Math.random() - 0.5) * prof.airstrikeFuzz;
-      return {
-        weaponIdx,
-        target,
-        facing,
-        aimAngle: -0.45,
-        power: 1,
-        score: 0,
-        targetPoint: {
-          x: Math.max(140, Math.min(W - 140, target.x + fuzz)),
-          y: target.y,
-        },
-      };
-    }
-
-    if (weapon.kind === 'melee' || weapon.kind === 'mine' || weapon.kind === 'walker') {
-      return { weaponIdx, target, facing, aimAngle: -0.28, power: 1, score: 0 };
-    }
-
-    if (weapon.kind === 'dart' || weapon.kind === 'spread') {
-      const dist = Math.hypot(dx, dy);
-      const tFlight = dist / weapon.maxSpeed;
-      const aimDy = dy - 0.5 * grav * (weapon.gravityFactor ?? 0) * tFlight * tFlight;
-      const localAngle = Math.atan2(aimDy, Math.abs(dx));
-      const fuzz = coarseOnly ? 0 : (Math.random() - 0.5) * prof.dartJitter;
-      return {
-        weaponIdx,
-        target,
-        facing,
-        aimAngle: Math.max(-1.42, Math.min(1.25, localAngle + fuzz)),
-        power: 1,
-        score: 0,
-      };
-    }
-
-    const perceivedWind = this.scene.wind * prof.windReadFactor;
-    let bestAngle = -0.65;
-    let bestPower = 0.52;
-    let bestScore = Infinity;
-    let bestHit = null;
-
-    const angles =
-      this.difficulty === 'easy'
-        ? [-1.2, -0.82, -0.46, -0.14]
-        : coarseOnly
-          ? [-1.32, -1.02, -0.72, -0.42, -0.12]
-          : [-1.35, -1.12, -0.88, -0.64, -0.4, -0.16, 0.04];
-    const powers =
-      this.difficulty === 'easy'
-        ? [0.22, 0.45, 0.72, 0.92]
-        : coarseOnly
-          ? [0.18, 0.36, 0.56, 0.76, 0.94]
-          : [0.14, 0.28, 0.44, 0.62, 0.78, 0.94];
-    const simDt = coarseOnly ? 0.055 : 0.04;
-
-    for (const ang of angles) {
-      for (const pwr of powers) {
-        const hit = this._simulateShot(scrap, weapon, facing, ang, pwr, perceivedWind, target, simDt);
-        const sc = this._scoreTrajectory(scrap, weapon, hit, target);
-        if (sc < bestScore) {
-          bestScore = sc;
-          bestAngle = ang;
-          bestPower = pwr;
-          bestHit = hit;
-        }
-      }
-    }
-
-    if (!coarseOnly && prof.refineSearch) {
-      const stepA = prof.deepRefine ? 0.04 : 0.06;
-      const stepP = prof.deepRefine ? 0.035 : 0.05;
-      for (let da = -0.1; da <= 0.1; da += stepA) {
-        for (let dp = -0.08; dp <= 0.08; dp += stepP) {
-          const ang = Math.max(-1.42, Math.min(1.2, bestAngle + da));
-          const pwr = Math.max(0.08, Math.min(1.0, bestPower + dp));
-          const hit = this._simulateShot(scrap, weapon, facing, ang, pwr, perceivedWind, target, 0.035);
-          const sc = this._scoreTrajectory(scrap, weapon, hit, target);
-          if (sc < bestScore) {
-            bestScore = sc;
-            bestAngle = ang;
-            bestPower = pwr;
-            bestHit = hit;
-          }
-        }
-      }
-    }
-
-    const angleJitter = coarseOnly ? 0 : (Math.random() - 0.5) * prof.angleJitter;
-    const powerJitter = coarseOnly ? 0 : (Math.random() - 0.5) * prof.powerJitter;
-
-    return {
-      weaponIdx,
-      target,
-      facing,
-      aimAngle: Math.max(-1.42, Math.min(1.2, bestAngle + angleJitter)),
-      power: Math.max(0.08, Math.min(0.98, bestPower + powerJitter)),
-      score: bestScore,
-      impactDist: bestHit ? (bestHit.impactDist ?? bestHit.minDist) : 999,
-      hitX: bestHit ? bestHit.x : undefined,
-      hitY: bestHit ? bestHit.y : undefined,
-    };
+    return solveWeaponAim(this, scrap, weaponIdx, target, forcedFacing, coarseOnly);
   }
 
   _simulateShot(scrap, weapon, facing, localAngle, power, wind, target, dt = 0.035) {
-    const worldAngle = facing === 1 ? localAngle : Math.PI - localAngle;
-    const speed = computeChargedWeaponSpeed(weapon, power);
-    const boomAccel =
-      weapon.kind === 'boomerang' ? computeBoomerangAccel(worldAngle, facing, power) : 0;
-
-    const terrain = this.scene.terrainPhysics;
-    if (terrain && !weapon.bounces) {
-      const cos = Math.cos(worldAngle);
-      const sin = Math.sin(worldAngle);
-      for (let r = 8; r <= 24; r += 8) {
-        if (terrain.isSolid(scrap.centerX + cos * r, scrap.centerY + sin * r)) {
-          return {
-            x: scrap.centerX + cos * r,
-            y: scrap.centerY + sin * r,
-            vx: 0,
-            vy: 0,
-            minDist: 9999,
-            endDist: 9999,
-            hitTerrain: true,
-            hitWater: false,
-            directHit: false,
-            earlyBlocked: true,
-          };
-        }
-      }
-    }
-
-    return this.scene.physicsWorld.simulateTrajectory({
-      x: scrap.centerX + Math.cos(worldAngle) * 24,
-      y: scrap.centerY + Math.sin(worldAngle) * 24,
-      vx: Math.cos(worldAngle) * speed,
-      vy: Math.sin(worldAngle) * speed,
-      windFactor: weapon.windFactor ?? 0,
-      gravityFactor: weapon.gravityFactor ?? 1,
-      wind,
-      accelX: boomAccel,
-      bounces: !!weapon.bounces,
-      restitution: weapon.restitution ?? 0.55,
-      fuse: weapon.fuse,
-      maxTime: weapon.fuse ? weapon.fuse : 4.8,
-      dt,
-      targetX: target.centerX,
-      targetY: target.centerY,
-    });
+    return simulateBallisticShot(this, scrap, weapon, facing, localAngle, power, wind, target, dt);
   }
 }

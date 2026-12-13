@@ -33,7 +33,7 @@ import {
   TRAINING_CONFIG,
   resolveTrainingWeaponIndex,
 } from './trainingScenarios.js';
-import { getDefaultAccessories } from '../art/accessories.js';
+import { getDefaultAccessories } from '../data/accessoriesCatalog.js';
 import {
   buildDioramaBackdrop,
   buildPaperOceanWaves,
@@ -48,9 +48,13 @@ import { Scrap } from './scrap.js';
 import { WeaponSystem } from './projectiles.js';
 import { AIController } from './ai.js';
 import { BattleInputController } from './inputController.js';
-import { PaperMarineLife } from './marineLife.js';
-import { PaperSkyBirds } from './skyBirds.js';
-import { ScrapDebrisSystem } from './scrapDebris.js';
+import { TestCaseController } from '../modes/TestCaseController.js';
+import { TrainingModeController } from '../modes/TrainingModeController.js';
+import { LevelEditorController } from '../modes/LevelEditorController.js';
+import { createEmptyTeamLog, createMatchTelemetry, buildMatchSummary } from '../modes/MatchSummaryBuilder.js';
+import { PaperMarineLife } from '../art/ambient/marineLife.js';
+import { PaperSkyBirds } from '../art/ambient/skyBirds.js';
+import { ScrapDebrisSystem } from '../art/ambient/scrapDebris.js';
 import { ActionReplayController } from './actionReplay.js';
 import { PerfProfiler } from './perfProfiler.js';
 import { graphicsSettings } from './graphicsSettings.js';
@@ -65,6 +69,11 @@ import {
 import { sfx } from '../audio/sfx.js';
 import { scrapVoices } from '../audio/scrapVoices.js';
 import { lofiMusic } from '../audio/lofiMusic.js';
+import { BattleAudioReactor } from '../audio/battleAudioReactor.js';
+import {
+  MatchSimulation,
+  formatTurnEndDamageNotice,
+} from '../sim/MatchSimulation.js';
 
 /**
  * Main Phaser 4 Battle Scene for Scraps.
@@ -75,6 +84,13 @@ export class BattleScene extends Phaser.Scene {
   constructor() {
     super({ key: 'BattleScene' });
     this.hudCallbacks = null;
+    this.sim = new MatchSimulation(this);
+    this.ecs = this.sim.ecs;
+    this.events = this.sim.events;
+    this.audioReactor = new BattleAudioReactor(this.events);
+    this.testCaseController = new TestCaseController(this);
+    this.trainingController = new TrainingModeController(this);
+    this.levelEditorController = new LevelEditorController(this);
     this.selectedThemeId = 'random';
     const matchup = teamStore.getMatchup();
     this.activeSlotIds = [...matchup.activeSlotIds];
@@ -402,45 +418,21 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _createEmptyTeamLog() {
-    return {
-      damage: 0,
-      selfDamage: 0,
-      totalKills: 0,
-      drownKills: 0,
-      weaponKills: {},
-      shotsFired: 0,
-      shotsHit: 0,
-      biggestHit: 0,
-    };
+    return createEmptyTeamLog();
   }
 
   _initMatchTelemetry(modeLabel = 'Standard Deathmatch') {
-    const scrapStats = {};
+    this.matchTelemetry = createMatchTelemetry({ modeLabel });
     for (const s of this.scraps) {
-      scrapStats[s.id] = {
+      this.matchTelemetry.scrapStats[s.id] = {
         id: s.id,
         name: s.name,
-        species: s.species,
         teamId: s.teamId,
+        species: s.species,
         damageDealt: 0,
         kills: 0,
-        shotsFired: 0,
-        biggestHit: 0,
       };
     }
-    this.matchTelemetry = {
-      startTimeMs: performance.now(),
-      modeLabel,
-      totalShots: 0,
-      totalDamage: 0,
-      drownings: 0,
-      fallDamageTotal: 0,
-      biggestHit: null,
-      weaponDamage: {},
-      scrapStats,
-      activeShotTeamId: null,
-      activeShotCredited: false,
-    };
   }
 
   _buildTeamRoster(teamCfg, count) {
@@ -467,799 +459,31 @@ export class BattleScene extends Phaser.Scene {
     return roster;
   }
 
-  startTestCase(testCase) {
-    if (!testCase) return;
-    sfx.unlock();
-    this.setPaused(false);
-    if (!this.assetsReady) {
-      this._pendingTestCase = testCase;
-      return;
-    }
-
-    this._clearMatch();
-    achievementStore.endMatchTracking();
-    this.activeTestCase = JSON.parse(JSON.stringify(testCase));
-    this.lastMatchSetup = {
-      kind: 'testcase',
-      testCase: JSON.parse(JSON.stringify(testCase)),
-      modeLabel: `Test Case • ${testCase.name || 'Custom Case'}`,
-    };
-    this.isTrainingMode = false;
-    this.activeTrainingScenario = null;
-    this.isCustomMode = false;
-    this.rules = normalizeMatchRules(DEFAULT_MATCH_RULES);
-    this.worldW = WORLD_W;
-    this.worldH = WORLD_H;
-    this.waterY = WATER_Y;
-    this.targetWaterY = WATER_Y;
-    this.gravity = GRAVITY;
-    this.maxWind = MAX_WIND;
-    this.turnDuration = TURN_DURATION;
-    this.retreatDuration = RETREAT_DURATION;
-    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
-    this.theme = this._pickTheme(testCase.themeId || 'meadow');
-
-    const backdrop = buildDioramaBackdrop(this, this.theme);
-    this.bgObjects = backdrop.bgObjects;
-    this.sunObj = backdrop.sunObj;
-    this.moonObj = backdrop.moonObj;
-    this.hangingClouds = backdrop.hangingClouds;
-    this.fieldAnimators = backdrop.fieldAnimators || [];
-    this.dayNight = backdrop.dayNight;
-
-    const startPhase = Number.isFinite(Number(testCase.dayPhase))
-      ? ((Number(testCase.dayPhase) % 1) + 1) % 1
-      : 0.16;
-    this.dayCycleStartOffset = startPhase;
-    this.dayPhase = startPhase;
-    this.targetDayPhase = startPhase;
-    this._lastTodLabel = '';
-
-    this.terrainSeed = Number(testCase.seed) || 1337;
-    const initialCraters = Array.isArray(testCase.craters)
-      ? testCase.craters.map((c) => ({ cx: c.cx, cy: c.cy, r: c.r }))
-      : [];
-    this.terrainSpec = {
-      layout: testCase.layout || 'flat_cliff',
-      themeId: this.theme.id,
-      biomeMix: testCase.biomeMix || 'mixed',
-      craters: initialCraters,
-    };
-    this.carvedCraters = initialCraters.map((c) => ({ ...c }));
-
-    this.terrainPhysics = new TerrainPhysics(this.terrainSeed, this.terrainSpec);
-    this.physicsWorld = new PhysicsWorld({
-      gravity: this.gravity,
-      wind: this.wind,
-      terrain: this.terrainPhysics,
-    });
-    this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
-    this.landscapeLighting = new LandscapeLightingSystem(this, this.terrainArt);
-
-    this.waterLayers = buildPaperOceanWaves(this, this.theme);
-    this.marineLife = new PaperMarineLife(this);
-    this.skyBirds = new PaperSkyBirds(this, {
-      terrainArt: this.terrainArt,
-      mountainRidges: backdrop.mountainRidges,
-    });
-    this.scrapDebris = new ScrapDebrisSystem(this, this.physicsWorld);
-
-    this.fx = new BattleEffectsPresenter(this);
-    this.fx.initWindLeaves(this.worldW, this.waterY);
-    this._syncAmbientGraphicsVisibility();
-
-    const scrapSpecs = Array.isArray(testCase.scraps) && testCase.scraps.length > 0
-      ? testCase.scraps
-      : [{ teamId: 'teamA', isAI: false, species: 'capybara', name: 'Biscuit', x: 1200, y: 800, snapToGround: true, facing: 1, hp: 100 }];
-
-    const presentSlots = TEAM_SLOT_IDS.filter((slotId) =>
-      scrapSpecs.some((s) => (TEAM_SLOT_IDS.includes(s.teamId) ? s.teamId : 'teamA') === slotId)
-    );
-    this.activeSlotIds = presentSlots.length >= 2 ? presentSlots : ['teamA', 'teamB'];
-
-    this.slotConfigs = {};
-    for (const slotId of TEAM_SLOT_IDS) {
-      const specsForSlot = scrapSpecs.filter(
-        (s) => (TEAM_SLOT_IDS.includes(s.teamId) ? s.teamId : 'teamA') === slotId
-      );
-      const allAI = specsForSlot.length > 0 && specsForSlot.every((s) => s.isAI);
-      const pal = TEAMS[slotId] || TEAMS.teamA;
-      this.slotConfigs[slotId] = {
-        id: `tc_${slotId}`,
-        name: `${pal.slotLabel || slotId} (Test)`,
-        type: allAI ? 'cpu' : 'human',
-        aiSkill: 'medium',
-        slotId,
-        isAI: allAI,
-      };
-    }
-
-    this.scraps = scrapSpecs.map((spec, idx) => {
-      const teamId = TEAM_SLOT_IDS.includes(spec.teamId) ? spec.teamId : 'teamA';
-      const x = Phaser.Math.Clamp(Number(spec.x) || 1200 + idx * 120, 100, WORLD_W - 100);
-      let y = Number(spec.y) || 780;
-      if (spec.snapToGround !== false) {
-        const groundY = this.terrainPhysics.findTopGroundY(x);
-        if (groundY !== null) y = groundY;
-      }
-      return new Scrap(this, {
-        id: `tc_${teamId}_${idx}`,
-        teamId,
-        isAI: !!spec.isAI,
-        species: spec.species || 'capybara',
-        name: spec.name || `Scrap ${idx + 1}`,
-        accessories: spec.accessories || {},
-        x,
-        y,
-        facing: Number(spec.facing) < 0 ? -1 : 1,
-        hp: spec.hp ?? 100,
-        selectedWeaponIndex: spec.selectedWeaponIndex ?? 0,
-      });
-    });
-
-    this._initialTeamCounts = {};
-    this._initialTeamMaxHp = {};
-    this.teamTurnIndex = {};
-    this.matchLog = {};
-    for (const slotId of this.activeSlotIds) {
-      const list = this.scraps.filter((s) => s.teamId === slotId);
-      this._initialTeamCounts[slotId] = list.length;
-      this._initialTeamMaxHp[slotId] = Math.max(
-        100,
-        list.reduce((sum, s) => sum + (s.maxHp || 100), 0)
-      );
-      this.teamTurnIndex[slotId] = -1;
-      this.matchLog[slotId] = this._createEmptyTeamLog();
-    }
-    this._initMatchTelemetry(`Test Case • ${testCase.name || 'Custom Case'}`);
-
-    this.weapons = new WeaponSystem(this);
-    this.ai = new AIController(this, 'medium');
-
-    const firstTeam = this.scraps[0]?.teamId || this.activeSlotIds[0] || 'teamA';
-    const firstIdx = Math.max(0, this.activeSlotIds.indexOf(firstTeam));
-    this.turnNumber = 0;
-    this.currentTeamId =
-      this.activeSlotIds[(firstIdx - 1 + this.activeSlotIds.length) % this.activeSlotIds.length];
-    this.activeScrap = null;
-    this.turnTimer = TURN_DURATION;
-    this.lastTickSecond = 6;
-    this.retreatTimer = 0;
-    this.settleTimer = 0;
-    this.introTimer = 0;
-    this.shotsRemainingThisTurn = 1;
-    this._testCaseFixedWind = Number.isFinite(Number(testCase.wind)) ? Math.round(Number(testCase.wind)) : 0;
-    this.wind = this._testCaseFixedWind;
-
-    this.matchStats = {
-      turns: 0,
-      themeName: `${this.theme.name} • ${testCase.name}`,
-    };
-
-    const cam = this.cameras.main;
-    const minZoom = Math.max(
-      CAMERA_CONFIG.MIN_ZOOM_FLOOR,
-      cam.width / (this.worldW || WORLD_W),
-      cam.height / (this.worldH || WORLD_H)
-    );
-    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, minZoom, 1.18);
-    cam.setZoom(this.targetZoom);
-    const first = this.scraps[0];
-    cam.centerOn(first ? first.x : WORLD_W / 2, first ? first.y - 45 : 740);
-
-    this.matchRunning = true;
-    this._beginNextTurn();
-  }
-
-  reloadActiveTestCase() {
-    if (this.activeTestCase) {
-      this.startTestCase(this.activeTestCase);
-    }
-  }
-
-  startTrainingScenario(scenario) {
-    if (!scenario) return;
-    sfx.unlock();
-    this.setPaused(false);
-    if (!this.assetsReady) {
-      this._pendingTrainingScenario = scenario;
-      return;
-    }
-
-    this._clearMatch();
-    achievementStore.endMatchTracking();
-    this.activeTestCase = null;
-    this.isCustomMode = false;
-    this.isTrainingMode = true;
-    this.activeTrainingScenario = scenario;
-    this.lastMatchSetup = {
-      kind: 'training',
-      scenario: { ...scenario },
-      modeLabel: `Training • ${scenario.title}`,
-    };
-    this._testCaseFixedWind = null;
-
-    this.rules = normalizeMatchRules({
-      ...DEFAULT_MATCH_RULES,
-      ammoMode: 'unlimited',
-      dayCycleTurns: 0,
-      retreatDuration: RETREAT_DURATION,
-      suddenDeathTurn: 0,
-    });
-    this.worldW = WORLD_W;
-    this.worldH = WORLD_H;
-    this.waterY = WATER_Y;
-    this.targetWaterY = WATER_Y;
-    this.gravity = GRAVITY;
-    this.maxWind = MAX_WIND;
-    this.turnDuration = TURN_DURATION;
-    this.retreatDuration = this.rules.retreatDuration;
-    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
-    this.theme = this._pickTheme(scenario.themeId || 'meadow');
-
-    const backdrop = buildDioramaBackdrop(this, this.theme);
-    this.bgObjects = backdrop.bgObjects;
-    this.sunObj = backdrop.sunObj;
-    this.moonObj = backdrop.moonObj;
-    this.hangingClouds = backdrop.hangingClouds;
-    this.fieldAnimators = backdrop.fieldAnimators || [];
-    this.dayNight = backdrop.dayNight;
-
-    const startPhase = Number.isFinite(Number(scenario.dayPhase))
-      ? ((Number(scenario.dayPhase) % 1) + 1) % 1
-      : 0.16;
-    this.dayCycleStartOffset = startPhase;
-    this.dayPhase = startPhase;
-    this.targetDayPhase = startPhase;
-    this._lastTodLabel = '';
-
-    this.terrainSeed = Number(scenario.seed) || 1101;
-    this.terrainSpec = {
-      layout: scenario.layout || 'training_range',
-      themeId: this.theme.id,
-      biomeMix: scenario.biomeMix || 'meadow_classic',
-      craters: [],
-    };
-    this.carvedCraters = [];
-    this.wind = Number.isFinite(Number(scenario.wind)) ? Math.round(Number(scenario.wind)) : 0;
-
-    this.terrainPhysics = new TerrainPhysics(this.terrainSeed, this.terrainSpec);
-    this.physicsWorld = new PhysicsWorld({
-      gravity: this.gravity,
-      wind: this.wind,
-      terrain: this.terrainPhysics,
-    });
-    this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
-    this.landscapeLighting = new LandscapeLightingSystem(this, this.terrainArt);
-
-    this.waterLayers = buildPaperOceanWaves(this, this.theme);
-    this.marineLife = new PaperMarineLife(this);
-    this.skyBirds = new PaperSkyBirds(this, {
-      terrainArt: this.terrainArt,
-      mountainRidges: backdrop.mountainRidges,
-    });
-    this.scrapDebris = new ScrapDebrisSystem(this, this.physicsWorld);
-    this.fx = new BattleEffectsPresenter(this);
-    this.fx.initWindLeaves(this.worldW, this.waterY);
-    this._syncAmbientGraphicsVisibility();
-
-    this.activeSlotIds = [TRAINING_CONFIG.PLAYER_TEAM_ID, TRAINING_CONFIG.DUMMY_TEAM_ID];
-    this.slotConfigs = {
-      [TRAINING_CONFIG.PLAYER_TEAM_ID]: {
-        id: 'training_player',
-        name: 'Trainee',
-        type: 'human',
-        aiSkill: 'medium',
-        slotId: TRAINING_CONFIG.PLAYER_TEAM_ID,
-        isAI: false,
-      },
-      [TRAINING_CONFIG.DUMMY_TEAM_ID]: {
-        id: 'training_dummy',
-        name: 'Target Dummy',
-        type: 'human',
-        aiSkill: 'easy',
-        slotId: TRAINING_CONFIG.DUMMY_TEAM_ID,
-        isAI: false,
-      },
-    };
-
-    const playerScrap = this._createTrainingScrap('player');
-    const dummyScrap = this._createTrainingScrap('dummy');
-    this.scraps = [playerScrap, dummyScrap];
-
-    this._initialTeamCounts = {
-      [TRAINING_CONFIG.PLAYER_TEAM_ID]: 1,
-      [TRAINING_CONFIG.DUMMY_TEAM_ID]: 1,
-    };
-    this._initialTeamMaxHp = {
-      [TRAINING_CONFIG.PLAYER_TEAM_ID]: playerScrap.maxHp,
-      [TRAINING_CONFIG.DUMMY_TEAM_ID]: dummyScrap.maxHp,
-    };
-    this.teamTurnIndex = {
-      [TRAINING_CONFIG.PLAYER_TEAM_ID]: -1,
-      [TRAINING_CONFIG.DUMMY_TEAM_ID]: -1,
-    };
-    this.matchLog = {
-      [TRAINING_CONFIG.PLAYER_TEAM_ID]: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
-      [TRAINING_CONFIG.DUMMY_TEAM_ID]: { damage: 0, totalKills: 0, drownKills: 0, weaponKills: {} },
-    };
-
-    this.weapons = new WeaponSystem(this);
-    this.ai = new AIController(this, 'easy');
-
-    this.turnNumber = 0;
-    this.currentTeamId = TRAINING_CONFIG.DUMMY_TEAM_ID;
-    this.activeScrap = null;
-    this.turnTimer = TURN_DURATION;
-    this.lastTickSecond = 6;
-    this.retreatTimer = 0;
-    this.settleTimer = 0;
-    this.introTimer = 0;
-    this.shotsRemainingThisTurn = 1;
-    this.matchStats = {
-      turns: 0,
-      themeName: `Training • ${scenario.title}`,
-    };
-
-    const cam = this.cameras.main;
-    const minZoom = Math.max(
-      CAMERA_CONFIG.MIN_ZOOM_FLOOR,
-      cam.width / (this.worldW || WORLD_W),
-      cam.height / (this.worldH || WORLD_H)
-    );
-    this.targetZoom = Phaser.Math.Clamp(cam.width / 1420, minZoom, 1.12);
-    cam.setZoom(this.targetZoom);
-    const midX = (playerScrap.x + dummyScrap.x) * 0.5;
-    const midY = (playerScrap.y + dummyScrap.y) * 0.5 - 50;
-    cam.centerOn(midX, midY);
-
-    this.matchRunning = true;
-    this._beginNextTurn();
-  }
-
-  _createTrainingScrap(role) {
-    const sc = this.activeTrainingScenario;
-    const isPlayer = role === 'player';
-    const x = isPlayer ? sc.player.x : sc.dummy.x;
-    const groundY = this.terrainPhysics.findTopGroundY(x);
-    const y = groundY !== null ? groundY : this.waterY - 260;
-    const species = isPlayer ? sc.species : sc.dummy.species;
-    const weaponIdx = isPlayer ? resolveTrainingWeaponIndex(sc) : 0;
-
-    return new Scrap(this, {
-      id: `train_${role}_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`,
-      teamId: isPlayer ? TRAINING_CONFIG.PLAYER_TEAM_ID : TRAINING_CONFIG.DUMMY_TEAM_ID,
-      isAI: false,
-      species,
-      name: isPlayer ? sc.scrapName : sc.dummy.name || 'Target Dummy',
-      accessories: getDefaultAccessories(species),
-      x,
-      y,
-      facing: isPlayer ? sc.player.facing : sc.dummy.facing,
-      hp: isPlayer ? 100 : sc.dummy.hp || TRAINING_CONFIG.DUMMY_DEFAULT_HP,
-      maxHp: isPlayer ? 100 : sc.dummy.hp || TRAINING_CONFIG.DUMMY_DEFAULT_HP,
-      ammoMode: 'unlimited',
-      selectedWeaponIndex: weaponIdx,
-    });
-  }
-
-  _respawnTrainingScrap(role) {
-    if (!this.isTrainingMode || !this.activeTrainingScenario || !this.matchRunning) return;
-    const targetTeam =
-      role === 'player' ? TRAINING_CONFIG.PLAYER_TEAM_ID : TRAINING_CONFIG.DUMMY_TEAM_ID;
-    const prevWeaponIdx =
-      role === 'player'
-        ? this.scraps.find((s) => s.teamId === targetTeam)?.selectedWeaponIndex ??
-          resolveTrainingWeaponIndex(this.activeTrainingScenario)
-        : 0;
-
-    // Remove dead Scrap(s) on this side and replace with a fresh full-HP Scrap
-    for (let i = this.scraps.length - 1; i >= 0; i--) {
-      if (this.scraps[i].teamId === targetTeam) {
-        if (this.activeScrap === this.scraps[i]) this.activeScrap = null;
-        this.scraps[i].destroy();
-        this.scraps.splice(i, 1);
-      }
-    }
-
-    const fresh = this._createTrainingScrap(role);
-    if (role === 'player') {
-      fresh.selectedWeaponIndex = prevWeaponIdx;
-      this.scraps.unshift(fresh);
-    } else {
-      this.scraps.push(fresh);
-    }
-
-    this.spawnPaperConfetti(fresh.x, fresh.centerY, 14, ['#F7F1E3', '#E7BA5E', '#6D9C60']);
-    this.spawnSmokePuff(fresh.x, fresh.centerY, 0.45, 0xfaf3e3);
-    if (role === 'dummy') {
-      this.spawnDamageNumber(fresh.x, fresh.y - 48, 'FRESH TARGET READY!', '#2E6F8E');
-    } else {
-      this.activeScrap = fresh;
-      fresh.setActive(true);
-    }
-    this.emitHudState();
-  }
-
-  reloadActiveTrainingScenario() {
-    if (this.isTrainingMode && this.activeTrainingScenario) {
-      this.startTrainingScenario(this.activeTrainingScenario);
-    }
-  }
-
-  selectTrainingFeaturedWeapon() {
-    if (!this.isTrainingMode || !this.activeTrainingScenario || !this.activeScrap) return;
-    const idx = resolveTrainingWeaponIndex(this.activeTrainingScenario);
-    this.selectActiveWeapon(idx);
-  }
-
-  // ===========================================================================
-  // CUSTOM LEVEL EDITOR MODE
-  // ===========================================================================
-
-  startLevelEditor(level = null) {
-    sfx.unlock();
-    this.setPaused(false);
-    if (!this.assetsReady) {
-      this._pendingEditorLevel = level || false;
-      return;
-    }
-
-    this.activeTestCase = null;
-    this.isTrainingMode = false;
-    this.activeTrainingScenario = null;
-    this.isCustomMode = false;
-    this.matchRunning = false;
-    this.isEditorMode = true;
-    this.inputController?.resetDragAndPaint();
-    this.editorUndoStack = [];
-    this.editorLevel = level
-      ? normalizeCustomLevel(JSON.parse(JSON.stringify(level)))
-      : customLevelStore.createBlank('flat_island', 'meadow');
-
-    this._rebuildEditorScene(false);
-    this._notifyEditorState();
-  }
-
-  exitLevelEditor() {
-    this.isEditorMode = false;
-    this.inputController?.resetDragAndPaint();
-    this.fx?.clearAirstrikeReticle();
-    this.returnToTitle();
-  }
-
-  setEditorTool(patch = {}) {
-    this.editorTool = { ...this.editorTool, ...patch };
-    if (patch.dayPhase !== undefined && this.isEditorMode) {
-      this.dayPhase = Number(patch.dayPhase) || 0.18;
-      this.targetDayPhase = this.dayPhase;
-    }
-    this._notifyEditorState();
-  }
-
-  setEditorLevelMeta(patch = {}) {
-    if (!this.isEditorMode || !this.editorLevel) return;
-    const needsRebuild =
-      (patch.themeId && patch.themeId !== this.editorLevel.themeId) ||
-      (patch.basePreset && patch.basePreset !== this.editorLevel.basePreset);
-    if (patch.name !== undefined) this.editorLevel.name = String(patch.name);
-    if (patch.themeId) this.editorLevel.themeId = patch.themeId;
-    if (patch.basePreset) this.editorLevel.basePreset = patch.basePreset;
-    if (needsRebuild) {
-      this._rebuildEditorScene(true);
-    }
-    this._notifyEditorState();
-  }
-
-  _pushEditorUndo() {
-    if (!this.editorLevel) return;
-    this.editorUndoStack.push(
-      JSON.stringify({
-        strokes: this.editorLevel.strokes,
-        boulders: this.editorLevel.boulders,
-        lights: this.editorLevel.lights,
-        props: this.editorLevel.props,
-      })
-    );
-    if (this.editorUndoStack.length > 40) this.editorUndoStack.shift();
-  }
-
-  editorUndo() {
-    if (!this.isEditorMode || !this.editorLevel || this.editorUndoStack.length === 0) return false;
-    const snap = JSON.parse(this.editorUndoStack.pop());
-    this.editorLevel.strokes = snap.strokes || [];
-    this.editorLevel.boulders = snap.boulders || [];
-    this.editorLevel.lights = snap.lights || [];
-    this.editorLevel.props = snap.props || [];
-    this._rebuildEditorScene(true);
-    this._notifyEditorState();
-    return true;
-  }
-
-  editorClear() {
-    if (!this.isEditorMode || !this.editorLevel) return;
-    this._pushEditorUndo();
-    this.editorLevel.strokes = [];
-    this.editorLevel.boulders = [];
-    this.editorLevel.lights = [];
-    this.editorLevel.props = [];
-    this._rebuildEditorScene(true);
-    this._notifyEditorState();
-  }
-
-  saveCurrentEditorLevel() {
-    if (!this.editorLevel) return null;
-    const saved = customLevelStore.save(this.editorLevel);
-    this.editorLevel = normalizeCustomLevel(JSON.parse(JSON.stringify(saved)));
-    this._notifyEditorState();
-    return saved;
-  }
-
-  _notifyEditorState() {
-    if (this.hudCallbacks?.onEditorUpdate && this.editorLevel) {
-      this.hudCallbacks.onEditorUpdate({
-        level: this.editorLevel,
-        tool: { ...this.editorTool },
-        canUndo: this.editorUndoStack.length > 0,
-      });
-    }
-  }
-
-  _rebuildEditorScene(preserveCamera = true) {
-    const cam = this.cameras.main;
-    const prevScrollX = cam.scrollX;
-    const prevScrollY = cam.scrollY;
-    const prevZoom = this.targetZoom;
-
-    this._clearMatch();
-    achievementStore.endMatchTracking();
-
-    const lvl = this.editorLevel;
-    this.worldW = lvl.worldW || WORLD_W;
-    this.worldH = lvl.worldH || WORLD_H;
-    this.waterY = lvl.waterY || WATER_Y;
-    this.targetWaterY = this.waterY;
-    this.gravity = GRAVITY;
-    this.wind = 0;
-    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
-
-    this.theme = this._pickTheme(lvl.themeId || 'meadow');
-    const backdrop = buildDioramaBackdrop(this, this.theme);
-    this.bgObjects = backdrop.bgObjects;
-    this.sunObj = backdrop.sunObj;
-    this.moonObj = backdrop.moonObj;
-    this.hangingClouds = backdrop.hangingClouds;
-    this.fieldAnimators = backdrop.fieldAnimators || [];
-    this.dayNight = backdrop.dayNight;
-    this.dayPhase = this.editorTool.dayPhase ?? 0.18;
-    this.targetDayPhase = this.dayPhase;
-
-    this.terrainSeed = 4242;
-    this.terrainSpec = {
-      layout: 'custom_level',
-      customLevel: lvl,
-      themeId: this.theme.id,
-      biomeMix: 'meadow_classic',
-      worldW: this.worldW,
-      worldH: this.worldH,
-      waterY: this.waterY,
-      craters: [],
-    };
-    this.terrainPhysics = new TerrainPhysics(this.terrainSeed, this.terrainSpec);
-    this.physicsWorld = new PhysicsWorld({
-      gravity: this.gravity,
-      wind: 0,
-      terrain: this.terrainPhysics,
-    });
-    this.terrainArt = new TerrainArtRenderer(this, this.terrainPhysics, this.theme);
-    this.landscapeLighting = new LandscapeLightingSystem(this, this.terrainArt);
-    this.waterLayers = buildPaperOceanWaves(this, this.theme);
-    this.marineLife = new PaperMarineLife(this);
-    this.fx = new BattleEffectsPresenter(this);
-    this.fx.initWindLeaves(this.worldW, this.waterY);
-    this._syncAmbientGraphicsVisibility();
-    this.scraps = [];
-
-    if (preserveCamera) {
-      this.targetZoom = prevZoom;
-      cam.setZoom(prevZoom);
-      cam.scrollX = prevScrollX;
-      cam.scrollY = prevScrollY;
-    } else {
-      const fitZoom = Math.max(
-        CAMERA_CONFIG.MIN_ZOOM_FLOOR,
-        Math.min(0.82, cam.width / this.worldW)
-      );
-      this.targetZoom = fitZoom;
-      cam.setZoom(fitZoom);
-      cam.centerOn(this.worldW * 0.5, this.worldH * 0.56);
-    }
-  }
-
-  _snapEditorSurfaceY(x, y) {
-    if (!this.terrainPhysics) return Math.round(y);
-    const snapped = this.terrainPhysics.findGroundNear(x, y, 28, 36);
-    return snapped !== null ? Math.round(snapped) : Math.round(y);
-  }
-
-  _applyEditorBrushPoint(wx, wy) {
-    if (!this.editorLevel || !this.terrainPhysics || !this.terrainArt) return;
-    const t = this.editorTool;
-    const stroke = {
-      tool: t.tool === 'erase' ? 'erase' : 'add',
-      x: Math.round(wx),
-      y: Math.round(wy),
-      r: Math.round(t.radius || 54),
-      biome: t.tool === 'erase' ? undefined : t.biome || 'grass',
-    };
-    this.editorLevel.strokes.push(stroke);
-    if (this.editorLevel.strokes.length > 600) this.editorLevel.strokes.shift();
-
-    // If first time painting Prismatic Glass on a non-glass canvas, rebuild once to enable WebGL glass shader!
-    if (stroke.biome === 'glass' && !this.terrainArt.hasGlass) {
-      this._rebuildEditorScene(true);
-      this._notifyEditorState();
-      return;
-    }
-
-    this.terrainPhysics.applyCustomStroke(stroke);
-    this.terrainPhysics.commitInitialFieldSnapshot();
-    this.terrainArt.applyCustomStrokeVisual(stroke);
-    this._notifyEditorState();
-  }
-
-  /**
-   * Executes the active level-editor tool at world coordinates `(wx, wy)`.
-   * Returns `true` when the tool begins a continuous brush stroke (add / erase).
-   */
-  handleEditorToolDown(wx, wy) {
-    const t = this.editorTool;
-
-    switch (t.tool) {
-      case 'add':
-      case 'erase':
-        this._pushEditorUndo();
-        this._applyEditorBrushPoint(wx, wy);
-        sfx.playBounce(0.5);
-        return true;
-
-      case 'rect':
-        this._pushEditorUndo();
-        this.editorLevel.strokes.push({
-          tool: 'rect',
-          x: Math.round(wx),
-          y: Math.round(wy),
-          w: Math.round(t.rectW || 180),
-          h: Math.round(t.rectH || 34),
-          angle: ((t.rectAngle || 0) * Math.PI) / 180,
-          biome: t.biome || 'grass',
-        });
-        this._rebuildEditorScene(true);
-        sfx.playWoodBuild();
-        this._notifyEditorState();
-        return false;
-
-      case 'boulder': {
-        this._pushEditorUndo();
-        const rx = Math.round(t.boulderSize || 28);
-        const ry = Math.round(rx * 0.78);
-        this.editorLevel.boulders.push({
-          x: Math.round(wx),
-          y: Math.round(wy),
-          rx,
-          ry,
-          variant: this.editorLevel.boulders.length % 3,
-          seed: Math.floor(100 + Math.random() * 9000),
-        });
-        this._rebuildEditorScene(true);
-        sfx.playBounce(0.8);
-        this._notifyEditorState();
-        return false;
-      }
-
-      case 'light': {
-        this._pushEditorUndo();
-        const sy = this._snapEditorSurfaceY(wx, wy);
-        if (this.editorLevel.lights.length >= 16) {
-          this.editorLevel.lights.shift();
-        }
-        this.editorLevel.lights.push({
-          kind: t.lightKind || 'streetlamp',
-          x: Math.round(wx),
-          y: sy,
-          flipX: Math.random() < 0.5,
-        });
-        this._rebuildEditorScene(true);
-        sfx.playWeaponSwitch();
-        this._notifyEditorState();
-        return false;
-      }
-
-      case 'prop': {
-        this._pushEditorUndo();
-        const sy = this._snapEditorSurfaceY(wx, wy);
-        const def = EDITOR_PROP_KINDS.find((k) => k.id === t.propId) || EDITOR_PROP_KINDS[0];
-        this.editorLevel.props.push({
-          propId: def.id,
-          x: Math.round(wx),
-          y: sy,
-          scale: def.scale || 0.9,
-          flipX: Math.random() < 0.5,
-        });
-        this._rebuildEditorScene(true);
-        sfx.playWeaponSwitch();
-        this._notifyEditorState();
-        return false;
-      }
-
-      case 'remove': {
-        const hitRadius = 56;
-        let bestType = null;
-        let bestIdx = -1;
-        let bestDist = hitRadius;
-
-        const scan = (arr, type) => {
-          arr.forEach((it, idx) => {
-            const d = Math.hypot(it.x - wx, it.y - wy);
-            if (d < bestDist) {
-              bestDist = d;
-              bestType = type;
-              bestIdx = idx;
-            }
-          });
-        };
-        scan(this.editorLevel.lights, 'lights');
-        scan(this.editorLevel.boulders, 'boulders');
-        scan(this.editorLevel.props, 'props');
-
-        if (bestType && bestIdx >= 0) {
-          this._pushEditorUndo();
-          this.editorLevel[bestType].splice(bestIdx, 1);
-          this._rebuildEditorScene(true);
-          sfx.playDig();
-          this._notifyEditorState();
-        }
-        return false;
-      }
-
-      default:
-        return false;
-    }
-  }
-
-  handleEditorBrushDrag(wx, wy) {
-    this._applyEditorBrushPoint(wx, wy);
-  }
-
-  captureLiveTestCase(customName = '') {
-    const aliveScraps = this.scraps.filter((s) => s.alive);
-    const sourceScraps = aliveScraps.length > 0 ? aliveScraps : this.scraps;
-    return {
-      name:
-        (customName || '').trim() ||
-        `Snapshot Turn ${Math.max(1, this.turnNumber)} (${this.theme?.name || 'Meadow'})`,
-      description: `Captured live state on turn ${Math.max(1, this.turnNumber)} with ${this.carvedCraters.length} crater(s) and ${sourceScraps.length} Scrap(s).`,
-      themeId: this.theme?.id || 'meadow',
-      layout: this.terrainSpec?.layout || 'random',
-      seed: this.terrainSeed || 1337,
-      wind: Math.round(this.wind || 0),
-      dayPhase: Number(((((this.dayPhase || 0.16) % 1) + 1) % 1).toFixed(2)),
-      craters: this.carvedCraters.map((c) => ({ cx: c.cx, cy: c.cy, r: c.r })),
-      scraps: sourceScraps.map((s) => ({
-        teamId: s.teamId,
-        isAI: !!s.isAI,
-        species: s.species,
-        name: s.name,
-        x: Math.round(s.x),
-        y: Math.round(s.y),
-        snapToGround: false,
-        facing: s.facing < 0 ? -1 : 1,
-        hp: Math.max(1, Math.round(s.hp)),
-        selectedWeaponIndex: s.selectedWeaponIndex || 0,
-        accessories: { ...s.accessories },
-      })),
-    };
-  }
+  // --- Mode Controller Delegates (src/modes/*) ---
+  startTestCase(testCase) { return this.testCaseController.startTestCase(testCase); }
+  reloadActiveTestCase() { return this.testCaseController.reloadActiveTestCase(); }
+  captureLiveTestCase(customName = '') { return this.testCaseController.captureLiveTestCase(customName); }
+
+  startTrainingScenario(scenario) { return this.trainingController.startTrainingScenario(scenario); }
+  _createTrainingScrap(role) { return this.trainingController._createTrainingScrap(role); }
+  _respawnTrainingScrap(role) { return this.trainingController._respawnTrainingScrap(role); }
+  reloadActiveTrainingScenario() { return this.trainingController.reloadActiveTrainingScenario(); }
+  selectTrainingFeaturedWeapon() { return this.trainingController.selectTrainingFeaturedWeapon(); }
+
+  startLevelEditor(level = null) { return this.levelEditorController.startLevelEditor(level); }
+  exitLevelEditor() { return this.levelEditorController.exitLevelEditor(); }
+  setEditorTool(patch = {}) { return this.levelEditorController.setEditorTool(patch); }
+  setEditorLevelMeta(patch = {}) { return this.levelEditorController.setEditorLevelMeta(patch); }
+  _pushEditorUndo() { return this.levelEditorController._pushEditorUndo(); }
+  editorUndo() { return this.levelEditorController.editorUndo(); }
+  editorClear() { return this.levelEditorController.editorClear(); }
+  saveCurrentEditorLevel() { return this.levelEditorController.saveCurrentEditorLevel(); }
+  _notifyEditorState() { return this.levelEditorController._notifyEditorState(); }
+  _rebuildEditorScene(preserveCamera = true) { return this.levelEditorController._rebuildEditorScene(preserveCamera); }
+  _snapEditorSurfaceY(x, y) { return this.levelEditorController._snapEditorSurfaceY(x, y); }
+  _applyEditorBrushPoint(wx, wy) { return this.levelEditorController._applyEditorBrushPoint(wx, wy); }
+  handleEditorToolDown(wx, wy) { return this.levelEditorController.handleEditorToolDown(wx, wy); }
+  handleEditorBrushDrag(wx, wy) { return this.levelEditorController.handleEditorBrushDrag(wx, wy); }
 
   _pickTheme(themeId) {
     if (themeId && themeId !== 'random' && MAP_THEMES[themeId]) {
@@ -1321,6 +545,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.simLoop?.reset();
     this.actionReplay?.reset();
+    this.sim?.resetEntities();
     this._lastGameOverPayload = null;
   }
 
@@ -1802,58 +1027,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat) {
-    const name = scrap?.name || 'Active Scrap';
-    const cause =
-      hitSource?.cause ||
-      (hitSource?.weaponKind === 'mine'
-        ? DAMAGE_CAUSE.MINE
-        : hitSource?.weaponId
-          ? DAMAGE_CAUSE.BLAST
-          : DAMAGE_CAUSE.OTHER);
-    const weaponNames = getAllWeaponDisplayNames();
-    const weaponLabel = hitSource?.weaponId ? weaponNames[hitSource.weaponId] || hitSource.weaponId : null;
-    const suffix = wasRetreat ? 'RETREAT ENDED' : 'TURN ENDED';
-
-    switch (cause) {
-      case DAMAGE_CAUSE.FALL:
-        return {
-          cause,
-          kicker: `FALL DAMAGE — ${suffix}`,
-          message: `${name} took ${amount} fall damage!`,
-        };
-      case DAMAGE_CAUSE.COLLISION:
-        return {
-          cause,
-          kicker: `IMPACT DAMAGE — ${suffix}`,
-          message: `${name} took ${amount} collision impact damage!`,
-        };
-      case DAMAGE_CAUSE.MINE:
-        return {
-          cause,
-          kicker: `MINE TRIGGERED — ${suffix}`,
-          message: `${name} took ${amount} damage from ${weaponLabel || 'a proximity mine'}!`,
-        };
-      case DAMAGE_CAUSE.WATER:
-        return {
-          cause,
-          kicker: `WATER HAZARD — ${suffix}`,
-          message: `${name} fell into the water!`,
-        };
-      case DAMAGE_CAUSE.BLAST:
-        return {
-          cause,
-          kicker: `DAMAGE TAKEN — ${suffix}`,
-          message: weaponLabel
-            ? `${name} took ${amount} damage from ${weaponLabel}!`
-            : `${name} took ${amount} blast damage!`,
-        };
-      default:
-        return {
-          cause,
-          kicker: `DAMAGE TAKEN — ${suffix}`,
-          message: `${name} took ${amount} damage!`,
-        };
-    }
+    return formatTurnEndDamageNotice(scrap, amount, hitSource, wasRetreat);
   }
 
   _handleActiveScrapTurnEndingDamage(scrap, amount, hitSource = null) {
@@ -2095,160 +1269,35 @@ export class BattleScene extends Phaser.Scene {
   }
 
   _buildMatchSummary(winnerSlot, slots, slotConfigsSnapshot, matchLogSnapshot) {
-    const tel = this.matchTelemetry || {};
-    const elapsedSec = tel.startTimeMs
-      ? Math.max(1, Math.round((performance.now() - tel.startTimeMs) / 1000))
-      : 0;
-    const weaponNames = getAllWeaponDisplayNames();
-
-    const teamRows = [];
-    let totalKills = 0;
-    let totalTeamDamage = 0;
-    const combinedWeaponKills = {};
-
-    for (const slotId of slots) {
-      const cfg = slotConfigsSnapshot[slotId];
-      const log = matchLogSnapshot[slotId] || this._createEmptyTeamLog();
-      const teamScraps = this.scraps.filter((s) => s.teamId === slotId);
-      const aliveScraps = teamScraps.filter((s) => s.alive);
-      const remainingHp = aliveScraps.reduce((sum, s) => sum + Math.max(0, Math.ceil(s.hp)), 0);
-      const startingCount = this._initialTeamCounts?.[slotId] ?? teamScraps.length;
-      const shotsFired = log.shotsFired || 0;
-      const shotsHit = log.shotsHit || 0;
-      const accuracyPct = shotsFired > 0 ? Math.min(100, Math.round((shotsHit / shotsFired) * 100)) : null;
-
-      totalKills += log.totalKills || 0;
-      totalTeamDamage += log.damage || 0;
-      for (const [wId, cnt] of Object.entries(log.weaponKills || {})) {
-        combinedWeaponKills[wId] = (combinedWeaponKills[wId] || 0) + cnt;
-      }
-
-      teamRows.push({
-        slotId,
-        name: cfg?.name || slotId,
-        isAI: !!cfg?.isAI,
-        isWinner: winnerSlot === slotId,
-        damage: log.damage || 0,
-        selfDamage: log.selfDamage || 0,
-        totalKills: log.totalKills || 0,
-        drownKills: log.drownKills || 0,
-        weaponKills: { ...(log.weaponKills || {}) },
-        shotsFired,
-        shotsHit,
-        accuracyPct,
-        biggestHit: log.biggestHit || 0,
-        survivors: aliveScraps.length,
-        startingCount,
-        remainingHp,
-      });
-    }
-
-    // MVP Scrap (highest enemy damage dealt, tie-broken by KOs)
-    let mvpScrap = null;
-    for (const st of Object.values(tel.scrapStats || {})) {
-      if (st.damageDealt <= 0 && st.kills <= 0) continue;
-      if (
-        !mvpScrap ||
-        st.damageDealt > mvpScrap.damageDealt ||
-        (st.damageDealt === mvpScrap.damageDealt && st.kills > mvpScrap.kills)
-      ) {
-        mvpScrap = { ...st };
-      }
-    }
-
-    // Deadliest Weapon (most KOs, falling back to highest weapon damage)
-    let deadliestWeapon = null;
-    for (const [wId, cnt] of Object.entries(combinedWeaponKills)) {
-      if (!deadliestWeapon || cnt > deadliestWeapon.kills) {
-        deadliestWeapon = {
-          id: wId,
-          name: weaponNames[wId] || wId,
-          kills: cnt,
-          damage: tel.weaponDamage?.[wId] || 0,
-        };
-      }
-    }
-    if (!deadliestWeapon) {
-      for (const [wId, dmg] of Object.entries(tel.weaponDamage || {})) {
-        if (dmg > 0 && (!deadliestWeapon || dmg > deadliestWeapon.damage)) {
-          deadliestWeapon = {
-            id: wId,
-            name: weaponNames[wId] || wId,
-            kills: 0,
-            damage: dmg,
-          };
-        }
-      }
-    }
-
-    const biggestHit = tel.biggestHit
-      ? {
-          ...tel.biggestHit,
-          weaponName: tel.biggestHit.weaponId
-            ? weaponNames[tel.biggestHit.weaponId] || tel.biggestHit.weaponId
-            : 'Impact',
-        }
-      : null;
-
-    const setupKind = this.lastMatchSetup?.kind || 'match';
-    const replayLabel =
-      setupKind === 'testcase'
-        ? 'Replay Test Case'
-        : this.isCustomMode
-          ? 'Replay Custom Setup'
-          : 'Replay Same Setup';
-
-    const anyHumanTeam = teamRows.some((r) => !r.isAI);
-    const winnerRow = teamRows.find((r) => r.isWinner) || null;
-    const playerOutcome = !winnerRow
-      ? 'draw'
-      : !anyHumanTeam
-        ? 'cpu_win'
-        : winnerRow.isAI
-          ? 'defeat'
-          : 'victory';
-
-    return {
-      turns: this.matchStats?.turns || 0,
-      durationSec: elapsedSec,
-      themeName: this.matchStats?.themeName || this.theme?.name || 'Meadow',
-      modeLabel: tel.modeLabel || this.lastMatchSetup?.modeLabel || 'Standard Deathmatch',
-      totalShots: tel.totalShots || 0,
-      totalDamage: Math.max(tel.totalDamage || 0, totalTeamDamage),
-      totalKills,
-      drownings: tel.drownings || 0,
-      fallDamageTotal: tel.fallDamageTotal || 0,
-      replayLabel,
-      playerOutcome,
-      teamRows,
-      highlights: {
-        mvpScrap,
-        biggestHit,
-        deadliestWeapon,
-      },
-    };
+    return buildMatchSummary({
+      winnerSlot,
+      slots,
+      slotConfigsSnapshot,
+      matchLogSnapshot,
+      scraps: this.scraps,
+      initialTeamCounts: this._initialTeamCounts,
+      matchTelemetry: this.matchTelemetry,
+      matchStats: this.matchStats,
+      theme: this.theme,
+      lastMatchSetup: this.lastMatchSetup,
+      isCustomMode: this.isCustomMode,
+    });
   }
 
-  createExplosion(x, y, opts) {
+  createExplosion(x, y, opts = {}) {
     const _perfExpStart = this.perf?.markStart() || 0;
-    const {
-      damage = 40,
-      blastRadius = 46,
-      craterRadius = 42,
-      knockback = 300,
-      upwardBias = 115,
-      confettiColors = ['#E0674C', '#F2B44E', '#F7F1E3', '#B7855E'],
-      hitSource = null,
-    } = opts;
+    const blastRadius = opts.blastRadius ?? 46;
 
-    // 1. Functional mask carve + visual torn-paper crater paint (scaled by match rules & biome hardness!)
-    const impactBiome = this.terrainPhysics.getBiomeDefAt(x, y);
-    const craterScale = (this.rules?.craterScale ?? 1.0) * (impactBiome?.craterMult ?? 1.0);
-    const kbScale = this.rules?.knockbackScale ?? 1.0;
-    const scaledCraterRadius = Math.max(10, Math.round(craterRadius * craterScale));
-    const _perfCarveStart = this.perf?.markStart() || 0;
-    const craterPoly = this.terrainPhysics.carveCraterMask(x, y, scaledCraterRadius);
-    this.perf?.markEndSpike('explosion.carveMask', _perfCarveStart);
+    // 1. Canonical combat physics, crater mask carving, radial falloff & knockback via MatchSimulation
+    //    (also emits SIM_EVENTS.EXPLOSION, which triggers BattleAudioReactor SFX automatically)
+    const {
+      craterPoly,
+      scaledCraterRadius,
+      mergedConfetti,
+      scale,
+    } = this.sim.createExplosion(x, y, opts);
+
+    // 2. Phaser terrain crater visual paint, replay recording & bird startle
     this.carvedCraters.push({
       cx: Math.round(x),
       cy: Math.round(y),
@@ -2257,6 +1306,7 @@ export class BattleScene extends Phaser.Scene {
     const _perfPaintStart = this.perf?.markStart() || 0;
     this.terrainArt.paintCrater(craterPoly);
     this.perf?.markEndSpike('explosion.paintCrater', _perfPaintStart);
+
     const replayTick = this.simLoop?.tickCount ?? 0;
     const _perfReplayFieldStart = this.perf?.markStart() || 0;
     this.actionReplay?.recordTerrainMutation(replayTick);
@@ -2265,12 +1315,7 @@ export class BattleScene extends Phaser.Scene {
       this.skyBirds.notifyExplosion(x, y, blastRadius);
     }
 
-    // 2. Explosion audio & presentation FX (delegated to BattleEffectsPresenter!)
-    const scale = Math.max(0.55, blastRadius / 46);
-    sfx.playExplosion(scale);
-    const mergedConfetti = impactBiome?.confettiColors
-      ? [...confettiColors, ...impactBiome.confettiColors]
-      : confettiColors;
+    // 3. Presentation explosion FX & replay event
     if (this.fx) {
       this.fx.playExplosionFx(x, y, blastRadius, mergedConfetti);
     }
@@ -2282,68 +1327,6 @@ export class BattleScene extends Phaser.Scene {
       scale,
     });
 
-    // 3. Blast damage & airborne knockback launch (with per-team damage scaling & knockback scaling)
-    const attackerSlot = hitSource?.attackerTeamId;
-    const teamDmgScale = attackerSlot ? getTeamRule(this.rules, attackerSlot).damageScale : 1.0;
-    const effectiveRadius = blastRadius + COMBAT_CONFIG.BLAST_SCRAP_RADIUS_PAD_PX;
-    // Blast any previously fallen Scrap pieces, detached debris, & mines via PhysicsWorld before shattering newly defeated Scraps
-    // (Skip live Scrap ragdoll bodies here because `s.applyDamage` below applies calibrated combat knockback!)
-    if (this.physicsWorld) {
-      this.physicsWorld.applyExplosion(x, y, blastRadius + COMBAT_CONFIG.BLAST_DEBRIS_RADIUS_PAD_PX, {
-        force: knockback * kbScale,
-        upwardBias: upwardBias * kbScale,
-        filter: (b) => !b.userData?.isLiveScrapRagdoll,
-      });
-    }
-    for (const s of this.scraps) {
-      if (!s.alive) continue;
-      const dx = s.centerX - x;
-      const dy = s.centerY - y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < effectiveRadius) {
-        const falloff = 1 - Math.pow(dist / effectiveRadius, COMBAT_CONFIG.BLAST_FALLOFF_EXPONENT);
-        const surfBiome = this.terrainPhysics.getBiomeDefAt(s.x, s.y + 4);
-        // Combine surface splash modifier (e.g. high_grass/shallow_water cushion vs glass/brick shatter!)
-        const biomeSplashMult =
-          ((surfBiome?.splashDmgMult ?? 1.0) + (impactBiome?.splashDmgMult ?? 1.0)) * 0.5;
-        const biomeKbMult = surfBiome?.knockbackMult ?? 1.0;
-        const dmg = Math.max(1, Math.round(damage * falloff * teamDmgScale * biomeSplashMult));
-
-        let nx = dist > 3 ? dx / dist : Math.random() < 0.5 ? -0.65 : 0.65;
-        let ny = dist > 3 ? dy / dist : -0.85;
-        if (ny > -0.25) {
-          ny = -0.35 - Math.abs(ny) * 0.45;
-          const nLen = Math.hypot(nx, ny) || 1;
-          nx /= nLen;
-          ny /= nLen;
-        }
-
-        const totalKb = kbScale * biomeKbMult;
-        const imp = knockback * totalKb * (0.48 + 0.58 * falloff);
-        const impX = nx * imp;
-        const impY = Math.min(
-          ny * imp - upwardBias * totalKb * (0.45 + 0.55 * falloff),
-          -(
-            COMBAT_CONFIG.BLAST_MIN_UPWARD_BASE +
-            upwardBias * COMBAT_CONFIG.BLAST_MIN_UPWARD_BIAS_FRAC * falloff
-          ) * totalKb
-        );
-
-        if (attackerSlot && attackerSlot !== s.teamId) {
-          this.recordTeamDamage(attackerSlot, dmg);
-        }
-
-        const blastHitSource = hitSource
-          ? {
-              ...hitSource,
-              cause:
-                hitSource.cause ||
-                (hitSource.weaponKind === 'mine' ? DAMAGE_CAUSE.MINE : DAMAGE_CAUSE.BLAST),
-            }
-          : { cause: DAMAGE_CAUSE.BLAST };
-        s.applyDamage(dmg, impX, impY, blastHitSource);
-      }
-    }
     this.emitHudState();
     this.perf?.markEndSpike('explosion.total', _perfExpStart);
   }
@@ -2702,65 +1685,18 @@ export class BattleScene extends Phaser.Scene {
    * CharacterController and triggers game-level audio, smoke, credit propagation & bonk damage!
    */
   _resolveScrapCollisions() {
-    if (!this.physicsWorld) return;
-    this.physicsWorld.characterController.resolveCharacterCollisions(
-      this.scraps,
-      ({ a, b, striker, victim, impactSpeed, midX, midY }) => {
-        if (victim && striker?.lastHitInfo) {
-          victim.lastHitInfo = { ...striker.lastHitInfo, timestamp: performance.now() };
-        }
+    let hadBonk = false;
+    this.sim.resolveScrapCollisions({
+      enableRagdollOnHit: true,
+      onCollisionImpact: ({ impactSpeed, midX, midY }) => {
         sfx.playBounce(Math.min(1.0, 0.55 + impactSpeed / 450));
         this.spawnSmokePuff(midX, midY, 0.42, 0xfaf3e3);
-
         if (impactSpeed > COMBAT_CONFIG.BONK_SPEED_THRESHOLD) {
-          const bonkDmg = Math.min(
-            COMBAT_CONFIG.BONK_DAMAGE_MAX,
-            Math.max(
-              COMBAT_CONFIG.BONK_DAMAGE_MIN,
-              Math.round((impactSpeed - COMBAT_CONFIG.BONK_SPEED_BASE) * COMBAT_CONFIG.BONK_DAMAGE_SCALE)
-            )
-          );
-          if (victim) {
-            victim.applyDamage(bonkDmg, 0, 0, {
-              ...(striker?.lastHitInfo || {}),
-              cause: DAMAGE_CAUSE.COLLISION,
-            });
-          } else {
-            a.applyDamage(Math.ceil(bonkDmg * 0.5), 0, 0, {
-              ...(b.lastHitInfo || {}),
-              cause: DAMAGE_CAUSE.COLLISION,
-            });
-            b.applyDamage(Math.ceil(bonkDmg * 0.5), 0, 0, {
-              ...(a.lastHitInfo || {}),
-              cause: DAMAGE_CAUSE.COLLISION,
-            });
-          }
-          this.emitHudState();
+          hadBonk = true;
         }
-
-        // Tumbling/falling Scraps colliding with another Scrap turn into live physics ragdolls!
-        const tryRagdollOnScrapHit = (sc, other) => {
-          if (!sc || !sc.alive || sc.isRagdoll) return;
-          const dx = sc.centerX - other.centerX;
-          const dy = sc.centerY - other.centerY;
-          const len = Math.hypot(dx, dy) || 1;
-          sc.enterRagdoll({
-            vx: sc.vx,
-            vy: sc.vy,
-            impactNormalX: dx / len,
-            impactNormalY: dy / len,
-            canDomino: true,
-          });
-        };
-
-        if (striker && striker.alive && !striker.isRagdoll) {
-          tryRagdollOnScrapHit(striker, victim || (striker === a ? b : a));
-        } else if (!striker) {
-          tryRagdollOnScrapHit(a, b);
-          tryRagdollOnScrapHit(b, a);
-        }
-      }
-    );
+      },
+    });
+    if (hadBonk) this.emitHudState();
   }
 
   _updateAtmosphere(rawDt) {

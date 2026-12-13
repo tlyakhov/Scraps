@@ -1,6 +1,7 @@
 'use strict';
 
 import { sfx } from './sfx.js';
+import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js';
 import {
   LOFI_THEMES,
   LOFI_MOOD_CONFIG,
@@ -90,41 +91,29 @@ class LofiMusicEngine {
   }
 
   _loadPrefs() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (typeof parsed.enabled === 'boolean') this.enabled = parsed.enabled;
-      if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) {
-        this.volume = Math.max(0, Math.min(1, parsed.volume));
+    const parsed = readJsonStorage(STORAGE_KEY, null);
+    if (!parsed || typeof parsed !== 'object') return;
+    if (typeof parsed.enabled === 'boolean') this.enabled = parsed.enabled;
+    if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) {
+      this.volume = Math.max(0, Math.min(1, parsed.volume));
+    }
+    if (typeof parsed.autoTheme === 'boolean') this.autoTheme = parsed.autoTheme;
+    if (typeof parsed.themeId === 'string') {
+      const idx = LOFI_THEMES.findIndex((t) => t.id === parsed.themeId);
+      if (idx >= 0) {
+        this.themeIndex = idx;
+        this.theme = LOFI_THEMES[idx];
       }
-      if (typeof parsed.autoTheme === 'boolean') this.autoTheme = parsed.autoTheme;
-      if (typeof parsed.themeId === 'string') {
-        const idx = LOFI_THEMES.findIndex((t) => t.id === parsed.themeId);
-        if (idx >= 0) {
-          this.themeIndex = idx;
-          this.theme = LOFI_THEMES[idx];
-        }
-      }
-    } catch {
-      // Ignore storage errors in restricted environments
     }
   }
 
   _savePrefs() {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          enabled: this.enabled,
-          volume: this.volume,
-          autoTheme: this.autoTheme,
-          themeId: this.theme.id,
-        })
-      );
-    } catch {
-      // Ignore storage errors
-    }
+    writeJsonStorage(STORAGE_KEY, {
+      enabled: this.enabled,
+      volume: this.volume,
+      autoTheme: this.autoTheme,
+      themeId: this.theme.id,
+    });
   }
 
   subscribe(fn) {

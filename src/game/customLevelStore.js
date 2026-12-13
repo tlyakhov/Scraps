@@ -2,6 +2,7 @@
 
 import { WORLD_W, WORLD_H, WATER_Y, MAP_THEMES } from './constants.js';
 import { BIOME_DEFINITIONS } from './biomes.js';
+import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js';
 
 const STORAGE_KEY = 'scraps_custom_levels_v1';
 
@@ -184,35 +185,32 @@ export class CustomLevelStore {
     this.levels = this._load();
   }
 
-  _getStorage() {
-    if (this._storage) return this._storage;
-    try {
-      return typeof localStorage !== 'undefined' ? localStorage : null;
-    } catch {
-      return null;
-    }
-  }
-
   _load() {
-    try {
-      const st = this._getStorage();
-      const raw = st ? st.getItem(STORAGE_KEY) : null;
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.map((lvl) => normalizeCustomLevel({ ...lvl, builtin: false }));
-    } catch {
-      return [];
+    let parsed = null;
+    if (this._storage) {
+      try {
+        const raw = this._storage.getItem(STORAGE_KEY);
+        parsed = raw ? JSON.parse(raw) : null;
+      } catch {
+        parsed = null;
+      }
+    } else {
+      parsed = readJsonStorage(STORAGE_KEY, null);
     }
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((lvl) => normalizeCustomLevel({ ...lvl, builtin: false }));
   }
 
   _persist() {
-    try {
-      const st = this._getStorage();
-      if (st) st.setItem(STORAGE_KEY, JSON.stringify(this.levels));
-    } catch {
-      // ignore storage quota errors
+    if (this._storage) {
+      try {
+        this._storage.setItem(STORAGE_KEY, JSON.stringify(this.levels));
+      } catch {
+        // ignore storage quota errors
+      }
+      return;
     }
+    writeJsonStorage(STORAGE_KEY, this.levels);
   }
 
   getAll() {

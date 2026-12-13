@@ -1,5 +1,7 @@
 'use strict';
 
+import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js';
+
 const SFX_STORAGE_KEY = 'scraps_sfx_settings_v1';
 const SFX_DEFAULT_VOLUME = 0.85;
 
@@ -91,30 +93,16 @@ class SoundFX {
   }
 
   _loadPrefs() {
-    try {
-      if (typeof localStorage === 'undefined') return;
-      const raw = localStorage.getItem(SFX_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (typeof parsed.enabled === 'boolean') this.enabled = parsed.enabled;
-      if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) {
-        this.volume = Math.max(0, Math.min(1, parsed.volume));
-      }
-    } catch {
-      // ignore storage errors
+    const parsed = readJsonStorage(SFX_STORAGE_KEY, null);
+    if (!parsed || typeof parsed !== 'object') return;
+    if (typeof parsed.enabled === 'boolean') this.enabled = parsed.enabled;
+    if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) {
+      this.volume = Math.max(0, Math.min(1, parsed.volume));
     }
   }
 
   _savePrefs() {
-    try {
-      if (typeof localStorage === 'undefined') return;
-      localStorage.setItem(
-        SFX_STORAGE_KEY,
-        JSON.stringify({ enabled: this.enabled, volume: this.volume })
-      );
-    } catch {
-      // ignore storage errors
-    }
+    writeJsonStorage(SFX_STORAGE_KEY, { enabled: this.enabled, volume: this.volume });
   }
 
   _syncMasterGain() {

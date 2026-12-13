@@ -1,6 +1,7 @@
 'use strict';
 
 import { getWeaponsForSpecies } from './constants.js';
+import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js';
 
 const STORAGE_KEY = 'scraps_trophies_v1';
 
@@ -326,34 +327,31 @@ export class AchievementStore {
     this.match = null;
   }
 
-  _getStorage() {
-    if (this._storage) return this._storage;
-    try {
-      return typeof localStorage !== 'undefined' ? localStorage : null;
-    } catch {
-      return null;
-    }
-  }
-
   _load() {
-    try {
-      const st = this._getStorage();
-      const raw = st ? st.getItem(STORAGE_KEY) : null;
-      if (!raw) return {};
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-      return {};
+    let parsed = null;
+    if (this._storage) {
+      try {
+        const raw = this._storage.getItem(STORAGE_KEY);
+        parsed = raw ? JSON.parse(raw) : null;
+      } catch {
+        parsed = null;
+      }
+    } else {
+      parsed = readJsonStorage(STORAGE_KEY, null);
     }
+    return parsed && typeof parsed === 'object' ? parsed : {};
   }
 
   _persist() {
-    try {
-      const st = this._getStorage();
-      if (st) st.setItem(STORAGE_KEY, JSON.stringify(this.records));
-    } catch {
-      // Ignore storage quota errors
+    if (this._storage) {
+      try {
+        this._storage.setItem(STORAGE_KEY, JSON.stringify(this.records));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return;
     }
+    writeJsonStorage(STORAGE_KEY, this.records);
   }
 
   onTrophyEvent(cb) {

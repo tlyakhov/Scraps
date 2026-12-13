@@ -1,0 +1,882 @@
+/* =========================================================
+   Training Mode Submenu & Open Field Manual Textbox
+   ========================================================= */
+.training-open-btn {
+  background: #e9f3e3;
+  color: #315628;
+  box-shadow: 0 3px 0 #b8cfa9, 0 5px 12px rgba(42, 28, 18, 0.12);
+}
+
+.training-open-btn:hover {
+  background: #f2faec;
+}
+
+.training-card {
+  width: min(860px, 95vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px 18px;
+}
+
+.training-intro {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
+.training-category-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.training-scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  padding: 2px 4px 6px 2px;
+  max-height: 54vh;
+}
+
+.training-drill-card {
+  border: none;
+  text-align: left;
+  background: var(--cream-deep);
+  border-radius: 10px;
+  padding: 11px 12px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 2px 0 rgba(58, 42, 32, 0.16), 0 4px 10px rgba(42, 28, 18, 0.08);
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  color: var(--ink);
+  position: relative;
+}
+
+.training-drill-card:hover {
+  transform: translateY(-2px);
+  background: #fffaf0;
+  box-shadow: 0 4px 0 var(--human), 0 8px 16px rgba(42, 28, 18, 0.14);
+}
+
+.training-drill-card.cat-utility:hover {
+  box-shadow: 0 4px 0 #6d9c60, 0 8px 16px rgba(42, 28, 18, 0.14);
+}
+
+.training-drill-card.cat-special:hover {
+  box-shadow: 0 4px 0 var(--gold), 0 8px 16px rgba(42, 28, 18, 0.14);
+}
+
+.td-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.td-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(250, 244, 230, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 3px rgba(42, 28, 18, 0.12);
+}
+
+.td-title {
+  font-family: Georgia, serif;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.td-sub {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  line-height: 1.3;
+}
+
+.td-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(90, 68, 52, 0.18);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.td-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.td-badge.core {
+  background: #fde8e2;
+  color: var(--human-dark);
+}
+
+.td-badge.utility {
+  background: #e3f0dc;
+  color: #345c2a;
+}
+
+.td-badge.special {
+  background: #faeed0;
+  color: #845916;
+}
+
+.td-species {
+  color: var(--ink-soft);
+}
+
+/* Open In-Game Training Guide Textbox */
+.training-guide-box {
+  position: fixed;
+  top: 86px;
+  left: 16px;
+  width: min(334px, calc(100vw - 32px));
+  padding: 11px 13px 11px;
+  pointer-events: auto;
+  z-index: 26;
+  background: rgba(250, 244, 230, 0.95);
+  border-left: 4px solid #6d9c60;
+}
+
+.training-guide-box.hidden {
+  display: none;
+}
+
+.training-guide-box.collapsed .tg-body {
+  display: none;
+}
+
+.tg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tg-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tg-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--cream-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--paper-shadow-sm);
+}
+
+.tg-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #46723a;
+}
+
+.tg-title {
+  margin: 1px 0 0;
+  font-family: Georgia, serif;
+  font-size: 16px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.tg-toggle-btn {
+  border: none;
+  background: var(--cream-deep);
+  color: var(--ink);
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 0 rgba(58, 42, 32, 0.16);
+}
+
+.tg-toggle-btn:hover {
+  background: #fffaf0;
+}
+
+.tg-body {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1.5px dashed rgba(90, 68, 52, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: calc(100vh - 280px);
+  overflow-y: auto;
+}
+
+.tg-section-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--human-dark);
+  margin-bottom: 2px;
+}
+
+.tg-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.tg-covers {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--ink-soft);
+  background: rgba(235, 224, 202, 0.6);
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.tg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.tg-btn {
+  border: none;
+  background: var(--cream-deep);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(58, 42, 32, 0.15);
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+
+.tg-btn:hover {
+  background: #fffaf0;
+  transform: translateY(-1px);
+}
+
+.tg-btn-accent {
+  background: #e3f0dc;
+  color: #315628;
+}
+
+.tg-btn-accent:hover {
+  background: #eef7e9;
+}
+
+.timer-card.training {
+  background: #e9f3e3;
+}
+
+.timer-card.training .timer-label {
+  color: #3d6932;
+}
+
+.timer-card.training .timer-value {
+  color: #2f5425;
+}
+
+/* =========================================================
+   Trophies & Achievements Modal, Live Toast & Game Over Chips
+   ========================================================= */
+.trophies-open-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #fbf1da;
+  color: #6b4710;
+  box-shadow: 0 3px 0 #d5bc86, 0 5px 12px rgba(42, 28, 18, 0.12);
+}
+
+.trophies-open-btn:hover {
+  background: #fff7e6;
+}
+
+.trophy-count-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(124, 81, 12, 0.14);
+  color: #6b4710;
+}
+
+.trophies-card {
+  width: min(900px, 95vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px 16px;
+}
+
+.trophies-progress-card {
+  background: var(--cream-deep);
+  border-radius: 10px;
+  padding: 10px 13px;
+  margin: 6px 0 10px;
+  box-shadow: var(--paper-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+}
+
+.trophies-progress-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.trophies-encore-note {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.trophies-progress-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(58, 42, 32, 0.12);
+  overflow: hidden;
+}
+
+.trophies-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6d9c60 0%, #3a7ea0 35%, #d4942a 65%, #c84b39 85%, #7b4397 100%);
+  transition: width 0.35s ease;
+}
+
+.trophies-tier-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trophy-tier-chip {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.trophies-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 9px;
+  overflow-y: auto;
+  padding: 2px 4px 6px 2px;
+  max-height: 49vh;
+}
+
+.trophy-card {
+  background: #fffaf0;
+  border-radius: 10px;
+  padding: 10px 11px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  border-left: 4px solid var(--tier-color, #6d9c60);
+  box-shadow: 0 2px 0 rgba(58, 42, 32, 0.14), 0 4px 8px rgba(42, 28, 18, 0.08);
+}
+
+.trophy-card.locked {
+  background: rgba(235, 224, 202, 0.72);
+  opacity: 0.82;
+}
+
+.trophy-card-medal {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: rgba(250, 244, 230, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--paper-shadow-sm);
+}
+
+.trophy-card-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.trophy-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.trophy-tier-pill {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.trophy-encore-tag {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.trophy-card-title {
+  font-family: Georgia, serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.trophy-card-desc {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.trophy-card-status {
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #46723a;
+}
+
+.trophy-card.locked .trophy-card-status {
+  color: var(--ink-soft);
+}
+
+.trophies-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1.5px dashed rgba(90, 68, 52, 0.18);
+}
+
+.trophies-footer-note {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.trophies-reset-btn {
+  font-size: 11.5px;
+  padding: 5px 11px;
+}
+
+/* Live In-Game Trophy Notification Toast */
+.trophy-toast {
+  position: fixed;
+  top: 86px;
+  right: 18px;
+  z-index: 65;
+  width: min(340px, calc(100vw - 36px));
+  padding: 11px 13px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  pointer-events: none;
+  border-left: 5px solid var(--tier-color, #d4942a);
+  background: rgba(252, 247, 236, 0.97);
+  opacity: 0;
+  transform: translateX(36px) scale(0.96);
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.trophy-toast.show {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+
+.trophy-toast-medal {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--cream-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--paper-shadow-sm);
+}
+
+.trophy-toast-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.trophy-toast-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.trophy-toast-kicker {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--human-dark);
+}
+
+.trophy-toast-title {
+  font-family: Georgia, serif;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.trophy-toast-desc {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+/* Game Over Earned Trophies Strip */
+.gameover-trophies {
+  margin: 10px 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fbf1da;
+  text-align: left;
+}
+
+.gameover-trophies.hidden {
+  display: none;
+}
+
+.gameover-trophies-head {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #7c510c;
+  margin-bottom: 6px;
+}
+
+.gameover-trophies-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.gameover-trophy-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* =========================================================
+   Custom Level Editor Overlay & Full-Custom Loader
+   ========================================================= */
+.editor-open-btn {
+  background: #e5eff6;
+  color: #204c66;
+  box-shadow: 0 3px 0 #aec9db, 0 5px 12px rgba(42, 28, 18, 0.12);
+}
+
+.editor-open-btn:hover {
+  background: #eff7fc;
+}
+
+.cm-custom-level-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(230, 241, 248, 0.65);
+  border: 1.5px dashed rgba(46, 111, 142, 0.32);
+}
+
+.editor-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 28;
+}
+
+.editor-layer.hidden {
+  display: none;
+}
+
+.editor-topbar {
+  position: fixed;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: auto;
+  background: rgba(250, 244, 230, 0.96);
+}
+
+.ed-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ed-kicker {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--cpu-dark);
+  background: #e3f0f7;
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+
+.ed-name-input {
+  width: 190px;
+  text-align: left !important;
+  font-weight: 700;
+}
+
+.ed-file-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ed-load-select {
+  max-width: 185px;
+}
+
+.ed-save-btn {
+  background: #e3f0dc !important;
+  color: #2f5725 !important;
+}
+
+.ed-del-btn {
+  background: #fae2dc !important;
+  color: #8f2d1e !important;
+}
+
+.ed-status-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #3b6d31;
+}
+
+.ed-exit-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ed-play-btn {
+  padding: 7px 14px !important;
+  font-size: 12.5px !important;
+}
+
+.ed-exit-btn {
+  padding: 7px 12px !important;
+  font-size: 12.5px !important;
+}
+
+.editor-sidebar {
+  position: fixed;
+  top: 76px;
+  left: 14px;
+  width: 242px;
+  max-height: calc(100vh - 122px);
+  overflow-y: auto;
+  padding: 11px 12px;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: rgba(250, 244, 230, 0.96);
+}
+
+.ed-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ed-section.hidden {
+  display: none;
+}
+
+.ed-divider {
+  padding-top: 8px;
+  border-top: 1.5px dashed rgba(90, 68, 52, 0.2);
+}
+
+.ed-section-title {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.ed-tool-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.ed-tool-btn {
+  border: none;
+  background: var(--cream-deep);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 7px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(58, 42, 32, 0.16);
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.ed-tool-btn:hover {
+  background: #fffaf0;
+  transform: translateY(-1px);
+}
+
+.ed-tool-btn.active {
+  background: var(--human);
+  color: #fffaf0;
+  box-shadow: 0 2px 0 var(--human-dark);
+}
+
+.ed-row-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.ed-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.ed-mini-hint {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  line-height: 1.3;
+}
+
+.ed-tod-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.ed-tod-btn {
+  border: none;
+  background: var(--cream-deep);
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 5px 4px;
+  border-radius: 7px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(58, 42, 32, 0.14);
+}
+
+.ed-tod-btn.active {
+  background: var(--cpu);
+  color: #fffaf0;
+}
+
+.ed-counts {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.ed-undo-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ed-bottom-hint {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(58, 42, 32, 0.78);
+  color: #faf4e6;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  gap: 14px;
+  pointer-events: none;
+}
+

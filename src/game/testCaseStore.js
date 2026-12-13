@@ -1,7 +1,8 @@
 'use strict';
 
 import { ALL_SPECIES_IDS, MAP_THEMES, SPECIES_CONFIG, WORLD_W } from './constants.js';
-import { getDefaultAccessories, sanitizeAccessories } from '../art/accessories.js';
+import { getDefaultAccessories, sanitizeAccessories } from '../data/accessoriesCatalog.js';
+import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js';
 
 const STORAGE_KEY = 'scraps_test_cases_v1';
 
@@ -362,23 +363,13 @@ class TestCaseStore {
   }
 
   _load() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.map((tc) => normalizeTestCase({ ...tc, builtin: false }));
-    } catch {
-      return [];
-    }
+    const parsed = readJsonStorage(STORAGE_KEY, null);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((tc) => normalizeTestCase({ ...tc, builtin: false }));
   }
 
   _persist() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.customCases));
-    } catch {
-      // ignore storage quota errors
-    }
+    writeJsonStorage(STORAGE_KEY, this.customCases);
   }
 
   getAll() {

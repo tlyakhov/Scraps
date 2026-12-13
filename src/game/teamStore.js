@@ -7,7 +7,8 @@ import {
   TEAM_SLOT_IDS,
   getAllWeaponDisplayNames,
 } from './constants.js';
-import { getDefaultAccessories } from '../art/accessories.js';
+import { getDefaultAccessories } from '../data/accessoriesCatalog.js';
+import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js';
 
 const TEAMS_STORAGE_KEY = 'scraps_teams_v2';
 const MATCHUP_STORAGE_KEY = 'scraps_matchup_v2';
@@ -151,16 +152,9 @@ class TeamStore {
   }
 
   _loadTeams() {
-    try {
-      const raw = localStorage.getItem(TEAMS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length >= 2) {
-          return parsed.map(normalizeTeam);
-        }
-      }
-    } catch {
-      // ignore storage errors
+    const parsed = readJsonStorage(TEAMS_STORAGE_KEY, null);
+    if (Array.isArray(parsed) && parsed.length >= 2) {
+      return parsed.map(normalizeTeam);
     }
     const defaults = getDefaultTeams();
     this._saveTeams(defaults);
@@ -168,11 +162,7 @@ class TeamStore {
   }
 
   _saveTeams(teams = this.teams) {
-    try {
-      localStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(teams));
-    } catch {
-      // ignore storage errors
-    }
+    writeJsonStorage(TEAMS_STORAGE_KEY, teams);
   }
 
   _buildNormalizedMatchup(raw = {}) {
@@ -210,23 +200,15 @@ class TeamStore {
   }
 
   _loadMatchup() {
-    try {
-      const raw = localStorage.getItem(MATCHUP_STORAGE_KEY);
-      if (raw) {
-        return this._buildNormalizedMatchup(JSON.parse(raw));
-      }
-    } catch {
-      // ignore
+    const parsed = readJsonStorage(MATCHUP_STORAGE_KEY, null);
+    if (parsed) {
+      return this._buildNormalizedMatchup(parsed);
     }
     return this._buildNormalizedMatchup({ teamCount: 2 });
   }
 
   _saveMatchup() {
-    try {
-      localStorage.setItem(MATCHUP_STORAGE_KEY, JSON.stringify(this.matchup));
-    } catch {
-      // ignore
-    }
+    writeJsonStorage(MATCHUP_STORAGE_KEY, this.matchup);
   }
 
   getAllTeams() {

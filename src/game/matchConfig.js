@@ -12,6 +12,7 @@ import {
   MAP_THEMES,
 } from './constants.js';
 import { BIOME_MIX_OPTIONS } from './biomes.js';
+import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js';
 
 const STORAGE_KEY = 'scraps_match_rules_v1';
 
@@ -397,21 +398,13 @@ class MatchConfigStore {
   }
 
   _load() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return normalizeMatchRules(JSON.parse(raw));
-    } catch {
-      // ignore storage errors
-    }
+    const parsed = readJsonStorage(STORAGE_KEY, null);
+    if (parsed) return normalizeMatchRules(parsed);
     return normalizeMatchRules(DEFAULT_MATCH_RULES);
   }
 
   _persist() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.rules));
-    } catch {
-      // ignore
-    }
+    writeJsonStorage(STORAGE_KEY, this.rules);
   }
 
   getRules() {
