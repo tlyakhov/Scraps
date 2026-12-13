@@ -48,6 +48,9 @@ import {
   ActionReplayRecorder,
   sampleReplayClip,
 } from '../src/game/actionReplay.js';
+import { ScrapRig, sanitizeSquashFactor } from '../src/art/scrapRig.js';
+import { ScrapView } from '../src/art/scrapView.js';
+import { modularAssets } from '../src/art/modularAssetLoader.js';
 import {
   GRAPHICS_PRESETS,
   computeRenderBufferSize,
@@ -864,6 +867,380 @@ test('PerfProfiler.formatTextReport outputs structured FPS and subsystem table',
   assert(report.includes('SCRAPS PERFORMANCE REPORT'), 'report header present');
   assert(report.includes('FPS:'), 'FPS line present');
   assert(report.includes('ai_step'), 'section row present');
+});
+
+// Helper building a minimal Phaser-like scene with real 2D affine matrix composition
+// so ScrapRig & ScrapView aspect-ratio and shear invariants can be verified mathematically.
+function createMockTransformScene() {
+  const makeMat = (x, y, rot, sx, sy) => {
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    return {
+      a: sx * c,
+      b: sx * s,
+      c: -sy * s,
+      d: sy * c,
+      e: x,
+      f: y,
+    };
+  };
+  const mulMat = (p, ch) => ({
+    a: p.a * ch.a + p.c * ch.b,
+    b: p.b * ch.a + p.d * ch.b,
+    c: p.a * ch.c + p.c * ch.d,
+    d: p.b * ch.c + p.d * ch.d,
+    e: p.a * ch.e + p.c * ch.f + p.e,
+    f: p.b * ch.e + p.d * ch.f + p.f,
+  });
+  const attachTransform = (obj) => {
+    obj.parentContainer = null;
+    obj.visible = true;
+    obj.rotation = 0;
+    obj.scaleX = 1;
+    obj.scaleY = 1;
+    obj.originX = 0.5;
+    obj.originY = 0.5;
+    obj.setPosition = (x, y) => {
+      obj.x = x;
+      obj.y = y;
+      return obj;
+    };
+    obj.setOrigin = (ox, oy = ox) => {
+      obj.originX = ox;
+      obj.originY = oy;
+      return obj;
+    };
+    obj.setScale = (sx, sy = sx) => {
+      obj.scaleX = sx;
+      obj.scaleY = sy;
+      return obj;
+    };
+    obj.setRotation = (r) => {
+      obj.rotation = r;
+      return obj;
+    };
+    obj.setDepth = () => obj;
+    obj.setAlpha = () => obj;
+    obj.setVisible = (v) => {
+      obj.visible = !!v;
+      return obj;
+    };
+    obj.setFlipX = () => obj;
+    obj.setFlipY = () => obj;
+    obj.setTexture = (k) => {
+      obj.texture = { key: k };
+      return obj;
+    };
+    obj.destroy = () => {};
+    obj.getWorldTransformMatrix = () => {
+      const local = makeMat(obj.x, obj.y, obj.rotation, obj.scaleX, obj.scaleY);
+      const m = obj.parentContainer
+        ? mulMat(obj.parentContainer.getWorldTransformMatrix(), local)
+        : local;
+      return {
+        ...m,
+        transformPoint(px, py) {
+          return {
+            x: m.a * px + m.c * py + m.e,
+            y: m.b * px + m.d * py + m.f,
+          };
+        },
+      };
+    };
+    return obj;
+  };
+
+  const activeTweens = [];
+  return {
+    activeTweens,
+    textures: { exists: () => true },
+    tweens: {
+      add(cfg) {
+        const tw = {
+          cfg,
+          stopped: false,
+          completed: false,
+          stop() {
+            if (this.stopped || this.completed) return;
+            this.stopped = true;
+            cfg.onStop?.();
+          },
+          complete() {
+            if (this.stopped || this.completed) return;
+            this.completed = true;
+            cfg.onComplete?.();
+          },
+        };
+        activeTweens.push(tw);
+        return tw;
+      },
+    },
+    add: {
+      container(x, y) {
+        const c = attachTransform({ x, y, list: [] });
+        c.add = (child) => {
+          const items = Array.isArray(child) ? child : [child];
+          for (const it of items) {
+            if (!it) continue;
+            it.parentContainer = c;
+            c.list.push(it);
+          }
+          return c;
+        };
+        return c;
+      },
+      image(x, y, key) {
+        return attachTransform({ x, y, width: 64, height: 64, texture: { key } });
+      },
+      graphics() {
+        return attachTransform({
+          x: 0,
+          y: 0,
+          clear() {},
+          fillStyle() {},
+          fillRoundedRect() {},
+          lineStyle() {},
+          strokeCircle() {},
+          fillCircle() {},
+          beginPath() {},
+          moveTo() {},
+          lineTo() {},
+          strokePath() {},
+        });
+      },
+      text(x, y, txt) {
+        return attachTransform({
+          x,
+          y,
+          width: 48,
+          text: txt,
+          setText(t) {
+            this.text = t;
+            return this;
+          },
+        });
+      },
+    },
+  };
+}
+
+test('sanitizeSquashFactor guards against NaN, Infinity, and extreme aspect distortion', () => {
+  assertEqual(sanitizeSquashFactor(NaN), 1, 'NaN resets to 1');
+  assertEqual(sanitizeSquashFactor(Infinity), 1, 'Infinity resets to 1');
+  assertEqual(sanitizeSquashFactor(-Infinity), 1, '-Infinity resets to 1');
+  assert(sanitizeSquashFactor(0.2) >= 0.78, 'extreme squash clamps to safe lower bound');
+  assert(sanitizeSquashFactor(2.5) <= 1.24, 'extreme stretch clamps to safe upper bound');
+  assertNear(sanitizeSquashFactor(1.12), 1.12, 1e-6, 'normal squash passes through unchanged');
+});
+
+function withMockScrapAssets(fn) {
+  const prevManifest = modularAssets.manifest;
+  const prevBanks = new Map(modularAssets.frameBanks);
+  modularAssets.manifest = {
+    scraps: {
+      kangaroo: {
+        locomotion: 'bipedal',
+        gait: 'roo_hop',
+        rigScale: 0.46,
+        parts: { tail: true, armBack: true, forearmBack: true, armFront: true, forearmFront: true },
+        rig: {
+          bodyPos: [64, 72],
+          headPos: [64, 42],
+          headScale: 1.24,
+          faceScale: 1.0,
+          faceOffset: [4, 2],
+          headLift: -5,
+          tailPos: [44, 86],
+          tailOrigin: [0.85, 0.82],
+          legs: { back: [76, 90], front: [48, 90] },
+          arms: { back: [76, 62], front: [48, 62], elbowOffset: 14, handOffset: 16 },
+          anchors: { back: [56, 70], neck: [64, 54], outfit: [64, 74], hat: [0, -22] },
+        },
+      },
+      capybara: {
+        locomotion: 'quadruped',
+        gait: 'waddle',
+        rigScale: 0.46,
+        parts: { tail: false },
+        rig: {
+          bodyPos: [64, 76],
+          headPos: [82, 54],
+          headScale: 1.22,
+          faceScale: 1.0,
+          faceOffset: [4, 2],
+          headLift: -4,
+          legs: { bBack: [46, 90], bFront: [78, 90], fBack: [44, 92], fFront: [76, 92] },
+          anchors: { back: [56, 70], neck: [74, 62], outfit: [64, 76], hat: [0, -20] },
+        },
+      },
+    },
+  };
+  for (const sp of ['kangaroo', 'capybara']) {
+    for (const st of ['idle', 'shoot', 'shock', 'hurt']) {
+      modularAssets.frameBanks.set(`mod_scrap_${sp}_face_${st}`, [`mod_scrap_${sp}_face_${st}_0`]);
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    modularAssets.manifest = prevManifest;
+    modularAssets.frameBanks = prevBanks;
+  }
+}
+
+test('ScrapRig keeps root container strictly uniform during squash so rotated child parts never shear', () => {
+  withMockScrapAssets(() => {
+    const scene = createMockTransformScene();
+    const rig = new ScrapRig(scene, { species: 'kangaroo', teamId: 'teamA', accessories: {} });
+    rig.squashX = 1.2;
+    rig.squashY = 0.8;
+
+    for (const facing of [1, -1]) {
+      rig.updateVisuals(0.016, {
+        x: 400,
+        y: 300,
+        facing,
+        rot: 0.28,
+        mode: 'walk',
+        walkPhase: 0.65,
+        tumblePhase: 0,
+        hurtActive: false,
+        grounded: true,
+        groundAngle: 0.25,
+        time: 1200,
+        weaponAimActive: true,
+        aimAngle: -0.75,
+        terrainSitLift: 0,
+      });
+
+      assertNear(
+        Math.abs(rig.container.scaleX),
+        rig.baseScale,
+        1e-6,
+        `container |scaleX| stays strictly uniform (facing=${facing})`
+      );
+      assertNear(
+        rig.container.scaleY,
+        rig.baseScale,
+        1e-6,
+        `container scaleY stays strictly uniform (facing=${facing})`
+      );
+
+      // Every rotated child sprite must have orthogonal world-matrix basis vectors (a*c + b*d === 0, zero shear!)
+      const rotatedParts = [rig.headSprite, rig.legFront, rig.legBack, rig.armFront, rig.forearmFront, rig.tailSprite].filter(Boolean);
+      assert(rotatedParts.length >= 4, 'biped rig should have rotated head/limb/tail sprites');
+      for (const sp of rotatedParts) {
+        const m = sp.getWorldTransformMatrix();
+        const dot = m.a * m.c + m.b * m.d;
+        const sx = Math.hypot(m.a, m.b);
+        const sy = Math.hypot(m.c, m.d);
+        assertNear(dot, 0, 1e-6, 'rotated child world matrix must have zero affine shear');
+        assertNear(sx, sy, 1e-6, 'rotated child must preserve 1:1 art aspect ratio');
+      }
+    }
+  });
+});
+
+test('ScrapRig.exportRagdollBlueprint and exportBreakApartPieces never bake transient squash or breath scale', () => {
+  withMockScrapAssets(() => {
+    const scene = createMockTransformScene();
+    const rig = new ScrapRig(scene, { species: 'capybara', teamId: 'teamA', accessories: {} });
+    rig.squashX = 1.22;
+    rig.squashY = 0.8;
+    rig.updateVisuals(0.016, {
+      x: 520,
+      y: 410,
+      facing: -1,
+      rot: 0.4,
+      mode: 'idle',
+      walkPhase: 0,
+      tumblePhase: 0,
+      hurtActive: false,
+      grounded: true,
+      groundAngle: 0.1,
+      time: 392.7, // peak idleBreath sin phase
+      weaponAimActive: false,
+      aimAngle: -0.35,
+      terrainSitLift: 0,
+    });
+
+    const bp = rig.exportRagdollBlueprint();
+    assert(bp && bp.parts.length >= 5, 'ragdoll blueprint should export body, head, and limbs');
+    const bodyPart = bp.parts.find((p) => p.name === 'body');
+    assert(bodyPart, 'ragdoll blueprint includes body part');
+    assertNear(
+      Math.abs(bodyPart.scaleX),
+      Math.abs(bodyPart.scaleY),
+      1e-6,
+      'exported ragdoll body preserves exact 1:1 rest aspect ratio'
+    );
+    assertNear(
+      Math.abs(bodyPart.scaleX),
+      rig.baseScale * 0.5,
+      1e-6,
+      'exported ragdoll body scale matches neutral baseScale * 0.5'
+    );
+
+    const pieces = rig.exportBreakApartPieces();
+    const bodyPiece = pieces.find((p) => p.kind === 'body');
+    assert(bodyPiece, 'break-apart export includes body piece');
+    assertNear(
+      Math.abs(bodyPiece.scaleX),
+      Math.abs(bodyPiece.scaleY),
+      1e-6,
+      'break-apart body piece preserves exact 1:1 rest aspect ratio'
+    );
+  });
+});
+
+test('ScrapView.playSquash cancels overlapping tweens and always restores neutral (1, 1) squash', () => {
+  withMockScrapAssets(() => {
+    const scene = createMockTransformScene();
+    const scrap = {
+      species: 'capybara',
+      teamId: 'teamA',
+      team: { colorDark: '#3A2A20', accentHex: 0xd65a47 },
+      name: 'Mochi',
+      hp: 100,
+      maxHp: 100,
+      x: 300,
+      y: 400,
+      alive: true,
+      isRagdoll: false,
+      accessories: {},
+      getSelectedWeapon: () => ({ id: 'rocket' }),
+    };
+    const view = new ScrapView(scene, scrap);
+
+    // Trigger first squash and simulate it mid-flight at a squished value
+    view.playSquash(1.2, 0.8, 105);
+    assertEqual(scene.activeTweens.length, 1, 'first squash tween created');
+    const firstTween = scene.activeTweens[0];
+    view.rig.squashX = 1.18;
+    view.rig.squashY = 0.82;
+
+    // Trigger overlapping second squash (e.g. rapid hit or land->jump)
+    view.playSquash(0.86, 1.18, 130);
+    assertEqual(firstTween.stopped, true, 'prior squash tween must be stopped immediately');
+    assertEqual(scene.activeTweens.length, 2, 'second squash tween created');
+    const secondTween = scene.activeTweens[1];
+    assertEqual(secondTween.cfg.squashX.from, 1, 'second tween explicitly starts from neutral squashX=1');
+    assertEqual(secondTween.cfg.squashY.from, 1, 'second tween explicitly starts from neutral squashY=1');
+
+    // Complete second tween and verify rig returns strictly to (1, 1)
+    view.rig.squashX = 0.9;
+    view.rig.squashY = 1.12;
+    secondTween.complete();
+    assertEqual(view.rig.squashX, 1, 'squashX restored to 1 on completion');
+    assertEqual(view.rig.squashY, 1, 'squashY restored to 1 on completion');
+
+    // Calling playSquash while in ragdoll must not create a hidden squash tween
+    scrap.isRagdoll = true;
+    view.playSquash(1.2, 0.8, 105);
+    assertEqual(scene.activeTweens.length, 2, 'no squash tween started while ragdolled');
+    assertEqual(view.rig.squashX, 1, 'squashX remains 1 while ragdolled');
+    assertEqual(view.rig.squashY, 1, 'squashY remains 1 while ragdolled');
+  });
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`

@@ -327,7 +327,9 @@ export class Scrap {
       this.view.triggerHitFlash();
       this.view.redrawTag();
       this.scene.spawnDamageNumber(this.x, this.y - this.hull.height - 10, `-${dmg}`, this.team.color);
-      this.view.playSquash(1.2, 0.8, 105, 'Quad.easeOut');
+      if (!this.isRagdoll) {
+        this.view.playSquash(1.2, 0.8, 105, 'Quad.easeOut');
+      }
       this.scene.recordDamageEvent?.(this, dmg, hitSource);
     }
 
@@ -440,7 +442,8 @@ export class Scrap {
       this.ragdollRecoveryTimer = 0;
     }
 
-    // Ensure rig container sits at the exact collision pose before sampling world transforms!
+    // Clear any in-flight squash tween and ensure rig sits at clean rest scale before sampling!
+    this.view.resetSquash?.();
     this.view.syncVisuals(0, this.scene.time?.now || 0);
     const blueprint = this.rig.exportRagdollBlueprint();
     if (!blueprint) return false;

@@ -121,6 +121,7 @@ export class ScrapView {
     this.weaponHolsterStep = 1.0;
     this.walkHolsterGraceTimer = 0;
     this._switchTween = null;
+    this._squashTween = null;
 
     this.tagContainer = scene.add
       .container(scrap.x, scrap.y - this.headTagOffset)
@@ -207,15 +208,58 @@ export class ScrapView {
     this.playSquash(0.88, 1.13, 110, 'Cubic.easeOut');
   }
 
+  /**
+   * Stops any active squash-and-stretch tween and restores neutral (1, 1) rig scale
+   * so overlapping triggers or state transitions can never leave a Scrap squished.
+   */
+  resetSquash() {
+    if (this._squashTween) {
+      this._squashTween.stop();
+      this._squashTween = null;
+    }
+    if (this.rig) {
+      this.rig.squashX = 1;
+      this.rig.squashY = 1;
+    }
+  }
+
   playSquash(squashX, squashY, duration = 110, ease = 'Quad.easeOut') {
-    this.scene.tweens.add({
+    if (!this.rig || !this.scene?.tweens) return;
+    if (this.scrap?.isRagdoll || !this.scrap?.alive) {
+      this.resetSquash();
+      return;
+    }
+    // Cancel any in-flight squash tween and reset to neutral (1, 1) before starting
+    // the new yoyo tween; otherwise Phaser captures the mid-flight squished value as
+    // the yoyo return baseline and leaves the character permanently squished!
+    this.resetSquash();
+    const tween = this.scene.tweens.add({
       targets: this.rig,
-      squashX,
-      squashY,
+      squashX: { from: 1, to: squashX },
+      squashY: { from: 1, to: squashY },
       duration,
       yoyo: true,
       ease,
+      onComplete: () => {
+        if (this._squashTween === tween) {
+          this._squashTween = null;
+        }
+        if (this.rig) {
+          this.rig.squashX = 1;
+          this.rig.squashY = 1;
+        }
+      },
+      onStop: () => {
+        if (this._squashTween === tween) {
+          this._squashTween = null;
+        }
+        if (this.rig) {
+          this.rig.squashX = 1;
+          this.rig.squashY = 1;
+        }
+      },
     });
+    this._squashTween = tween;
   }
 
   triggerHitFlash() {
@@ -226,6 +270,7 @@ export class ScrapView {
   }
 
   enterRagdoll(ragdoll, blueprint) {
+    this.resetSquash();
     if (this.ragdollView) {
       this.ragdollView.destroy();
       this.ragdollView = null;
@@ -247,11 +292,10 @@ export class ScrapView {
 
   exitRagdoll(timeNow = 0) {
     const s = this.scrap;
+    this.resetSquash();
     if (this.ragdollView && s.alive) {
       // Position the hidden upright rig at the exact target idle pose so we can
       // smoothly animate every ragdoll body part straight into its resting spot!
-      this.rig.squashX = 1;
-      this.rig.squashY = 1;
       this.rig.sitBlend = 0;
       this.rig.updateVisuals(0, {
         x: s.x,
@@ -640,6 +684,7 @@ export class ScrapView {
   }
 
   hideForDefeat() {
+    this.resetSquash();
     if (this.ragdollView) {
       this.ragdollView.destroy();
       this.ragdollView = null;
@@ -655,6 +700,7 @@ export class ScrapView {
    * Hides this Scrap cleanly during Action Replay frames where it has already been eliminated.
    */
   applyReplayHidden() {
+    this.resetSquash();
     this.rig.setVisible(false);
     this.weaponSprite.setVisible(false);
     this.tagContainer.setVisible(false);
@@ -666,6 +712,7 @@ export class ScrapView {
    * Shows only the nameplate & pointer while ActionReplayController renders articulated ragdoll limbs.
    */
   applyReplayRagdollTag({ x, y, hp, maxHp, isActive, timeMs }) {
+    this.resetSquash();
     this.rig.setVisible(false);
     this.weaponSprite.setVisible(false);
     this.aimGfx.clear();
@@ -688,6 +735,7 @@ export class ScrapView {
    * an interpolated Action Replay pose without mutating live Scrap simulation state!
    */
   applyReplayPose(pose, renderDt, timeMs) {
+    this.resetSquash();
     this.rig.setVisible(true);
     this.tagContainer.setVisible(true);
 
@@ -798,6 +846,7 @@ export class ScrapView {
    */
   restoreFromLiveScrap(timeMs) {
     const s = this.scrap;
+    this.resetSquash();
     this.aimGfx.clear();
     if (!s.alive) {
       this.hideForDefeat();
@@ -810,6 +859,7 @@ export class ScrapView {
   }
 
   destroy() {
+    this.resetSquash();
     if (this._switchTween) {
       this._switchTween.stop();
       this._switchTween = null;
