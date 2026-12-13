@@ -933,20 +933,22 @@ export class BattleScene extends Phaser.Scene {
       } else {
         this._multiShotActive = false;
         this.shotsRemainingThisTurn = 0;
-        this._resumePlayingAfterShot = false;
+        this._resumePlayingAfterShot = !!this.isTrainingMode;
         this.phase = BATTLE_PHASE.FIRING;
-        this._allowRetreatAfterShot = true;
+        this._allowRetreatAfterShot = !this.isTrainingMode;
       }
     } else {
       this._multiShotActive = false;
-      this._resumePlayingAfterShot = false;
-      this._allowRetreatAfterShot = !!result.allowRetreat;
+      this._resumePlayingAfterShot = !!this.isTrainingMode;
+      this._allowRetreatAfterShot = this.isTrainingMode ? false : !!result.allowRetreat;
       this.phase = BATTLE_PHASE.FIRING;
-      this.time.delayedCall(TURN_CONFIG.WEAPON_HIDE_DELAY_MS, () => {
-        if (this.phase === BATTLE_PHASE.FIRING || this.phase === BATTLE_PHASE.RETREAT) {
-          this.activeScrap?.setWeaponVisible(false);
-        }
-      });
+      if (!this.isTrainingMode) {
+        this.time.delayedCall(TURN_CONFIG.WEAPON_HIDE_DELAY_MS, () => {
+          if (this.phase === BATTLE_PHASE.FIRING || this.phase === BATTLE_PHASE.RETREAT) {
+            this.activeScrap?.setWeaponVisible(false);
+          }
+        });
+      }
     }
 
     this.emitHudState();
@@ -1834,14 +1836,27 @@ export class BattleScene extends Phaser.Scene {
         this.inputController.handleFiringInput();
 
         if (!this.weapons.hasActiveProjectiles()) {
-          if (this._resumePlayingAfterShot && this.activeScrap?.alive && this.turnTimer > 1) {
+          if (
+            this._resumePlayingAfterShot &&
+            this.activeScrap?.alive &&
+            (this.isTrainingMode || this.turnTimer > 1)
+          ) {
             this._resumePlayingAfterShot = false;
             this.phase = BATTLE_PHASE.PLAYING;
+            if (this.isTrainingMode) {
+              this.shotsRemainingThisTurn = 1;
+              this._multiShotActive = false;
+              this._turnEndedByDamage = false;
+            }
             this.activeScrap.ensureValidWeapon();
             this.activeScrap.selectWeapon(this.activeScrap.selectedWeaponIndex, false);
+            if (this.isTrainingMode) {
+              this.activeScrap.setWeaponVisible(true);
+            }
             if (this.activeScrap.isAI) this.ai.startTurn(this.activeScrap);
             this.emitHudState();
           } else if (
+            !this.isTrainingMode &&
             this._allowRetreatAfterShot &&
             this.activeScrap?.alive &&
             this.retreatDuration > 0

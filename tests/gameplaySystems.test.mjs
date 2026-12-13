@@ -1524,6 +1524,18 @@ test('computeConstantSizeHudLayout and ScrapView keep name/HP HUD constant scree
   });
 });
 
+test('Training mode rules disable retreat completely for instant repeat firing', () => {
+  const trainingRules = normalizeMatchRules({
+    ...DEFAULT_MATCH_RULES,
+    ammoMode: 'unlimited',
+    dayCycleTurns: 0,
+    retreatDuration: 0,
+    suddenDeathTurn: 0,
+  });
+  assertEqual(trainingRules.retreatDuration, 0, 'training mode retreatDuration must be 0');
+  assertEqual(trainingRules.ammoMode, 'unlimited', 'training mode keeps unlimited ammo');
+});
+
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
   const res = suite.run();

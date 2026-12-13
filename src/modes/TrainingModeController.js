@@ -14,7 +14,6 @@ import {
   GRAVITY,
   MAX_WIND,
   TURN_DURATION,
-  RETREAT_DURATION,
   TEAMS,
   SPECIES_CONFIG,
   BATTLE_PHASE,
@@ -84,7 +83,7 @@ export class TrainingModeController {
       ...DEFAULT_MATCH_RULES,
       ammoMode: 'unlimited',
       dayCycleTurns: 0,
-      retreatDuration: RETREAT_DURATION,
+      retreatDuration: 0, // No retreat phase in Training Mode so players can fire weapons & tools immediately
       suddenDeathTurn: 0,
     });
     this.scene.worldW = WORLD_W;
