@@ -137,9 +137,9 @@ test('resolveWorldMetrics maps preset sizes and scales gravity proportionally', 
   assertEqual(epic.gravity, Math.round(GRAVITY * 1.5), '1.5x gravity');
 });
 
-test('DEFAULT_MATCH_RULES sets retreatDuration to 5.0 seconds', () => {
-  assertEqual(RETREAT_DURATION, 5.0, 'RETREAT_DURATION constant should be 5.0s');
-  assertEqual(DEFAULT_MATCH_RULES.retreatDuration, 5.0, 'default retreatDuration should be 5.0s');
+test('DEFAULT_MATCH_RULES sets retreatDuration to 3.0 seconds', () => {
+  assertEqual(RETREAT_DURATION, 3.0, 'RETREAT_DURATION constant should be 3.0s');
+  assertEqual(DEFAULT_MATCH_RULES.retreatDuration, 3.0, 'default retreatDuration should be 3.0s');
 });
 
 // =========================================================================

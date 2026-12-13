@@ -15,7 +15,7 @@ export const GRAVITY = 520;
 export const MAX_WIND = 185;
 
 export const TURN_DURATION = 45; // seconds per turn
-export const RETREAT_DURATION = 5.0; // seconds after firing
+export const RETREAT_DURATION = 3.0; // seconds after firing
 
 export const SCRAP_RADIUS = 15;
 export const SCRAP_WALK_SPEED = 129;

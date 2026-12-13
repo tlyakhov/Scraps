@@ -1678,7 +1678,7 @@ test('All 30 splash-damage weapons hurt the firing Scrap when detonated at close
     assert(res.fired, `${weapon.id} failed to fire`);
     if (weapon.kind === 'mine') {
       assert(
-        RETREAT_DURATION === 5.0 && ws.mines[0] && ws.mines[0].armTimer === RETREAT_DURATION,
+        RETREAT_DURATION === 3.0 && ws.mines[0] && ws.mines[0].armTimer === RETREAT_DURATION,
         `Mine arm timer matches ${RETREAT_DURATION}s retreat window (got ${ws.mines[0]?.armTimer})`
       );
     }
