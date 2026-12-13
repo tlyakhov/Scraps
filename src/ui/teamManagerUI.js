@@ -60,7 +60,6 @@ export class TeamManagerUI {
       deathmatchModal: document.getElementById('deathmatch-modal'),
       teamsModal: document.getElementById('teams-modal'),
       teamCountPicker: document.getElementById('team-count-picker'),
-      btnDmAiDemo: document.getElementById('btn-dm-ai-demo'),
       matchupGrid: document.getElementById('matchup-grid'),
       matchupSlots: {
         teamA: {
@@ -167,26 +166,6 @@ export class TeamManagerUI {
       const count = Number(btn.dataset.teamCount) || 2;
       teamStore.setTeamCount(count);
       matchConfigStore.updateRules({ teamCount: count });
-      this.renderMatchupSelectors();
-    });
-
-    this.els.btnDmAiDemo?.addEventListener('click', () => {
-      const matchup = teamStore.getMatchup();
-      const rules = matchConfigStore.getRules();
-      const currentlyAllAi = isAllAiMatchup({ ...rules, teamCount: matchup.teamCount });
-      const patch = {};
-      if (currentlyAllAi) {
-        for (const slotId of TEAM_SLOT_IDS) {
-          patch[`${slotId}Control`] = DEFAULT_SLOT_CONTROLS[slotId];
-        }
-      } else {
-        const defaultCpuSkills = ['cpu_hard', 'cpu_medium', 'cpu_hard', 'cpu_easy'];
-        TEAM_SLOT_IDS.forEach((slotId, idx) => {
-          const cur = rules[`${slotId}Control`];
-          patch[`${slotId}Control`] = cur && cur.startsWith('cpu_') ? cur : defaultCpuSkills[idx];
-        });
-      }
-      matchConfigStore.updateRules(patch);
       this.renderMatchupSelectors();
     });
 
@@ -456,7 +435,6 @@ export class TeamManagerUI {
     });
 
     const allAi = isAllAiMatchup({ ...rules, teamCount });
-    this.els.btnDmAiDemo?.classList.toggle('active', allAi);
     if (this.els.btnStart) {
       this.els.btnStart.textContent = allAi ? 'Watch AI vs AI Match' : 'Start Deathmatch';
     }
