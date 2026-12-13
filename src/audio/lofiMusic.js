@@ -6,6 +6,8 @@ import {
   LOFI_THEMES,
   LOFI_MOOD_CONFIG,
   TOTAL_SONG_BARS,
+  CHORD_ARTICULATION,
+  CHORD_ARPEGGIO_PATTERNS,
   getLofiThemeById,
   midiToFreq,
   resolveSongPosition,
@@ -13,6 +15,7 @@ import {
   applyDamageToLofiSurge,
   stepLofiMoodState,
   selectChordForBar,
+  selectChordArticulation,
 } from './lofiMood.js';
 
 const STORAGE_KEY = 'scraps_lofi_music_v1';
@@ -26,6 +29,7 @@ const SEQUENCER_CONFIG = Object.freeze({
   SNARE_LAIDBACK_OFFSET_SEC: 0.007,
   HUMANIZE_MAX_SEC: 0.006,
   CHORD_STRUM_STEP_SEC: 0.015,
+  CHORD_LUSH_ROLL_STEP_SEC: 0.052,
   VINYL_BUFFER_SEC: 4.0,
   NOISE_BUFFER_SEC: 0.4,
   DELAY_FEEDBACK: 0.26,
@@ -39,19 +43,21 @@ const SEQUENCER_CONFIG = Object.freeze({
  * tucking the syncopated jazz lead and counter-melody comfortably inside the groove.
  */
 export const LOFI_MIX_CONFIG = Object.freeze({
-  CHORD_BASE_GAIN: 0.28,
+  CHORD_BASE_GAIN: 0.29,
   CHORD_INTENSITY_GAIN: 0.055,
-  CHORD_BREAKDOWN_GAIN: 0.31,
+  CHORD_BREAKDOWN_GAIN: 0.32,
   CHORD_COMP_BASE_GAIN: 0.105,
   CHORD_COMP_INTENSITY_GAIN: 0.05,
-  BASS_ROOT_GAIN: 0.36,
-  KICK_GAIN: 0.49,
-  SNARE_GAIN: 0.32,
-  HAT_BASE_GAIN: 0.095,
-  LEAD_BASE_GAIN: 0.088,
-  LEAD_DENSITY_GAIN: 0.028,
-  LEAD_SOLO_MULT: 1.04,
-  COUNTER_GAIN: 0.068,
+  CHORD_ARP_BED_SCALE: 0.44,
+  CHORD_ARP_NOTE_GAIN: 0.115,
+  BASS_ROOT_GAIN: 0.37,
+  KICK_GAIN: 0.5,
+  SNARE_GAIN: 0.33,
+  HAT_BASE_GAIN: 0.098,
+  LEAD_BASE_GAIN: 0.056,
+  LEAD_DENSITY_GAIN: 0.018,
+  LEAD_SOLO_MULT: 1.02,
+  COUNTER_GAIN: 0.044,
 });
 
 /**
@@ -529,27 +535,63 @@ class LofiMusicEngine {
     const nextChord = selectChordForBar(theme, barInSec + 1, mood.drama, section.part);
     const secData = theme.sections[section.part] || theme.sections.A;
 
-    // 1. Warm Lo-Fi Chords & Velvet Pad (varies texture smoothly across sections!)
+    // 1. Warm Lo-Fi Chords, Occasional Arpeggios / Harp Rolls & Velvet Pad
+    const chordVol =
+      section.drumMode === 'breakdown' || section.drumMode === 'outro_fade'
+        ? LOFI_MIX_CONFIG.CHORD_BREAKDOWN_GAIN
+        : LOFI_MIX_CONFIG.CHORD_BASE_GAIN + mood.intensity * LOFI_MIX_CONFIG.CHORD_INTENSITY_GAIN;
+    // Subtle voicing lift on Finale B for organic harmonic freshness
+    const chordNotes =
+      section.id === 'B3' && barInSec >= 8
+        ? chord.notes.map((n, idx) => (idx === 0 ? n + 12 : n))
+        : chord.notes;
+    const chordArtic = selectChordArticulation(section, barInSec, songBar, this.themeIndex);
+    const arpPattern = CHORD_ARPEGGIO_PATTERNS[chordArtic] || null;
+
     if (step === 0) {
-      const chordVol =
-        section.drumMode === 'breakdown' || section.drumMode === 'outro_fade'
-          ? LOFI_MIX_CONFIG.CHORD_BREAKDOWN_GAIN
-          : LOFI_MIX_CONFIG.CHORD_BASE_GAIN + mood.intensity * LOFI_MIX_CONFIG.CHORD_INTENSITY_GAIN;
-      // Subtle voicing lift on Finale B & Bridge for organic harmonic freshness
-      const chordNotes =
-        section.id === 'B3' && barInSec >= 8
-          ? chord.notes.map((n, idx) => (idx === 0 ? n + 12 : n))
-          : chord.notes;
-      this._playChord(ctx, chordNotes, t, stepDur * 15.0, chordVol);
+      if (arpPattern) {
+        // Softly sustain the lower chord bed underneath so arpeggiated bars keep warm harmonic body
+        this._playChord(
+          ctx,
+          chordNotes.slice(0, 3),
+          t,
+          stepDur * 14.0,
+          chordVol * LOFI_MIX_CONFIG.CHORD_ARP_BED_SCALE
+        );
+      } else if (chordArtic === CHORD_ARTICULATION.LUSH_ROLL) {
+        // Dreamy harp-like chord roll opening up the voicing with a gentle top octave shimmer
+        const rolledNotes = [...chordNotes, chordNotes[0] + 12];
+        this._playChord(
+          ctx,
+          rolledNotes,
+          t,
+          stepDur * 15.5,
+          chordVol * 1.06,
+          SEQUENCER_CONFIG.CHORD_LUSH_ROLL_STEP_SEC
+        );
+      } else {
+        this._playChord(ctx, chordNotes, t, stepDur * 15.0, chordVol);
+      }
 
       const padAmt = Math.max(section.padFloor * 0.55, mood.padLevel);
       if (padAmt > 0.03) {
         this._playDramaticPad(ctx, chord, t, stepDur * 16.5, padAmt * 0.15);
       }
-    } else if (step === 10 && (section.chordComp || mood.intensity > 0.42)) {
+    } else if (!arpPattern && step === 10 && (section.chordComp || mood.intensity > 0.42)) {
       const compGain =
         LOFI_MIX_CONFIG.CHORD_COMP_BASE_GAIN + mood.intensity * LOFI_MIX_CONFIG.CHORD_COMP_INTENSITY_GAIN;
       this._playChord(ctx, chord.notes.slice(1), t, stepDur * 4.5, compGain);
+    }
+
+    // Play syncopated broken-chord arpeggio notes in the theme's own keys timbre
+    if (arpPattern) {
+      for (let i = 0; i < arpPattern.length; i++) {
+        const [arpStep, noteIdx, arpDur, arpVel] = arpPattern[i];
+        if (arpStep !== step) continue;
+        const midi = chordNotes[noteIdx % chordNotes.length];
+        const arpGain = LOFI_MIX_CONFIG.CHORD_ARP_NOTE_GAIN * arpVel * (0.94 + mood.intensity * 0.12);
+        this._playChord(ctx, [midi], t, stepDur * (arpDur + 1.2), arpGain * 3.0, 0);
+      }
     }
 
     // 2. Warm Bassline (root anchor + tasteful section & mood walking/passing notes)
@@ -753,13 +795,13 @@ class LofiMusicEngine {
   // Procedural Lo-Fi Instrument Voices
   // ---------------------------------------------------------------------------
 
-  _playChord(ctx, midiNotes, startTime, duration, volume) {
+  _playChord(ctx, midiNotes, startTime, duration, volume, strumStepSec = SEQUENCER_CONFIG.CHORD_STRUM_STEP_SEC) {
     const voice = this.theme.keysVoice;
     const wobble = this.theme.tapeWobbleCents || 6;
     const perNoteGain = volume / Math.max(3, midiNotes.length);
 
     midiNotes.forEach((midi, idx) => {
-      const t = startTime + idx * SEQUENCER_CONFIG.CHORD_STRUM_STEP_SEC;
+      const t = startTime + idx * strumStepSec;
       const freq = midiToFreq(midi);
       const detuneDrift = (Math.random() - 0.5) * wobble;
 
@@ -998,8 +1040,8 @@ class LofiMusicEngine {
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.linearRampToValueAtTime(volume, atkEnd);
     if (isSustainedVoice && safeDur > 0.24) {
-      const sustainEnd = t + safeDur * 0.68;
-      const sustainLevel = voice === 'muted_horn' || voice === 'jazz_flute' ? volume * 0.84 : volume * 0.56;
+      const sustainEnd = t + safeDur * 0.64;
+      const sustainLevel = voice === 'muted_horn' || voice === 'jazz_flute' ? volume * 0.72 : volume * 0.48;
       gain.gain.linearRampToValueAtTime(sustainLevel, sustainEnd);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + safeDur);
     } else {

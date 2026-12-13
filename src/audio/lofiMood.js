@@ -830,6 +830,104 @@ export function selectChordForBar(theme, barIndex, drama, partKey = 'A') {
   return sec.chords[idx];
 }
 
+/**
+ * Supported chord articulation styles for harmonic texture variety.
+ *
+ * @readonly
+ * @enum {string}
+ */
+export const CHORD_ARTICULATION = Object.freeze({
+  BLOCK: 'block',
+  LUSH_ROLL: 'lush_roll',
+  ARP_UP: 'arp_up',
+  ARP_WAVE: 'arp_wave',
+  ARP_DOWN: 'arp_down',
+});
+
+/**
+ * Syncopated broken-chord arpeggio patterns (`[stepInBar, chordNoteIdx, durSteps, velScale]`).
+ * Uses offbeat dotted-8th/swung subdivisions so arpeggiated chords groove smoothly with the beat.
+ */
+export const CHORD_ARPEGGIO_PATTERNS = Object.freeze({
+  [CHORD_ARTICULATION.ARP_UP]: Object.freeze([
+    [0, 0, 7, 0.92],
+    [3, 1, 6, 0.84],
+    [6, 2, 6, 0.88],
+    [10, 3, 6, 0.92],
+    [14, 4, 5, 0.86],
+  ]),
+  [CHORD_ARTICULATION.ARP_WAVE]: Object.freeze([
+    [0, 0, 6, 0.9],
+    [2, 2, 5, 0.84],
+    [6, 4, 6, 0.94],
+    [9, 3, 5, 0.82],
+    [12, 2, 4, 0.84],
+    [14, 1, 5, 0.78],
+  ]),
+  [CHORD_ARTICULATION.ARP_DOWN]: Object.freeze([
+    [0, 4, 6, 0.92],
+    [3, 3, 6, 0.86],
+    [7, 2, 5, 0.84],
+    [10, 1, 6, 0.88],
+    [14, 3, 5, 0.82],
+  ]),
+});
+
+const ARP_CYCLE = Object.freeze([
+  CHORD_ARTICULATION.ARP_UP,
+  CHORD_ARTICULATION.ARP_WAVE,
+  CHORD_ARTICULATION.ARP_DOWN,
+]);
+
+/**
+ * Deterministically selects whether the current bar plays a standard warm chord strum,
+ * a dreamy harp-like roll, or a syncopated broken-chord arpeggio.
+ * Keeps ~65–72% of bars as warm block chords so occasional arpeggiation adds organic variety.
+ *
+ * @param {object} section - Active song section descriptor from `LOFI_SONG_ARRANGEMENT`.
+ * @param {number} barInSection - 0-based bar offset inside the active section.
+ * @param {number} songBar - Global song bar (`0..TOTAL_SONG_BARS - 1`).
+ * @param {number} [themeIndex=0] - Active theme index (`0..7`) for subtle per-theme variety.
+ * @returns {string} One of `CHORD_ARTICULATION.*`.
+ */
+export function selectChordArticulation(section, barInSection, songBar, themeIndex = 0) {
+  const kind = section?.kind || LOFI_SECTION_KIND.A;
+  const pickArp = () => ARP_CYCLE[(songBar + themeIndex) % ARP_CYCLE.length];
+
+  switch (kind) {
+    case LOFI_SECTION_KIND.INTRO:
+      if (barInSection === 0 || barInSection === 4) return CHORD_ARTICULATION.LUSH_ROLL;
+      if (barInSection === 2 || barInSection === 6) return pickArp();
+      return CHORD_ARTICULATION.BLOCK;
+    case LOFI_SECTION_KIND.BREAKDOWN:
+      if (barInSection === 0 || barInSection === 4) return CHORD_ARTICULATION.LUSH_ROLL;
+      if (barInSection === 2 || barInSection === 5 || barInSection === 7) return pickArp();
+      return CHORD_ARTICULATION.BLOCK;
+    case LOFI_SECTION_KIND.BRIDGE:
+      if (barInSection === 0 || barInSection === 8) return CHORD_ARTICULATION.LUSH_ROLL;
+      if (barInSection === 3 || barInSection === 7 || barInSection === 11 || barInSection === 14) {
+        return pickArp();
+      }
+      return CHORD_ARTICULATION.BLOCK;
+    case LOFI_SECTION_KIND.OUTRO:
+      if (barInSection === 0 || barInSection === 4) return CHORD_ARTICULATION.LUSH_ROLL;
+      if (barInSection === 2 || barInSection === 6) return CHORD_ARTICULATION.ARP_DOWN;
+      return CHORD_ARTICULATION.BLOCK;
+    case LOFI_SECTION_KIND.B:
+      if (section?.id === 'B3' && barInSection === 8) return CHORD_ARTICULATION.LUSH_ROLL;
+      if (barInSection % 8 === 3 || barInSection % 8 === 7) return pickArp();
+      return CHORD_ARTICULATION.BLOCK;
+    default: // Verse A
+      if (barInSection === 3 && (section?.id === 'A2' || section?.id === 'A4')) {
+        return CHORD_ARTICULATION.LUSH_ROLL;
+      }
+      if (barInSection === 7 || (barInSection === 5 && (songBar + themeIndex) % 2 === 0)) {
+        return pickArp();
+      }
+      return CHORD_ARTICULATION.BLOCK;
+  }
+}
+
 function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }

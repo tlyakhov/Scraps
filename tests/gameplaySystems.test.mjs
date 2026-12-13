@@ -61,8 +61,11 @@ import {
   LOFI_SONG_ARRANGEMENT,
   TOTAL_SONG_BARS,
   JAZZ_QUOTATIONS,
+  CHORD_ARTICULATION,
+  CHORD_ARPEGGIO_PATTERNS,
   getThemeQuotationIds,
   resolveSongPosition,
+  selectChordArticulation,
   createInitialLofiMoodState,
   computeLofiMoodTarget,
   applyDamageToLofiSurge,
@@ -695,13 +698,29 @@ test('LOFI_THEMES weaves at least 20 distinct Jazz standard quotations with lyri
     assert(anticipations >= 15, `theme ${theme.id} should weave >= 15 barline anticipations, got ${anticipations}`);
   }
 
-  // Verify lead melody is mixed comfortably beneath the chords and boom-bap drums
+  // Verify lead melody is mixed softly tucked beneath the chords and boom-bap drums
   assert(
-    LOFI_MIX_CONFIG.LEAD_BASE_GAIN < LOFI_MIX_CONFIG.CHORD_BASE_GAIN * 0.45 &&
-      LOFI_MIX_CONFIG.LEAD_BASE_GAIN < LOFI_MIX_CONFIG.SNARE_GAIN * 0.4 &&
-      LOFI_MIX_CONFIG.LEAD_BASE_GAIN < LOFI_MIX_CONFIG.KICK_GAIN * 0.25,
-    'lead melody gain must sit tucked inside the chord and drum mix'
+    LOFI_MIX_CONFIG.LEAD_BASE_GAIN <= 0.06 &&
+      LOFI_MIX_CONFIG.LEAD_BASE_GAIN < LOFI_MIX_CONFIG.CHORD_BASE_GAIN * 0.25 &&
+      LOFI_MIX_CONFIG.LEAD_BASE_GAIN < LOFI_MIX_CONFIG.SNARE_GAIN * 0.25 &&
+      LOFI_MIX_CONFIG.LEAD_BASE_GAIN < LOFI_MIX_CONFIG.KICK_GAIN * 0.15,
+    'lead melody gain must sit softly tucked inside the chord and drum mix'
   );
+
+  // Verify occasional chord arpeggiation & lush rolls across a 104-bar arrangement (not every bar!)
+  let blockBars = 0;
+  let arpBars = 0;
+  let rollBars = 0;
+  for (let bar = 0; bar < TOTAL_SONG_BARS; bar++) {
+    const pos = resolveSongPosition(bar);
+    const artic = selectChordArticulation(pos.section, pos.barInSection, bar, 0);
+    if (artic === CHORD_ARTICULATION.BLOCK) blockBars++;
+    else if (artic === CHORD_ARTICULATION.LUSH_ROLL) rollBars++;
+    else if (CHORD_ARPEGGIO_PATTERNS[artic]) arpBars++;
+  }
+  assert(blockBars >= 55 && blockBars <= 80, `block chords should anchor most bars (${blockBars}/104)`);
+  assert(arpBars >= 15 && arpBars <= 35, `broken-chord arpeggios should appear occasionally (${arpBars}/104)`);
+  assert(rollBars >= 6, `lush chord rolls should accent key arrivals (${rollBars}/104)`);
 });
 
 test('computeLofiMoodTarget keeps evenly balanced full-HP teams at low chill intensity', () => {
