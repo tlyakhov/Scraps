@@ -824,52 +824,24 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    this.currentTeamId = next.nextTeamId;
-    achievementStore.onTurnStart(this.currentTeamId);
+    const slotCfg = this.slotConfigs[next.nextTeamId];
+    achievementStore.onTurnStart(next.nextTeamId);
+    const fixedWind =
+      this.activeTestCase && this.turnNumber === 0 && this._testCaseFixedWind !== null
+        ? this._testCaseFixedWind
+        : null;
+    const sd = this.sim.activateTurnActor(next.nextTeamId, next.nextCharacter, {
+      fixedWind,
+      aiSkill: slotCfg.aiSkill || 'medium',
+    });
     const nextCharacter = next.nextCharacter;
-
-    if (this.activeCharacter) this.activeCharacter.setActive(false);
-    this.activeCharacter = nextCharacter;
-    this.activeCharacter.ensureValidWeapon();
-    this.activeCharacter.setActive(true);
-
-    const slotCfg = this.slotConfigs[this.currentTeamId];
-    if (nextCharacter.isAI) {
-      this.ai.setDifficulty(slotCfg.aiSkill || 'medium');
-    }
-
-    if (this.activeTestCase && this.turnNumber === 0 && this._testCaseFixedWind !== null) {
-      this.wind = this._testCaseFixedWind;
-    } else {
-      this.wind = this.maxWind > 0 ? Math.round((Math.random() * 2 - 1) * this.maxWind) : 0;
-    }
-    this.turnNumber++;
     this.matchStats.turns = this.turnNumber;
     this.actionReplay?.beginTurn();
-
-    // Sudden Death rising water (canonical step shared via MatchSimulation)
-    const sd = this.sim.computeSuddenDeathWaterStep(
-      this.turnNumber,
-      this.targetWaterY,
-      this.worldH,
-      this.rules
-    );
     if (sd.rose) {
-      this.targetWaterY = sd.nextWaterY;
-      this.spawnDamageNumber(
-        this.worldW * 0.5,
-        this.targetWaterY - 40,
-        'SUDDEN DEATH! WATER RISING!',
-        '#2E6F8E'
-      );
+      this.spawnDamageNumber(this.worldW * 0.5, this.targetWaterY - 40, 'SUDDEN DEATH! WATER RISING!', '#2E6F8E');
     }
-
-    this.turnTimer = this.turnDuration;
     this.lastTickSecond = 6;
-    this.shotsRemainingThisTurn = 1;
-    this._turnEndedByDamage = false;
     this.manualCamTimer = 0;
-
     this.phase = 'TURN_INTRO';
     this.introTimer = this.activeTestCase && this.turnNumber === 1 ? 0.55 : 1.15;
 

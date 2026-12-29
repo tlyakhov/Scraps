@@ -117,48 +117,23 @@ export const TERRAIN_TILE_CONFIG = Object.freeze({
 
 
 export function initTileGrid(renderer, W, H) {
-  const tw = TERRAIN_TILE_CONFIG.TILE_W;
-  const th = TERRAIN_TILE_CONFIG.TILE_H;
+  const { TILE_W: tw, TILE_H: th } = TERRAIN_TILE_CONFIG;
   renderer.mainTiles = [];
   renderer.shadowTiles = [];
+  const mkTile = (key, x, y, w, h, ox, oy, depth) => {
+    if (renderer.scene.textures.exists(key)) renderer.scene.textures.remove(key);
+    const tex = renderer.scene.textures.createCanvas(key, w, h);
+    const sprite = renderer.scene.add.image(x + ox, y + oy, key).setOrigin(0, 0).setDepth(depth);
+    return { key, x, y, w, h, hasSolid: true, tex, ctx: tex.getContext(), sprite };
+  };
 
   let idx = 0;
   for (let y = 0; y < H; y += th) {
     const h = Math.min(th, H - y);
     for (let x = 0; x < W; x += tw) {
       const w = Math.min(tw, W - x);
-      const mKey = `${renderer.mainTexKey}_t_${idx}`;
-      const sKey = `${renderer.shadowTexKey}_t_${idx}`;
-      if (renderer.scene.textures.exists(mKey)) renderer.scene.textures.remove(mKey);
-      if (renderer.scene.textures.exists(sKey)) renderer.scene.textures.remove(sKey);
-
-      const mTex = renderer.scene.textures.createCanvas(mKey, w, h);
-      const sTex = renderer.scene.textures.createCanvas(sKey, w, h);
-      const mSprite = renderer.scene.add.image(x, y, mKey).setOrigin(0, 0).setDepth(20);
-      const sSprite = renderer.scene.add.image(x + 8, y + 10, sKey).setOrigin(0, 0).setDepth(18);
-
-      renderer.mainTiles.push({
-        key: mKey,
-        x,
-        y,
-        w,
-        h,
-        hasSolid: true,
-        tex: mTex,
-        ctx: mTex.getContext(),
-        sprite: mSprite,
-      });
-      renderer.shadowTiles.push({
-        key: sKey,
-        x,
-        y,
-        w,
-        h,
-        hasSolid: true,
-        tex: sTex,
-        ctx: sTex.getContext(),
-        sprite: sSprite,
-      });
+      renderer.mainTiles.push(mkTile(`${renderer.mainTexKey}_t_${idx}`, x, y, w, h, 0, 0, 20));
+      renderer.shadowTiles.push(mkTile(`${renderer.shadowTexKey}_t_${idx}`, x, y, w, h, 8, 10, 18));
       idx++;
     }
   }
@@ -689,19 +664,44 @@ export function redrawFromContours(renderer, dirtyRect = null) {
 /**
  * Renders distinct tactile surface crusts matching each biome!
  */
+const BIOME_RIBBON_LAYERS = {
+  dirt: [
+    [11, 2.2, 0.16, 0.4, '#C99365'],
+    [6, 1.5, 0.2, 1.1, '#DDB086'],
+  ],
+  shallow_water: [
+    [18, 2.5, 0.11, 0, 'rgba(46, 108, 130, 0.46)'],
+    [13, 2.2, 0.14, 0.5, '#5CA8BF'],
+    [8, 1.6, 0.18, 1.2, '#8AD1E3'],
+  ],
+  snow_ice: [
+    [22, 4.0, 0.11, 0, 'rgba(54, 96, 128, 0.25)'],
+    [17, 3.8, 0.11, 0, '#B8E0F4'],
+    [12.5, 3.2, 0.13, 0.5, '#E4F4FC'],
+    [7.5, 2.2, 0.15, 1.0, '#FFFFFF'],
+  ],
+  concrete: [
+    [17, 0, 0, 0, 'rgba(42, 47, 54, 0.24)'],
+    [13.5, 0, 0, 0, '#B9BFC6'],
+    [7.5, 0, 0, 0, '#D5DBE0'],
+  ],
+  brick: [
+    [17, 0, 0, 0, 'rgba(54, 28, 18, 0.26)'],
+    [13, 0, 0, 0, '#C9BEAD'],
+    [7, 0, 0, 0, '#E5DDD0'],
+  ],
+};
 
 export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
   if (run.length < 2) return;
 
-  const buildRibbonPath = (baseDepth, waveAmp, waveFreq, phase) => {
+  const fillRibbon = (baseDepth, waveAmp, waveFreq, phase, color) => {
     const inner = [];
     for (let i = run.length - 1; i >= 0; i--) {
       const p = run[i];
-      const scallop =
-        waveAmp > 0
-          ? Math.sin(p.x * waveFreq + phase) * waveAmp +
-            Math.cos(p.x * (waveFreq * 0.38)) * (waveAmp * 0.55)
-          : 0;
+      const scallop = waveAmp > 0
+        ? Math.sin(p.x * waveFreq + phase) * waveAmp + Math.cos(p.x * (waveFreq * 0.38)) * (waveAmp * 0.55)
+        : 0;
       const d = Math.max(4, baseDepth + scallop);
       inner.push({ x: p.x - p.nx * d, y: p.y - p.ny * d });
     }
@@ -710,17 +710,15 @@ export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
     ctx.lineTo(inner[0].x, inner[0].y);
     renderer._traceOpenCurve(ctx, inner, false);
     ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
   };
 
-  switch (biomeId) {
-    case 'dirt': {
-      ctx.save();
-      buildRibbonPath(11, 2.2, 0.16, 0.4);
-      ctx.fillStyle = '#C99365';
-      ctx.fill();
-      buildRibbonPath(6, 1.5, 0.2, 1.1);
-      ctx.fillStyle = '#DDB086';
-      ctx.fill();
+  ctx.save();
+  const layers = BIOME_RIBBON_LAYERS[biomeId];
+  if (layers) {
+    for (const [d, a, f, ph, col] of layers) fillRibbon(d, a, f, ph, col);
+    if (biomeId === 'dirt') {
       for (let i = 2; i < run.length - 2; i += 4) {
         const p = run[i];
         ctx.fillStyle = i % 8 === 0 ? '#7D5132' : '#EED3B6';
@@ -728,161 +726,66 @@ export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
         ctx.arc(p.x - p.nx * 5, p.y - p.ny * 5, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.restore();
-      return;
-    }
-
-    case 'shallow_water': {
-      ctx.save();
-      buildRibbonPath(18, 2.5, 0.11, 0);
-      ctx.fillStyle = 'rgba(46, 108, 130, 0.46)';
-      ctx.fill();
-      buildRibbonPath(13, 2.2, 0.14, 0.5);
-      ctx.fillStyle = '#5CA8BF';
-      ctx.fill();
-      buildRibbonPath(8, 1.6, 0.18, 1.2);
-      ctx.fillStyle = '#8AD1E3';
-      ctx.fill();
+    } else if (biomeId === 'shallow_water') {
       ctx.strokeStyle = 'rgba(248, 253, 255, 0.82)';
       ctx.lineWidth = 1.7;
       ctx.lineCap = 'round';
       for (let i = 2; i < run.length - 3; i += 6) {
-        const a = run[i];
-        const b = run[i + 2];
+        const a = run[i], b = run[i + 2];
         ctx.beginPath();
         ctx.moveTo(a.x - a.nx * 3.5, a.y - a.ny * 3.5);
         ctx.lineTo(b.x - b.nx * 3.5, b.y - b.ny * 3.5);
         ctx.stroke();
       }
-      ctx.restore();
-      return;
-    }
-
-    case 'snow_ice': {
-      ctx.save();
-      buildRibbonPath(22, 4.0, 0.11, 0);
-      ctx.fillStyle = 'rgba(54, 96, 128, 0.25)';
-      ctx.fill();
-      buildRibbonPath(17, 3.8, 0.11, 0);
-      ctx.fillStyle = '#B8E0F4';
-      ctx.fill();
-      buildRibbonPath(12.5, 3.2, 0.13, 0.5);
-      ctx.fillStyle = '#E4F4FC';
-      ctx.fill();
-      buildRibbonPath(7.5, 2.2, 0.15, 1.0);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
+    } else if (biomeId === 'snow_ice') {
       ctx.fillStyle = 'rgba(218, 244, 255, 0.85)';
       for (let i = 3; i < run.length - 3; i += 7) {
-        const p = run[i];
-        const bx = p.x - p.nx * 14;
-        const by = p.y - p.ny * 14;
-        const len = 8 + (i % 3) * 4;
+        const p = run[i], bx = p.x - p.nx * 14, by = p.y - p.ny * 14;
         ctx.beginPath();
         ctx.moveTo(bx - 3.2, by);
         ctx.lineTo(bx + 3.2, by);
-        ctx.lineTo(bx, by + len);
+        ctx.lineTo(bx, by + 8 + (i % 3) * 4);
         ctx.closePath();
         ctx.fill();
       }
-      ctx.restore();
-      return;
-    }
-
-    case 'concrete': {
-      ctx.save();
-      buildRibbonPath(17, 0, 0, 0);
-      ctx.fillStyle = 'rgba(42, 47, 54, 0.24)';
-      ctx.fill();
-      buildRibbonPath(13.5, 0, 0, 0);
-      ctx.fillStyle = '#B9BFC6';
-      ctx.fill();
-      buildRibbonPath(7.5, 0, 0, 0);
-      ctx.fillStyle = '#D5DBE0';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(72, 78, 86, 0.42)';
+    } else {
+      const isBrick = biomeId === 'brick';
+      ctx.strokeStyle = isBrick ? 'rgba(116, 84, 64, 0.4)' : 'rgba(72, 78, 86, 0.42)';
       ctx.lineWidth = 1.5;
-      for (let i = 4; i < run.length - 2; i += 9) {
+      const step = isBrick ? 7 : 9, depth = isBrick ? 13 : 13.5;
+      for (let i = isBrick ? 3 : 4; i < run.length - 2; i += step) {
         const p = run[i];
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - p.nx * 13.5, p.y - p.ny * 13.5);
+        ctx.lineTo(p.x - p.nx * depth, p.y - p.ny * depth);
         ctx.stroke();
       }
-      ctx.restore();
-      return;
     }
-
-    case 'brick': {
-      ctx.save();
-      buildRibbonPath(17, 0, 0, 0);
-      ctx.fillStyle = 'rgba(54, 28, 18, 0.26)';
-      ctx.fill();
-      buildRibbonPath(13, 0, 0, 0);
-      ctx.fillStyle = '#C9BEAD';
-      ctx.fill();
-      buildRibbonPath(7, 0, 0, 0);
-      ctx.fillStyle = '#E5DDD0';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(116, 84, 64, 0.4)';
-      ctx.lineWidth = 1.5;
-      for (let i = 3; i < run.length - 2; i += 7) {
-        const p = run[i];
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - p.nx * 13, p.y - p.ny * 13);
-        ctx.stroke();
-      }
-      ctx.restore();
-      return;
-    }
-
-    default: {
-      // Lush Grass & High Grass (rich layered scalloped paper grass + roots)
-      const isHigh = biomeId === 'high_grass';
-      const topCol = isHigh ? '#528A48' : renderer.theme.grassTop;
-      const shadeCol = isHigh ? '#3C6E36' : renderer.theme.grassShade;
-      const depthBoost = isHigh ? 5 : 0;
-
-      ctx.save();
-      ctx.strokeStyle = 'rgba(92, 60, 38, 0.32)';
-      ctx.lineWidth = 1.6;
-      ctx.lineCap = 'round';
-      for (let i = 4; i < run.length - 4; i += 10) {
-        const p = run[i];
-        const h = Math.sin(p.x * 0.17) * 0.5 + 0.5;
-        if (h < 0.48) continue;
-        const len = 14 + h * 18;
-        const sx = p.x - p.nx * 12;
-        const sy = p.y - p.ny * 12;
-        const sway = Math.sin(p.x * 0.09) * 10;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * 0.5, sx + sway, sy + len);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      ctx.save();
-      buildRibbonPath(17.5 + depthBoost, 3.3, 0.13, 0);
-      ctx.fillStyle = 'rgba(40, 24, 14, 0.2)';
-      ctx.fill();
-
-      buildRibbonPath(14.4 + depthBoost, 3.2, 0.13, 0);
-      ctx.fillStyle = renderer.theme.tornEdge;
-      ctx.fill();
-
-      buildRibbonPath(13 + depthBoost, 3.2, 0.13, 0.2);
-      ctx.fillStyle = shadeCol;
-      ctx.fill();
-
-      buildRibbonPath(8.5 + depthBoost * 0.6, 2.4, 0.16, 1.0);
-      ctx.fillStyle = topCol;
-      ctx.fill();
-      ctx.restore();
-      return;
-    }
+    ctx.restore();
+    return;
   }
+
+  // Lush Grass & High Grass (roots + layered scalloped paper grass)
+  const isHigh = biomeId === 'high_grass';
+  const depthBoost = isHigh ? 5 : 0;
+  ctx.strokeStyle = 'rgba(92, 60, 38, 0.32)';
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  for (let i = 4; i < run.length - 4; i += 10) {
+    const p = run[i];
+    const h = Math.sin(p.x * 0.17) * 0.5 + 0.5;
+    if (h < 0.48) continue;
+    const len = 14 + h * 18, sx = p.x - p.nx * 12, sy = p.y - p.ny * 12, sway = Math.sin(p.x * 0.09) * 10;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * 0.5, sx + sway, sy + len);
+    ctx.stroke();
+  }
+  fillRibbon(17.5 + depthBoost, 3.3, 0.13, 0, 'rgba(40, 24, 14, 0.2)');
+  fillRibbon(14.4 + depthBoost, 3.2, 0.13, 0, renderer.theme.tornEdge);
+  fillRibbon(13 + depthBoost, 3.2, 0.13, 0.2, isHigh ? '#3C6E36' : renderer.theme.grassShade);
+  fillRibbon(8.5 + depthBoost * 0.6, 2.4, 0.16, 1.0, isHigh ? '#528A48' : renderer.theme.grassTop);
+  ctx.restore();
 }
 
 /**

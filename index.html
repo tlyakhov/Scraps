@@ -51,22 +51,10 @@
       </div>
     </div>
     <div class="perf-summary-grid">
-      <div class="perf-metric">
-        <span class="perf-metric-label">FPS</span>
-        <span id="perf-fps" class="perf-metric-val perf-good">--</span>
-      </div>
-      <div class="perf-metric">
-        <span class="perf-metric-label">Frame</span>
-        <span id="perf-frame-ms" class="perf-metric-val">--</span>
-      </div>
-      <div class="perf-metric">
-        <span class="perf-metric-label">JS Update</span>
-        <span id="perf-js-ms" class="perf-metric-val">--</span>
-      </div>
-      <div class="perf-metric">
-        <span class="perf-metric-label">GPU / Gap</span>
-        <span id="perf-gap-ms" class="perf-metric-val">--</span>
-      </div>
+      <div class="perf-metric"><span class="perf-metric-label">FPS</span><span id="perf-fps" class="perf-metric-val perf-good">--</span></div>
+      <div class="perf-metric"><span class="perf-metric-label">Frame</span><span id="perf-frame-ms" class="perf-metric-val">--</span></div>
+      <div class="perf-metric"><span class="perf-metric-label">JS Update</span><span id="perf-js-ms" class="perf-metric-val">--</span></div>
+      <div class="perf-metric"><span class="perf-metric-label">GPU / Gap</span><span id="perf-gap-ms" class="perf-metric-val">--</span></div>
     </div>
     <div id="perf-meta-line" class="perf-subline">--</div>
     <div id="perf-gpu-line" class="perf-subline">--</div>
@@ -133,27 +121,8 @@
   <!-- In-Game Paper-Cutout HUD -->
   <div id="hud-layer" class="hidden">
     <div class="hud-top">
-      <!-- Left Teams Stack (Team 1 Coral + Team 3 Emerald) -->
-      <div class="hud-team-stack left-stack">
-        <div id="hud-panel-teamA" class="paper-card team-panel left">
-          <div class="team-header">
-            <span id="hud-teama-name" class="team-tag teamA">Team Origami (Human)</span>
-            <div id="teama-pips" class="team-pips"></div>
-          </div>
-          <div class="hp-track">
-            <div id="teama-hp-fill" class="hp-fill teamA" style="width: 100%"></div>
-          </div>
-        </div>
-        <div id="hud-panel-teamC" class="paper-card team-panel left hidden">
-          <div class="team-header">
-            <span id="hud-teamc-name" class="team-tag teamC">Canopy Crew (CPU • Hard)</span>
-            <div id="teamc-pips" class="team-pips"></div>
-          </div>
-          <div class="hp-track">
-            <div id="teamc-hp-fill" class="hp-fill teamC" style="width: 100%"></div>
-          </div>
-        </div>
-      </div>
+      <!-- Left Teams Stack (populated by hud.js via mountHudTeamPanels) -->
+      <div id="hud-stack-left" class="hud-team-stack left-stack"></div>
 
       <!-- Center Clock + Wind -->
       <div class="hud-center-cluster">
@@ -196,26 +165,8 @@
         </div>
       </div>
 
-      <!-- Right Teams Stack (Team 2 Teal + Team 4 Plum) + Utility Buttons -->
-      <div class="hud-team-stack right-stack">
-        <div id="hud-panel-teamB" class="paper-card team-panel right">
-          <div class="team-header">
-            <span id="hud-teamb-name" class="team-tag teamB">Team Collage (CPU • Medium)</span>
-            <div id="teamb-pips" class="team-pips"></div>
-          </div>
-          <div class="hp-track">
-            <div id="teamb-hp-fill" class="hp-fill teamB" style="width: 100%"></div>
-          </div>
-        </div>
-        <div id="hud-panel-teamD" class="paper-card team-panel right hidden">
-          <div class="team-header">
-            <span id="hud-teamd-name" class="team-tag teamD">Confetti Cadets (CPU • Easy)</span>
-            <div id="teamd-pips" class="team-pips"></div>
-          </div>
-          <div class="hp-track">
-            <div id="teamd-hp-fill" class="hp-fill teamD" style="width: 100%"></div>
-          </div>
-        </div>
+      <!-- Right Teams Stack (teamB/teamD prepended by hud.js) + Utility Buttons -->
+      <div id="hud-stack-right" class="hud-team-stack right-stack">
         <div class="hud-utils">
           <button id="btn-pause" class="icon-btn" title="Pause match (Esc)">Pause</button>
           <button id="btn-skip" class="icon-btn" title="Skip current turn (Tab)">Skip Turn</button>
@@ -363,91 +314,12 @@
         <button type="button" class="theme-pill" data-team-count="4">4 Teams</button>
       </div>
 
-      <!-- Matchup Selector: Pick 2 to 4 Saved Teams + Controller + Participating Scrap Count per Team -->
-      <div id="matchup-grid" class="matchup-grid">
-        <div id="setup-box-teamA" class="setup-box teama-box">
-          <div class="setup-box-head">
-            <label for="select-team-a" class="setup-label teamA">Team 1 (Coral)</label>
-            <span id="teama-record" class="record-pill">0W – 0L</span>
-          </div>
-          <select id="select-team-a" class="paper-select"></select>
-          <div class="squad-count-row">
-            <label for="select-teama-control" class="squad-count-lbl">Controller:</label>
-            <select id="select-teama-control" class="paper-select-sm squad-count-select"></select>
-          </div>
-          <div class="squad-count-row">
-            <label for="select-teama-count" class="squad-count-lbl">Participating Scraps:</label>
-            <select id="select-teama-count" class="paper-select-sm squad-count-select"></select>
-          </div>
-          <div id="teama-summary" class="team-mini-summary">Human • Capybara, Giraffe, Dog, Cat</div>
-        </div>
-
-        <div class="matchup-vs">VS</div>
-
-        <div id="setup-box-teamB" class="setup-box teamb-box">
-          <div class="setup-box-head">
-            <label for="select-team-b" class="setup-label teamB">Team 2 (Teal)</label>
-            <span id="teamb-record" class="record-pill">0W – 0L</span>
-          </div>
-          <select id="select-team-b" class="paper-select"></select>
-          <div class="squad-count-row">
-            <label for="select-teamb-control" class="squad-count-lbl">Controller:</label>
-            <select id="select-teamb-control" class="paper-select-sm squad-count-select"></select>
-          </div>
-          <div class="squad-count-row">
-            <label for="select-teamb-count" class="squad-count-lbl">Participating Scraps:</label>
-            <select id="select-teamb-count" class="paper-select-sm squad-count-select"></select>
-          </div>
-          <div id="teamb-summary" class="team-mini-summary">CPU (Medium) • Fox, Bear, Zebra, Armadillo</div>
-        </div>
-
-        <div id="setup-box-teamC" class="setup-box teamc-box hidden">
-          <div class="setup-box-head">
-            <label for="select-team-c" class="setup-label teamC">Team 3 (Emerald)</label>
-            <span id="teamc-record" class="record-pill">0W – 0L</span>
-          </div>
-          <select id="select-team-c" class="paper-select"></select>
-          <div class="squad-count-row">
-            <label for="select-teamc-control" class="squad-count-lbl">Controller:</label>
-            <select id="select-teamc-control" class="paper-select-sm squad-count-select"></select>
-          </div>
-          <div class="squad-count-row">
-            <label for="select-teamc-count" class="squad-count-lbl">Participating Scraps:</label>
-            <select id="select-teamc-count" class="paper-select-sm squad-count-select"></select>
-          </div>
-          <div id="teamc-summary" class="team-mini-summary">CPU (Hard) • Kangaroo, Sloth, Fox, Bear</div>
-        </div>
-
-        <div id="setup-box-teamD" class="setup-box teamd-box hidden">
-          <div class="setup-box-head">
-            <label for="select-team-d" class="setup-label teamD">Team 4 (Plum)</label>
-            <span id="teamd-record" class="record-pill">0W – 0L</span>
-          </div>
-          <select id="select-team-d" class="paper-select"></select>
-          <div class="squad-count-row">
-            <label for="select-teamd-control" class="squad-count-lbl">Controller:</label>
-            <select id="select-teamd-control" class="paper-select-sm squad-count-select"></select>
-          </div>
-          <div class="squad-count-row">
-            <label for="select-teamd-count" class="squad-count-lbl">Participating Scraps:</label>
-            <select id="select-teamd-count" class="paper-select-sm squad-count-select"></select>
-          </div>
-          <div id="teamd-summary" class="team-mini-summary">CPU (Easy) • Capybara, Sloth, Armadillo, Dog</div>
-        </div>
-      </div>
+      <!-- Matchup Selector (populated by teamManagerUI.js via mountDeathmatchTeamSlots) -->
+      <div id="matchup-grid" class="matchup-grid"></div>
 
       <!-- 10-Animal Roster Strip -->
       <div class="species-strip">
-        <span class="species-chip">Capybara</span>
-        <span class="species-chip">Giraffe</span>
-        <span class="species-chip">Dog</span>
-        <span class="species-chip">Cat</span>
-        <span class="species-chip">Kangaroo</span>
-        <span class="species-chip">Sloth</span>
-        <span class="species-chip">Zebra</span>
-        <span class="species-chip">Armadillo</span>
-        <span class="species-chip">Fox</span>
-        <span class="species-chip">Bear</span>
+        <span class="species-chip">Capybara</span><span class="species-chip">Giraffe</span><span class="species-chip">Dog</span><span class="species-chip">Cat</span><span class="species-chip">Kangaroo</span><span class="species-chip">Sloth</span><span class="species-chip">Zebra</span><span class="species-chip">Armadillo</span><span class="species-chip">Fox</span><span class="species-chip">Bear</span>
       </div>
 
       <div class="theme-picker" id="theme-picker">
@@ -628,22 +500,10 @@
             </div>
 
             <div class="tm-stat-grid">
-              <div class="stat-box">
-                <div id="tm-stat-wins" class="stat-num">0</div>
-                <div class="stat-lbl">Wins</div>
-              </div>
-              <div class="stat-box">
-                <div id="tm-stat-losses" class="stat-num">0</div>
-                <div class="stat-lbl">Losses</div>
-              </div>
-              <div class="stat-box">
-                <div id="tm-stat-kills" class="stat-num">0</div>
-                <div class="stat-lbl">Total Kills</div>
-              </div>
-              <div class="stat-box">
-                <div id="tm-stat-drowns" class="stat-num">0</div>
-                <div class="stat-lbl">Drownings</div>
-              </div>
+              <div class="stat-box"><div id="tm-stat-wins" class="stat-num">0</div><div class="stat-lbl">Wins</div></div>
+              <div class="stat-box"><div id="tm-stat-losses" class="stat-num">0</div><div class="stat-lbl">Losses</div></div>
+              <div class="stat-box"><div id="tm-stat-kills" class="stat-num">0</div><div class="stat-lbl">Total Kills</div></div>
+              <div class="stat-box"><div id="tm-stat-drowns" class="stat-num">0</div><div class="stat-lbl">Drownings</div></div>
             </div>
 
             <div class="tm-weapon-kills-wrap">
@@ -890,165 +750,13 @@
             </div>
           </div>
 
-          <div class="custom-grid-2">
-            <div id="cm-sub-teamA" class="custom-team-subbox teama-sub">
-              <div class="custom-sub-title teamA">Team 1 (Coral)</div>
-              <div class="cm-slot-ctrl-row">
-                <select id="cm-teama-team" class="paper-select-sm" title="Saved Team Squad"></select>
-                <select id="cm-teama-control" class="paper-select-sm" title="Human or CPU Controller"></select>
-              </div>
-              <div class="tm-field">
-                <label for="cm-teama-count">Participating Scraps: <span id="cm-teama-count-val">4</span></label>
-                <input id="cm-teama-count" type="range" min="1" max="8" step="1" value="4" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teama-hp">Starting Health per Scrap: <span id="cm-teama-hp-val">100 HP</span></label>
-                <input id="cm-teama-hp" type="range" min="25" max="500" step="25" value="100" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teama-dmg">Damage Multiplier: <span id="cm-teama-dmg-val">100%</span></label>
-                <input id="cm-teama-dmg" type="range" min="25" max="300" step="5" value="100" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teama-spread">Map Spread: <span id="cm-teama-spread-val">85%</span></label>
-                <input id="cm-teama-spread" type="range" min="10" max="100" step="5" value="85" />
-              </div>
-            </div>
-
-            <div id="cm-sub-teamB" class="custom-team-subbox teamb-sub">
-              <div class="custom-sub-title teamB">Team 2 (Teal)</div>
-              <div class="cm-slot-ctrl-row">
-                <select id="cm-teamb-team" class="paper-select-sm" title="Saved Team Squad"></select>
-                <select id="cm-teamb-control" class="paper-select-sm" title="Human or CPU Controller"></select>
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamb-count">Participating Scraps: <span id="cm-teamb-count-val">4</span></label>
-                <input id="cm-teamb-count" type="range" min="1" max="8" step="1" value="4" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamb-hp">Starting Health per Scrap: <span id="cm-teamb-hp-val">100 HP</span></label>
-                <input id="cm-teamb-hp" type="range" min="25" max="500" step="25" value="100" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamb-dmg">Damage Multiplier: <span id="cm-teamb-dmg-val">100%</span></label>
-                <input id="cm-teamb-dmg" type="range" min="25" max="300" step="5" value="100" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamb-spread">Map Spread: <span id="cm-teamb-spread-val">85%</span></label>
-                <input id="cm-teamb-spread" type="range" min="10" max="100" step="5" value="85" />
-              </div>
-            </div>
-
-            <div id="cm-sub-teamC" class="custom-team-subbox teamc-sub hidden">
-              <div class="custom-sub-title teamC">Team 3 (Emerald)</div>
-              <div class="cm-slot-ctrl-row">
-                <select id="cm-teamc-team" class="paper-select-sm" title="Saved Team Squad"></select>
-                <select id="cm-teamc-control" class="paper-select-sm" title="Human or CPU Controller"></select>
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamc-count">Participating Scraps: <span id="cm-teamc-count-val">4</span></label>
-                <input id="cm-teamc-count" type="range" min="1" max="8" step="1" value="4" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamc-hp">Starting Health per Scrap: <span id="cm-teamc-hp-val">100 HP</span></label>
-                <input id="cm-teamc-hp" type="range" min="25" max="500" step="25" value="100" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamc-dmg">Damage Multiplier: <span id="cm-teamc-dmg-val">100%</span></label>
-                <input id="cm-teamc-dmg" type="range" min="25" max="300" step="5" value="100" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamc-spread">Map Spread: <span id="cm-teamc-spread-val">85%</span></label>
-                <input id="cm-teamc-spread" type="range" min="10" max="100" step="5" value="85" />
-              </div>
-            </div>
-
-            <div id="cm-sub-teamD" class="custom-team-subbox teamd-sub hidden">
-              <div class="custom-sub-title teamD">Team 4 (Plum)</div>
-              <div class="cm-slot-ctrl-row">
-                <select id="cm-teamd-team" class="paper-select-sm" title="Saved Team Squad"></select>
-                <select id="cm-teamd-control" class="paper-select-sm" title="Human or CPU Controller"></select>
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamd-count">Participating Scraps: <span id="cm-teamd-count-val">4</span></label>
-                <input id="cm-teamd-count" type="range" min="1" max="8" step="1" value="4" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamd-hp">Starting Health per Scrap: <span id="cm-teamd-hp-val">100 HP</span></label>
-                <input id="cm-teamd-hp" type="range" min="25" max="500" step="25" value="100" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamd-dmg">Damage Multiplier: <span id="cm-teamd-dmg-val">100%</span></label>
-                <input id="cm-teamd-dmg" type="range" min="25" max="300" step="5" value="100" />
-              </div>
-              <div class="tm-field">
-                <label for="cm-teamd-spread">Map Spread: <span id="cm-teamd-spread-val">85%</span></label>
-                <input id="cm-teamd-spread" type="range" min="10" max="100" step="5" value="85" />
-              </div>
-            </div>
-          </div>
+          <div id="cm-team-slots-grid" class="custom-grid-2"></div>
         </div>
 
         <!-- Section 3: Turn Flow, Physics & Extra Gameplay Mechanics -->
         <div class="custom-section">
           <h3>Turn Timers, Physics &amp; Gameplay Mechanics</h3>
-          <div class="custom-grid-3">
-            <div class="tm-field">
-              <label for="cm-turn-time">Turn Time: <span id="cm-turn-time-val">45s</span></label>
-              <input id="cm-turn-time" type="range" min="10" max="120" step="5" value="45" />
-            </div>
-            <div class="tm-field">
-              <label for="cm-retreat-time">Retreat Time: <span id="cm-retreat-time-val">3.0s</span></label>
-              <input id="cm-retreat-time" type="range" min="0" max="10" step="0.5" value="3.0" />
-            </div>
-            <div class="tm-field">
-              <label for="cm-max-wind">Max Wind: <span id="cm-max-wind-val">185</span></label>
-              <input id="cm-max-wind" type="range" min="0" max="350" step="5" value="185" />
-            </div>
-
-            <div class="tm-field">
-              <label for="cm-gravity">Gravity: <span id="cm-gravity-val">100%</span></label>
-              <input id="cm-gravity" type="range" min="30" max="200" step="5" value="100" />
-            </div>
-            <div class="tm-field">
-              <label for="cm-knockback">Knockback Force: <span id="cm-knockback-val">100%</span></label>
-              <input id="cm-knockback" type="range" min="25" max="250" step="5" value="100" />
-            </div>
-            <div class="tm-field">
-              <label for="cm-crater">Crater Size: <span id="cm-crater-val">100%</span></label>
-              <input id="cm-crater" type="range" min="25" max="200" step="5" value="100" />
-            </div>
-
-            <div class="tm-field">
-              <label for="cm-fall-dmg">Fall Damage: <span id="cm-fall-dmg-val">100%</span></label>
-              <input id="cm-fall-dmg" type="range" min="0" max="250" step="10" value="100" />
-            </div>
-            <div class="tm-field">
-              <label for="cm-movement">Walk &amp; Jump Agility: <span id="cm-movement-val">100%</span></label>
-              <input id="cm-movement" type="range" min="50" max="200" step="5" value="100" />
-            </div>
-            <div class="tm-field">
-              <label for="cm-ammo-mode">Weapon Arsenal Ammo</label>
-              <select id="cm-ammo-mode" class="paper-select-sm">
-                <option value="standard">Standard Ammo</option>
-                <option value="double">Double Unique Ammo (2×)</option>
-                <option value="unlimited">Unlimited Everything (∞)</option>
-              </select>
-            </div>
-
-            <div class="tm-field">
-              <label for="cm-day-turns">Day / Night Cycle: <span id="cm-day-turns-val">4 Turns</span></label>
-              <input id="cm-day-turns" type="range" min="0" max="12" step="1" value="4" />
-            </div>
-            <div class="tm-field">
-              <label for="cm-start-time">Starting Time of Day</label>
-              <select id="cm-start-time" class="paper-select-sm"></select>
-            </div>
-            <div class="tm-field">
-              <label for="cm-sudden-death">Sudden Death Water Rise: <span id="cm-sudden-death-val">Off</span></label>
-              <input id="cm-sudden-death" type="range" min="0" max="30" step="2" value="0" />
-            </div>
-          </div>
+          <div id="cm-rules-grid" class="custom-grid-3"></div>
         </div>
       </div>
 
@@ -1434,55 +1142,7 @@
             </div>
           </div>
 
-          <div class="settings-toggle-list">
-            <label class="settings-toggle-row" for="opt-fullscreen">
-              <span class="settings-toggle-copy">
-                <strong>Fullscreen Mode</strong>
-                <small id="opt-fullscreen-hint">Fill the entire display (supports up to 32:9 ultrawide)</small>
-              </span>
-              <input type="checkbox" id="opt-fullscreen" class="paper-switch" />
-            </label>
-
-            <label class="settings-toggle-row" for="opt-marine-life">
-              <span class="settings-toggle-copy">
-                <strong>Marine Life</strong>
-                <small>Fish schools, leaping dolphins, sharks &amp; water bubbles</small>
-              </span>
-              <input type="checkbox" id="opt-marine-life" class="paper-switch" checked />
-            </label>
-
-            <label class="settings-toggle-row" for="opt-sky-birds">
-              <span class="settings-toggle-copy">
-                <strong>Sky Birds &amp; Flocks</strong>
-                <small>Perching birds, mountain weavers &amp; migrating V-formations</small>
-              </span>
-              <input type="checkbox" id="opt-sky-birds" class="paper-switch" checked />
-            </label>
-
-            <label class="settings-toggle-row" for="opt-floating-confetti">
-              <span class="settings-toggle-copy">
-                <strong>Floating Confetti</strong>
-                <small>Wind-blown paper diamonds drifting across the sky</small>
-              </span>
-              <input type="checkbox" id="opt-floating-confetti" class="paper-switch" checked />
-            </label>
-
-            <label class="settings-toggle-row" for="opt-lighting-shaders">
-              <span class="settings-toggle-copy">
-                <strong>Dynamic Lighting &amp; Shadows</strong>
-                <small>GPU day/night shader bloom, streetlamps &amp; soft shadows</small>
-              </span>
-              <input type="checkbox" id="opt-lighting-shaders" class="paper-switch" checked />
-            </label>
-
-            <label class="settings-toggle-row" for="opt-glass-shader">
-              <span class="settings-toggle-copy">
-                <strong>Glass Shimmer Shader</strong>
-                <small>Prismatic refraction pass on transparent glass terrain</small>
-              </span>
-              <input type="checkbox" id="opt-glass-shader" class="paper-switch" checked />
-            </label>
-          </div>
+          <div id="settings-gfx-toggles" class="settings-toggle-list"></div>
         </section>
 
         <!-- Audio & Music Panel -->

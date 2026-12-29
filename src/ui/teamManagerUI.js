@@ -18,6 +18,9 @@ import {
   pickRandomItem,
   escapeHtml,
   populateAccessorySelect,
+  byIds,
+  TEAM_SLOT_META,
+  mountDeathmatchTeamSlots,
 } from './uiUtils.js';
 
 const RANDOM_TEAM_NAMES = Object.freeze([
@@ -56,76 +59,35 @@ export class TeamManagerUI {
     this._draftSkill = 'medium';
     this.returnTarget = 'title';
 
+    mountDeathmatchTeamSlots();
+    const matchupSlots = {};
+    for (const m of TEAM_SLOT_META) {
+      matchupSlots[m.id] = byIds({
+        box: `setup-box-${m.id}`,
+        select: `select-team-${m.ch}`,
+        control: `select-${m.lo}-control`,
+        count: `select-${m.lo}-count`,
+        record: `${m.lo}-record`,
+        summary: `${m.lo}-summary`,
+      });
+    }
     this.els = {
-      deathmatchModal: document.getElementById('deathmatch-modal'),
-      teamsModal: document.getElementById('teams-modal'),
-      teamCountPicker: document.getElementById('team-count-picker'),
-      matchupGrid: document.getElementById('matchup-grid'),
-      matchupSlots: {
-        teamA: {
-          box: document.getElementById('setup-box-teamA'),
-          select: document.getElementById('select-team-a'),
-          control: document.getElementById('select-teama-control'),
-          count: document.getElementById('select-teama-count'),
-          record: document.getElementById('teama-record'),
-          summary: document.getElementById('teama-summary'),
-        },
-        teamB: {
-          box: document.getElementById('setup-box-teamB'),
-          select: document.getElementById('select-team-b'),
-          control: document.getElementById('select-teamb-control'),
-          count: document.getElementById('select-teamb-count'),
-          record: document.getElementById('teamb-record'),
-          summary: document.getElementById('teamb-summary'),
-        },
-        teamC: {
-          box: document.getElementById('setup-box-teamC'),
-          select: document.getElementById('select-team-c'),
-          control: document.getElementById('select-teamc-control'),
-          count: document.getElementById('select-teamc-count'),
-          record: document.getElementById('teamc-record'),
-          summary: document.getElementById('teamc-summary'),
-        },
-        teamD: {
-          box: document.getElementById('setup-box-teamD'),
-          select: document.getElementById('select-team-d'),
-          control: document.getElementById('select-teamd-control'),
-          count: document.getElementById('select-teamd-count'),
-          record: document.getElementById('teamd-record'),
-          summary: document.getElementById('teamd-summary'),
-        },
-      },
-      themePicker: document.getElementById('theme-picker'),
-      btnOpenDeathmatch: document.getElementById('btn-open-deathmatch'),
-      btnCloseDeathmatch: document.getElementById('btn-close-deathmatch'),
-      btnDmTeams: document.getElementById('btn-dm-teams'),
-      btnStart: document.getElementById('btn-start-match'),
-      btnManageTeams: document.getElementById('btn-manage-teams'),
-      btnGameoverTeams: document.getElementById('btn-gameover-teams'),
-      btnCloseTeams: document.getElementById('btn-close-teams'),
-      btnCreateTeam: document.getElementById('btn-create-team'),
-      tmTeamList: document.getElementById('tm-team-list'),
-      tmNameInput: document.getElementById('tm-name-input'),
-      tmCharacterTabs: document.getElementById('tm-character-tabs'),
-      characterPreviewCanvas: document.getElementById('character-preview-canvas'),
-      characterPreviewWeapons: document.getElementById('character-preview-weapons'),
-      tmCharacterName: document.getElementById('tm-character-name'),
-      tmCharacterSpecies: document.getElementById('tm-character-species'),
-      tmAccHat: document.getElementById('tm-acc-hat'),
-      tmAccOutfit: document.getElementById('tm-acc-outfit'),
-      tmAccNeckwear: document.getElementById('tm-acc-neckwear'),
-      tmAccExtra: document.getElementById('tm-acc-extra'),
-      btnTmRandomize: document.getElementById('btn-tm-randomize'),
-      btnTmRandLook: document.getElementById('btn-tm-rand-look'),
-      btnTmSave: document.getElementById('btn-tm-save'),
-      tmSaveStatus: document.getElementById('tm-save-status'),
-      btnTmDelete: document.getElementById('btn-tm-delete'),
-      btnTmResetStats: document.getElementById('btn-tm-reset-stats'),
-      tmStatWins: document.getElementById('tm-stat-wins'),
-      tmStatLosses: document.getElementById('tm-stat-losses'),
-      tmStatKills: document.getElementById('tm-stat-kills'),
-      tmStatDrowns: document.getElementById('tm-stat-drowns'),
-      tmWeaponKillsList: document.getElementById('tm-weapon-kills-list'),
+      ...byIds({
+        deathmatchModal: 'deathmatch-modal', teamsModal: 'teams-modal', teamCountPicker: 'team-count-picker',
+        matchupGrid: 'matchup-grid', themePicker: 'theme-picker', btnOpenDeathmatch: 'btn-open-deathmatch',
+        btnCloseDeathmatch: 'btn-close-deathmatch', btnDmTeams: 'btn-dm-teams', btnStart: 'btn-start-match',
+        btnManageTeams: 'btn-manage-teams', btnGameoverTeams: 'btn-gameover-teams', btnCloseTeams: 'btn-close-teams',
+        btnCreateTeam: 'btn-create-team', tmTeamList: 'tm-team-list', tmNameInput: 'tm-name-input',
+        tmCharacterTabs: 'tm-character-tabs', characterPreviewCanvas: 'character-preview-canvas',
+        characterPreviewWeapons: 'character-preview-weapons', tmCharacterName: 'tm-character-name',
+        tmCharacterSpecies: 'tm-character-species', tmAccHat: 'tm-acc-hat', tmAccOutfit: 'tm-acc-outfit',
+        tmAccNeckwear: 'tm-acc-neckwear', tmAccExtra: 'tm-acc-extra', btnTmRandomize: 'btn-tm-randomize',
+        btnTmRandLook: 'btn-tm-rand-look', btnTmSave: 'btn-tm-save', tmSaveStatus: 'tm-save-status',
+        btnTmDelete: 'btn-tm-delete', btnTmResetStats: 'btn-tm-reset-stats', tmStatWins: 'tm-stat-wins',
+        tmStatLosses: 'tm-stat-losses', tmStatKills: 'tm-stat-kills', tmStatDrowns: 'tm-stat-drowns',
+        tmWeaponKillsList: 'tm-weapon-kills-list',
+      }),
+      matchupSlots,
     };
 
     this._populateDropdowns();

@@ -16,53 +16,59 @@ import { getPaperGrainCanvas } from '../paperPrimitives.js';
 import { modularAssets } from '../modularAssetLoader.js';
 import { TERRAIN_TILE_CONFIG } from './TerrainContourRenderer.js';
 
-export function drawCorrugatedPeekWindow(renderer, ctx, cx, cy, rx, ry, rng) {
-  const steps = 14;
-  const pts = [];
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const r = 0.8 + rng() * 0.36;
-    pts.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]);
-  }
-  const trace = () => {
-    ctx.beginPath();
-    const n = pts.length;
-    const last = pts[n - 1];
-    const first = pts[0];
-    ctx.moveTo((last[0] + first[0]) * 0.5, (last[1] + first[1]) * 0.5);
-    for (let i = 0; i < n; i++) {
-      const p = pts[i];
-      const next = pts[(i + 1) % n];
-      ctx.quadraticCurveTo(p[0], p[1], (p[0] + next[0]) * 0.5, (p[1] + next[1]) * 0.5);
-    }
-    ctx.closePath();
-  };
+function makeOffscreen(w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  return { canvas, ctx: canvas.getContext('2d') };
+}
 
+function traceSmoothClosed(ctx, pts) {
+  ctx.beginPath();
+  const n = pts.length;
+  const last = pts[n - 1], first = pts[0];
+  ctx.moveTo((last[0] + first[0]) * 0.5, (last[1] + first[1]) * 0.5);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], next = pts[(i + 1) % n];
+    ctx.quadraticCurveTo(p[0], p[1], (p[0] + next[0]) * 0.5, (p[1] + next[1]) * 0.5);
+  }
+  ctx.closePath();
+}
+
+function fillVGrad(ctx, x, y0, y1, w, rectH, stops, rectY = 0) {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  for (const [pos, col] of stops) g.addColorStop(pos, col);
+  ctx.fillStyle = g;
+  ctx.fillRect(x, rectY, w, rectH);
+}
+
+export function drawCorrugatedPeekWindow(renderer, ctx, cx, cy, rx, ry, rng) {
+  const pts = Array.from({ length: 14 }, (_, i) => {
+    const a = (i / 14) * Math.PI * 2;
+    const r = 0.8 + rng() * 0.36;
+    return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r];
+  });
   ctx.save();
-  trace();
+  traceSmoothClosed(ctx, pts);
   ctx.strokeStyle = 'rgba(244, 236, 221, 0.52)';
   ctx.lineWidth = 2.2;
   ctx.stroke();
 
-  trace();
+  traceSmoothClosed(ctx, pts);
   ctx.clip();
   ctx.fillStyle = renderer.theme.soilDeep;
   ctx.fillRect(cx - rx * 1.4, cy - ry * 1.4, rx * 2.8, ry * 2.8);
-
   for (let x = cx - rx * 1.4; x < cx + rx * 1.4; x += 8) {
     ctx.fillStyle = 'rgba(32, 18, 10, 0.24)';
     ctx.fillRect(x, cy - ry * 1.4, 3.5, ry * 2.8);
     ctx.fillStyle = 'rgba(255, 242, 220, 0.1)';
     ctx.fillRect(x + 3.5, cy - ry * 1.4, 2, ry * 2.8);
   }
-
   ctx.strokeStyle = 'rgba(30, 18, 10, 0.35)';
   ctx.lineWidth = 3.2;
-  ctx.save();
   ctx.translate(2, 3);
-  trace();
+  traceSmoothClosed(ctx, pts);
   ctx.stroke();
-  ctx.restore();
   ctx.restore();
 }
 
@@ -82,54 +88,38 @@ export function stampModularSvg(renderer, ctx, texKey, cx, cy, scale, rot) {
 
 export function paintSolidOutcrops(renderer, ctx) {
   const palettes = [
-    { base: '#85807A', hi: '#A7A198', shade: '#625E58' },
-    { base: '#80766F', hi: '#A0948B', shade: '#5D544E' },
-    { base: '#757E87', hi: '#96A0AA', shade: '#545D66' },
+    ['#85807A', '#A7A198', '#625E58'],
+    ['#80766F', '#A0948B', '#5D544E'],
+    ['#757E87', '#96A0AA', '#545D66'],
   ];
 
   for (const rock of renderer.physics.solidOutcrops) {
-    const pal = palettes[rock.variant % palettes.length];
-    const pts = rock.poly;
-    const trace = () => {
+    const [base, hi, shade] = palettes[rock.variant % palettes.length];
+    const fillPoly = (verts, col) => {
       ctx.beginPath();
-      const n = pts.length;
-      const last = pts[n - 1];
-      const first = pts[0];
-      ctx.moveTo((last[0] + first[0]) * 0.5, (last[1] + first[1]) * 0.5);
-      for (let i = 0; i < n; i++) {
-        const p = pts[i];
-        const next = pts[(i + 1) % n];
-        ctx.quadraticCurveTo(p[0], p[1], (p[0] + next[0]) * 0.5, (p[1] + next[1]) * 0.5);
-      }
+      verts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
+      ctx.fillStyle = col;
+      ctx.fill();
     };
-
     ctx.save();
-    trace();
-    ctx.fillStyle = pal.base;
+    traceSmoothClosed(ctx, rock.poly);
+    ctx.fillStyle = base;
     ctx.fill();
-
-    trace();
+    traceSmoothClosed(ctx, rock.poly);
     ctx.clip();
-
-    ctx.beginPath();
-    ctx.moveTo(rock.cx - rock.rx * 1.2, rock.cy + rock.ry * 0.2);
-    ctx.lineTo(rock.cx - rock.rx * 0.2, rock.cy - rock.ry * 1.2);
-    ctx.lineTo(rock.cx + rock.rx * 0.4, rock.cy - rock.ry * 0.4);
-    ctx.lineTo(rock.cx - rock.rx * 0.15, rock.cy + rock.ry * 0.25);
-    ctx.closePath();
-    ctx.fillStyle = pal.hi;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(rock.cx + rock.rx * 0.15, rock.cy - rock.ry * 0.5);
-    ctx.lineTo(rock.cx + rock.rx * 1.3, rock.cy - rock.ry * 0.1);
-    ctx.lineTo(rock.cx + rock.rx * 1.2, rock.cy + rock.ry * 1.2);
-    ctx.lineTo(rock.cx - rock.rx * 0.25, rock.cy + rock.ry * 1.2);
-    ctx.closePath();
-    ctx.fillStyle = pal.shade;
-    ctx.fill();
-
+    fillPoly([
+      [rock.cx - rock.rx * 1.2, rock.cy + rock.ry * 0.2],
+      [rock.cx - rock.rx * 0.2, rock.cy - rock.ry * 1.2],
+      [rock.cx + rock.rx * 0.4, rock.cy - rock.ry * 0.4],
+      [rock.cx - rock.rx * 0.15, rock.cy + rock.ry * 0.25],
+    ], hi);
+    fillPoly([
+      [rock.cx + rock.rx * 0.15, rock.cy - rock.ry * 0.5],
+      [rock.cx + rock.rx * 1.3, rock.cy - rock.ry * 0.1],
+      [rock.cx + rock.rx * 1.2, rock.cy + rock.ry * 1.2],
+      [rock.cx - rock.rx * 0.25, rock.cy + rock.ry * 1.2],
+    ], shade);
     ctx.strokeStyle = 'rgba(255, 250, 238, 0.35)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -137,11 +127,10 @@ export function paintSolidOutcrops(renderer, ctx) {
     ctx.lineTo(rock.cx + rock.rx * 0.15, rock.cy - rock.ry * 0.55);
     ctx.lineTo(rock.cx + rock.rx * 0.6, rock.cy + rock.ry * 0.25);
     ctx.stroke();
-
     ctx.restore();
 
     ctx.save();
-    trace();
+    traceSmoothClosed(ctx, rock.poly);
     ctx.strokeStyle = 'rgba(38, 24, 14, 0.28)';
     ctx.lineWidth = 2.4;
     ctx.stroke();
@@ -190,13 +179,11 @@ export function traceOpenCurve(renderer, ctx, pts, moveToStart = true) {
 export function paintSoilInterior(renderer, ctx, minX, maxX, H) {
   const spanW = maxX - minX;
   if (spanW <= 0) return;
-
-  const soilGrad = ctx.createLinearGradient(0, 320, 0, H);
-  soilGrad.addColorStop(0, renderer.theme.soilBase);
-  soilGrad.addColorStop(0.52, renderer.theme.soilStripe);
-  soilGrad.addColorStop(1, renderer.theme.soilDeep);
-  ctx.fillStyle = soilGrad;
-  ctx.fillRect(minX, 0, spanW, H);
+  fillVGrad(ctx, minX, 320, H, spanW, H, [
+    [0, renderer.theme.soilBase],
+    [0.52, renderer.theme.soilStripe],
+    [1, renderer.theme.soilDeep],
+  ]);
 
   ctx.save();
   for (let band = 0; band < 5; band++) {
@@ -204,8 +191,7 @@ export function paintSoilInterior(renderer, ctx, minX, maxX, H) {
     ctx.beginPath();
     ctx.moveTo(minX, H);
     for (let x = Math.floor(minX / 28) * 28; x <= maxX + 28; x += 28) {
-      const y = yBase + Math.sin(x * 0.004 + band * 1.7) * 34 + Math.cos(x * 0.011 - band) * 14;
-      ctx.lineTo(x, y);
+      ctx.lineTo(x, yBase + Math.sin(x * 0.004 + band * 1.7) * 34 + Math.cos(x * 0.011 - band) * 14);
     }
     ctx.lineTo(maxX, H);
     ctx.closePath();
@@ -215,12 +201,9 @@ export function paintSoilInterior(renderer, ctx, minX, maxX, H) {
     ctx.lineWidth = 2;
     ctx.stroke();
   }
-
   ctx.strokeStyle = 'rgba(48, 28, 16, 0.065)';
   ctx.lineWidth = 3;
-  const startI = Math.floor((minX - H * 0.35) / 14) * 14;
-  const endI = Math.ceil((maxX + H * 0.45) / 14) * 14;
-  for (let i = startI; i <= endI; i += 14) {
+  for (let i = Math.floor((minX - H * 0.35) / 14) * 14; i <= Math.ceil((maxX + H * 0.45) / 14) * 14; i += 14) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
     ctx.lineTo(i - H * 0.35, H);
@@ -229,10 +212,12 @@ export function paintSoilInterior(renderer, ctx, minX, maxX, H) {
   ctx.restore();
 }
 
-/**
- * Paints specialized biome interior cardstock textures (grass/soil, dirt, shallow_water,
- * snow/ice, concrete, brick) in world coordinates across `[x0, x1]`.
- */
+const BIOME_INTERIOR_GRADS = {
+  dirt: [260, [[0, '#B57B4E'], [0.55, '#9A633C'], [1, '#7D4E2E']]],
+  shallow_water: [280, [[0, '#7E725E'], [0.45, '#665C4C'], [1, '#52493D']]],
+  snow_ice: [240, [[0, '#B9D6E6'], [0.35, '#8FB5CA'], [0.75, '#7195AD'], [1, '#5A7B93']]],
+  concrete: [240, [[0, '#A5ABB2'], [0.5, '#8D949C'], [1, '#727982']]],
+};
 
 export function paintBiomeInteriorStyle(renderer, ctx, biome, clipPath, x0, x1, rng) {
   const H = renderer.physics.height;
@@ -243,170 +228,100 @@ export function paintBiomeInteriorStyle(renderer, ctx, biome, clipPath, x0, x1, 
 
   ctx.save();
   if (clipPath) ctx.clip(clipPath);
+  const gradSpec = BIOME_INTERIOR_GRADS[biome];
+  if (gradSpec) fillVGrad(ctx, minX, gradSpec[0], H, spanW, H, gradSpec[1]);
 
-  switch (biome) {
-    case 'grass':
-    case 'high_grass':
-      renderer._paintSoilInterior(ctx, minX, maxX, H);
-      break;
-
-    case 'dirt': {
-      const g = ctx.createLinearGradient(0, 260, 0, H);
-      g.addColorStop(0, '#B57B4E');
-      g.addColorStop(0.55, '#9A633C');
-      g.addColorStop(1, '#7D4E2E');
-      ctx.fillStyle = g;
-      ctx.fillRect(minX, 0, spanW, H);
-
-      for (let b = 0; b < 5; b++) {
-        const yb = 420 + b * 145;
-        ctx.fillStyle = b % 2 === 0 ? 'rgba(84, 42, 18, 0.14)' : 'rgba(246, 224, 194, 0.08)';
+  if (biome === 'dirt') {
+    for (let b = 0; b < 5; b++) {
+      ctx.fillStyle = b % 2 === 0 ? 'rgba(84, 42, 18, 0.14)' : 'rgba(246, 224, 194, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(minX, H);
+      for (let x = minX; x <= maxX; x += 28) ctx.lineTo(x, 420 + b * 145 + Math.sin(x * 0.009 + b) * 22);
+      ctx.lineTo(maxX, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (let i = 0; i < Math.round(spanW * 0.4); i++) {
+      ctx.fillStyle = rng() < 0.5 ? 'rgba(65, 36, 18, 0.22)' : 'rgba(235, 206, 174, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(minX + rng() * spanW, 220 + rng() * (H - 220), 2 + rng() * 3.5, 1.5 + rng() * 2.2, rng() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (biome === 'shallow_water') {
+    ctx.strokeStyle = 'rgba(110, 178, 194, 0.16)';
+    ctx.lineWidth = 4;
+    for (let x = minX; x < maxX; x += 36) {
+      ctx.beginPath();
+      ctx.moveTo(x, 220);
+      ctx.quadraticCurveTo(x + 14, H * 0.55, x - 8, H);
+      ctx.stroke();
+    }
+  } else if (biome === 'snow_ice') {
+    ctx.fillStyle = 'rgba(240, 250, 255, 0.15)';
+    for (let x = minX - 240; x < maxX + 240; x += 72) {
+      ctx.beginPath();
+      ctx.moveTo(x, 140);
+      ctx.lineTo(x + 42, 140);
+      ctx.lineTo(x - 160, H);
+      ctx.lineTo(x - 200, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < Math.round(spanW * 0.04); i++) {
+      const cx = minX + rng() * spanW, cy = 240 + rng() * (H - 300);
+      ctx.beginPath();
+      ctx.moveTo(cx - 24, cy - 10);
+      ctx.lineTo(cx, cy + 4);
+      ctx.lineTo(cx + 22, cy - 14);
+      ctx.stroke();
+    }
+  } else if (biome === 'concrete') {
+    const panelW = 110, panelH = 74;
+    ctx.strokeStyle = 'rgba(54, 60, 68, 0.26)';
+    ctx.lineWidth = 2;
+    for (let y = 160; y < H; y += panelH) {
+      ctx.beginPath();
+      ctx.moveTo(minX, y);
+      ctx.lineTo(maxX, y);
+      ctx.stroke();
+      const rowShift = (Math.floor(y / panelH) % 2) * (panelW * 0.5);
+      for (let x = Math.floor(minX / panelW) * panelW - panelW + rowShift; x < maxX + panelW; x += panelW) {
         ctx.beginPath();
-        ctx.moveTo(minX, H);
-        for (let x = minX; x <= maxX; x += 28) {
-          ctx.lineTo(x, yb + Math.sin(x * 0.009 + b) * 22);
-        }
-        ctx.lineTo(maxX, H);
-        ctx.closePath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + panelH);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(48, 54, 62, 0.34)';
+        ctx.beginPath();
+        ctx.arc(x + 14, y + 14, 2.2, 0, Math.PI * 2);
+        ctx.arc(x + panelW - 14, y + 14, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
-      for (let i = 0; i < Math.round(spanW * 0.4); i++) {
-        const px = minX + rng() * spanW;
-        const py = 220 + rng() * (H - 220);
-        ctx.fillStyle = rng() < 0.5 ? 'rgba(65, 36, 18, 0.22)' : 'rgba(235, 206, 174, 0.22)';
-        ctx.beginPath();
-        ctx.ellipse(px, py, 2 + rng() * 3.5, 1.5 + rng() * 2.2, rng() * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      break;
     }
-
-    case 'shallow_water': {
-      const g = ctx.createLinearGradient(0, 280, 0, H);
-      g.addColorStop(0, '#7E725E');
-      g.addColorStop(0.45, '#665C4C');
-      g.addColorStop(1, '#52493D');
-      ctx.fillStyle = g;
-      ctx.fillRect(minX, 0, spanW, H);
-      ctx.strokeStyle = 'rgba(110, 178, 194, 0.16)';
-      ctx.lineWidth = 4;
-      for (let x = minX; x < maxX; x += 36) {
-        ctx.beginPath();
-        ctx.moveTo(x, 220);
-        ctx.quadraticCurveTo(x + 14, H * 0.55, x - 8, H);
-        ctx.stroke();
-      }
-      break;
+    for (let i = 0; i < Math.round(spanW * 0.45); i++) {
+      ctx.fillStyle = rng() < 0.5 ? 'rgba(245, 248, 250, 0.16)' : 'rgba(42, 47, 54, 0.16)';
+      ctx.fillRect(minX + rng() * spanW, 180 + rng() * (H - 180), 2.2, 2.2);
     }
-
-    case 'snow_ice': {
-      const g = ctx.createLinearGradient(0, 240, 0, H);
-      g.addColorStop(0, '#B9D6E6');
-      g.addColorStop(0.35, '#8FB5CA');
-      g.addColorStop(0.75, '#7195AD');
-      g.addColorStop(1, '#5A7B93');
-      ctx.fillStyle = g;
-      ctx.fillRect(minX, 0, spanW, H);
-
-      for (let x = minX - 240; x < maxX + 240; x += 72) {
-        ctx.beginPath();
-        ctx.moveTo(x, 140);
-        ctx.lineTo(x + 42, 140);
-        ctx.lineTo(x - 160, H);
-        ctx.lineTo(x - 200, H);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(240, 250, 255, 0.15)';
-        ctx.fill();
+  } else if (biome === 'brick') {
+    ctx.fillStyle = '#E5D8C5';
+    ctx.fillRect(minX, 0, spanW, H);
+    const brickW = 46, brickH = 20, mortar = 3;
+    const brickTones = ['#BA5C43', '#AD523B', '#C4684D', '#9F4934', '#C06348'];
+    for (let row = 0; row * brickH < H; row++) {
+      const y = row * brickH, offset = (row % 2) * (brickW * 0.5);
+      for (let col = Math.floor((minX - offset) / brickW) - 1; col <= Math.ceil((maxX - offset) / brickW) + 1; col++) {
+        const x = col * brickW + offset;
+        ctx.fillStyle = brickTones[Math.abs((row * 17 + col * 31) % brickTones.length)];
+        ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, brickH - mortar);
+        ctx.fillStyle = 'rgba(255, 244, 228, 0.14)';
+        ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, 3);
       }
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-      ctx.lineWidth = 1.6;
-      for (let i = 0; i < Math.round(spanW * 0.04); i++) {
-        const cx = minX + rng() * spanW;
-        const cy = 240 + rng() * (H - 300);
-        ctx.beginPath();
-        ctx.moveTo(cx - 24, cy - 10);
-        ctx.lineTo(cx, cy + 4);
-        ctx.lineTo(cx + 22, cy - 14);
-        ctx.stroke();
-      }
-      break;
     }
-
-    case 'concrete': {
-      const g = ctx.createLinearGradient(0, 240, 0, H);
-      g.addColorStop(0, '#A5ABB2');
-      g.addColorStop(0.5, '#8D949C');
-      g.addColorStop(1, '#727982');
-      ctx.fillStyle = g;
-      ctx.fillRect(minX, 0, spanW, H);
-
-      const panelW = 110;
-      const panelH = 74;
-      ctx.strokeStyle = 'rgba(54, 60, 68, 0.26)';
-      ctx.lineWidth = 2;
-      for (let y = 160; y < H; y += panelH) {
-        ctx.beginPath();
-        ctx.moveTo(minX, y);
-        ctx.lineTo(maxX, y);
-        ctx.stroke();
-        const rowShift = Math.floor(y / panelH) % 2 === 0 ? 0 : panelW * 0.5;
-        for (let x = Math.floor(minX / panelW) * panelW - panelW + rowShift; x < maxX + panelW; x += panelW) {
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x, y + panelH);
-          ctx.stroke();
-          ctx.fillStyle = 'rgba(48, 54, 62, 0.34)';
-          ctx.beginPath();
-          ctx.arc(x + 14, y + 14, 2.2, 0, Math.PI * 2);
-          ctx.arc(x + panelW - 14, y + 14, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      for (let i = 0; i < Math.round(spanW * 0.45); i++) {
-        const px = minX + rng() * spanW;
-        const py = 180 + rng() * (H - 180);
-        ctx.fillStyle = rng() < 0.5 ? 'rgba(245, 248, 250, 0.16)' : 'rgba(42, 47, 54, 0.16)';
-        ctx.fillRect(px, py, 2.2, 2.2);
-      }
-      break;
-    }
-
-    case 'brick': {
-      ctx.fillStyle = '#E5D8C5';
-      ctx.fillRect(minX, 0, spanW, H);
-
-      const brickW = 46;
-      const brickH = 20;
-      const mortar = 3;
-      const brickTones = ['#BA5C43', '#AD523B', '#C4684D', '#9F4934', '#C06348'];
-
-      for (let row = 0; row * brickH < H; row++) {
-        const y = row * brickH;
-        const offset = (row % 2) * (brickW * 0.5);
-        const startCol = Math.floor((minX - offset) / brickW) - 1;
-        const endCol = Math.ceil((maxX - offset) / brickW) + 1;
-        for (let col = startCol; col <= endCol; col++) {
-          const x = col * brickW + offset;
-          const toneIdx = Math.abs((row * 17 + col * 31) % brickTones.length);
-          ctx.fillStyle = brickTones[toneIdx];
-          ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, brickH - mortar);
-          ctx.fillStyle = 'rgba(255, 244, 228, 0.14)';
-          ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, 3);
-        }
-      }
-      const shade = ctx.createLinearGradient(0, 320, 0, H);
-      shade.addColorStop(0, 'rgba(30, 14, 8, 0.0)');
-      shade.addColorStop(1, 'rgba(30, 14, 8, 0.24)');
-      ctx.fillStyle = shade;
-      ctx.fillRect(minX, 0, spanW, H);
-      break;
-    }
-
-    default:
-      renderer._paintSoilInterior(ctx, minX, maxX, H);
-      break;
+    fillVGrad(ctx, minX, 320, H, spanW, H, [[0, 'rgba(30, 14, 8, 0.0)'], [1, 'rgba(30, 14, 8, 0.24)']]);
+  } else {
+    renderer._paintSoilInterior(ctx, minX, maxX, H);
   }
-
   ctx.restore();
 }
 
@@ -421,24 +336,14 @@ export function bakeBedrockCanvas(renderer, rng) {
   const wy = renderer.physics.waterY || WATER_Y;
   const { canvas: maskCanvas, offsetY, height: h } = renderer.bedrockMask;
 
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-
-  // Theme-harmonized deep volcanic basalt / coastal slate tones
+  const { canvas, ctx } = makeOffscreen(W, h);
   const isAlpine = renderer.theme.id === 'alpine' || renderer.theme.id === 'coastal';
   const isAutumn = renderer.theme.id === 'autumn';
-  const colTop = isAlpine ? '#516072' : isAutumn ? '#5D524E' : '#555863';
-  const colMid = isAlpine ? '#3B4858' : isAutumn ? '#453C39' : '#3E414B';
-  const colDeep = isAlpine ? '#252F3B' : isAutumn ? '#2E2726' : '#292C34';
-
-  const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
-  baseGrad.addColorStop(0, colTop);
-  baseGrad.addColorStop(0.55, colMid);
-  baseGrad.addColorStop(1, colDeep);
-  ctx.fillStyle = baseGrad;
-  ctx.fillRect(0, 0, W, h);
+  fillVGrad(ctx, 0, 0, h, W, h, [
+    [0, isAlpine ? '#516072' : isAutumn ? '#5D524E' : '#555863'],
+    [0.55, isAlpine ? '#3B4858' : isAutumn ? '#453C39' : '#3E414B'],
+    [1, isAlpine ? '#252F3B' : isAutumn ? '#2E2726' : '#292C34'],
+  ]);
 
   // 1. Undulating layered shale/slate strata shelves following the hard bedrock horizon wave!
   ctx.save();
@@ -612,12 +517,7 @@ export function bakeInteriorCanvas(renderer) {
   const H = renderer.physics.height;
   const artRng = createSeededRng(renderer.physics.seed + 77);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-
-  // 1. Progressive left-to-right smooth S-curve crossfade across every opaque biome zone!
+  const { canvas, ctx } = makeOffscreen(W, H);
   const zones = renderer.opaqueBlendZones;
   const F = renderer.biomeBlendHalfW;
 
@@ -628,21 +528,15 @@ export function bakeInteriorCanvas(renderer) {
       renderer._paintBiomeInteriorStyle(ctx, z.biome, null, 0, rightEnd, artRng);
     } else {
       const { canvas: maskCanvas, offsetX, width } = z.leftMask;
-      const strip = document.createElement('canvas');
-      strip.width = width;
-      strip.height = H;
-      const sCtx = strip.getContext('2d');
-
+      const { canvas: strip, ctx: sCtx } = makeOffscreen(width, H);
       sCtx.save();
       sCtx.translate(-offsetX, 0);
       renderer._paintBiomeInteriorStyle(sCtx, z.biome, null, offsetX, offsetX + width, artRng);
       sCtx.restore();
-
       sCtx.save();
       sCtx.globalCompositeOperation = 'destination-in';
       sCtx.drawImage(maskCanvas, 0, 0);
       sCtx.restore();
-
       ctx.drawImage(strip, offsetX, 0);
     }
   }
@@ -764,17 +658,8 @@ export function bakeGlassBaseCanvas(renderer) {
   const H = renderer.physics.height;
   const rng = createSeededRng(renderer.physics.seed + 909);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-
-  const grad = ctx.createLinearGradient(0, 200, 0, H);
-  grad.addColorStop(0, '#CCF4FF');
-  grad.addColorStop(0.45, '#89D8EE');
-  grad.addColorStop(1, '#4EAAC9');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, H);
+  const { canvas, ctx } = makeOffscreen(W, H);
+  fillVGrad(ctx, 0, 200, H, W, H, [[0, '#CCF4FF'], [0.45, '#89D8EE'], [1, '#4EAAC9']]);
 
   // Geometric faceted crystal glass planes
   for (let x = -180; x < W + 240; x += 86) {

@@ -701,48 +701,31 @@ class LofiMusicEngine {
 
   _scheduleSectionDrums(ctx, theme, section, barInSec, step, t, chord, mood) {
     const mode = section.drumMode;
-    let playKick = true;
-    let playSnare = true;
-    let playHat = true;
-    let useChorusKick = false;
-    let halfTime = false;
-    let drumGainScale = 1.0;
+    let playKick = true, playSnare = true, playHat = true, useChorusKick = false, halfTime = false, drumGainScale = 1.0;
 
-    switch (mode) {
-      case 'intro_build':
-        playKick = false;
-        playSnare = barInSec === 7 && (step === 12 || step === 14);
-        playHat = barInSec >= 4;
-        drumGainScale = 0.72;
-        break;
-      case 'breakdown':
-        playKick = barInSec >= 6 && step === 0;
-        playSnare = barInSec === 7 && (step === 12 || step === 14 || step === 15);
-        playHat = barInSec >= 4;
-        drumGainScale = 0.7;
-        break;
-      case 'halftime':
-        halfTime = true;
-        drumGainScale = 0.84;
-        break;
-      case 'reentry':
-        playKick = true;
-        playSnare = barInSec >= 4;
-        playHat = true;
-        drumGainScale = barInSec < 4 ? 0.8 : 1.0;
-        break;
-      case 'outro_fade':
-        playKick = barInSec < 4;
-        playSnare = barInSec < 4;
-        playHat = barInSec < 6;
-        drumGainScale = Math.max(0.35, 1 - barInSec * 0.1);
-        break;
-      case 'chorus':
-        useChorusKick = true;
-        drumGainScale = 1.06;
-        break;
-      default: // 'full'
-        break;
+    if (mode === 'intro_build') {
+      playKick = false;
+      playSnare = barInSec === 7 && (step === 12 || step === 14);
+      playHat = barInSec >= 4;
+      drumGainScale = 0.72;
+    } else if (mode === 'breakdown') {
+      playKick = barInSec >= 6 && step === 0;
+      playSnare = barInSec === 7 && (step === 12 || step === 14 || step === 15);
+      playHat = barInSec >= 4;
+      drumGainScale = 0.7;
+    } else if (mode === 'halftime') {
+      halfTime = true;
+      drumGainScale = 0.84;
+    } else if (mode === 'reentry') {
+      playSnare = barInSec >= 4;
+      drumGainScale = barInSec < 4 ? 0.8 : 1.0;
+    } else if (mode === 'outro_fade') {
+      playKick = playSnare = barInSec < 4;
+      playHat = barInSec < 6;
+      drumGainScale = Math.max(0.35, 1 - barInSec * 0.1);
+    } else if (mode === 'chorus') {
+      useChorusKick = true;
+      drumGainScale = 1.06;
     }
 
     if (playKick) {
@@ -755,23 +738,17 @@ class LofiMusicEngine {
     }
 
     if (playSnare) {
-      let snareVel = 0;
-      if (halfTime) {
-        snareVel = step === 8 ? 0.84 : step === 15 ? 0.22 : 0;
-      } else if (mode === 'intro_build' || mode === 'breakdown') {
-        snareVel = step === 12 ? 0.65 : 0.42;
-      } else {
-        snareVel = theme.drums.snare[step] || 0;
-      }
+      const isBuild = mode === 'intro_build' || mode === 'breakdown';
+      const snareVel = halfTime
+        ? (step === 8 ? 0.84 : step === 15 ? 0.22 : 0)
+        : isBuild
+          ? (step === 12 ? 0.65 : 0.42)
+          : theme.drums.snare[step] || 0;
       if (snareVel > 0) {
-        const isGhost = !halfTime && step !== 4 && step !== 12 && mode !== 'intro_build' && mode !== 'breakdown';
+        const isGhost = !halfTime && step !== 4 && step !== 12 && !isBuild;
         if (!isGhost || mood.drumDensity > 0.44 || mode === 'chorus') {
           const vel = snareVel * (isGhost ? 0.55 * mood.drumDensity : 0.85 + mood.intensity * 0.15);
-          this._playSnare(
-            ctx,
-            t + SEQUENCER_CONFIG.SNARE_LAIDBACK_OFFSET_SEC,
-            vel * LOFI_MIX_CONFIG.SNARE_GAIN * drumGainScale
-          );
+          this._playSnare(ctx, t + SEQUENCER_CONFIG.SNARE_LAIDBACK_OFFSET_SEC, vel * LOFI_MIX_CONFIG.SNARE_GAIN * drumGainScale);
         }
       }
     }
@@ -779,14 +756,8 @@ class LofiMusicEngine {
     if (playHat) {
       const hatVel = theme.drums.hat[step] || 0;
       if (hatVel > 0) {
-        this._playHat(
-          ctx,
-          t,
-          hatVel * (LOFI_MIX_CONFIG.HAT_BASE_GAIN + mood.drumDensity * 0.06) * drumGainScale,
-          false
-        );
+        this._playHat(ctx, t, hatVel * (LOFI_MIX_CONFIG.HAT_BASE_GAIN + mood.drumDensity * 0.06) * drumGainScale, false);
       }
-
       const ghostHatVel = theme.drums.ghostHat[step] || 0;
       if (ghostHatVel > 0 && (mood.drumDensity > 0.34 || mode === 'chorus')) {
         const ghostAmt = Math.max(mode === 'chorus' ? 0.35 : 0, (mood.drumDensity - 0.34) / 0.66);
@@ -794,7 +765,6 @@ class LofiMusicEngine {
       }
     }
 
-    // Subtle dark muffled heartbeat tom pickup on dramatic turns or section turnarounds
     if (mood.drama >= 0.38 && step === 14 && barInSec % 2 === 1) {
       this._playDramaticTom(ctx, t, chord.bass + 5, 0.18 * mood.drama);
     }
@@ -804,10 +774,27 @@ class LofiMusicEngine {
   // Procedural Lo-Fi Instrument Voices
   // ---------------------------------------------------------------------------
 
+  _wireVoice(osc, flt, gain, sendDelay = false) {
+    if (flt) osc.connect(flt).connect(gain);
+    else osc.connect(gain);
+    gain.connect(this._saturator);
+    if (sendDelay && this._delayNode) gain.connect(this._delayNode);
+  }
+
   _playChord(ctx, midiNotes, startTime, duration, volume, strumStepSec = SEQUENCER_CONFIG.CHORD_STRUM_STEP_SEC) {
     const voice = this.theme.keysVoice;
+    // [osc1Type, osc2Type, osc2Mult, fStart, fEnd, fCapDur, g2Gain, attack, durCap]
+    const PRESETS = {
+      wurlitzer: ['triangle', 'sine', 2, 1950, 860, 0, 0.22, 0.024, 0],
+      felt_piano: ['triangle', 'sine', 1, 1400, 520, 0, 0.22, 0.024, 0],
+      nylon_pluck: ['triangle', 'sawtooth', 1, 2200, 640, 0.9, 0.16, 0.008, 1.25],
+      vibraphone: ['sine', 'sine', 2, 2600, 0, 0, 0.12, 0.024, 0],
+      rhodes: ['sine', 'triangle', 2, 1850, 760, 0, 0.22, 0.024, 0],
+    };
+    const [t1, t2, m2, f0, f1, fCap, g2Amt, attack, durCap] = PRESETS[voice] || PRESETS.rhodes;
     const wobble = this.theme.tapeWobbleCents || 6;
     const perNoteGain = volume / Math.max(3, midiNotes.length);
+    const decayDur = durCap ? Math.min(duration, durCap) : duration;
 
     midiNotes.forEach((midi, idx) => {
       const t = startTime + idx * strumStepSec;
@@ -818,67 +805,28 @@ class LofiMusicEngine {
       const osc2 = ctx.createOscillator();
       const flt = ctx.createBiquadFilter();
       const gain = ctx.createGain();
+      const g2 = ctx.createGain();
 
-      flt.type = 'lowpass';
-      switch (voice) {
-        case 'wurlitzer':
-          osc1.type = 'triangle';
-          osc2.type = 'sine';
-          osc2.frequency.setValueAtTime(freq * 2, t);
-          flt.frequency.setValueAtTime(1950, t);
-          flt.frequency.exponentialRampToValueAtTime(860, t + duration);
-          break;
-        case 'felt_piano':
-          osc1.type = 'triangle';
-          osc2.type = 'sine';
-          osc2.frequency.setValueAtTime(freq, t);
-          flt.frequency.setValueAtTime(1400, t);
-          flt.frequency.exponentialRampToValueAtTime(520, t + duration);
-          break;
-        case 'nylon_pluck':
-          osc1.type = 'triangle';
-          osc2.type = 'sawtooth';
-          osc2.frequency.setValueAtTime(freq, t);
-          flt.frequency.setValueAtTime(2200, t);
-          flt.frequency.exponentialRampToValueAtTime(640, t + Math.min(duration, 0.9));
-          break;
-        case 'vibraphone':
-          osc1.type = 'sine';
-          osc2.type = 'sine';
-          osc2.frequency.setValueAtTime(freq * 2, t);
-          flt.frequency.setValueAtTime(2600, t);
-          break;
-        default: // 'rhodes'
-          osc1.type = 'sine';
-          osc2.type = 'triangle';
-          osc2.frequency.setValueAtTime(freq * 2, t);
-          flt.frequency.setValueAtTime(1850, t);
-          flt.frequency.exponentialRampToValueAtTime(760, t + duration);
-          break;
-      }
-
+      osc1.type = t1;
+      osc2.type = t2;
       osc1.frequency.setValueAtTime(freq, t);
+      osc2.frequency.setValueAtTime(freq * m2, t);
       osc1.detune.setValueAtTime(detuneDrift, t);
       osc1.detune.linearRampToValueAtTime(-detuneDrift * 0.8, t + duration);
       osc2.detune.setValueAtTime(detuneDrift + 3.5, t);
+      g2.gain.value = g2Amt;
 
-      const g2 = ctx.createGain();
-      g2.gain.value = voice === 'nylon_pluck' ? 0.16 : voice === 'vibraphone' ? 0.12 : 0.22;
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(f0, t);
+      if (f1) flt.frequency.exponentialRampToValueAtTime(f1, t + (fCap ? Math.min(duration, fCap) : duration));
 
-      const attack = voice === 'nylon_pluck' ? 0.008 : 0.024;
-      const decayDur = voice === 'nylon_pluck' ? Math.min(duration, 1.25) : duration;
       gain.gain.setValueAtTime(0.0001, t);
       gain.gain.linearRampToValueAtTime(perNoteGain, t + attack);
       gain.gain.exponentialRampToValueAtTime(perNoteGain * 0.34, t + decayDur * 0.45);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + decayDur);
 
-      osc1.connect(flt);
-      osc2.connect(g2);
-      g2.connect(flt);
-      flt.connect(gain);
-      gain.connect(this._saturator);
-      if (this._delayNode) gain.connect(this._delayNode);
-
+      osc2.connect(g2).connect(flt);
+      this._wireVoice(osc1, flt, gain, true);
       osc1.start(t);
       osc2.start(t);
       osc1.stop(t + decayDur + 0.04);
@@ -887,41 +835,27 @@ class LofiMusicEngine {
   }
 
   _playBass(ctx, midi, t, duration, volume) {
-    const freq = midiToFreq(midi);
-    const voice = this.theme.bassVoice;
-
+    const PRESETS = {
+      upright: ['triangle', 520, 160, 0.8],
+      muted_bass: ['sawtooth', 420, 150, 0.65],
+      sub_sine: ['sine', 280, 0, 0],
+    };
+    const [type, f0, f1, fCap] = PRESETS[this.theme.bassVoice] || PRESETS.sub_sine;
     const osc = ctx.createOscillator();
     const flt = ctx.createBiquadFilter();
     const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(midiToFreq(midi), t);
     flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(f0, t);
+    if (f1) flt.frequency.exponentialRampToValueAtTime(f1, t + Math.min(duration, fCap));
 
-    switch (voice) {
-      case 'upright':
-        osc.type = 'triangle';
-        flt.frequency.setValueAtTime(520, t);
-        flt.frequency.exponentialRampToValueAtTime(160, t + Math.min(duration, 0.8));
-        break;
-      case 'muted_bass':
-        osc.type = 'sawtooth';
-        flt.frequency.setValueAtTime(420, t);
-        flt.frequency.exponentialRampToValueAtTime(150, t + Math.min(duration, 0.65));
-        break;
-      default: // 'sub_sine'
-        osc.type = 'sine';
-        flt.frequency.setValueAtTime(280, t);
-        break;
-    }
-
-    osc.frequency.setValueAtTime(freq, t);
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.linearRampToValueAtTime(volume, t + 0.018);
     gain.gain.exponentialRampToValueAtTime(volume * 0.55, t + duration * 0.55);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
 
-    osc.connect(flt);
-    flt.connect(gain);
-    gain.connect(this._saturator);
-
+    this._wireVoice(osc, flt, gain);
     osc.start(t);
     osc.stop(t + duration + 0.03);
   }
@@ -929,15 +863,7 @@ class LofiMusicEngine {
   /**
    * Synthesizes an expressive lo-fi jazz lead note with optional pitch-scoop (`slide`),
    * lyrical sustain-then-release envelope, subtle warmth overtone, and delayed vibrato
-   * on held notes (`durSteps >= 4`) so melodies sing instead of decaying mechanically.
-   *
-   * @param {AudioContext} ctx - Shared Web Audio context.
-   * @param {number} midi - Target MIDI pitch.
-   * @param {number} t - Scheduled Web Audio start time (seconds).
-   * @param {number} duration - Note duration (seconds).
-   * @param {number} volume - Peak amplitude.
-   * @param {string|null} [voiceOverride=null] - Optional voice override (`muted_horn`, `jazz_flute`, `kalimba`, `rhodes_bell`).
-   * @param {{slide?:number, durSteps?:number}} [articulation={}] - Expressive phrasing metadata.
+   * on held notes (`durSteps >= 4`).
    */
   _playLead(ctx, midi, t, duration, volume, voiceOverride = null, articulation = {}) {
     const freq = midiToFreq(midi);
@@ -946,123 +872,74 @@ class LofiMusicEngine {
     const slide = articulation?.slide || 0;
     const durSteps = articulation?.durSteps || 2;
     const safeDur = Math.max(0.08, duration);
+    // [oscType, f0, fMid, fEnd, fCap, q, attack, sustained, overtone]
+    const PRESETS = {
+      muted_horn: ['sawtooth', 620, 1180, 560, 0, 1.5, 0.055, true, 0.14],
+      jazz_flute: ['sine', 1780, 0, 1150, 0, 0, 0.048, true, 0.09],
+      kalimba: ['triangle', 2200, 0, 780, 0.48, 0, 0.005, false, 0.08],
+      rhodes_bell: ['sine', 1920, 0, 980, 0, 0, 0.012, durSteps >= 4, 0.11],
+    };
+    const [oscType, f0, fMid, fEnd, fCap, q, attack, isSustainedVoice, overtoneLevel] =
+      PRESETS[voice] || PRESETS.rhodes_bell;
 
     const osc = ctx.createOscillator();
     const flt = ctx.createBiquadFilter();
     const gain = ctx.createGain();
+    osc.type = oscType;
     flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(f0, t);
+    if (fMid) flt.frequency.linearRampToValueAtTime(fMid, t + Math.min(0.16, safeDur * 0.32));
+    flt.frequency.exponentialRampToValueAtTime(fEnd, t + (fCap ? Math.min(safeDur, fCap) : safeDur));
+    if (q) flt.Q.value = q;
 
-    let attack = 0.022;
-    let isSustainedVoice = false;
-    let overtoneLevel = 0;
-
-    switch (voice) {
-      case 'muted_horn':
-        osc.type = 'sawtooth';
-        flt.frequency.setValueAtTime(620, t);
-        flt.frequency.linearRampToValueAtTime(1180, t + Math.min(0.16, safeDur * 0.32));
-        flt.frequency.exponentialRampToValueAtTime(560, t + safeDur);
-        flt.Q.value = 1.5;
-        attack = 0.055;
-        isSustainedVoice = true;
-        overtoneLevel = 0.14;
-        break;
-      case 'jazz_flute':
-        osc.type = 'sine';
-        flt.frequency.setValueAtTime(1780, t);
-        flt.frequency.exponentialRampToValueAtTime(1150, t + safeDur);
-        attack = 0.048;
-        isSustainedVoice = true;
-        overtoneLevel = 0.09;
-        break;
-      case 'kalimba':
-        osc.type = 'triangle';
-        flt.frequency.setValueAtTime(2200, t);
-        flt.frequency.exponentialRampToValueAtTime(780, t + Math.min(safeDur, 0.48));
-        attack = 0.005;
-        overtoneLevel = 0.08;
-        break;
-      default: // 'rhodes_bell'
-        osc.type = 'sine';
-        flt.frequency.setValueAtTime(1920, t);
-        flt.frequency.exponentialRampToValueAtTime(980, t + safeDur);
-        attack = 0.012;
-        isSustainedVoice = durSteps >= 4;
-        overtoneLevel = 0.11;
-        break;
-    }
-
-    // Soulful jazz pitch-scoop (e.g. blue-note or muted-horn bend into target pitch)
-    if (slide !== 0) {
-      const startFreq = midiToFreq(midi + slide);
-      const slideSec = voice === 'kalimba' ? 0.026 : 0.056;
-      osc.frequency.setValueAtTime(startFreq, t);
-      osc.frequency.exponentialRampToValueAtTime(freq, t + Math.min(slideSec, safeDur * 0.4));
-    } else {
-      osc.frequency.setValueAtTime(freq, t);
-    }
+    const setPitch = (targetOsc, mult, slideSec) => {
+      if (slide !== 0) {
+        targetOsc.frequency.setValueAtTime(midiToFreq(midi + slide) * mult, t);
+        targetOsc.frequency.exponentialRampToValueAtTime(freq * mult, t + Math.min(slideSec, safeDur * 0.4));
+      } else {
+        targetOsc.frequency.setValueAtTime(freq * mult, t);
+      }
+    };
+    setPitch(osc, 1, voice === 'kalimba' ? 0.026 : 0.056);
     const baseDetune = (Math.random() - 0.5) * wobble;
     osc.detune.setValueAtTime(baseDetune, t);
 
-    // Optional soft 2nd-harmonic warmth oscillator so horns/flutes/bells have lyrical body
     let osc2 = null;
     if (overtoneLevel > 0) {
       osc2 = ctx.createOscillator();
       osc2.type = voice === 'muted_horn' ? 'triangle' : 'sine';
-      const harmRatio = voice === 'muted_horn' ? 1.0 : 2.0;
-      if (slide !== 0) {
-        osc2.frequency.setValueAtTime(midiToFreq(midi + slide) * harmRatio, t);
-        osc2.frequency.exponentialRampToValueAtTime(
-          freq * harmRatio,
-          t + Math.min(0.056, safeDur * 0.4)
-        );
-      } else {
-        osc2.frequency.setValueAtTime(freq * harmRatio, t);
-      }
+      setPitch(osc2, voice === 'muted_horn' ? 1.0 : 2.0, 0.056);
       osc2.detune.setValueAtTime(baseDetune + (voice === 'muted_horn' ? -4 : 3), t);
       const g2 = ctx.createGain();
       g2.gain.value = overtoneLevel;
-      osc2.connect(g2);
-      g2.connect(flt);
+      osc2.connect(g2).connect(flt);
     }
 
-    // Subtle delayed jazz vibrato LFO on sustained horn/flute notes (`durSteps >= 4`)
-    let vibOsc = null;
     if (isSustainedVoice && durSteps >= 4 && safeDur >= 0.34 && (voice === 'muted_horn' || voice === 'jazz_flute')) {
-      vibOsc = ctx.createOscillator();
+      const vibOsc = ctx.createOscillator();
       const vibGain = ctx.createGain();
       vibOsc.type = 'sine';
       vibOsc.frequency.setValueAtTime(5.1, t);
-      const vibDepthCents = voice === 'jazz_flute' ? 10.5 : 8.5;
       vibGain.gain.setValueAtTime(0.0001, t);
       vibGain.gain.setValueAtTime(0.0001, t + Math.min(0.14, safeDur * 0.3));
-      vibGain.gain.linearRampToValueAtTime(vibDepthCents, t + Math.min(0.32, safeDur * 0.65));
-      vibOsc.connect(vibGain);
-      vibGain.connect(osc.detune);
+      vibGain.gain.linearRampToValueAtTime(voice === 'jazz_flute' ? 10.5 : 8.5, t + Math.min(0.32, safeDur * 0.65));
+      vibOsc.connect(vibGain).connect(osc.detune);
       if (osc2) vibGain.connect(osc2.detune);
       vibOsc.start(t);
       vibOsc.stop(t + safeDur + 0.05);
     }
 
-    // Singing sustain-then-release phrasing contour vs percussive pluck decay
-    const atkEnd = t + Math.min(attack, safeDur * 0.35);
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(volume, atkEnd);
+    gain.gain.linearRampToValueAtTime(volume, t + Math.min(attack, safeDur * 0.35));
     if (isSustainedVoice && safeDur > 0.24) {
-      const sustainEnd = t + safeDur * 0.64;
       const sustainLevel = voice === 'muted_horn' || voice === 'jazz_flute' ? volume * 0.72 : volume * 0.48;
-      gain.gain.linearRampToValueAtTime(sustainLevel, sustainEnd);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + safeDur);
+      gain.gain.linearRampToValueAtTime(sustainLevel, t + safeDur * 0.64);
     } else {
       gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.42), t + safeDur * 0.5);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + safeDur);
     }
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + safeDur);
 
-    osc.connect(flt);
-    flt.connect(gain);
-    gain.connect(this._saturator);
-    if (this._delayNode) gain.connect(this._delayNode);
-
+    this._wireVoice(osc, flt, gain, true);
     osc.start(t);
     osc.stop(t + safeDur + 0.05);
     if (osc2) {
@@ -1074,7 +951,6 @@ class LofiMusicEngine {
   _playDramaticPad(ctx, chord, t, duration, volume) {
     const padNotes = [chord.notes[0], chord.notes[1], chord.notes[3] || chord.notes[2]];
     const perGain = volume / padNotes.length;
-
     for (const midi of padNotes) {
       const freq = midiToFreq(midi);
       for (const det of [-6, 6]) {
@@ -1084,41 +960,46 @@ class LofiMusicEngine {
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(freq, t);
         osc.detune.setValueAtTime(det, t);
-
         flt.type = 'lowpass';
         flt.frequency.setValueAtTime(760, t);
         flt.Q.value = 0.6;
-
         gain.gain.setValueAtTime(0.0001, t);
         gain.gain.linearRampToValueAtTime(perGain * 0.55, t + Math.min(1.1, duration * 0.35));
         gain.gain.linearRampToValueAtTime(perGain * 0.45, t + duration * 0.78);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-
-        osc.connect(flt);
-        flt.connect(gain);
-        gain.connect(this._saturator);
-
+        this._wireVoice(osc, flt, gain);
         osc.start(t);
         osc.stop(t + duration + 0.05);
       }
     }
   }
 
-  _playKick(ctx, t, volume) {
+  _playDrumTone(ctx, t, type, f0, f1, fDur, vol, dur, attack = 0, lpFreq = 0) {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(118, t);
-    osc.frequency.exponentialRampToValueAtTime(43, t + 0.095);
-
-    gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(volume, t + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
-
-    osc.connect(gain);
-    gain.connect(this._saturator);
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(f1, t + fDur);
+    if (attack > 0) {
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + attack);
+    } else {
+      gain.gain.setValueAtTime(vol, t);
+    }
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let flt = null;
+    if (lpFreq > 0) {
+      flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(lpFreq, t);
+    }
+    this._wireVoice(osc, flt, gain);
     osc.start(t);
-    osc.stop(t + 0.26);
+    osc.stop(t + dur + 0.02);
+  }
+
+  _playKick(ctx, t, volume) {
+    this._playDrumTone(ctx, t, 'sine', 118, 43, 0.095, volume, 0.24, 0.006);
   }
 
   _playSnare(ctx, t, volume) {
@@ -1132,74 +1013,35 @@ class LofiMusicEngine {
       const ng = ctx.createGain();
       ng.gain.setValueAtTime(volume * 0.9, t);
       ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-      src.connect(bp);
-      bp.connect(ng);
-      ng.connect(this._saturator);
+      src.connect(bp).connect(ng).connect(this._saturator);
       src.start(t);
       src.stop(t + 0.15);
     }
-
-    const body = ctx.createOscillator();
-    const bg = ctx.createGain();
-    body.type = 'triangle';
-    body.frequency.setValueAtTime(195, t);
-    body.frequency.exponentialRampToValueAtTime(128, t + 0.075);
-    bg.gain.setValueAtTime(volume * 0.52, t);
-    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-    body.connect(bg);
-    bg.connect(this._saturator);
-    body.start(t);
-    body.stop(t + 0.1);
+    this._playDrumTone(ctx, t, 'triangle', 195, 128, 0.075, volume * 0.52, 0.09);
   }
 
   _playHat(ctx, t, volume, isGhost) {
     if (!this._shortNoiseBuffer) return;
     const src = ctx.createBufferSource();
     src.buffer = this._shortNoiseBuffer;
-
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass';
     hp.frequency.setValueAtTime(isGhost ? 6200 : 7200, t);
-
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.setValueAtTime(10800, t);
-
     const gain = ctx.createGain();
     const dur = isGhost ? 0.036 : 0.055;
     gain.gain.setValueAtTime(volume, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-    src.connect(hp);
-    hp.connect(lp);
-    lp.connect(gain);
-    gain.connect(this._saturator);
-
+    src.connect(hp).connect(lp).connect(gain).connect(this._saturator);
     src.start(t);
     src.stop(t + dur + 0.01);
   }
 
   _playDramaticTom(ctx, t, midi, volume) {
     const freq = midiToFreq(midi);
-    const osc = ctx.createOscillator();
-    const flt = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq * 1.15, t);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.72, t + 0.22);
-
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(340, t);
-
-    gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(volume, t + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-
-    osc.connect(flt);
-    flt.connect(gain);
-    gain.connect(this._saturator);
-    osc.start(t);
-    osc.stop(t + 0.3);
+    this._playDrumTone(ctx, t, 'sine', freq * 1.15, freq * 0.72, 0.22, volume, 0.28, 0.012, 340);
   }
 }
 

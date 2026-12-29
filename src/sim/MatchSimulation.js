@@ -458,6 +458,42 @@ export class MatchSimulation {
   }
 
   /**
+   * Activates `nextCharacter`, rolls wind, increments turn number, steps Sudden Death water,
+   * and resets per-turn timers/shot continuation state on `host`.
+   */
+  activateTurnActor(nextTeamId, nextCharacter, { fixedWind = null, aiSkill = null } = {}) {
+    const host = this.host;
+    host.currentTeamId = nextTeamId;
+    if (host.activeCharacter && host.activeCharacter !== nextCharacter) {
+      host.activeCharacter.setActive(false);
+    }
+    host.activeCharacter = nextCharacter;
+    nextCharacter.ensureValidWeapon();
+    nextCharacter.setActive(true);
+    if (nextCharacter.isAI && aiSkill) host.ai?.setDifficulty(aiSkill);
+
+    host.wind =
+      fixedWind !== null
+        ? fixedWind
+        : host.maxWind > 0
+          ? Math.round((Math.random() * 2 - 1) * host.maxWind)
+          : 0;
+    if (host.physicsWorld) host.physicsWorld.wind = host.wind;
+
+    host.turnNumber += 1;
+    const sd = this.computeSuddenDeathWaterStep(host.turnNumber, host.targetWaterY, host.worldH, host.rules);
+    if (sd.rose) host.targetWaterY = sd.nextWaterY;
+
+    host.turnTimer = host.turnDuration;
+    host.shotsRemainingThisTurn = 1;
+    host._allowRetreatAfterShot = false;
+    host._resumePlayingAfterShot = false;
+    host._multiShotActive = false;
+    host._turnEndedByDamage = false;
+    return sd;
+  }
+
+  /**
    * Smoothly eases `host.waterY` toward `host.targetWaterY` using frame-rate-independent
    * exponential smoothing and keeps `terrainPhysics` and `physicsWorld` synchronized.
    *

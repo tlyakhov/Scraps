@@ -15,7 +15,7 @@ import {
 } from '../game/matchConfig.js';
 import { customLevelStore } from '../game/customLevelStore.js';
 import { BIOME_MIX_OPTIONS } from '../game/biomes.js';
-import { escapeHtml } from './uiUtils.js';
+import { escapeHtml, byIds, populateSelect, TEAM_SLOT_META, mountCustomModeControls } from './uiUtils.js';
 
 /**
  * Full-Custom Game Mode Configurator Modal UI.
@@ -26,109 +26,35 @@ export class CustomModeUI {
     this.nav = nav;
     this.draft = matchConfigStore.getRules();
 
+    mountCustomModeControls();
+    const cmTeamSlots = {};
+    for (const m of TEAM_SLOT_META) {
+      cmTeamSlots[m.id] = byIds({
+        box: `cm-sub-${m.id}`, team: `cm-${m.lo}-team`, control: `cm-${m.lo}-control`,
+        count: `cm-${m.lo}-count`, countVal: `cm-${m.lo}-count-val`, hp: `cm-${m.lo}-hp`, hpVal: `cm-${m.lo}-hp-val`,
+        dmg: `cm-${m.lo}-dmg`, dmgVal: `cm-${m.lo}-dmg-val`, spread: `cm-${m.lo}-spread`, spreadVal: `cm-${m.lo}-spread-val`,
+      });
+    }
     this.els = {
-      modal: document.getElementById('custom-modal'),
-      btnOpen: document.getElementById('btn-open-custom'),
-      btnClose: document.getElementById('btn-close-custom'),
-      presetsBar: document.getElementById('custom-presets-bar'),
-      cmCustomLevel: document.getElementById('cm-custom-level'),
-      btnCmOpenEditor: document.getElementById('btn-cm-open-editor'),
-      cmTheme: document.getElementById('cm-theme'),
-      cmBiomeMix: document.getElementById('cm-biome-mix'),
-      cmMapSize: document.getElementById('cm-map-size'),
-      cmArchetype: document.getElementById('cm-archetype'),
-      cmTerrainPct: document.getElementById('cm-terrain-pct'),
-      cmWaterPct: document.getElementById('cm-water-pct'),
-      cmTerrainLbl: document.getElementById('cm-terrain-lbl'),
-      cmWaterLbl: document.getElementById('cm-water-lbl'),
-      cmTerrainPctVal: document.getElementById('cm-terrain-pct-val'),
-      cmWaterPctVal: document.getElementById('cm-water-pct-val'),
-      cmEmptyPctVal: document.getElementById('cm-empty-pct-val'),
-      cmBarTerrain: document.getElementById('cm-bar-terrain'),
-      cmBarWater: document.getElementById('cm-bar-water'),
-      cmBarEmpty: document.getElementById('cm-bar-empty'),
-      cmTeamCount: document.getElementById('cm-team-count'),
-      btnCmAiDemo: document.getElementById('btn-cm-ai-demo'),
-      cmTeamSlots: {
-        teamA: {
-          box: document.getElementById('cm-sub-teamA'),
-          team: document.getElementById('cm-teama-team'),
-          control: document.getElementById('cm-teama-control'),
-          count: document.getElementById('cm-teama-count'),
-          countVal: document.getElementById('cm-teama-count-val'),
-          hp: document.getElementById('cm-teama-hp'),
-          hpVal: document.getElementById('cm-teama-hp-val'),
-          dmg: document.getElementById('cm-teama-dmg'),
-          dmgVal: document.getElementById('cm-teama-dmg-val'),
-          spread: document.getElementById('cm-teama-spread'),
-          spreadVal: document.getElementById('cm-teama-spread-val'),
-        },
-        teamB: {
-          box: document.getElementById('cm-sub-teamB'),
-          team: document.getElementById('cm-teamb-team'),
-          control: document.getElementById('cm-teamb-control'),
-          count: document.getElementById('cm-teamb-count'),
-          countVal: document.getElementById('cm-teamb-count-val'),
-          hp: document.getElementById('cm-teamb-hp'),
-          hpVal: document.getElementById('cm-teamb-hp-val'),
-          dmg: document.getElementById('cm-teamb-dmg'),
-          dmgVal: document.getElementById('cm-teamb-dmg-val'),
-          spread: document.getElementById('cm-teamb-spread'),
-          spreadVal: document.getElementById('cm-teamb-spread-val'),
-        },
-        teamC: {
-          box: document.getElementById('cm-sub-teamC'),
-          team: document.getElementById('cm-teamc-team'),
-          control: document.getElementById('cm-teamc-control'),
-          count: document.getElementById('cm-teamc-count'),
-          countVal: document.getElementById('cm-teamc-count-val'),
-          hp: document.getElementById('cm-teamc-hp'),
-          hpVal: document.getElementById('cm-teamc-hp-val'),
-          dmg: document.getElementById('cm-teamc-dmg'),
-          dmgVal: document.getElementById('cm-teamc-dmg-val'),
-          spread: document.getElementById('cm-teamc-spread'),
-          spreadVal: document.getElementById('cm-teamc-spread-val'),
-        },
-        teamD: {
-          box: document.getElementById('cm-sub-teamD'),
-          team: document.getElementById('cm-teamd-team'),
-          control: document.getElementById('cm-teamd-control'),
-          count: document.getElementById('cm-teamd-count'),
-          countVal: document.getElementById('cm-teamd-count-val'),
-          hp: document.getElementById('cm-teamd-hp'),
-          hpVal: document.getElementById('cm-teamd-hp-val'),
-          dmg: document.getElementById('cm-teamd-dmg'),
-          dmgVal: document.getElementById('cm-teamd-dmg-val'),
-          spread: document.getElementById('cm-teamd-spread'),
-          spreadVal: document.getElementById('cm-teamd-spread-val'),
-        },
-      },
-      cmSpawnLayout: document.getElementById('cm-spawn-layout'),
-      cmTurnTime: document.getElementById('cm-turn-time'),
-      cmTurnTimeVal: document.getElementById('cm-turn-time-val'),
-      cmRetreatTime: document.getElementById('cm-retreat-time'),
-      cmRetreatTimeVal: document.getElementById('cm-retreat-time-val'),
-      cmMaxWind: document.getElementById('cm-max-wind'),
-      cmMaxWindVal: document.getElementById('cm-max-wind-val'),
-      cmGravity: document.getElementById('cm-gravity'),
-      cmGravityVal: document.getElementById('cm-gravity-val'),
-      cmKnockback: document.getElementById('cm-knockback'),
-      cmKnockbackVal: document.getElementById('cm-knockback-val'),
-      cmCrater: document.getElementById('cm-crater'),
-      cmCraterVal: document.getElementById('cm-crater-val'),
-      cmFallDmg: document.getElementById('cm-fall-dmg'),
-      cmFallDmgVal: document.getElementById('cm-fall-dmg-val'),
-      cmMovement: document.getElementById('cm-movement'),
-      cmMovementVal: document.getElementById('cm-movement-val'),
-      cmAmmoMode: document.getElementById('cm-ammo-mode'),
-      cmDayTurns: document.getElementById('cm-day-turns'),
-      cmDayTurnsVal: document.getElementById('cm-day-turns-val'),
-      cmStartTime: document.getElementById('cm-start-time'),
-      cmSuddenDeath: document.getElementById('cm-sudden-death'),
-      cmSuddenDeathVal: document.getElementById('cm-sudden-death-val'),
-      btnReset: document.getElementById('btn-cm-reset'),
-      btnSave: document.getElementById('btn-cm-save'),
-      btnLaunch: document.getElementById('btn-cm-launch'),
+      ...byIds({
+        modal: 'custom-modal', btnOpen: 'btn-open-custom', btnClose: 'btn-close-custom',
+        presetsBar: 'custom-presets-bar', cmCustomLevel: 'cm-custom-level', btnCmOpenEditor: 'btn-cm-open-editor',
+        cmTheme: 'cm-theme', cmBiomeMix: 'cm-biome-mix', cmMapSize: 'cm-map-size', cmArchetype: 'cm-archetype',
+        cmTerrainPct: 'cm-terrain-pct', cmWaterPct: 'cm-water-pct', cmTerrainLbl: 'cm-terrain-lbl',
+        cmWaterLbl: 'cm-water-lbl', cmTerrainPctVal: 'cm-terrain-pct-val', cmWaterPctVal: 'cm-water-pct-val',
+        cmEmptyPctVal: 'cm-empty-pct-val', cmBarTerrain: 'cm-bar-terrain', cmBarWater: 'cm-bar-water',
+        cmBarEmpty: 'cm-bar-empty', cmTeamCount: 'cm-team-count', btnCmAiDemo: 'btn-cm-ai-demo',
+        cmSpawnLayout: 'cm-spawn-layout', cmTurnTime: 'cm-turn-time', cmTurnTimeVal: 'cm-turn-time-val',
+        cmRetreatTime: 'cm-retreat-time', cmRetreatTimeVal: 'cm-retreat-time-val', cmMaxWind: 'cm-max-wind',
+        cmMaxWindVal: 'cm-max-wind-val', cmGravity: 'cm-gravity', cmGravityVal: 'cm-gravity-val',
+        cmKnockback: 'cm-knockback', cmKnockbackVal: 'cm-knockback-val', cmCrater: 'cm-crater',
+        cmCraterVal: 'cm-crater-val', cmFallDmg: 'cm-fall-dmg', cmFallDmgVal: 'cm-fall-dmg-val',
+        cmMovement: 'cm-movement', cmMovementVal: 'cm-movement-val', cmAmmoMode: 'cm-ammo-mode',
+        cmDayTurns: 'cm-day-turns', cmDayTurnsVal: 'cm-day-turns-val', cmStartTime: 'cm-start-time',
+        cmSuddenDeath: 'cm-sudden-death', cmSuddenDeathVal: 'cm-sudden-death-val',
+        btnReset: 'btn-cm-reset', btnSave: 'btn-cm-save', btnLaunch: 'btn-cm-launch',
+      }),
+      cmTeamSlots,
     };
 
     this._populateDropdowns();
@@ -136,40 +62,16 @@ export class CustomModeUI {
   }
 
   _populateDropdowns() {
-    if (this.els.cmMapSize) {
-      this.els.cmMapSize.innerHTML = Object.values(MAP_SIZE_PRESETS)
-        .map((m) => `<option value="${m.id}">${m.label}</option>`)
-        .join('');
-    }
-    if (this.els.cmBiomeMix) {
-      this.els.cmBiomeMix.innerHTML = BIOME_MIX_OPTIONS.map(
-        (b) => `<option value="${b.id}">${b.label}</option>`
-      ).join('');
-    }
-    if (this.els.cmArchetype) {
-      this.els.cmArchetype.innerHTML = TERRAIN_ARCHETYPE_OPTIONS.map(
-        (a) => `<option value="${a.id}">${a.label}</option>`
-      ).join('');
-    }
-    if (this.els.cmStartTime) {
-      this.els.cmStartTime.innerHTML = START_TIME_OPTIONS.map(
-        (t) => `<option value="${t.phase}">${t.label}</option>`
-      ).join('');
-    }
+    populateSelect(this.els.cmMapSize, Object.values(MAP_SIZE_PRESETS));
+    populateSelect(this.els.cmBiomeMix, BIOME_MIX_OPTIONS);
+    populateSelect(this.els.cmArchetype, TERRAIN_ARCHETYPE_OPTIONS);
+    populateSelect(this.els.cmStartTime, START_TIME_OPTIONS, 'phase');
     if (this.els.presetsBar) {
       this.els.presetsBar.innerHTML =
         '<span class="theme-picker-label">Quick Presets:</span>' +
-        CUSTOM_MODE_PRESETS.map(
-          (p) => `<button type="button" class="theme-pill" data-preset="${p.id}">${p.label}</button>`
-        ).join('');
+        CUSTOM_MODE_PRESETS.map((p) => `<button type="button" class="theme-pill" data-preset="${p.id}">${p.label}</button>`).join('');
     }
-    const ctrlOpts = SLOT_CONTROL_OPTIONS.map(
-      (o) => `<option value="${o.id}">${o.label}</option>`
-    ).join('');
-    for (const slotId of TEAM_SLOT_IDS) {
-      const sel = this.els.cmTeamSlots[slotId]?.control;
-      if (sel) sel.innerHTML = ctrlOpts;
-    }
+    for (const slotId of TEAM_SLOT_IDS) populateSelect(this.els.cmTeamSlots[slotId]?.control, SLOT_CONTROL_OPTIONS);
   }
 
   _bindEvents() {

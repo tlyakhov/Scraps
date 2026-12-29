@@ -183,6 +183,40 @@ export function drawPaperGrainToContext(ctx, size = PAPER_GRAIN_SIZE) {
 }
 
 /**
+ * Substitutes `{{TOKEN}}` placeholders in an SVG string.
+ */
+export function applySvgTokens(svgText, tokens) {
+  if (!tokens) return svgText;
+  let out = svgText;
+  for (const [tok, val] of Object.entries(tokens)) out = out.split(tok).join(val);
+  return out;
+}
+
+/**
+ * Composites subtle cardstock grain (when enabled) and runs optional perch/foot pixel readbacks.
+ */
+export function compositeGrainAndMeasure(ctx, w, h, grainCanvas, { grain, measurePerch, measureFoot }) {
+  if (grain && grainCanvas) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    const pat = ctx.createPattern(grainCanvas, 'repeat');
+    if (pat) {
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
+  }
+  let perchPoint = null;
+  let footOriginY = null;
+  if (measurePerch || measureFoot) {
+    const data = ctx.getImageData(0, 0, w, h).data;
+    if (measurePerch) perchPoint = measurePerchPointFromPixels(data, w, h);
+    if (measureFoot) footOriginY = measureFootOriginYFromPixels(data, w, h);
+  }
+  return { perchPoint, footOriginY };
+}
+
+/**
  * Builds the deterministic list of all modular texture jobs and frame banks from `manifest.json`.
  */
 export function buildAssetManifestPlan(manifest, teams) {
@@ -201,7 +235,19 @@ export function buildAssetManifestPlan(manifest, teams) {
     });
   };
 
-  // 1. All 10 modular Scrap species (parts + multi-frame animated faces)
+  const addBank = (bankId, urls, optsFn) => {
+    if (!urls) return;
+    const keys = urls.map((url, idx) => {
+      const key = `${bankId}_${idx}`;
+      addJob(key, url, typeof optsFn === 'function' ? optsFn(idx) : optsFn);
+      return key;
+    });
+    frameBanks.push([bankId, keys]);
+  };
+
+  const teamTokens = (team) => ({ '{{TEAM_COLOR}}': team.color, '{{TEAM_DARK}}': team.colorDark });
+
+  // 1. All 10 modular Scrap species (parts, multi-frame animated faces, species-tailored outfits)
   for (const [species, spec] of Object.entries(manifest.characters || manifest.scraps || {})) {
     for (const [partName, url] of Object.entries(spec.parts || {})) {
       if (!url) continue;
@@ -209,32 +255,17 @@ export function buildAssetManifestPlan(manifest, teams) {
       addJob(key, url, { grain: true, scale: 2 });
       frameBanks.push([key, [key]]);
     }
-
     for (const [exprName, urls] of Object.entries(spec.faces || {})) {
-      const bankKeys = [];
-      urls.forEach((url, idx) => {
-        const key = `mod_character_${species}_face_${exprName}_${idx}`;
-        bankKeys.push(key);
-        addJob(key, url, { grain: false, scale: 2 });
-      });
-      frameBanks.push([`mod_character_${species}_face_${exprName}`, bankKeys]);
+      addBank(`mod_character_${species}_face_${exprName}`, urls, { grain: false, scale: 2 });
     }
-
-    // Species-tailored, perspective-accurate torso outfit variants (locked 1:1 to body.svg!)
     for (const [itemId, url] of Object.entries(spec.outfits || {})) {
       if (!url) continue;
-      for (const teamKey of Object.keys(teams)) {
-        const team = teams[teamKey];
-        const key = `mod_acc_outfit_${species}_${itemId}_${teamKey}_0`;
-        addJob(key, url, {
+      for (const [teamKey, team] of Object.entries(teams)) {
+        addBank(`mod_acc_outfit_${species}_${itemId}_${teamKey}`, [url], {
           grain: true,
           scale: 2,
-          tokens: {
-            '{{TEAM_COLOR}}': team.color,
-            '{{TEAM_DARK}}': team.colorDark,
-          },
+          tokens: teamTokens(team),
         });
-        frameBanks.push([`mod_acc_outfit_${species}_${itemId}_${teamKey}`, [key]]);
       }
     }
   }
@@ -242,108 +273,38 @@ export function buildAssetManifestPlan(manifest, teams) {
   // 2. Modular accessories (per-team palette token variants)
   for (const [slot, items] of Object.entries(manifest.accessories || {})) {
     for (const [itemId, urls] of Object.entries(items)) {
-      for (const teamKey of Object.keys(teams)) {
-        const team = teams[teamKey];
-        const bankKeys = [];
-        urls.forEach((url, idx) => {
-          const key = `mod_acc_${slot}_${itemId}_${teamKey}_${idx}`;
-          bankKeys.push(key);
-          addJob(key, url, {
-            grain: true,
-            scale: 2,
-            tokens: {
-              '{{TEAM_COLOR}}': team.color,
-              '{{TEAM_DARK}}': team.colorDark,
-            },
-          });
+      for (const [teamKey, team] of Object.entries(teams)) {
+        addBank(`mod_acc_${slot}_${itemId}_${teamKey}`, urls, {
+          grain: true,
+          scale: 2,
+          tokens: teamTokens(team),
         });
-        frameBanks.push([`mod_acc_${slot}_${itemId}_${teamKey}`, bankKeys]);
       }
     }
   }
 
   // 3. Field elements: sun, moon, star, clouds, terrain props, marine life, sky birds, FX
   const field = manifest.field || {};
-
-  if (field.sun) {
-    const sunKeys = [];
-    field.sun.forEach((url, idx) => {
-      const key = `mod_field_sun_${idx}`;
-      sunKeys.push(key);
-      addJob(key, url, { grain: true, scale: 1.5 });
-    });
-    frameBanks.push(['mod_field_sun', sunKeys]);
-  }
-
-  if (field.moon) {
-    const moonKeys = [];
-    field.moon.forEach((url, idx) => {
-      const key = `mod_field_moon_${idx}`;
-      moonKeys.push(key);
-      addJob(key, url, { grain: true, scale: 1.5 });
-    });
-    frameBanks.push(['mod_field_moon', moonKeys]);
-  }
-
-  if (field.star) {
-    const starKeys = [];
-    field.star.forEach((url, idx) => {
-      const key = `mod_field_star_${idx}`;
-      starKeys.push(key);
-      addJob(key, url, { grain: false, scale: 1.5 });
-    });
-    frameBanks.push(['mod_field_star', starKeys]);
-  }
-
-  if (field.clouds) {
-    const cloudKeys = [];
-    field.clouds.forEach((url, idx) => {
-      const key = `mod_field_cloud_${idx}`;
-      cloudKeys.push(key);
-      addJob(key, url, { grain: true, scale: 1.25 });
-    });
-    frameBanks.push(['mod_field_cloud', cloudKeys]);
-  }
+  addBank('mod_field_sun', field.sun, { grain: true, scale: 1.5 });
+  addBank('mod_field_moon', field.moon, { grain: true, scale: 1.5 });
+  addBank('mod_field_star', field.star, { grain: false, scale: 1.5 });
+  addBank('mod_field_cloud', field.clouds, { grain: true, scale: 1.25 });
 
   for (const [propName, urls] of Object.entries(field.terrain || {})) {
-    const keys = [];
-    urls.forEach((url, idx) => {
-      const key = `mod_terrain_${propName}_${idx}`;
-      keys.push(key);
-      addJob(key, url, { grain: propName !== 'fossil', scale: 1.5, measurePerch: idx === 0 });
-    });
-    frameBanks.push([`mod_terrain_${propName}`, keys]);
+    addBank(`mod_terrain_${propName}`, urls, (idx) => ({
+      grain: propName !== 'fossil',
+      scale: 1.5,
+      measurePerch: idx === 0,
+    }));
   }
-
   for (const [creatureName, urls] of Object.entries(field.marine || {})) {
-    const keys = [];
-    urls.forEach((url, idx) => {
-      const key = `mod_marine_${creatureName}_${idx}`;
-      keys.push(key);
-      addJob(key, url, { grain: true, scale: 1.5 });
-    });
-    frameBanks.push([`mod_marine_${creatureName}`, keys]);
+    addBank(`mod_marine_${creatureName}`, urls, { grain: true, scale: 1.5 });
   }
-
   for (const [skyName, urls] of Object.entries(field.sky || {})) {
-    const keys = [];
-    const isPerch = skyName.endsWith('_perch');
-    urls.forEach((url, idx) => {
-      const key = `mod_sky_${skyName}_${idx}`;
-      keys.push(key);
-      addJob(key, url, { grain: true, scale: 1.5, measureFoot: isPerch });
-    });
-    frameBanks.push([`mod_sky_${skyName}`, keys]);
+    addBank(`mod_sky_${skyName}`, urls, { grain: true, scale: 1.5, measureFoot: skyName.endsWith('_perch') });
   }
-
   for (const [fxName, urls] of Object.entries(field.fx || {})) {
-    const keys = [];
-    urls.forEach((url, idx) => {
-      const key = `mod_fx_${fxName}_${idx}`;
-      keys.push(key);
-      addJob(key, url, { grain: fxName !== 'confetti', scale: 1.5 });
-    });
-    frameBanks.push([`mod_fx_${fxName}`, keys]);
+    addBank(`mod_fx_${fxName}`, urls, { grain: fxName !== 'confetti', scale: 1.5 });
   }
 
   return { frameBanks, jobs };

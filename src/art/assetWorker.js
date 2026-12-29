@@ -4,10 +4,10 @@ import {
   PAPER_GRAIN_SIZE,
   HULL_CANVAS_SIZE,
   buildAssetManifestPlan,
+  applySvgTokens,
   scaleSvgDimensions,
   drawPaperGrainToContext,
-  measurePerchPointFromPixels,
-  measureFootOriginYFromPixels,
+  compositeGrainAndMeasure,
   measureCharacterCollisionHullOnContext,
 } from './assetPixelUtils.js';
 
@@ -151,51 +151,22 @@ self.onmessage = async (event) => {
         let h;
 
         if (raw.isSvg) {
-          let svgText = raw.text;
-          if (job.tokens) {
-            for (const [tok, val] of Object.entries(job.tokens)) {
-              svgText = svgText.split(tok).join(val);
-            }
-          }
-          const scaled = scaleSvgDimensions(svgText, job.scale);
+          const scaled = scaleSvgDimensions(applySvgTokens(raw.text, job.tokens), job.scale);
           w = scaled.width;
           h = scaled.height;
-          const blob = new Blob([scaled.svgText], { type: 'image/svg+xml;charset=utf-8' });
-          decodedBmp = await createImageBitmap(blob);
+          decodedBmp = await createImageBitmap(new Blob([scaled.svgText], { type: 'image/svg+xml;charset=utf-8' }));
         } else {
           decodedBmp = await createImageBitmap(raw.blob);
           w = Math.max(2, Math.round(decodedBmp.width * job.scale));
           h = Math.max(2, Math.round(decodedBmp.height * job.scale));
         }
 
-        const needsReadback = job.measurePerch || job.measureFoot;
         const off = new OffscreenCanvas(w, h);
-        const ctx = off.getContext('2d', needsReadback ? { willReadFrequently: true } : undefined);
+        const ctx = off.getContext('2d', job.measurePerch || job.measureFoot ? { willReadFrequently: true } : undefined);
         ctx.drawImage(decodedBmp, 0, 0, w, h);
         decodedBmp.close();
 
-        if (job.grain) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'source-atop';
-          const pat = ctx.createPattern(grainCanvas, 'repeat');
-          if (pat) {
-            ctx.fillStyle = pat;
-            ctx.fillRect(0, 0, w, h);
-          }
-          ctx.restore();
-        }
-
-        let perchPoint = null;
-        let footOriginY = null;
-        if (needsReadback) {
-          const imgData = ctx.getImageData(0, 0, w, h).data;
-          if (job.measurePerch) {
-            perchPoint = measurePerchPointFromPixels(imgData, w, h);
-          }
-          if (job.measureFoot) {
-            footOriginY = measureFootOriginYFromPixels(imgData, w, h);
-          }
-        }
+        const { perchPoint, footOriginY } = compositeGrainAndMeasure(ctx, w, h, grainCanvas, job);
 
         const finalBmp = off.transferToImageBitmap();
         if (needCharacterHullPart(job.key)) {
@@ -271,40 +242,22 @@ self.onmessage = async (event) => {
 
       for (const job of jobs) {
         const raw = rawCache.get(job.url);
+        const base = {
+          key: job.key,
+          isSvg: raw.isSvg,
+          grain: job.grain,
+          scale: job.scale,
+          measurePerch: job.measurePerch,
+          measureFoot: job.measureFoot,
+        };
         if (raw.isSvg) {
-          let svgText = raw.text;
-          if (job.tokens) {
-            for (const [tok, val] of Object.entries(job.tokens)) {
-              svgText = svgText.split(tok).join(val);
-            }
-          }
-          const scaled = scaleSvgDimensions(svgText, job.scale);
-          pendingBatch.push({
-            key: job.key,
-            isSvg: true,
-            svgText: scaled.svgText,
-            width: scaled.width,
-            height: scaled.height,
-            grain: job.grain,
-            scale: job.scale,
-            measurePerch: job.measurePerch,
-            measureFoot: job.measureFoot,
-          });
+          const scaled = scaleSvgDimensions(applySvgTokens(raw.text, job.tokens), job.scale);
+          pendingBatch.push({ ...base, svgText: scaled.svgText, width: scaled.width, height: scaled.height });
         } else {
-          pendingBatch.push({
-            key: job.key,
-            isSvg: false,
-            blob: raw.blob,
-            grain: job.grain,
-            scale: job.scale,
-            measurePerch: job.measurePerch,
-            measureFoot: job.measureFoot,
-          });
+          pendingBatch.push({ ...base, blob: raw.blob });
         }
         completed++;
-        if (pendingBatch.length >= STREAM_BATCH_SIZE * 2) {
-          flushPayloads();
-        }
+        if (pendingBatch.length >= STREAM_BATCH_SIZE * 2) flushPayloads();
       }
       flushPayloads();
 

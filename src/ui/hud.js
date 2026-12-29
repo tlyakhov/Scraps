@@ -4,7 +4,7 @@ import { getWeaponIconSvg } from '../art/weaponArt.js';
 import { TEAM_SLOT_IDS } from '../game/constants.js';
 import { teamStore } from '../game/teamStore.js';
 import { matchConfigStore } from '../game/matchConfig.js';
-import { formatTeamRole } from './uiUtils.js';
+import { formatTeamRole, byIds, TEAM_SLOT_META, mountHudTeamPanels } from './uiUtils.js';
 import { SettingsUI } from './settingsUI.js';
 import { TrophiesUI } from './trophiesUI.js';
 import { TrainingUI } from './trainingUI.js';
@@ -70,74 +70,28 @@ export class PaperHUD {
     this.turnEndNoticeTimeout = null;
     this.lastRenderedWeaponKey = '';
 
+    mountHudTeamPanels();
+    const hudPanels = {};
+    for (const m of TEAM_SLOT_META) {
+      hudPanels[m.id] = byIds({ card: `hud-panel-${m.id}`, name: `hud-${m.lo}-name`, pips: `${m.lo}-pips`, hpFill: `${m.lo}-hp-fill` });
+    }
     this.els = {
-      hudLayer: document.getElementById('hud-layer'),
-      titleModal: document.getElementById('title-modal'),
-      pauseModal: document.getElementById('pause-modal'),
-      turnBanner: document.getElementById('turn-banner'),
-      bannerTeam: document.getElementById('banner-team'),
-      bannerName: document.getElementById('banner-name'),
-      turnEndNotice: document.getElementById('turn-end-notice'),
-      turnEndKicker: document.getElementById('turn-end-kicker'),
-      turnEndMessage: document.getElementById('turn-end-message'),
-      airstrikeHint: document.getElementById('airstrike-hint'),
-
-      hudPanels: {
-        teamA: {
-          card: document.getElementById('hud-panel-teamA'),
-          name: document.getElementById('hud-teama-name'),
-          pips: document.getElementById('teama-pips'),
-          hpFill: document.getElementById('teama-hp-fill'),
-        },
-        teamB: {
-          card: document.getElementById('hud-panel-teamB'),
-          name: document.getElementById('hud-teamb-name'),
-          pips: document.getElementById('teamb-pips'),
-          hpFill: document.getElementById('teamb-hp-fill'),
-        },
-        teamC: {
-          card: document.getElementById('hud-panel-teamC'),
-          name: document.getElementById('hud-teamc-name'),
-          pips: document.getElementById('teamc-pips'),
-          hpFill: document.getElementById('teamc-hp-fill'),
-        },
-        teamD: {
-          card: document.getElementById('hud-panel-teamD'),
-          name: document.getElementById('hud-teamd-name'),
-          pips: document.getElementById('teamd-pips'),
-          hpFill: document.getElementById('teamd-hp-fill'),
-        },
-      },
-
-      timerCard: document.getElementById('timer-card'),
-      timerLabel: document.getElementById('timer-label'),
-      timerValue: document.getElementById('timer-value'),
-      windPinwheel: document.getElementById('wind-pinwheel'),
-      windLabel: document.getElementById('wind-label'),
-      windFill: document.getElementById('wind-fill'),
-      todCard: document.getElementById('tod-card'),
-      todIcon: document.getElementById('tod-icon'),
-      todLabel: document.getElementById('tod-label'),
-      aiDemoCard: document.getElementById('ai-demo-card'),
-      aiDemoSpeeds: document.getElementById('ai-demo-speeds'),
-      activeSpecies: document.getElementById('active-species'),
-      activeName: document.getElementById('active-name'),
-      weaponSlots: document.getElementById('weapon-slots'),
-      weaponDesc: document.getElementById('weapon-desc'),
-      surfaceBiomePill: document.getElementById('surface-biome-pill'),
-      surfaceBiomeIcon: document.getElementById('surface-biome-icon'),
-      surfaceBiomeName: document.getElementById('surface-biome-name'),
-      surfaceBiomeEffect: document.getElementById('surface-biome-effect'),
-
-      btnPause: document.getElementById('btn-pause'),
-      btnResume: document.getElementById('btn-resume'),
-      btnPauseReloadTc: document.getElementById('btn-pause-reload-tc'),
-      btnPauseTrainingMenu: document.getElementById('btn-pause-training-menu'),
-      btnPauseNewMap: document.getElementById('btn-pause-newmap'),
-      btnPauseTitle: document.getElementById('btn-pause-title'),
-      btnSkip: document.getElementById('btn-skip'),
-      btnNewMap: document.getElementById('btn-newmap'),
-      titleJoke: document.getElementById('title-joke'),
+      ...byIds({
+        hudLayer: 'hud-layer', titleModal: 'title-modal', pauseModal: 'pause-modal',
+        turnBanner: 'turn-banner', bannerTeam: 'banner-team', bannerName: 'banner-name',
+        turnEndNotice: 'turn-end-notice', turnEndKicker: 'turn-end-kicker', turnEndMessage: 'turn-end-message',
+        airstrikeHint: 'airstrike-hint', timerCard: 'timer-card', timerLabel: 'timer-label', timerValue: 'timer-value',
+        windPinwheel: 'wind-pinwheel', windLabel: 'wind-label', windFill: 'wind-fill',
+        todCard: 'tod-card', todIcon: 'tod-icon', todLabel: 'tod-label',
+        aiDemoCard: 'ai-demo-card', aiDemoSpeeds: 'ai-demo-speeds',
+        activeSpecies: 'active-species', activeName: 'active-name', weaponSlots: 'weapon-slots', weaponDesc: 'weapon-desc',
+        surfaceBiomePill: 'surface-biome-pill', surfaceBiomeIcon: 'surface-biome-icon',
+        surfaceBiomeName: 'surface-biome-name', surfaceBiomeEffect: 'surface-biome-effect',
+        btnPause: 'btn-pause', btnResume: 'btn-resume', btnPauseReloadTc: 'btn-pause-reload-tc',
+        btnPauseTrainingMenu: 'btn-pause-training-menu', btnPauseNewMap: 'btn-pause-newmap',
+        btnPauseTitle: 'btn-pause-title', btnSkip: 'btn-skip', btnNewMap: 'btn-newmap', titleJoke: 'title-joke',
+      }),
+      hudPanels,
     };
 
     this._lastTitleJokeIdx = -1;

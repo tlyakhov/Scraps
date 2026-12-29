@@ -60,10 +60,7 @@ export class CharacterRig {
 
     const makePart = (texKey, lx, ly, ox = 0.5, oy = 0.5) => {
       if (!texKey || !scene.textures.exists(texKey)) return null;
-      const img = scene.add
-        .image(lx - this.pivotX, ly - this.pivotY, texKey)
-        .setOrigin(ox, oy)
-        .setScale(0.5);
+      const img = scene.add.image(lx - this.pivotX, ly - this.pivotY, texKey).setOrigin(ox, oy).setScale(0.5);
       this.allSprites.push(img);
       return img;
     };
@@ -81,189 +78,127 @@ export class CharacterRig {
       return { img, anim };
     };
 
+    const makeBipedArm = (side) => {
+      const cap = side === 'back' ? 'Back' : 'Front';
+      const anchor = this.rig.arms?.[side];
+      if (!this.spec.parts[`arm${cap}`] || !anchor) return null;
+      const group = scene.add.container(anchor[0] - this.pivotX, anchor[1] - this.pivotY);
+      const upperKey = `mod_character_${species}_arm${cap}`;
+      const foreKey = `mod_character_${species}_forearm${cap}`;
+      const upper = scene.textures.exists(upperKey)
+        ? scene.add.image(0, 0, upperKey).setOrigin(0.5, 0.22).setScale(0.5)
+        : null;
+      if (upper) {
+        this.allSprites.push(upper);
+        group.add(upper);
+      }
+      const forearm =
+        this.spec.parts[`forearm${cap}`] && scene.textures.exists(foreKey)
+          ? scene.add.image(0, this.armElbowOffset, foreKey).setOrigin(0.5, 0.19).setScale(0.5)
+          : null;
+      if (forearm) {
+        this.allSprites.push(forearm);
+        group.add(forearm);
+      }
+      this.container.add(group);
+      return { group, upper, forearm };
+    };
+
     const backAnchor = this.rig.anchors.back;
     const neckAnchor = this.rig.anchors.neck;
 
-    // 1. Back accessories (Flowing Hero Cape anchored at NECK, Backpack, Flapping Origami Wings)
+    // 1. Back accessories (Cape, Backpack, Wings)
     this.backParts = [];
     this.backPartBaseYs = [];
     this.capeSprite = null;
-    if (this.acc.neckwear === 'cape') {
-      // Anchor the flowing cape directly at the Scrap's neck collar point (72/86 ≈ 0.84, 14/66 ≈ 0.21)!
-      const cape = addAnimatedAcc('neckwear', 'cape', neckAnchor[0] - 4, neckAnchor[1] - 1, 0.84, 0.21, 4.5);
-      if (cape) {
-        this.capeSprite = cape.img;
-        this.container.add(cape.img);
-        this.backParts.push(cape.img);
-        this.backPartBaseYs.push(cape.img.y);
-      }
-    }
-    if (this.acc.extra === 'backpack') {
-      const pack = addAnimatedAcc('extra', 'backpack', backAnchor[0] - 4, backAnchor[1], 0.5, 0.5, 0);
-      if (pack) {
-        this.container.add(pack.img);
-        this.backParts.push(pack.img);
-        this.backPartBaseYs.push(pack.img.y);
-      }
-    }
-    if (this.acc.extra === 'wings') {
-      const wings = addAnimatedAcc('extra', 'wings', backAnchor[0] - 6, backAnchor[1] - 6, 0.78, 0.65, 5.5);
-      if (wings) {
-        this.container.add(wings.img);
-        this.backParts.push(wings.img);
-        this.backPartBaseYs.push(wings.img.y);
+    for (const [cond, slot, id, lx, ly, ox, oy, fps] of [
+      [this.acc.neckwear === 'cape', 'neckwear', 'cape', neckAnchor[0] - 4, neckAnchor[1] - 1, 0.84, 0.21, 4.5],
+      [this.acc.extra === 'backpack', 'extra', 'backpack', backAnchor[0] - 4, backAnchor[1], 0.5, 0.5, 0],
+      [this.acc.extra === 'wings', 'extra', 'wings', backAnchor[0] - 6, backAnchor[1] - 6, 0.78, 0.65, 5.5],
+    ]) {
+      if (!cond) continue;
+      const built = addAnimatedAcc(slot, id, lx, ly, ox, oy, fps);
+      if (built) {
+        if (id === 'cape') this.capeSprite = built.img;
+        this.container.add(built.img);
+        this.backParts.push(built.img);
+        this.backPartBaseYs.push(built.img.y);
       }
     }
 
-    // 2. Tail (uses per-species tailOrigin tucked cleanly inside the rear body!)
+    // 2. Tail
     this.tailSprite = null;
     this.tailBaseY = 0;
     if (this.spec.parts.tail && this.rig.tailPos) {
-      const tKey = `mod_character_${species}_tail`;
-      const to = this.rig.tailOrigin || [0.85, 0.82];
-      this.tailSprite = makePart(tKey, this.rig.tailPos[0], this.rig.tailPos[1], to[0], to[1]);
+      const [tox, toy] = this.rig.tailOrigin || [0.85, 0.82];
+      this.tailSprite = makePart(`mod_character_${species}_tail`, this.rig.tailPos[0], this.rig.tailPos[1], tox, toy);
       if (this.tailSprite) {
         this.tailBaseY = this.tailSprite.y;
         this.container.add(this.tailSprite);
       }
     }
 
-    // 3. Limbs + Body (separate layering for BIPEDAL vs QUADRUPED!)
-    this.armBackGroup = null;
-    this.armBack = null;
-    this.forearmBack = null;
-    this.armFrontGroup = null;
-    this.armFront = null;
-    this.forearmFront = null;
+    // 3. Limbs + Body (BIPEDAL vs QUADRUPED layering)
+    this.armBackGroup = this.armBack = this.forearmBack = null;
+    this.armFrontGroup = this.armFront = this.forearmFront = null;
     this.armElbowOffset = this.rig.arms?.elbowOffset ?? 14;
     this.armHandOffset = this.rig.arms?.handOffset ?? 16;
-    this.legBack = null;
-    this.legFront = null;
-    this.bBackLeg = null;
-    this.bFrontLeg = null;
-    this.fBackLeg = null;
-    this.fFrontLeg = null;
+    this.legBack = this.legFront = this.bBackLeg = this.bFrontLeg = this.fBackLeg = this.fFrontLeg = null;
+
+    const addPart = (key, pos, ox = 0.5, oy = 0.14) => {
+      const img = makePart(key, pos[0], pos[1], ox, oy);
+      if (img) this.container.add(img);
+      return img;
+    };
 
     if (this.locomotion === 'bipedal') {
-      // Back arm behind torso (articulated 2-segment shoulder -> elbow -> forearm/paw!)
-      if (this.spec.parts.armBack && this.rig.arms?.back) {
-        const bx = this.rig.arms.back[0] - this.pivotX;
-        const by = this.rig.arms.back[1] - this.pivotY;
-        this.armBackGroup = scene.add.container(bx, by);
-        const upperKey = `mod_character_${species}_armBack`;
-        if (scene.textures.exists(upperKey)) {
-          this.armBack = scene.add.image(0, 0, upperKey).setOrigin(0.5, 0.22).setScale(0.5);
-          this.allSprites.push(this.armBack);
-          this.armBackGroup.add(this.armBack);
-        }
-        const foreKey = `mod_character_${species}_forearmBack`;
-        if (this.spec.parts.forearmBack && scene.textures.exists(foreKey)) {
-          this.forearmBack = scene.add
-            .image(0, this.armElbowOffset, foreKey)
-            .setOrigin(0.5, 0.19)
-            .setScale(0.5);
-          this.allSprites.push(this.forearmBack);
-          this.armBackGroup.add(this.forearmBack);
-        }
-        this.container.add(this.armBackGroup);
-      }
-      // Back leg
-      this.legBack = makePart(
-        `mod_character_${species}_legBack`,
-        this.rig.legs.back[0],
-        this.rig.legs.back[1],
-        0.5,
-        0.14
-      );
-      if (this.legBack) this.container.add(this.legBack);
-
-      // Torso body
-      this.bodySprite = makePart(
-        `mod_character_${species}_body`,
-        this.rig.bodyPos[0],
-        this.rig.bodyPos[1],
-        0.5,
-        0.5
-      );
-      if (this.bodySprite) this.container.add(this.bodySprite);
+      const backArm = makeBipedArm('back');
+      if (backArm) ({ group: this.armBackGroup, upper: this.armBack, forearm: this.forearmBack } = backArm);
+      this.legBack = addPart(`mod_character_${species}_legBack`, this.rig.legs.back);
+      this.bodySprite = addPart(`mod_character_${species}_body`, this.rig.bodyPos, 0.5, 0.5);
       this.bodyBaseY = this.bodySprite ? this.bodySprite.y : 0;
-
-      // Front leg
-      this.legFront = makePart(
-        `mod_character_${species}_legFront`,
-        this.rig.legs.front[0],
-        this.rig.legs.front[1],
-        0.5,
-        0.14
-      );
-      if (this.legFront) this.container.add(this.legFront);
+      this.legFront = addPart(`mod_character_${species}_legFront`, this.rig.legs.front);
     } else {
-      // Quadruped: Back legs -> Body -> Front legs
-      const legBackKey = `mod_character_${species}_legBack`;
-      this.bBackLeg = makePart(legBackKey, this.rig.legs.bBack[0], this.rig.legs.bBack[1], 0.5, 0.14);
-      this.bFrontLeg = makePart(legBackKey, this.rig.legs.bFront[0], this.rig.legs.bFront[1], 0.5, 0.14);
-      if (this.bBackLeg) this.container.add(this.bBackLeg);
-      if (this.bFrontLeg) this.container.add(this.bFrontLeg);
-
-      this.bodySprite = makePart(
-        `mod_character_${species}_body`,
-        this.rig.bodyPos[0],
-        this.rig.bodyPos[1],
-        0.5,
-        0.5
-      );
-      if (this.bodySprite) this.container.add(this.bodySprite);
+      const lbKey = `mod_character_${species}_legBack`;
+      const lfKey = `mod_character_${species}_legFront`;
+      this.bBackLeg = addPart(lbKey, this.rig.legs.bBack);
+      this.bFrontLeg = addPart(lbKey, this.rig.legs.bFront);
+      this.bodySprite = addPart(`mod_character_${species}_body`, this.rig.bodyPos, 0.5, 0.5);
       this.bodyBaseY = this.bodySprite ? this.bodySprite.y : 0;
-
-      const legFrontKey = `mod_character_${species}_legFront`;
-      this.fBackLeg = makePart(legFrontKey, this.rig.legs.fBack[0], this.rig.legs.fBack[1], 0.5, 0.14);
-      this.fFrontLeg = makePart(legFrontKey, this.rig.legs.fFront[0], this.rig.legs.fFront[1], 0.5, 0.14);
-      if (this.fBackLeg) this.container.add(this.fBackLeg);
-      if (this.fFrontLeg) this.container.add(this.fFrontLeg);
+      this.fBackLeg = addPart(lfKey, this.rig.legs.fBack);
+      this.fFrontLeg = addPart(lfKey, this.rig.legs.fFront);
     }
 
-    // 3b. Torso Fashion Outfit (vest, overalls, striped tee, hoodie, tutu, belt — never hides the face!)
-    // Prefer the bespoke species-tailored variant locked 1:1 to `body.svg` at `bodyPos`;
-    // fall back cleanly to the legacy generic outfit bank if a mock/test omits species variants.
+    // 3b. Torso Fashion Outfit (species-tailored 1:1 on bodyPos, fallback to legacy generic bank)
     this.outfitSprite = null;
     this.outfitBaseY = 0;
     this.outfitBaseScaleX = 0.5;
     this.outfitBaseScaleY = 0.5;
     if (this.acc.outfit && this.acc.outfit !== 'none') {
-      const speciesBankId = `mod_acc_outfit_${species}_${this.acc.outfit}_${teamId}`;
-      const speciesFrames = modularAssets.getFrames(speciesBankId);
+      const speciesFrames = modularAssets.getFrames(`mod_acc_outfit_${species}_${this.acc.outfit}_${teamId}`);
       if (speciesFrames.length) {
-        const img = makePart(speciesFrames[0], this.rig.bodyPos[0], this.rig.bodyPos[1], 0.5, 0.5);
-        if (img) {
-          this.outfitSprite = img;
-          this.outfitBaseY = img.y;
-          this.outfitBaseScaleX = 0.5;
-          this.outfitBaseScaleY = 0.5;
-          this.container.add(this.outfitSprite);
-        }
+        this.outfitSprite = addPart(speciesFrames[0], this.rig.bodyPos, 0.5, 0.5);
+        this.outfitBaseY = this.outfitSprite ? this.outfitSprite.y : 0;
       } else {
-        const outfitAnchor = this.rig.anchors.outfit || this.rig.bodyPos;
-        const outfit = addAnimatedAcc('outfit', this.acc.outfit, outfitAnchor[0], outfitAnchor[1], 0.5, 0.5, 0);
+        const oa = this.rig.anchors.outfit || this.rig.bodyPos;
+        const outfit = addAnimatedAcc('outfit', this.acc.outfit, oa[0], oa[1], 0.5, 0.5, 0);
         if (outfit) {
-          const sx = this.locomotion === 'bipedal' ? 0.64 : 0.56;
-          const sy = this.locomotion === 'bipedal' ? 0.48 : 0.44;
-          outfit.img.setScale(sx, sy);
+          this.outfitBaseScaleX = this.locomotion === 'bipedal' ? 0.64 : 0.56;
+          this.outfitBaseScaleY = this.locomotion === 'bipedal' ? 0.48 : 0.44;
+          outfit.img.setScale(this.outfitBaseScaleX, this.outfitBaseScaleY);
           this.outfitSprite = outfit.img;
           this.outfitBaseY = outfit.img.y;
-          this.outfitBaseScaleX = sx;
-          this.outfitBaseScaleY = sy;
           this.container.add(this.outfitSprite);
         }
       }
     }
 
-    // 4. Neckwear (bandana, knit scarf, bowtie, medal, OR the front collar+gold clasp for Hero Cape!)
+    // 4. Neckwear
     this.neckSprite = null;
     this.neckBaseY = 0;
     if (this.acc.neckwear && this.acc.neckwear !== 'none') {
       const neckItem = this.acc.neckwear === 'cape' ? 'cape_collar' : this.acc.neckwear;
-      const fps = neckItem === 'knit_scarf' ? 3.5 : 0;
-      const neck = addAnimatedAcc('neckwear', neckItem, neckAnchor[0], neckAnchor[1], 0.56, 0.36, fps);
+      const neck = addAnimatedAcc('neckwear', neckItem, neckAnchor[0], neckAnchor[1], 0.56, 0.36, neckItem === 'knit_scarf' ? 3.5 : 0);
       if (neck) {
         this.neckSprite = neck.img;
         this.neckBaseY = neck.img.y;
@@ -271,31 +206,27 @@ export class CharacterRig {
       }
     }
 
-    // 5. Articulated Head Sub-Container (enlarged head + bold species face + extra + hat!)
+    // 5. Articulated Head Sub-Container
     const hp = this.rig.headPos;
-    const headScale = this.rig.headScale || 1.28;
-    const faceScale = this.rig.faceScale ?? 1.0;
-    const headLift = this.rig.headLift || -5;
     this.headBaseX = hp[0] - this.pivotX;
-    this.headBaseY = hp[1] + headLift - this.pivotY;
-    this.headGroup = scene.add.container(this.headBaseX, this.headBaseY).setScale(headScale);
+    this.headBaseY = hp[1] + (this.rig.headLift || -5) - this.pivotY;
+    this.headGroup = scene.add.container(this.headBaseX, this.headBaseY).setScale(this.rig.headScale || 1.28);
     this.container.add(this.headGroup);
 
-    const headKey = `mod_character_${species}_head`;
-    if (scene.textures.exists(headKey)) {
-      this.headSprite = scene.add.image(0, 0, headKey).setOrigin(0.5, 0.5).setScale(0.5);
-      this.allSprites.push(this.headSprite);
-      this.headGroup.add(this.headSprite);
-    }
+    const addHeadChild = (texKey, x, y, ox = 0.5, oy = 0.5, scale = 0.5) => {
+      if (!texKey || !scene.textures.exists(texKey)) return null;
+      const img = scene.add.image(x, y, texKey).setOrigin(ox, oy).setScale(scale);
+      this.allSprites.push(img);
+      this.headGroup.add(img);
+      return img;
+    };
 
-    // Multi-frame animated Face sprite (extra crisp & expressive!)
+    this.headSprite = addHeadChild(`mod_character_${species}_head`, 0, 0);
+
     const idleFaceBank = `mod_character_${species}_face_idle`;
     const idleFrames = modularAssets.getFrames(idleFaceBank);
     const fo = this.rig.faceOffset || [4, 2];
-    this.faceSprite = scene.add
-      .image(fo[0], fo[1], idleFrames[0])
-      .setOrigin(0.5, 0.5)
-      .setScale(0.5 * faceScale);
+    this.faceSprite = scene.add.image(fo[0], fo[1], idleFrames[0]).setOrigin(0.5, 0.5).setScale(0.5 * (this.rig.faceScale ?? 1.0));
     this.allSprites.push(this.faceSprite);
     this.headGroup.add(this.faceSprite);
     this.faceAnimator = new ModularFrameAnimator(this.faceSprite, idleFrames, 0.7, true);
@@ -303,48 +234,27 @@ export class CharacterRig {
     this.currentFaceState = 'idle';
     this.blinkTimer = 2.0 + Math.random() * 2.5;
 
-    // Head-top Extras (flower, bandaid) — faces stay completely unobstructed!
+    // Head-top Extras (bandaid, flower) & Hat
+    const ha = this.rig.anchors.hat;
     this.headExtraSprite = null;
     this.headExtraBaseY = 0;
-    const ha = this.rig.anchors.hat;
-    if (this.acc.extra === 'bandaid') {
-      const frames = modularAssets.getFrames(`mod_acc_extra_bandaid_${teamId}`);
+    const headExtraSpec = this.acc.extra === 'bandaid' ? [-6, 9] : this.acc.extra === 'flower' ? [-10, 2] : null;
+    if (headExtraSpec) {
+      const frames = modularAssets.getFrames(`mod_acc_extra_${this.acc.extra}_${teamId}`);
       if (frames.length) {
-        this.headExtraBaseY = ha[1] + 9;
-        this.headExtraSprite = scene.add
-          .image(ha[0] - 6, this.headExtraBaseY, frames[0])
-          .setOrigin(0.5, 0.5)
-          .setScale(0.5);
-        this.allSprites.push(this.headExtraSprite);
-        this.headGroup.add(this.headExtraSprite);
-      }
-    } else if (this.acc.extra === 'flower') {
-      const frames = modularAssets.getFrames(`mod_acc_extra_flower_${teamId}`);
-      if (frames.length) {
-        this.headExtraBaseY = ha[1] + 2;
-        this.headExtraSprite = scene.add
-          .image(ha[0] - 10, this.headExtraBaseY, frames[0])
-          .setOrigin(0.5, 0.5)
-          .setScale(0.5);
-        this.allSprites.push(this.headExtraSprite);
-        this.headGroup.add(this.headExtraSprite);
+        this.headExtraBaseY = ha[1] + headExtraSpec[1];
+        this.headExtraSprite = addHeadChild(frames[0], ha[0] + headExtraSpec[0], this.headExtraBaseY);
       }
     }
 
-    // Hat
     this.hatSprite = null;
     this.hatBaseY = ha[1] + 2;
     if (this.acc.hat && this.acc.hat !== 'none') {
       const hatBank = `mod_acc_hat_${this.acc.hat}_${teamId}`;
       const frames = modularAssets.getFrames(hatBank);
       if (frames.length) {
-        this.hatSprite = scene.add
-          .image(ha[0], this.hatBaseY, frames[0])
-          .setOrigin(0.5, 0.86)
-          .setScale(0.5);
-        this.allSprites.push(this.hatSprite);
-        this.headGroup.add(this.hatSprite);
-        if (frames.length > 1) {
+        this.hatSprite = addHeadChild(frames[0], ha[0], this.hatBaseY, 0.5, 0.86);
+        if (this.hatSprite && frames.length > 1) {
           const hatAnim = new ModularFrameAnimator(this.hatSprite, frames, 12, true);
           hatAnim.bankId = hatBank;
           this.animators.push(hatAnim);
@@ -352,30 +262,15 @@ export class CharacterRig {
       }
     }
 
-    // 6. Bipedal front arm (articulated 2-segment shoulder -> elbow -> forearm/paw over torso!)
+    // 6. Bipedal front arm over torso
     this.armBackBaseY = this.armBackGroup ? this.armBackGroup.y : 0;
     this.armFrontBaseY = 0;
-    if (this.locomotion === 'bipedal' && this.spec.parts.armFront && this.rig.arms?.front) {
-      const fx = this.rig.arms.front[0] - this.pivotX;
-      const fy = this.rig.arms.front[1] - this.pivotY;
-      this.armFrontGroup = scene.add.container(fx, fy);
-      this.armFrontBaseY = fy;
-      const upperKey = `mod_character_${species}_armFront`;
-      if (scene.textures.exists(upperKey)) {
-        this.armFront = scene.add.image(0, 0, upperKey).setOrigin(0.5, 0.22).setScale(0.5);
-        this.allSprites.push(this.armFront);
-        this.armFrontGroup.add(this.armFront);
+    if (this.locomotion === 'bipedal') {
+      const frontArm = makeBipedArm('front');
+      if (frontArm) {
+        ({ group: this.armFrontGroup, upper: this.armFront, forearm: this.forearmFront } = frontArm);
+        this.armFrontBaseY = this.armFrontGroup.y;
       }
-      const foreKey = `mod_character_${species}_forearmFront`;
-      if (this.spec.parts.forearmFront && scene.textures.exists(foreKey)) {
-        this.forearmFront = scene.add
-          .image(0, this.armElbowOffset, foreKey)
-          .setOrigin(0.5, 0.19)
-          .setScale(0.5);
-        this.allSprites.push(this.forearmFront);
-        this.armFrontGroup.add(this.forearmFront);
-      }
-      this.container.add(this.armFrontGroup);
     }
 
     this.squashX = 1;
@@ -877,291 +772,134 @@ export class CharacterRig {
     }
   }
 
-  /**
-   * Exports every visible modular shape that composes this Scrap's body (head + XX-eye
-   * hurt face, torso, limbs, tail, and equipped accessories) at its EXACT current
-   * world-space center, rotation, scale, and art-measured radius for break-apart physics!
-   */
+  _readSpriteWorld(sprite) {
+    if (!sprite || !sprite.visible || !sprite.texture) return null;
+    const texKey = sprite.texture.key;
+    if (!texKey || texKey === '__MISSING') return null;
+    const m = sprite.getWorldTransformMatrix();
+    const tw = sprite.width || 32;
+    const th = sprite.height || 32;
+    const center = m.transformPoint((0.5 - (sprite.originX ?? 0.5)) * tw, (0.5 - (sprite.originY ?? 0.5)) * th);
+    const pivot = m.transformPoint(0, 0);
+    const sx = Math.hypot(m.a, m.b);
+    const sy = Math.hypot(m.c, m.d);
+    const flipped = m.a * m.d - m.b * m.c < 0;
+    return {
+      texKey, x: center.x, y: center.y, pivotX: pivot.x, pivotY: pivot.y,
+      rotation: flipped ? Math.atan2(-m.b, -m.a) : Math.atan2(m.b, m.a),
+      scaleX: flipped ? -sx : sx, scaleY: sy, worldW: tw * sx, worldH: th * sy,
+    };
+  }
+
   exportBreakApartPieces() {
     return this._withRestScaleForExport(() => {
       const pieces = [];
       const hurtFrames = modularAssets.getFrames(`mod_character_${this.species}_face_hurt`);
-      // hurt_1 is the classic XX-eye defeated face; fall back to hurt_0 or current face
-      const deadFaceKey =
-        hurtFrames[1] || hurtFrames[0] || this.faceSprite?.texture?.key || null;
-
+      const deadFaceKey = hurtFrames[1] || hurtFrames[0] || this.faceSprite?.texture?.key || null;
       const fo = this.rig.faceOffset || [0, 0];
-      const faceScale = this.rig.faceScale ?? 1.0;
-
       const pushSprite = (sprite, kind, mass, zOrder, extra = null) => {
-        if (!sprite || !sprite.visible || !sprite.texture) return;
-        const texKey = sprite.texture.key;
-        if (!texKey || texKey === '__MISSING') return;
-
-        const m = sprite.getWorldTransformMatrix();
-        const tw = sprite.width || 32;
-        const th = sprite.height || 32;
-        const clx = (0.5 - (sprite.originX ?? 0.5)) * tw;
-        const cly = (0.5 - (sprite.originY ?? 0.5)) * th;
-        const pt = m.transformPoint(clx, cly);
-
-        const sx = Math.hypot(m.a, m.b);
-        const sy = Math.hypot(m.c, m.d);
-        const det = m.a * m.d - m.b * m.c;
-        const flipped = det < 0;
-        const rotation = flipped ? Math.atan2(-m.b, -m.a) : Math.atan2(m.b, m.a);
-        const scaleX = flipped ? -sx : sx;
-        const scaleY = sy;
-
-        const worldW = tw * sx;
-        const worldH = th * sy;
-        const radius = Math.max(4.8, Math.min(15.5, (worldW + worldH) * 0.21));
-
+        const w = this._readSpriteWorld(sprite);
+        if (!w) return;
         pieces.push({
-          kind,
-          texKey,
-          x: pt.x,
-          y: pt.y,
-          rotation,
-          scaleX,
-          scaleY,
-          worldW,
-          worldH,
-          radius,
-          mass,
-          zOrder,
-          ...(extra || {}),
+          kind, ...w, radius: Math.max(4.8, Math.min(15.5, (w.worldW + w.worldH) * 0.21)), mass, zOrder, ...(extra || {}),
         });
       };
 
       let z = 0;
       for (const bp of this.backParts) pushSprite(bp, 'accessory', 0.72, z++);
-      pushSprite(this.tailSprite, 'tail', 0.68, z++);
-      pushSprite(this.armBack, 'limb', 0.55, z++);
-      pushSprite(this.forearmBack, 'limb', 0.52, z++);
-      pushSprite(this.legBack, 'limb', 0.90, z++);
-      pushSprite(this.bBackLeg, 'limb', 0.88, z++);
-      pushSprite(this.bFrontLeg, 'limb', 0.88, z++);
-      pushSprite(this.bodySprite, 'body', 2.25, z++);
-      pushSprite(this.legFront, 'limb', 0.92, z++);
-      pushSprite(this.fBackLeg, 'limb', 0.90, z++);
-      pushSprite(this.fFrontLeg, 'limb', 0.90, z++);
-      pushSprite(this.outfitSprite, 'outfit', 0.82, z++);
-      pushSprite(this.neckSprite, 'neckwear', 0.65, z++);
-      pushSprite(this.headSprite, 'head', 1.85, z++, {
-        overlayTexKey: deadFaceKey,
-        overlayOffsetX: fo[0] * 2,
-        overlayOffsetY: fo[1] * 2,
-        overlayScale: faceScale,
-      });
-      pushSprite(this.headExtraSprite, 'extra', 0.55, z++);
-      pushSprite(this.hatSprite, 'hat', 0.62, z++);
-      pushSprite(this.armFront, 'limb', 0.58, z++);
-      pushSprite(this.forearmFront, 'limb', 0.55, z++);
-
+      for (const [sp, kind, mass, extra] of [
+        [this.tailSprite, 'tail', 0.68],
+        [this.armBack, 'limb', 0.55], [this.forearmBack, 'limb', 0.52],
+        [this.legBack, 'limb', 0.90], [this.bBackLeg, 'limb', 0.88], [this.bFrontLeg, 'limb', 0.88],
+        [this.bodySprite, 'body', 2.25],
+        [this.legFront, 'limb', 0.92], [this.fBackLeg, 'limb', 0.90], [this.fFrontLeg, 'limb', 0.90],
+        [this.outfitSprite, 'outfit', 0.82], [this.neckSprite, 'neckwear', 0.65],
+        [this.headSprite, 'head', 1.85, { overlayTexKey: deadFaceKey, overlayOffsetX: fo[0] * 2, overlayOffsetY: fo[1] * 2, overlayScale: this.rig.faceScale ?? 1.0 }],
+        [this.headExtraSprite, 'extra', 0.55], [this.hatSprite, 'hat', 0.62],
+        [this.armFront, 'limb', 0.58], [this.forearmFront, 'limb', 0.55],
+      ]) {
+        pushSprite(sp, kind, mass, z++, extra);
+      }
       return pieces;
     });
   }
 
-  /**
-   * Exports a species-accurate articulated ragdoll blueprint from the Scrap's EXACT
-   * current world-space modular sprite transforms & anatomical joint pivots (neck,
-   * shoulders, hips, tail base), preserving all clothing/accessories and flip state!
-   */
   exportRagdollBlueprint() {
     return this._withRestScaleForExport(() => {
-      const readSpriteWorld = (sprite) => {
-        if (!sprite || !sprite.visible || !sprite.texture) return null;
-        const texKey = sprite.texture.key;
-        if (!texKey || texKey === '__MISSING') return null;
-
-        const m = sprite.getWorldTransformMatrix();
-        const tw = sprite.width || 32;
-        const th = sprite.height || 32;
-        const clx = (0.5 - (sprite.originX ?? 0.5)) * tw;
-        const cly = (0.5 - (sprite.originY ?? 0.5)) * th;
-        const center = m.transformPoint(clx, cly);
-        const pivot = m.transformPoint(0, 0);
-
-        const sx = Math.hypot(m.a, m.b);
-        const sy = Math.hypot(m.c, m.d);
-        const det = m.a * m.d - m.b * m.c;
-        const flipped = det < 0;
-        const rotation = flipped ? Math.atan2(-m.b, -m.a) : Math.atan2(m.b, m.a);
-        const scaleX = flipped ? -sx : sx;
-        const scaleY = sy;
-
+      const toLocalOverlay = (childW, parentW, kind, zOffset = 0, extra = null) => {
+        if (!childW || !parentW) return null;
+        const dx = childW.x - parentW.x;
+        const dy = childW.y - parentW.y;
+        const cosP = Math.cos(-parentW.rotation);
+        const sinP = Math.sin(-parentW.rotation);
         return {
-          texKey,
-          x: center.x,
-          y: center.y,
-          pivotX: pivot.x,
-          pivotY: pivot.y,
-          rotation,
-          scaleX,
-          scaleY,
-          worldW: tw * sx,
-          worldH: th * sy,
+          kind, texKey: childW.texKey, localX: dx * cosP - dy * sinP, localY: dx * sinP + dy * cosP,
+          localRot: childW.rotation - parentW.rotation, scaleX: childW.scaleX, scaleY: childW.scaleY,
+          worldW: childW.worldW, worldH: childW.worldH, zOffset, ...(extra || {}),
         };
       };
 
-      const toLocalOverlay = (childWorld, parentWorld, kind, zOffset = 0, extra = null) => {
-        if (!childWorld || !parentWorld) return null;
-        const dx = childWorld.x - parentWorld.x;
-        const dy = childWorld.y - parentWorld.y;
-        const cosP = Math.cos(-parentWorld.rotation);
-        const sinP = Math.sin(-parentWorld.rotation);
-        return {
-          kind,
-          texKey: childWorld.texKey,
-          localX: dx * cosP - dy * sinP,
-          localY: dx * sinP + dy * cosP,
-          localRot: childWorld.rotation - parentWorld.rotation,
-          scaleX: childWorld.scaleX,
-          scaleY: childWorld.scaleY,
-          worldW: childWorld.worldW,
-          worldH: childWorld.worldH,
-          zOffset,
-          ...(extra || {}),
-        };
-      };
-
-      const bodyW = readSpriteWorld(this.bodySprite);
+      const bodyW = this._readSpriteWorld(this.bodySprite);
       if (!bodyW) return null;
 
       const parts = [];
       const joints = [];
+      const backOverlays = this.backParts
+        .map((bp, i) => toLocalOverlay(this._readSpriteWorld(bp), bodyW, 'accessory', -2 + i * 0.1))
+        .filter(Boolean);
+      const bodyOverlays = [
+        toLocalOverlay(this._readSpriteWorld(this.outfitSprite), bodyW, 'outfit', 0.2),
+        toLocalOverlay(this._readSpriteWorld(this.neckSprite), bodyW, 'neckwear', 0.4),
+      ].filter(Boolean);
 
-      // Back-layer body attachments (cape, backpack, wings) rendered behind torso/legs
-      const backOverlays = [];
-      for (let i = 0; i < this.backParts.length; i++) {
-        const bw = readSpriteWorld(this.backParts[i]);
-        const ov = toLocalOverlay(bw, bodyW, 'accessory', -2 + i * 0.1);
-        if (ov) backOverlays.push(ov);
-      }
+      parts.push({ name: 'body', kind: 'body', mass: 2.4, zOrder: 6, ...bodyW, backOverlays, overlays: bodyOverlays });
 
-      // Front-layer body attachments (outfit, neckwear)
-      const bodyOverlays = [];
-      const outfitW = readSpriteWorld(this.outfitSprite);
-      if (outfitW) {
-        const ov = toLocalOverlay(outfitW, bodyW, 'outfit', 0.2);
-        if (ov) bodyOverlays.push(ov);
-      }
-      const neckW = readSpriteWorld(this.neckSprite);
-      if (neckW) {
-        const ov = toLocalOverlay(neckW, bodyW, 'neckwear', 0.4);
-        if (ov) bodyOverlays.push(ov);
-      }
-
-      // Root torso part
-      parts.push({
-        name: 'body',
-        kind: 'body',
-        mass: 2.4,
-        zOrder: 6,
-        ...bodyW,
-        backOverlays,
-        overlays: bodyOverlays,
-      });
-
-      // Helper for adding jointed articulated parts
-      const addJointedPart = (
-        name,
-        sprite,
-        kind,
-        mass,
-        zOrder,
-        jointKind,
-        anchorOverride = null,
-        parentName = 'body'
-      ) => {
-        const pw = readSpriteWorld(sprite);
+      const addJointedPart = (name, sprite, kind, mass, zOrder, jointKind, anchorOverride = null, parentName = 'body') => {
+        const pw = this._readSpriteWorld(sprite);
         if (!pw) return null;
-        const partObj = {
-          name,
-          kind,
-          mass,
-          zOrder,
-          ...pw,
-          overlays: [],
-        };
+        const partObj = { name, kind, mass, zOrder, ...pw, overlays: [] };
         parts.push(partObj);
-        joints.push({
-          bodyA: parentName,
-          bodyB: name,
-          kind: jointKind,
-          worldAnchor: anchorOverride || { x: pw.pivotX, y: pw.pivotY },
-        });
+        joints.push({ bodyA: parentName, bodyB: name, kind: jointKind, worldAnchor: anchorOverride || { x: pw.pivotX, y: pw.pivotY } });
         return partObj;
       };
 
-      // Tail jointed at its exact rear body anchor
       addJointedPart('tail', this.tailSprite, 'tail', 0.58, 1, 'tail');
-
-      // Bipedal (with articulated elbows!) or Quadruped limbs jointed at their exact pivots
       if (this.locomotion === 'bipedal') {
         const ab = addJointedPart('armBack', this.armBack, 'limb', 0.48, 2, 'limb');
-        if (this.forearmBack) {
-          addJointedPart('forearmBack', this.forearmBack, 'limb', 0.42, 2.5, 'limb', null, ab ? 'armBack' : 'body');
-        }
+        if (this.forearmBack) addJointedPart('forearmBack', this.forearmBack, 'limb', 0.42, 2.5, 'limb', null, ab ? 'armBack' : 'body');
         addJointedPart('legBack', this.legBack, 'limb', 0.85, 3, 'limb');
         addJointedPart('legFront', this.legFront, 'limb', 0.88, 7, 'limb');
         const af = addJointedPart('armFront', this.armFront, 'limb', 0.50, 11, 'limb');
-        if (this.forearmFront) {
-          addJointedPart('forearmFront', this.forearmFront, 'limb', 0.44, 11.5, 'limb', null, af ? 'armFront' : 'body');
-        }
+        if (this.forearmFront) addJointedPart('forearmFront', this.forearmFront, 'limb', 0.44, 11.5, 'limb', null, af ? 'armFront' : 'body');
       } else {
-        addJointedPart('bBackLeg', this.bBackLeg, 'limb', 0.82, 2, 'limb');
-        addJointedPart('bFrontLeg', this.bFrontLeg, 'limb', 0.82, 3, 'limb');
-        addJointedPart('fBackLeg', this.fBackLeg, 'limb', 0.85, 7, 'limb');
-        addJointedPart('fFrontLeg', this.fFrontLeg, 'limb', 0.85, 8, 'limb');
+        for (const [name, sp, mass, z] of [
+          ['bBackLeg', this.bBackLeg, 0.82, 2], ['bFrontLeg', this.bFrontLeg, 0.82, 3],
+          ['fBackLeg', this.fBackLeg, 0.85, 7], ['fFrontLeg', this.fFrontLeg, 0.85, 8],
+        ]) {
+          addJointedPart(name, sp, 'limb', mass, z, 'limb');
+        }
       }
 
-      // Head jointed at the exact neck anchor (with animated face + hat + head extra attached!)
-      const headW = readSpriteWorld(this.headSprite);
+      const headW = this._readSpriteWorld(this.headSprite);
       if (headW) {
-        const cm = this.container.getWorldTransformMatrix();
         const na = this.rig.anchors?.neck;
-        let neckAnchorPt;
-        if (na) {
-          neckAnchorPt = cm.transformPoint(na[0] - this.pivotX, na[1] - this.pivotY);
-        } else {
-          neckAnchorPt = {
-            x: headW.x * 0.58 + bodyW.x * 0.42,
-            y: headW.y * 0.58 + bodyW.y * 0.42,
-          };
-        }
-
-        const headPart = addJointedPart('head', this.headSprite, 'head', 1.55, 9, 'neck', {
-          x: neckAnchorPt.x,
-          y: neckAnchorPt.y,
-        });
-
+        const neckAnchorPt = na
+          ? this.container.getWorldTransformMatrix().transformPoint(na[0] - this.pivotX, na[1] - this.pivotY)
+          : { x: headW.x * 0.58 + bodyW.x * 0.42, y: headW.y * 0.58 + bodyW.y * 0.42 };
+        const headPart = addJointedPart('head', this.headSprite, 'head', 1.55, 9, 'neck', { x: neckAnchorPt.x, y: neckAnchorPt.y });
         if (headPart) {
-          const faceW = readSpriteWorld(this.faceSprite);
-          if (faceW) {
-            const ov = toLocalOverlay(faceW, headW, 'face', 0.2, { isFace: true });
-            if (ov) headPart.overlays.push(ov);
-          }
-          const extraW = readSpriteWorld(this.headExtraSprite);
-          if (extraW) {
-            const ov = toLocalOverlay(extraW, headW, 'extra', 0.35);
-            if (ov) headPart.overlays.push(ov);
-          }
-          const hatW = readSpriteWorld(this.hatSprite);
-          if (hatW) {
-            const ov = toLocalOverlay(hatW, headW, 'hat', 0.5);
+          for (const [sp, kind, zo, extra] of [
+            [this.faceSprite, 'face', 0.2, { isFace: true }],
+            [this.headExtraSprite, 'extra', 0.35],
+            [this.hatSprite, 'hat', 0.5],
+          ]) {
+            const ov = toLocalOverlay(this._readSpriteWorld(sp), headW, kind, zo, extra);
             if (ov) headPart.overlays.push(ov);
           }
         }
       }
 
-      return {
-        species: this.species,
-        locomotion: this.locomotion,
-        parts,
-        joints,
-      };
+      return { species: this.species, locomotion: this.locomotion, parts, joints };
     });
   }
 

@@ -3,6 +3,7 @@
 import { graphicsSettings } from '../game/graphicsSettings.js';
 import { sfx } from '../audio/sfx.js';
 import { lofiMusic, LOFI_THEMES } from '../audio/lofiMusic.js';
+import { byIds, mountSettingsGfxToggles } from './uiUtils.js';
 
 /**
  * Settings Submenu Controller (accessible from the Main Menu and In-Game Pause Menu).
@@ -19,32 +20,19 @@ export class SettingsUI {
     this.nav = nav;
     this.returnTo = 'title';
 
+    mountSettingsGfxToggles();
     this.els = {
-      modal: document.getElementById('settings-modal'),
-      btnOpenFromTitle: document.getElementById('btn-open-settings'),
-      btnOpenFromPause: document.getElementById('btn-pause-settings'),
-      btnClose: document.getElementById('btn-close-settings'),
-      btnReset: document.getElementById('btn-settings-reset'),
+      ...byIds({
+        modal: 'settings-modal', btnOpenFromTitle: 'btn-open-settings', btnOpenFromPause: 'btn-pause-settings',
+        btnClose: 'btn-close-settings', btnReset: 'btn-settings-reset', presetDesc: 'settings-preset-desc',
+        optFullscreen: 'opt-fullscreen', optFullscreenHint: 'opt-fullscreen-hint', optMarineLife: 'opt-marine-life',
+        optSkyBirds: 'opt-sky-birds', optFloatingConfetti: 'opt-floating-confetti',
+        optLightingShaders: 'opt-lighting-shaders', optGlassShader: 'opt-glass-shader',
+        optSfxEnabled: 'opt-sfx-enabled', sfxVolSlider: 'settings-sfx-vol', sfxVolVal: 'settings-sfx-vol-val',
+        optMusicEnabled: 'opt-music-enabled', musicVolSlider: 'settings-music-vol', musicVolVal: 'settings-music-vol-val',
+        musicThemeSelect: 'settings-music-theme', musicMoodBadge: 'settings-music-mood',
+      }),
       presetBtns: Array.from(document.querySelectorAll('.settings-preset-btn')),
-      presetDesc: document.getElementById('settings-preset-desc'),
-
-      optFullscreen: document.getElementById('opt-fullscreen'),
-      optFullscreenHint: document.getElementById('opt-fullscreen-hint'),
-      optMarineLife: document.getElementById('opt-marine-life'),
-      optSkyBirds: document.getElementById('opt-sky-birds'),
-      optFloatingConfetti: document.getElementById('opt-floating-confetti'),
-      optLightingShaders: document.getElementById('opt-lighting-shaders'),
-      optGlassShader: document.getElementById('opt-glass-shader'),
-
-      optSfxEnabled: document.getElementById('opt-sfx-enabled'),
-      sfxVolSlider: document.getElementById('settings-sfx-vol'),
-      sfxVolVal: document.getElementById('settings-sfx-vol-val'),
-
-      optMusicEnabled: document.getElementById('opt-music-enabled'),
-      musicVolSlider: document.getElementById('settings-music-vol'),
-      musicVolVal: document.getElementById('settings-music-vol-val'),
-      musicThemeSelect: document.getElementById('settings-music-theme'),
-      musicMoodBadge: document.getElementById('settings-music-mood'),
     };
 
     this._populateThemes();

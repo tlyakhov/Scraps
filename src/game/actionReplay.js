@@ -235,6 +235,40 @@ export class ActionReplayController {
    * Captures a compact, decoupled simulation snapshot at 30 Hz (every 2nd 60 Hz tick)
    * into the O(1) circular ring buffer for silky-smooth interpolated Action Replay!
    */
+  _snapshotChildSprites(list, parentSX = 1, parentSY = 1) {
+    return (list || [])
+      .filter((ch) => ch && ch.texture?.key)
+      .map((ch) => ({
+        key: ch.texture.key,
+        lx: (ch.x ?? 0) * parentSX,
+        ly: (ch.y ?? 0) * parentSY,
+        lrot: ch.rotation ?? 0,
+        ox: ch.originX ?? 0.5,
+        oy: ch.originY ?? 0.5,
+        sx: (ch.scaleX ?? 1) * parentSX,
+        sy: (ch.scaleY ?? 1) * parentSY,
+        flipX: !!ch.flipX,
+        tint: ch.tintTopLeft ?? 0xffffff,
+      }));
+  }
+
+  _populateReplayContainer(container, specs) {
+    const sprites = [];
+    for (const tk of specs || []) {
+      if (!tk?.key || !this.scene.textures.exists(tk.key)) continue;
+      const sp = this.scene.add
+        .image(tk.lx ?? 0, tk.ly ?? 0, tk.key)
+        .setOrigin(tk.ox ?? 0.5, tk.oy ?? 0.5)
+        .setScale(tk.sx ?? 1, tk.sy ?? 1)
+        .setRotation(tk.lrot ?? 0)
+        .setFlipX(!!tk.flipX)
+        .setTint(tk.tint ?? 0xffffff);
+      container.add(sp);
+      sprites.push(sp);
+    }
+    return sprites;
+  }
+
   captureTick(tick, simTime, force = false) {
     if (this.isPlaying || !this.recorder.active) return;
     const sc = this.scene;
@@ -243,209 +277,84 @@ export class ActionReplayController {
     if (!force && this.captureStride > 1 && count % this.captureStride !== 0) return;
 
     const cam = sc.cameras?.main;
-    const camCenterX = cam ? cam.scrollX + cam.width * 0.5 : 1440;
-    const camCenterY = cam ? cam.scrollY + cam.height * 0.5 : 640;
-
-    const characters = [];
-    for (let i = 0; i < sc.characters.length; i++) {
-      const s = sc.characters[i];
+    const characters = sc.characters.map((s) => {
       const weapon = s.getSelectedWeapon ? s.getSelectedWeapon() : null;
       let ragdollParts = null;
       if (s.isRagdoll && s.view?.ragdollView?.partViews?.length) {
         ragdollParts = [];
         for (const pv of s.view.ragdollView.partViews) {
-          const b = pv.body;
-          if (!b) continue;
-          const csx = pv.container?.scaleX ?? 1;
-          const csy = pv.container?.scaleY ?? 1;
-          const mapChild = (ch, parentSX, parentSY) => ({
-            key: ch.texture.key,
-            lx: (ch.x ?? 0) * parentSX,
-            ly: (ch.y ?? 0) * parentSY,
-            lrot: ch.rotation ?? 0,
-            ox: ch.originX ?? 0.5,
-            oy: ch.originY ?? 0.5,
-            sx: (ch.scaleX ?? 1) * parentSX,
-            sy: (ch.scaleY ?? 1) * parentSY,
-            flipX: !!ch.flipX,
-            tint: ch.tintTopLeft ?? 0xffffff,
-          });
-          const sprites = pv.container?.list || [];
-          const texKeys = sprites
-            .filter((ch) => ch && ch.texture?.key)
-            .map((ch) => mapChild(ch, csx, csy));
-          const bcsx = pv.backContainer?.scaleX ?? 1;
-          const bcsy = pv.backContainer?.scaleY ?? 1;
-          const backTexKeys = (pv.backContainer?.list || [])
-            .filter((ch) => ch && ch.texture?.key)
-            .map((ch) => mapChild(ch, bcsx, bcsy));
+          if (!pv.body) continue;
           ragdollParts.push({
-            name: pv.name,
-            zOrder: pv.zOrder ?? 0,
-            x: b.x,
-            y: b.y,
-            angle: b.angle,
-            texKeys,
-            backTexKeys,
+            name: pv.name, zOrder: pv.zOrder ?? 0, x: pv.body.x, y: pv.body.y, angle: pv.body.angle,
+            texKeys: this._snapshotChildSprites(pv.container?.list, pv.container?.scaleX ?? 1, pv.container?.scaleY ?? 1),
+            backTexKeys: this._snapshotChildSprites(pv.backContainer?.list, pv.backContainer?.scaleX ?? 1, pv.backContainer?.scaleY ?? 1),
           });
         }
       }
-
-      characters.push({
-        id: s.id,
-        flags: packReplayCharacterFlags(s),
-        x: s.x,
-        y: s.y,
-        facing: s.facing,
-        groundAngle: s.groundAngle || 0,
-        rot: s.currentRotation || 0,
-        hp: s.hp,
-        maxHp: s.maxHp,
-        walkPhase: s.walkAnimTimer || 0,
-        tumblePhase: s.tumbleAnimTimer || 0,
-        aimAngle: s.aimAngle || 0,
-        weaponId: weapon?.id || null,
-        chargeRatio: s.chargeRatio || 0,
-        ragdollParts,
-      });
-    }
+      return {
+        id: s.id, flags: packReplayCharacterFlags(s), x: s.x, y: s.y, facing: s.facing,
+        groundAngle: s.groundAngle || 0, rot: s.currentRotation || 0, hp: s.hp, maxHp: s.maxHp,
+        walkPhase: s.walkAnimTimer || 0, tumblePhase: s.tumbleAnimTimer || 0,
+        aimAngle: s.aimAngle || 0, weaponId: weapon?.id || null, chargeRatio: s.chargeRatio || 0, ragdollParts,
+      };
+    });
 
     const projectiles = [];
     const ws = sc.weapons;
+    const pushProj = (id, sprite, x, y, rot, flipX = false, fuseLabel = null) => {
+      if (!sprite) return;
+      projectiles.push({ id, texKey: sprite.texture?.key || null, x, y, rot, scaleX: sprite.scaleX ?? 1, scaleY: sprite.scaleY ?? 1, flipX, fuseLabel });
+    };
     if (ws) {
-      for (let i = 0; i < ws.airplanes.length; i++) {
-        const pl = ws.airplanes[i];
-        projectiles.push({
-          id: `plane_${i}`,
-          texKey: pl.sprite?.texture?.key || null,
-          x: pl.x,
-          y: pl.y + Math.sin(pl.x * 0.02) * 3,
-          rot: 0,
-          scaleX: pl.sprite?.scaleX ?? 1,
-          scaleY: pl.sprite?.scaleY ?? 1,
-          flipX: !!pl.sprite?.flipX,
-          fuseLabel: null,
-        });
-      }
-      for (let i = 0; i < ws.projectiles.length; i++) {
-        const p = ws.projectiles[i];
-        if (!p.alive || !p.sprite) continue;
-        projectiles.push({
-          id: `proj_${p.body?.id ?? i}`,
-          texKey: p.sprite.texture?.key || null,
-          x: p.x,
-          y: p.y,
-          rot: p.simRot ?? p.sprite.rotation ?? 0,
-          scaleX: p.sprite.scaleX ?? 1,
-          scaleY: p.sprite.scaleY ?? 1,
-          flipX: !!p.sprite.flipX,
-          fuseLabel:
-            p.fuse !== null && p.fuse !== undefined ? `${Math.max(1, Math.ceil(p.fuse))}` : null,
-        });
-      }
-      for (let i = 0; i < ws.mines.length; i++) {
-        const m = ws.mines[i];
-        if (!m.alive || !m.sprite) continue;
-        projectiles.push({
-          id: `mine_${m.body?.id ?? i}`,
-          texKey: m.sprite.texture?.key || null,
-          x: m.x,
-          y: m.y,
-          rot: m.body?.angle ?? 0,
-          scaleX: m.sprite.scaleX ?? 1,
-          scaleY: m.sprite.scaleY ?? 1,
-          flipX: false,
-          fuseLabel: null,
-        });
-      }
+      ws.airplanes.forEach((pl, i) => pushProj(`plane_${i}`, pl.sprite, pl.x, pl.y + Math.sin(pl.x * 0.02) * 3, 0, !!pl.sprite?.flipX));
+      ws.projectiles.forEach((p, i) => {
+        if (p.alive) pushProj(`proj_${p.body?.id ?? i}`, p.sprite, p.x, p.y, p.simRot ?? p.sprite?.rotation ?? 0, !!p.sprite?.flipX, p.fuse != null ? `${Math.max(1, Math.ceil(p.fuse))}` : null);
+      });
+      ws.mines.forEach((m, i) => {
+        if (m.alive) pushProj(`mine_${m.body?.id ?? i}`, m.sprite, m.x, m.y, m.body?.angle ?? 0);
+      });
     }
 
     let grapple = null;
-    if (ws?.activeGrapple && ws.activeGrapple.owner?.alive) {
+    if (ws?.activeGrapple?.owner?.alive) {
       const g = ws.activeGrapple;
       const isReeling = g.phase === 'reeling';
       const ax = isReeling ? g.anchorX : g.hookX;
       const ay = isReeling ? g.anchorY : g.hookY;
       if (Number.isFinite(ax) && Number.isFinite(ay)) {
         const curDist = Math.hypot(ax - g.owner.centerX, ay - g.owner.centerY);
-        const sag = isReeling
-          ? Math.max(0, Math.min(26, ((g.restLength || 0) - curDist) * 0.22))
-          : Math.min(22, curDist * 0.09);
+        const sag = isReeling ? Math.max(0, Math.min(26, ((g.restLength || 0) - curDist) * 0.22)) : Math.min(22, curDist * 0.09);
         grapple = {
-          sx: g.owner.centerX,
-          sy: g.owner.centerY,
-          ax,
-          ay,
-          rot:
-            g.hookSprite?.rotation ??
-            Math.atan2(ay - g.owner.centerY, ax - g.owner.centerX),
+          sx: g.owner.centerX, sy: g.owner.centerY, ax, ay,
+          rot: g.hookSprite?.rotation ?? Math.atan2(ay - g.owner.centerY, ax - g.owner.centerX),
           texKey: g.hookSprite?.texture?.key || 'proj_grapple_hook',
-          scaleX: g.hookSprite?.scaleX ?? 0.84,
-          scaleY: g.hookSprite?.scaleY ?? 0.84,
-          anchored: isReeling && sag < 2,
-          sag,
+          scaleX: g.hookSprite?.scaleX ?? 0.84, scaleY: g.hookSprite?.scaleY ?? 0.84,
+          anchored: isReeling && sag < 2, sag,
         };
       }
     }
 
     const debris = [];
-    if (sc.characterDebris?.pieces?.length) {
-      for (let i = 0; i < sc.characterDebris.pieces.length; i++) {
-        const p = sc.characterDebris.pieces[i];
-        const b = p.body;
-        if (!b) continue;
-        const firstSp = p.colorSprites?.[0];
-        if (!firstSp?.texture?.key) continue;
-        // ScrapDebrisSystem stores the world scale (~0.24) on `p.container` while child
-        // `colorSprites` sit at local scale ~1.0; capture container scale + all child layers
-        // so shattered Scrap body parts (and XX-eye head overlays) render at exact 1:1 size!
-        const csx = p.container?.scaleX ?? 1;
-        const csy = p.container?.scaleY ?? 1;
-        const sprites = (p.colorSprites || [])
-          .filter((sp) => sp && sp.texture?.key)
-          .map((sp) => ({
-            key: sp.texture.key,
-            lx: sp.x ?? 0,
-            ly: sp.y ?? 0,
-            lrot: sp.rotation ?? 0,
-            ox: sp.originX ?? 0.5,
-            oy: sp.originY ?? 0.5,
-            sx: sp.scaleX ?? 1,
-            sy: sp.scaleY ?? 1,
-            flipX: !!sp.flipX,
-            tint: sp.tintTopLeft ?? 0xffffff,
-          }));
-        debris.push({
-          id: `deb_${b.id}`,
-          texKey: firstSp.texture.key,
-          x: b.x,
-          y: b.y,
-          angle: b.angle,
-          scaleX: csx * (firstSp.scaleX ?? 1),
-          scaleY: csy * (firstSp.scaleY ?? 1),
-          contScaleX: csx,
-          contScaleY: csy,
-          flipX: !!firstSp.flipX,
-          inWater: !!p.inWater,
-          zDepth: p.baseDepth ?? (RENDER_DEPTH.DEBRIS || 24),
-          tint: firstSp.tintTopLeft ?? 0xffffff,
-          sprites,
-        });
-      }
+    for (const p of sc.characterDebris?.pieces || []) {
+      const firstSp = p.colorSprites?.[0];
+      if (!p.body || !firstSp?.texture?.key) continue;
+      const csx = p.container?.scaleX ?? 1;
+      const csy = p.container?.scaleY ?? 1;
+      debris.push({
+        id: `deb_${p.body.id}`, texKey: firstSp.texture.key, x: p.body.x, y: p.body.y, angle: p.body.angle,
+        scaleX: csx * (firstSp.scaleX ?? 1), scaleY: csy * (firstSp.scaleY ?? 1),
+        contScaleX: csx, contScaleY: csy, flipX: !!firstSp.flipX, inWater: !!p.inWater,
+        zDepth: p.baseDepth ?? (RENDER_DEPTH.DEBRIS || 24), tint: firstSp.tintTopLeft ?? 0xffffff,
+        sprites: this._snapshotChildSprites(p.colorSprites),
+      });
     }
 
     this.recorder.recordFrame({
-      tick,
-      simTime,
-      dayPhase: sc.dayPhase,
-      waterY: sc.waterY,
-      camX: camCenterX,
-      camY: camCenterY,
+      tick, simTime, dayPhase: sc.dayPhase, waterY: sc.waterY,
+      camX: cam ? cam.scrollX + cam.width * 0.5 : 1440,
+      camY: cam ? cam.scrollY + cam.height * 0.5 : 640,
       camZoom: cam ? cam.zoom : 1,
-      characters,
-      projectiles,
-      grapple,
-      debris,
+      characters, projectiles, grapple, debris,
     });
   }
 
@@ -838,31 +747,14 @@ export class ActionReplayController {
       let obj = this.debrisSprites.get(da.id);
       if (!obj) {
         if (Array.isArray(da.sprites) && da.sprites.length > 0) {
-          const cont = sc.add
+          obj = sc.add
             .container(dx, dy)
             .setScale(da.contScaleX ?? da.scaleX, da.contScaleY ?? da.scaleY)
             .setRotation(dang)
             .setDepth(depth);
-          for (const ch of da.sprites) {
-            if (!ch.key || !sc.textures.exists(ch.key)) continue;
-            const img = sc.add
-              .image(ch.lx ?? 0, ch.ly ?? 0, ch.key)
-              .setOrigin(ch.ox ?? 0.5, ch.oy ?? 0.5)
-              .setScale(ch.sx ?? 1, ch.sy ?? 1)
-              .setRotation(ch.lrot ?? 0)
-              .setFlipX(!!ch.flipX)
-              .setTint(ch.tint ?? 0xffffff);
-            cont.add(img);
-          }
-          obj = cont;
+          this._populateReplayContainer(obj, da.sprites);
         } else {
-          obj = sc.add
-            .image(dx, dy, da.texKey)
-            .setScale(da.scaleX, da.scaleY)
-            .setRotation(dang)
-            .setFlipX(da.flipX)
-            .setTint(da.tint)
-            .setDepth(depth);
+          obj = sc.add.image(dx, dy, da.texKey).setScale(da.scaleX, da.scaleY).setRotation(dang).setFlipX(da.flipX).setTint(da.tint).setDepth(depth);
         }
         this.debrisSprites.set(da.id, obj);
       } else {
@@ -877,50 +769,23 @@ export class ActionReplayController {
     const depth = RENDER_DEPTH.CHARACTER_RIG + (partSpec.zOrder ?? 0) * 0.04;
     if (!entry) {
       const cont = this.scene.add.container(x, y).setDepth(depth);
-      const sprites = [];
-      for (const tk of partSpec.texKeys || []) {
-        if (!this.scene.textures.exists(tk.key)) continue;
-        const sp = this.scene.add
-          .image(tk.lx ?? 0, tk.ly ?? 0, tk.key)
-          .setOrigin(tk.ox ?? 0.5, tk.oy ?? 0.5)
-          .setScale(tk.sx ?? 1, tk.sy ?? 1)
-          .setRotation(tk.lrot ?? 0)
-          .setFlipX(!!tk.flipX)
-          .setTint(tk.tint ?? 0xffffff);
-        cont.add(sp);
-        sprites.push(sp);
-      }
+      const sprites = this._populateReplayContainer(cont, partSpec.texKeys);
       let backCont = null;
-      if (Array.isArray(partSpec.backTexKeys) && partSpec.backTexKeys.length > 0) {
+      if (partSpec.backTexKeys?.length) {
         backCont = this.scene.add.container(x, y).setDepth(RENDER_DEPTH.CHARACTER_RIG - 0.18);
-        for (const tk of partSpec.backTexKeys) {
-          if (!this.scene.textures.exists(tk.key)) continue;
-          const sp = this.scene.add
-            .image(tk.lx ?? 0, tk.ly ?? 0, tk.key)
-            .setOrigin(tk.ox ?? 0.5, tk.oy ?? 0.5)
-            .setScale(tk.sx ?? 1, tk.sy ?? 1)
-            .setRotation(tk.lrot ?? 0)
-            .setFlipX(!!tk.flipX)
-            .setTint(tk.tint ?? 0xffffff);
-          backCont.add(sp);
-        }
+        this._populateReplayContainer(backCont, partSpec.backTexKeys);
       }
       entry = { container: cont, backContainer: backCont, sprites };
       this.ragdollPartSprites.set(key, entry);
     } else if (Array.isArray(partSpec.texKeys)) {
-      // Keep animated ragdoll textures (e.g. shock/hurt face frames) synced across ticks!
       for (let i = 0; i < Math.min(entry.sprites.length, partSpec.texKeys.length); i++) {
         const sp = entry.sprites[i];
         const tk = partSpec.texKeys[i];
-        if (tk?.key && sp.texture?.key !== tk.key && this.scene.textures.exists(tk.key)) {
-          sp.setTexture(tk.key);
-        }
+        if (tk?.key && sp.texture?.key !== tk.key && this.scene.textures.exists(tk.key)) sp.setTexture(tk.key);
       }
     }
     entry.container.setPosition(x, y).setRotation(angle).setDepth(depth);
-    if (entry.backContainer) {
-      entry.backContainer.setPosition(x, y).setRotation(angle);
-    }
+    entry.backContainer?.setPosition(x, y).setRotation(angle);
   }
 
   _pruneRagdollMap(keepIds) {

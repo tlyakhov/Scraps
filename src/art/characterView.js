@@ -721,21 +721,13 @@ export class CharacterView {
   }
 
   hideForDefeat() {
-    this.resetSquash();
     if (this.ragdollView) {
       this.ragdollView.destroy();
       this.ragdollView = null;
     }
-    this.rig.setVisible(false);
-    this.weaponSprite.setVisible(false);
-    this.tagContainer.setVisible(false);
-    this.pointer.setVisible(false);
-    this.aimGfx.clear();
+    this.applyReplayHidden();
   }
 
-  /**
-   * Hides this Scrap cleanly during Action Replay frames where it has already been eliminated.
-   */
   applyReplayHidden() {
     this.resetSquash();
     this.rig.setVisible(false);
@@ -745,9 +737,6 @@ export class CharacterView {
     this.aimGfx.clear();
   }
 
-  /**
-   * Shows only the nameplate & pointer while ActionReplayController renders articulated ragdoll limbs.
-   */
   applyReplayRagdollTag({ x, y, hp, maxHp, isActive, timeMs }) {
     this.resetSquash();
     this.rig.setVisible(false);
@@ -758,75 +747,43 @@ export class CharacterView {
     this._syncHeadHudTransform(x, y, isActive, timeMs);
   }
 
-  /**
-   * Drives the Scrap's full modular rig, nameplate, held weapon, and charge bar directly from
-   * an interpolated Action Replay pose without mutating live Scrap simulation state!
-   */
   applyReplayPose(pose, renderDt, timeMs) {
     this.resetSquash();
     this.rig.setVisible(true);
     this.tagContainer.setVisible(true);
 
-    // Decode packed 13-bit replay state flags with single bitwise checks
     const flags = pose.flags ?? 0;
     const grounded = (flags & REPLAY_CHARACTER_FLAGS.GROUNDED) !== 0;
     const isActive = (flags & REPLAY_CHARACTER_FLAGS.ACTIVE) !== 0;
-
-    let mode = 'idle';
-    if ((flags & REPLAY_CHARACTER_FLAGS.SHOOT_POSE) !== 0) mode = 'shoot';
-    else if (!grounded) {
-      mode = (flags & REPLAY_CHARACTER_FLAGS.TUMBLE_MODE_MASK) !== 0 ? 'tumble' : 'jump';
-    } else if ((flags & REPLAY_CHARACTER_FLAGS.SLIDING) !== 0) mode = 'jump';
-    else if ((flags & REPLAY_CHARACTER_FLAGS.WALKING) !== 0) mode = 'walk';
+    const mode =
+      (flags & REPLAY_CHARACTER_FLAGS.SHOOT_POSE) !== 0 ? 'shoot' :
+      !grounded ? ((flags & REPLAY_CHARACTER_FLAGS.TUMBLE_MODE_MASK) !== 0 ? 'tumble' : 'jump') :
+      (flags & REPLAY_CHARACTER_FLAGS.SLIDING) !== 0 ? 'jump' :
+      (flags & REPLAY_CHARACTER_FLAGS.WALKING) !== 0 ? 'walk' : 'idle';
 
     let yVisualOffset = 0;
     if ((flags & REPLAY_CHARACTER_FLAGS.GROUNDED_SLIDING) === REPLAY_CHARACTER_FLAGS.GROUNDED_SLIDING) {
       yVisualOffset = FX_CONFIG.SLIDE_CROUCH_OFFSET_PX;
     } else if ((flags & REPLAY_CHARACTER_FLAGS.GROUNDED_WALKING) === REPLAY_CHARACTER_FLAGS.GROUNDED_WALKING) {
-      const bounceAmp =
-        this.rig.locomotion === 'bipedal'
-          ? FX_CONFIG.WALK_BIPED_BOUNCE_PX
-          : FX_CONFIG.WALK_QUAD_BOUNCE_PX;
-      yVisualOffset = -Math.abs(Math.sin(pose.walkPhase * Math.PI * 0.5)) * bounceAmp;
+      const amp = this.rig.locomotion === 'bipedal' ? FX_CONFIG.WALK_BIPED_BOUNCE_PX : FX_CONFIG.WALK_QUAD_BOUNCE_PX;
+      yVisualOffset = -Math.abs(Math.sin(pose.walkPhase * Math.PI * 0.5)) * amp;
     }
 
-    const weaponAimActive =
-      (flags & REPLAY_CHARACTER_FLAGS.WEAPON_AIM_MASK) === REPLAY_CHARACTER_FLAGS.WEAPON_AIM_REQ;
+    const weaponAimActive = (flags & REPLAY_CHARACTER_FLAGS.WEAPON_AIM_MASK) === REPLAY_CHARACTER_FLAGS.WEAPON_AIM_REQ;
     this.rig.updateVisuals(renderDt, {
-      x: pose.x,
-      y: pose.y + yVisualOffset,
-      facing: pose.facing,
-      rot: pose.rot,
-      mode,
-      walkPhase: pose.walkPhase,
-      tumblePhase: pose.tumblePhase,
+      x: pose.x, y: pose.y + yVisualOffset, facing: pose.facing, rot: pose.rot, mode,
+      walkPhase: pose.walkPhase, tumblePhase: pose.tumblePhase,
       hurtActive: (flags & REPLAY_CHARACTER_FLAGS.HURT_ACTIVE) !== 0,
-      grounded,
-      groundAngle: pose.groundAngle,
-      time: timeMs,
-      weaponAimActive,
-      aimAngle: pose.aimAngle,
-      terrainSitLift: 0,
+      grounded, groundAngle: pose.groundAngle, time: timeMs, weaponAimActive, aimAngle: pose.aimAngle, terrainSitLift: 0,
     });
 
-    if (weaponAimActive && pose.weaponId) {
-      const texKey = getHeldWeaponTextureKey(pose.weaponId);
-      if (this.scene.textures.exists(texKey)) {
-        if (this.weaponSprite.texture?.key !== texKey) {
-          this.weaponSprite.setTexture(texKey);
-        }
-        const worldAim = pose.facing === 1 ? pose.aimAngle : Math.PI - pose.aimAngle;
-        const hand = this.rig.getWeaponHandWorldPosition(0, worldAim);
-        this.weaponSprite.setVisible(true);
-        this.weaponSprite.setAlpha(1);
-        this.weaponSprite.setPosition(hand.x, hand.y);
-        this.weaponSprite.setScale(FX_CONFIG.HELD_WEAPON_BASE_SCALE);
-        this.weaponSprite.setFlipX(false);
-        this.weaponSprite.setFlipY(pose.facing < 0);
-        this.weaponSprite.setRotation(worldAim);
-      } else {
-        this.weaponSprite.setVisible(false);
-      }
+    const texKey = weaponAimActive && pose.weaponId ? getHeldWeaponTextureKey(pose.weaponId) : null;
+    if (texKey && this.scene.textures.exists(texKey)) {
+      if (this.weaponSprite.texture?.key !== texKey) this.weaponSprite.setTexture(texKey);
+      const worldAim = pose.facing === 1 ? pose.aimAngle : Math.PI - pose.aimAngle;
+      const hand = this.rig.getWeaponHandWorldPosition(0, worldAim);
+      this.weaponSprite.setVisible(true).setAlpha(1).setPosition(hand.x, hand.y)
+        .setScale(FX_CONFIG.HELD_WEAPON_BASE_SCALE).setFlipX(false).setFlipY(pose.facing < 0).setRotation(worldAim);
     } else {
       this.weaponSprite.setVisible(false);
     }
@@ -841,16 +798,8 @@ export class CharacterView {
       const barH = 6 * invZ;
       const bx = pose.x - barW * 0.5;
       const by = hudLayout.tagY + 18 * invZ;
-      this.aimGfx.fillStyle(0x2a1b12, 0.72);
-      this.aimGfx.fillRoundedRect(bx - invZ, by - invZ, barW + 2 * invZ, barH + 2 * invZ, 3 * invZ);
-      this.aimGfx.fillStyle(0xe85a47, 0.95);
-      this.aimGfx.fillRoundedRect(
-        bx,
-        by,
-        barW * Math.max(0.06, Math.min(1, pose.chargeRatio || 0)),
-        barH,
-        2.5 * invZ
-      );
+      this.aimGfx.fillStyle(0x2a1b12, 0.72).fillRoundedRect(bx - invZ, by - invZ, barW + 2 * invZ, barH + 2 * invZ, 3 * invZ);
+      this.aimGfx.fillStyle(0xe85a47, 0.95).fillRoundedRect(bx, by, barW * Math.max(0.06, Math.min(1, pose.chargeRatio || 0)), barH, 2.5 * invZ);
     }
   }
 

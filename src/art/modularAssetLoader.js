@@ -6,6 +6,8 @@ import {
   DEFAULT_PERCH_POINT,
   DEFAULT_BIRD_FOOT_ORIGIN_Y,
   HULL_CANVAS_SIZE,
+  applySvgTokens,
+  compositeGrainAndMeasure,
   measurePerchPointFromPixels,
   measureFootOriginYFromPixels,
   computeSpriteWorldPoint,
@@ -251,19 +253,12 @@ class ModularAssetRegistry {
   }
 
   async _rasterizePreparedPayload(item) {
-    let imgSrc = null;
-    let revokeUrl = null;
-    if (item.isSvg) {
-      const blob = new Blob([item.svgText], { type: 'image/svg+xml;charset=utf-8' });
-      imgSrc = URL.createObjectURL(blob);
-      revokeUrl = imgSrc;
-    } else {
-      imgSrc = URL.createObjectURL(item.blob);
-      revokeUrl = imgSrc;
-    }
-
+    const blob = item.isSvg
+      ? new Blob([item.svgText], { type: 'image/svg+xml;charset=utf-8' })
+      : item.blob;
+    const revokeUrl = URL.createObjectURL(blob);
     const img = new Image();
-    img.src = imgSrc;
+    img.src = revokeUrl;
     try {
       await img.decode();
     } catch {
@@ -272,40 +267,20 @@ class ModularAssetRegistry {
         img.onerror = reject;
       });
     } finally {
-      if (revokeUrl) URL.revokeObjectURL(revokeUrl);
+      URL.revokeObjectURL(revokeUrl);
     }
 
     const w = item.width || Math.max(2, Math.round((img.naturalWidth || img.width || 64) * (item.scale || 1.5)));
     const h = item.height || Math.max(2, Math.round((img.naturalHeight || img.height || 64) * (item.scale || 1.5)));
-    const needsReadback = !!(item.measurePerch || item.measureFoot);
-
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d', needsReadback ? { willReadFrequently: true } : undefined);
+    const ctx = canvas.getContext('2d', item.measurePerch || item.measureFoot ? { willReadFrequently: true } : undefined);
     ctx.drawImage(img, 0, 0, w, h);
 
-    if (item.grain) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-atop';
-      const pat = ctx.createPattern(getPaperGrainCanvas(), 'repeat');
-      if (pat) {
-        ctx.fillStyle = pat;
-        ctx.fillRect(0, 0, w, h);
-      }
-      ctx.restore();
-    }
-
-    if (needsReadback) {
-      const data = ctx.getImageData(0, 0, w, h).data;
-      if (item.measurePerch) {
-        this.perchPoints.set(item.key, measurePerchPointFromPixels(data, w, h));
-      }
-      if (item.measureFoot) {
-        this.footOrigins.set(item.key, measureFootOriginYFromPixels(data, w, h));
-      }
-    }
-
+    const { perchPoint, footOriginY } = compositeGrainAndMeasure(ctx, w, h, getPaperGrainCanvas(), item);
+    if (perchPoint) this.perchPoints.set(item.key, perchPoint);
+    if (footOriginY !== null) this.footOrigins.set(item.key, footOriginY);
     this.canvasCache.set(item.key, canvas);
   }
 
@@ -316,42 +291,15 @@ class ModularAssetRegistry {
 
     const { frameBanks, jobs } = buildAssetManifestPlan(this.manifest, TEAMS);
     this.frameBanks.clear();
-    for (const [bankId, keys] of frameBanks) {
-      this.frameBanks.set(bankId, keys);
-    }
+    for (const [bankId, keys] of frameBanks) this.frameBanks.set(bankId, keys);
 
     for (let i = 0; i < jobs.length; i++) {
       const job = jobs[i];
       const isSvg = job.url.toLowerCase().endsWith('.svg');
-      if (isSvg) {
-        let svgText = await this._fetchSvgText(job.url);
-        if (job.tokens) {
-          for (const [tok, val] of Object.entries(job.tokens)) {
-            svgText = svgText.split(tok).join(val);
-          }
-        }
-        await this._rasterizePreparedPayload({
-          key: job.key,
-          isSvg: true,
-          svgText,
-          grain: job.grain,
-          scale: job.scale,
-          measurePerch: job.measurePerch,
-          measureFoot: job.measureFoot,
-        });
-      } else {
-        const r = await fetch(job.url);
-        const blob = await r.blob();
-        await this._rasterizePreparedPayload({
-          key: job.key,
-          isSvg: false,
-          blob,
-          grain: job.grain,
-          scale: job.scale,
-          measurePerch: job.measurePerch,
-          measureFoot: job.measureFoot,
-        });
-      }
+      const payload = isSvg
+        ? { svgText: applySvgTokens(await this._fetchSvgText(job.url), job.tokens) }
+        : { blob: await (await fetch(job.url)).blob() };
+      await this._rasterizePreparedPayload({ ...job, isSvg, ...payload });
 
       if (i % 8 === 0 || i === jobs.length - 1) {
         this._emitProgress({
@@ -449,24 +397,27 @@ class ModularAssetRegistry {
     return this.frameBanks.get(bankId) || [];
   }
 
-  /**
-   * Returns the exact pixel-measured normalized perch spot { normX, normY } on a
-   * terrain prop or light fixture texture so perched birds touch solid art.
-   */
-  getTexturePerchPoint(texKey) {
-    if (!texKey) return { ...DEFAULT_PERCH_POINT };
-    if (this.perchPoints.has(texKey)) return this.perchPoints.get(texKey);
+  _measureCachedCanvas(texKey, cache, fallbackFn, measureFn) {
+    if (!texKey) return fallbackFn();
+    if (cache.has(texKey)) return cache.get(texKey);
     const canvas = this.canvasCache.get(texKey);
-    if (!canvas) return { ...DEFAULT_PERCH_POINT };
+    if (!canvas) return fallbackFn();
     const scratch = document.createElement('canvas');
     scratch.width = canvas.width;
     scratch.height = canvas.height;
     const ctx = scratch.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(canvas, 0, 0);
-    const imgData = ctx.getImageData(0, 0, scratch.width, scratch.height);
-    const pt = measurePerchPointFromPixels(imgData.data, scratch.width, scratch.height);
-    this.perchPoints.set(texKey, pt);
-    return pt;
+    const val = measureFn(ctx.getImageData(0, 0, scratch.width, scratch.height).data, scratch.width, scratch.height);
+    cache.set(texKey, val);
+    return val;
+  }
+
+  /**
+   * Returns the exact pixel-measured normalized perch spot { normX, normY } on a
+   * terrain prop or light fixture texture so perched birds touch solid art.
+   */
+  getTexturePerchPoint(texKey) {
+    return this._measureCachedCanvas(texKey, this.perchPoints, () => ({ ...DEFAULT_PERCH_POINT }), measurePerchPointFromPixels);
   }
 
   /**
@@ -474,19 +425,7 @@ class ModularAssetRegistry {
    * sprite origin locks its toes directly onto the perch point.
    */
   getTextureFootOriginY(texKey) {
-    if (!texKey) return DEFAULT_BIRD_FOOT_ORIGIN_Y;
-    if (this.footOrigins.has(texKey)) return this.footOrigins.get(texKey);
-    const canvas = this.canvasCache.get(texKey);
-    if (!canvas) return DEFAULT_BIRD_FOOT_ORIGIN_Y;
-    const scratch = document.createElement('canvas');
-    scratch.width = canvas.width;
-    scratch.height = canvas.height;
-    const ctx = scratch.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(canvas, 0, 0);
-    const imgData = ctx.getImageData(0, 0, scratch.width, scratch.height);
-    const oy = measureFootOriginYFromPixels(imgData.data, scratch.width, scratch.height);
-    this.footOrigins.set(texKey, oy);
-    return oy;
+    return this._measureCachedCanvas(texKey, this.footOrigins, () => DEFAULT_BIRD_FOOT_ORIGIN_Y, measureFootOriginYFromPixels);
   }
 
   getCanvas(texKey) {

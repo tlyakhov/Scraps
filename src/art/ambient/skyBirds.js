@@ -232,63 +232,34 @@ export class PaperSkyBirds {
   _spawnInitialBirds() {
     const { W } = this._getWorldSize();
     const scaleFactor = Math.max(0.75, W / WORLD_W);
+    const countFor = (min, base) => Math.max(min, Math.round(base * scaleFactor));
 
-    const farCount = Math.max(
-      SKY_BIRD_CONFIG.FAR_MIN_COUNT,
-      Math.round(SKY_BIRD_CONFIG.FAR_BASE_COUNT * scaleFactor)
-    );
-    const midCount = Math.max(
-      SKY_BIRD_CONFIG.MID_MIN_COUNT,
-      Math.round(SKY_BIRD_CONFIG.MID_BASE_COUNT * scaleFactor)
-    );
-    const nearCount = Math.max(
-      SKY_BIRD_CONFIG.NEAR_MIN_COUNT,
-      Math.round(SKY_BIRD_CONFIG.NEAR_BASE_COUNT * scaleFactor)
-    );
-
-    // 1. Far mountain birds (behind far mountain layer!)
-    const farBounds = this._getSkyBounds('far');
-    for (let i = 0; i < farCount; i++) {
-      const sp = BIRD_SPECIES[i % BIRD_SPECIES.length];
-      const x = 60 + Math.random() * (farBounds.maxX - 180);
-      const ridgeY = this._getRidgeY('far', x);
-      const y = clamp(ridgeY - 60 - Math.random() * 180, farBounds.minY, farBounds.maxY);
-      const b = this._makeBird('far', sp, x, y);
-      if (!b) continue;
-      if (i % 2 === 0) {
-        this._enterMountainWeave(b);
-      } else {
-        this._enterCircle(b);
+    // Far & mid parallax mountain birds
+    for (const [stratum, minC, baseC, spOff, xPad, xSpanPad, ridgeLift, ridgeSpan] of [
+      ['far', SKY_BIRD_CONFIG.FAR_MIN_COUNT, SKY_BIRD_CONFIG.FAR_BASE_COUNT, 0, 60, 180, 60, 180],
+      ['mid', SKY_BIRD_CONFIG.MID_MIN_COUNT, SKY_BIRD_CONFIG.MID_BASE_COUNT, 1, 80, 200, 70, 210],
+    ]) {
+      const bounds = this._getSkyBounds(stratum);
+      const n = countFor(minC, baseC);
+      for (let i = 0; i < n; i++) {
+        const x = xPad + Math.random() * (bounds.maxX - xSpanPad);
+        const y = clamp(this._getRidgeY(stratum, x) - ridgeLift - Math.random() * ridgeSpan, bounds.minY, bounds.maxY);
+        const b = this._makeBird(stratum, BIRD_SPECIES[(i + spOff) % BIRD_SPECIES.length], x, y);
+        if (!b) continue;
+        if (i % 2 === 0) this._enterMountainWeave(b);
+        else this._enterCircle(b);
+        this.birds.push(b);
       }
-      this.birds.push(b);
     }
 
-    // 2. Mid mountain birds (between far & mid mountains — weave behind midground ridges!)
-    const midBounds = this._getSkyBounds('mid');
-    for (let i = 0; i < midCount; i++) {
-      const sp = BIRD_SPECIES[(i + 1) % BIRD_SPECIES.length];
-      const x = 80 + Math.random() * (midBounds.maxX - 200);
-      const ridgeY = this._getRidgeY('mid', x);
-      const y = clamp(ridgeY - 70 - Math.random() * 210, midBounds.minY, midBounds.maxY);
-      const b = this._makeBird('mid', sp, x, y);
-      if (!b) continue;
-      if (i % 2 === 0) {
-        this._enterMountainWeave(b);
-      } else {
-        this._enterCircle(b);
-      }
-      this.birds.push(b);
-    }
-
-    // 3. Foreground-sky birds (land/perch/takeoff on background scenery props, circle & flock!)
+    // Foreground-sky birds (perch/takeoff on scenery props, circle & flock)
     const nearBounds = this._getSkyBounds('near');
+    const nearCount = countFor(SKY_BIRD_CONFIG.NEAR_MIN_COUNT, SKY_BIRD_CONFIG.NEAR_BASE_COUNT);
     for (let i = 0; i < nearCount; i++) {
-      const sp = BIRD_SPECIES[(i + 2) % BIRD_SPECIES.length];
-      // Start roughly half of the near birds already perched on background trees/lamps/signposts!
       const perch = i < Math.ceil(nearCount * 0.45) ? this._pickFreePerch() : null;
       const x = perch ? perch.x : nearBounds.minX + Math.random() * (nearBounds.maxX - nearBounds.minX);
       const y = perch ? perch.y : nearBounds.minY + Math.random() * 220;
-      const b = this._makeBird('near', sp, x, y);
+      const b = this._makeBird('near', BIRD_SPECIES[(i + 2) % BIRD_SPECIES.length], x, y);
       if (!b) continue;
       if (perch) {
         this.reservedPerchIds.add(perch.id);
@@ -617,39 +588,36 @@ export class PaperSkyBirds {
     }
   }
 
+  _steerBird(b, tvx, tvy, rx, ry, dt) {
+    b.vx += (tvx - b.vx) * Math.min(1, dt * rx);
+    b.vy += (tvy - b.vy) * Math.min(1, dt * ry);
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+  }
+
   _updateBird(b, dt) {
     const bounds = this._getSkyBounds(b.stratum);
     b.stateTimer -= dt;
 
     switch (b.state) {
       case BIRD_STATE.PERCHED: {
-        if (!b.perch || b.perch.ref?.destroyed) {
-          this._enterTakeoff(b, true);
-          return;
-        }
+        if (!b.perch || b.perch.ref?.destroyed) return this._enterTakeoff(b, true);
         b.hopPhase += dt * SKY_BIRD_CONFIG.PERCH_BREATHE_RATE;
-        b.lookTimer -= dt;
-        if (b.lookTimer <= 0) {
+        if ((b.lookTimer -= dt) <= 0) {
           b.lookTimer = 1.2 + Math.random() * 2.6;
           b.facing = -b.facing;
         }
-        // Keep toes planted directly on the perch point; animate subtle breathing via scaleY
-        const breatheScaleY =
-          b.scale * (1 + Math.sin(b.hopPhase) * SKY_BIRD_CONFIG.PERCH_BREATHE_SCALE_AMP);
         b.x = b.perch.x;
         b.y = b.perch.y;
-        b.sprite.setTexture(b.perchFrame);
-        b.sprite.setFlipX(b.facing < 0);
-        b.sprite.setScale(b.scale, breatheScaleY);
-        b.sprite.setRotation(0);
-        b.sprite.setPosition(b.x, b.y);
-
+        b.sprite
+          .setTexture(b.perchFrame)
+          .setFlipX(b.facing < 0)
+          .setScale(b.scale, b.scale * (1 + Math.sin(b.hopPhase) * SKY_BIRD_CONFIG.PERCH_BREATHE_SCALE_AMP))
+          .setRotation(0)
+          .setPosition(b.x, b.y);
         if (b.stateTimer <= 0) {
-          if (this.lighting.nightWeight > 0.65 && Math.random() < 0.45) {
-            b.stateTimer = 3.5 + Math.random() * 4.0;
-          } else {
-            this._enterTakeoff(b, false);
-          }
+          if (this.lighting.nightWeight > 0.65 && Math.random() < 0.45) b.stateTimer = 3.5 + Math.random() * 4.0;
+          else this._enterTakeoff(b, false);
         }
         return;
       }
@@ -659,10 +627,7 @@ export class PaperSkyBirds {
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         b.flapPhase += dt * (b.flapRate * 1.55);
-        if (b.stateTimer <= 0) {
-          if (Math.random() < 0.42) this._enterLanding(b);
-          else this._enterCircle(b);
-        }
+        if (b.stateTimer <= 0) (Math.random() < 0.42 ? this._enterLanding(b) : this._enterCircle(b));
         break;
 
       case BIRD_STATE.LANDING: {
@@ -670,8 +635,7 @@ export class PaperSkyBirds {
           this._enterCircle(b);
           break;
         }
-        const targetY =
-          b.perch.y - (b.perchOriginY - SKY_BIRD_CONFIG.FLY_ORIGIN_Y) * b.sprite.displayHeight;
+        const targetY = b.perch.y - (b.perchOriginY - SKY_BIRD_CONFIG.FLY_ORIGIN_Y) * b.sprite.displayHeight;
         const dx = b.perch.x - b.x;
         const dy = targetY - b.y;
         const dist = Math.hypot(dx, dy);
@@ -681,17 +645,10 @@ export class PaperSkyBirds {
           this._applyPerchedPose(b, b.perch);
           return;
         }
-        const approachOffset = dist > 55 ? -26 : -dist * 0.25;
-        const desiredSpeed = clamp(dist * 1.35, 34, b.baseSpeed * 1.25);
-        const adx = dx;
-        const ady = dy + approachOffset;
-        const alen = Math.hypot(adx, ady) || 1;
-        const tvx = (adx / alen) * desiredSpeed;
-        const tvy = (ady / alen) * desiredSpeed;
-        b.vx += (tvx - b.vx) * Math.min(1, dt * 4.2);
-        b.vy += (tvy - b.vy) * Math.min(1, dt * 4.2);
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
+        const ady = dy + (dist > 55 ? -26 : -dist * 0.25);
+        const alen = Math.hypot(dx, ady) || 1;
+        const spd = clamp(dist * 1.35, 34, b.baseSpeed * 1.25);
+        this._steerBird(b, (dx / alen) * spd, (ady / alen) * spd, 4.2, 4.2, dt);
         b.flapPhase += dt * (dist < 65 ? b.flapRate * 1.5 : b.flapRate * 1.05);
         b.isGliding = false;
         break;
@@ -699,32 +656,22 @@ export class PaperSkyBirds {
 
       case BIRD_STATE.CIRCLE: {
         b.circleAngle += b.circleOmega * dt;
-        const tx = b.circleCx + Math.cos(b.circleAngle) * b.circleRx;
-        const ty = b.circleCy + Math.sin(b.circleAngle) * b.circleRy;
-        const dx = tx - b.x;
-        const dy = ty - b.y;
+        const dx = b.circleCx + Math.cos(b.circleAngle) * b.circleRx - b.x;
+        const dy = b.circleCy + Math.sin(b.circleAngle) * b.circleRy - b.y;
         const dist = Math.hypot(dx, dy) || 1;
         const spd = Math.min(b.baseSpeed * 1.1, Math.max(b.baseSpeed * 0.65, dist * 1.8));
-        b.vx += ((dx / dist) * spd - b.vx) * Math.min(1, dt * 3.0);
-        b.vy += ((dy / dist) * spd - b.vy) * Math.min(1, dt * 3.0);
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
+        this._steerBird(b, (dx / dist) * spd, (dy / dist) * spd, 3.0, 3.0, dt);
 
-        b.glideTimer -= dt;
-        if (b.glideTimer <= 0) {
+        if ((b.glideTimer -= dt) <= 0) {
           b.isGliding = !b.isGliding;
           b.glideTimer = b.isGliding ? 1.1 + Math.random() * 1.6 : 1.4 + Math.random() * 1.8;
         }
         if (!b.isGliding) b.flapPhase += dt * b.flapRate;
 
         if (b.stateTimer <= 0) {
-          if (b.stratum === 'near') {
-            if (Math.random() < (this.lighting.nightWeight > 0.5 ? 0.72 : 0.48)) {
-              this._enterLanding(b);
-            } else {
-              this._enterCircle(b);
-            }
-          } else if (Math.random() < 0.6) {
+          if (b.stratum === 'near' && Math.random() < (this.lighting.nightWeight > 0.5 ? 0.72 : 0.48)) {
+            this._enterLanding(b);
+          } else if (b.stratum !== 'near' && Math.random() < 0.6) {
             this._enterMountainWeave(b);
           } else {
             this._enterCircle(b);
@@ -734,30 +681,18 @@ export class PaperSkyBirds {
       }
 
       case BIRD_STATE.MOUNTAIN_WEAVE: {
-        const targetVx = b.weaveDir * b.baseSpeed;
         const ridgeY = this._getRidgeY(b.stratum, b.x);
-        const wave = Math.sin(b.x * b.weaveFreq + b.weavePhase);
         const targetY = clamp(
-          ridgeY - 30 + wave * 125,
+          ridgeY - 30 + Math.sin(b.x * b.weaveFreq + b.weavePhase) * 125,
           bounds.minY + 25,
           Math.min(this._getWorldSize().wy - 40, ridgeY + 95)
         );
-        const targetVy = clamp((targetY - b.y) * 1.35, -75, 75);
-        b.vx += (targetVx - b.vx) * Math.min(1, dt * 2.5);
-        b.vy += (targetVy - b.vy) * Math.min(1, dt * 2.4);
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-
+        this._steerBird(b, b.weaveDir * b.baseSpeed, clamp((targetY - b.y) * 1.35, -75, 75), 2.5, 2.4, dt);
         if (b.x > bounds.maxX) b.weaveDir = -1;
         if (b.x < bounds.minX) b.weaveDir = 1;
-
         b.isGliding = b.vy > 14;
         if (!b.isGliding) b.flapPhase += dt * b.flapRate;
-
-        if (b.stateTimer <= 0) {
-          if (Math.random() < 0.45) this._enterCircle(b);
-          else this._enterMountainWeave(b);
-        }
+        if (b.stateTimer <= 0) (Math.random() < 0.45 ? this._enterCircle(b) : this._enterMountainWeave(b));
         break;
       }
 
@@ -768,16 +703,8 @@ export class PaperSkyBirds {
           this._enterCircle(b);
           break;
         }
-        let cohX = 0;
-        let cohY = 0;
-        let aliX = 0;
-        let aliY = 0;
-        let sepX = 0;
-        let sepY = 0;
-        let peers = 0;
-        const sepDist =
-          b.stratum === 'far' ? SKY_BIRD_CONFIG.FLOCK_SEP_FAR_PX : SKY_BIRD_CONFIG.FLOCK_SEP_NEAR_PX;
-
+        let cohX = 0, cohY = 0, aliX = 0, aliY = 0, sepX = 0, sepY = 0, peers = 0;
+        const sepDist = b.stratum === 'far' ? SKY_BIRD_CONFIG.FLOCK_SEP_FAR_PX : SKY_BIRD_CONFIG.FLOCK_SEP_NEAR_PX;
         for (const other of fl.members) {
           if (other === b) continue;
           peers++;
@@ -785,36 +712,25 @@ export class PaperSkyBirds {
           cohY += other.y;
           aliX += other.vx;
           aliY += other.vy;
-          const dx = b.x - other.x;
-          const dy = b.y - other.y;
-          const d = Math.hypot(dx, dy) || 0.1;
+          const dx = b.x - other.x, dy = b.y - other.y, d = Math.hypot(dx, dy) || 0.1;
           if (d < sepDist) {
-            const push = (sepDist - d) / sepDist;
-            sepX += (dx / d) * push * 130;
-            sepY += (dy / d) * push * 130;
+            const push = ((sepDist - d) / sepDist) * 130;
+            sepX += (dx / d) * push;
+            sepY += (dy / d) * push;
           }
         }
-
         let steerX = (fl.waypointX - b.x) * 0.95;
         let steerY = (fl.waypointY - b.y) * 1.15;
         if (peers > 0) {
           steerX += (cohX / peers - b.x) * 0.7 + (aliX / peers - b.vx) * 0.55 + sepX;
           steerY += (cohY / peers - b.y) * 0.7 + (aliY / peers - b.vy) * 0.55 + sepY;
         }
-
         b.vx += steerX * dt * 2.2;
         b.vy += steerY * dt * 2.2;
         const spd = Math.hypot(b.vx, b.vy) || 1;
-        const minSpd = fl.speed * 0.75;
-        const maxSpd = fl.speed * 1.25;
-        if (spd > maxSpd) {
-          b.vx = (b.vx / spd) * maxSpd;
-          b.vy = (b.vy / spd) * maxSpd;
-        } else if (spd < minSpd) {
-          b.vx = (b.vx / spd) * minSpd;
-          b.vy = (b.vy / spd) * minSpd;
-        }
-
+        const clamped = clamp(spd, fl.speed * 0.75, fl.speed * 1.25);
+        b.vx = (b.vx / spd) * clamped;
+        b.vy = (b.vy / spd) * clamped;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         b.isGliding = b.vy > 18 && Math.sin(b.flapPhase * 0.35) > 0.4;
@@ -827,21 +743,16 @@ export class PaperSkyBirds {
         break;
     }
 
-    // Update flying visuals (orientation, pitch & wingbeat frame)
-    if (Math.abs(b.vx) > 6) {
-      b.facing = b.vx >= 0 ? 1 : -1;
-    }
+    if (Math.abs(b.vx) > 6) b.facing = b.vx >= 0 ? 1 : -1;
     const pitch = clamp(Math.atan2(b.vy, Math.max(24, Math.abs(b.vx))) * 0.65, -0.42, 0.42);
-    b.sprite.setFlipX(b.facing < 0);
-    b.sprite.setRotation(b.facing === 1 ? pitch : -pitch);
-    b.sprite.setPosition(b.x, b.y);
-
-    if (b.isGliding) {
-      b.sprite.setTexture(b.flyFrames[1] || b.flyFrames[0]);
-    } else {
-      const idx = Math.floor(b.flapPhase) % b.flyFrames.length;
-      b.sprite.setTexture(b.flyFrames[idx]);
-    }
+    const tex = b.isGliding
+      ? b.flyFrames[1] || b.flyFrames[0]
+      : b.flyFrames[Math.floor(b.flapPhase) % b.flyFrames.length];
+    b.sprite
+      .setFlipX(b.facing < 0)
+      .setRotation(b.facing === 1 ? pitch : -pitch)
+      .setPosition(b.x, b.y)
+      .setTexture(tex);
   }
 
   setVisible(visible) {

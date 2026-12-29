@@ -250,303 +250,122 @@ class SoundFX {
     return buf;
   }
 
-  playLaunch(pitch = 1.0) {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(190 * pitch, t);
-    osc.frequency.exponentialRampToValueAtTime(520 * pitch, t + 0.14);
-    gain.gain.setValueAtTime(0.18, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-    osc.connect(gain).connect(this.getOutputNode());
-    osc.start(t);
-    osc.stop(t + 0.17);
-
-    // Paper whoosh burst
-    const src = this.ctx.createBufferSource();
-    src.buffer = this._noiseBuffer(0.14);
-    const flt = this.ctx.createBiquadFilter();
-    flt.type = 'bandpass';
-    flt.frequency.setValueAtTime(900 * pitch, t);
-    flt.Q.value = 1.4;
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(0.12, t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    src.connect(flt).connect(ng).connect(this.getOutputNode());
-    src.start(t);
+  _canPlay() {
+    return !this.muted && this.isContextReady();
   }
 
-  playExplosion(scale = 1.0) {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    const dur = Math.min(0.65, 0.28 + scale * 0.22);
-
-    // Warm thump
+  _tone(type, f0, f1, fDur, vol, dur, delay = 0) {
+    const t = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(140 / Math.sqrt(scale), t);
-    osc.frequency.exponentialRampToValueAtTime(34, t + dur);
-    gain.gain.setValueAtTime(Math.min(0.35, 0.24 * scale), t);
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, t);
+    if (f1 && fDur > 0) osc.frequency.exponentialRampToValueAtTime(f1, t + fDur);
+    gain.gain.setValueAtTime(vol, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
     osc.connect(gain).connect(this.getOutputNode());
     osc.start(t);
     osc.stop(t + dur + 0.02);
+  }
 
-    // Paper-tear crackle noise
+  _noise(dur, filterType, f0, f1, fDur, q, vol) {
+    const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this._noiseBuffer(dur);
     const flt = this.ctx.createBiquadFilter();
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(1600, t);
-    flt.frequency.exponentialRampToValueAtTime(240, t + dur);
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(Math.min(0.28, 0.2 * scale), t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(flt).connect(ng).connect(this.getOutputNode());
-    src.start(t);
-  }
-
-  playBounce(intensity = 1.0) {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
+    flt.type = filterType;
+    flt.frequency.setValueAtTime(f0, t);
+    if (f1 && fDur > 0) flt.frequency.exponentialRampToValueAtTime(f1, t + fDur);
+    if (q) flt.Q.value = q;
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(220 + Math.random() * 60, t);
-    osc.frequency.exponentialRampToValueAtTime(95, t + 0.07);
-    gain.gain.setValueAtTime(Math.min(0.14, 0.1 * intensity), t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
-    osc.connect(gain).connect(this.getOutputNode());
-    osc.start(t);
-    osc.stop(t + 0.08);
-  }
-
-  playJump(backflip = false) {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(backflip ? 280 : 210, t);
-    osc.frequency.exponentialRampToValueAtTime(backflip ? 580 : 410, t + 0.12);
-    gain.gain.setValueAtTime(0.12, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    osc.connect(gain).connect(this.getOutputNode());
-    osc.start(t);
-    osc.stop(t + 0.15);
-  }
-
-  playWhack() {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(320, t);
-    osc.frequency.exponentialRampToValueAtTime(90, t + 0.13);
-    gain.gain.setValueAtTime(0.18, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    osc.connect(gain).connect(this.getOutputNode());
-    osc.start(t);
-    osc.stop(t + 0.15);
-  }
-
-  playHurt() {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(260, t);
-    osc.frequency.exponentialRampToValueAtTime(115, t + 0.12);
-    gain.gain.setValueAtTime(0.13, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
-    osc.connect(gain).connect(this.getOutputNode());
-    osc.start(t);
-    osc.stop(t + 0.14);
-  }
-
-  playSplash() {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this._noiseBuffer(0.42);
-    const flt = this.ctx.createBiquadFilter();
-    flt.type = 'bandpass';
-    flt.frequency.setValueAtTime(1100, t);
-    flt.frequency.exponentialRampToValueAtTime(320, t + 0.4);
-    flt.Q.value = 1.1;
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.22, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
     src.connect(flt).connect(gain).connect(this.getOutputNode());
     src.start(t);
   }
 
+  _playNotes(notes, stepSec, dur, vol) {
+    if (!this._canPlay()) return;
+    notes.forEach((f, idx) => this._tone('triangle', f, 0, 0, vol, dur, idx * stepSec));
+  }
+
+  playLaunch(pitch = 1.0) {
+    if (!this._canPlay()) return;
+    this._tone('triangle', 190 * pitch, 520 * pitch, 0.14, 0.18, 0.16);
+    this._noise(0.14, 'bandpass', 900 * pitch, 0, 0, 1.4, 0.12);
+  }
+
+  playExplosion(scale = 1.0) {
+    if (!this._canPlay()) return;
+    const dur = Math.min(0.65, 0.28 + scale * 0.22);
+    this._tone('sine', 140 / Math.sqrt(scale), 34, dur, Math.min(0.35, 0.24 * scale), dur);
+    this._noise(dur, 'lowpass', 1600, 240, dur, 0, Math.min(0.28, 0.2 * scale));
+  }
+
+  playBounce(intensity = 1.0) {
+    if (this._canPlay()) this._tone('sine', 220 + Math.random() * 60, 95, 0.07, Math.min(0.14, 0.1 * intensity), 0.075);
+  }
+
+  playJump(backflip = false) {
+    if (this._canPlay()) this._tone('sine', backflip ? 280 : 210, backflip ? 580 : 410, 0.12, 0.12, 0.14);
+  }
+
+  playWhack() {
+    if (this._canPlay()) this._tone('sawtooth', 320, 90, 0.13, 0.18, 0.14);
+  }
+
+  playHurt() {
+    if (this._canPlay()) this._tone('triangle', 260, 115, 0.12, 0.13, 0.13);
+  }
+
+  playSplash() {
+    if (this._canPlay()) this._noise(0.42, 'bandpass', 1100, 320, 0.4, 1.1, 0.22);
+  }
+
   playBeep(freq = 760) {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, t);
-    gain.gain.setValueAtTime(0.1, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-    osc.connect(gain).connect(this.getOutputNode());
-    osc.start(t);
-    osc.stop(t + 0.09);
+    if (this._canPlay()) this._tone('sine', freq, 0, 0, 0.1, 0.08);
   }
 
   playTurnStart() {
-    if (this.muted || !this.isContextReady()) return;
-    const notes = [440, 554.37, 659.25];
-    notes.forEach((f, idx) => {
-      const t = this.ctx.currentTime + idx * 0.065;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, t);
-      gain.gain.setValueAtTime(0.09, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-      osc.connect(gain).connect(this.getOutputNode());
-      osc.start(t);
-      osc.stop(t + 0.17);
-    });
+    this._playNotes([440, 554.37, 659.25], 0.065, 0.16, 0.09);
   }
 
   playWeaponSwitch() {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    // Crisp paper rustle + wooden pop
-    const src = this.ctx.createBufferSource();
-    src.buffer = this._noiseBuffer(0.09);
-    const flt = this.ctx.createBiquadFilter();
-    flt.type = 'bandpass';
-    flt.frequency.setValueAtTime(1400, t);
-    flt.Q.value = 1.6;
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(0.11, t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    src.connect(flt).connect(ng).connect(this.getOutputNode());
-    src.start(t);
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(360, t);
-    osc.frequency.exponentialRampToValueAtTime(640, t + 0.07);
-    gain.gain.setValueAtTime(0.09, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-    osc.connect(gain).connect(this.getOutputNode());
-    osc.start(t);
-    osc.stop(t + 0.09);
+    if (!this._canPlay()) return;
+    this._noise(0.09, 'bandpass', 1400, 0, 0, 1.6, 0.11);
+    this._tone('triangle', 360, 640, 0.07, 0.09, 0.08);
   }
 
   playDig() {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    // Tactile earthy crunch + spade scoop scrape
-    const src = this.ctx.createBufferSource();
-    src.buffer = this._noiseBuffer(0.22);
-    const flt = this.ctx.createBiquadFilter();
-    flt.type = 'bandpass';
-    flt.frequency.setValueAtTime(520, t);
-    flt.frequency.exponentialRampToValueAtTime(240, t + 0.2);
-    flt.Q.value = 1.2;
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(0.22, t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    src.connect(flt).connect(ng).connect(this.getOutputNode());
-    src.start(t);
-
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(160, t);
-    osc.frequency.exponentialRampToValueAtTime(68, t + 0.14);
-    gain.gain.setValueAtTime(0.14, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-    osc.connect(gain).connect(this.getOutputNode());
-    osc.start(t);
-    osc.stop(t + 0.16);
+    if (!this._canPlay()) return;
+    this._noise(0.22, 'bandpass', 520, 240, 0.2, 1.2, 0.22);
+    this._tone('triangle', 160, 68, 0.14, 0.14, 0.15);
   }
 
   playGrappleClink() {
-    if (this.muted || !this.isContextReady()) return;
-    const t = this.ctx.currentTime;
-    const freqs = [1180, 1720];
-    freqs.forEach((f, idx) => {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = idx === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(f, t + idx * 0.02);
-      osc.frequency.exponentialRampToValueAtTime(f * 0.86, t + 0.15 + idx * 0.02);
-      gain.gain.setValueAtTime(0.12 / (idx + 1), t + idx * 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16 + idx * 0.02);
-      osc.connect(gain).connect(this.getOutputNode());
-      osc.start(t + idx * 0.02);
-      osc.stop(t + 0.18 + idx * 0.02);
-    });
+    if (!this._canPlay()) return;
+    [1180, 1720].forEach((f, idx) =>
+      this._tone(idx === 0 ? 'triangle' : 'sine', f, f * 0.86, 0.15, 0.12 / (idx + 1), 0.16, idx * 0.02)
+    );
   }
 
   playWoodBuild() {
-    if (this.muted || !this.isContextReady()) return;
-    // Double wooden hammer tap
-    [0, 0.09].forEach((offset, idx) => {
-      const t = this.ctx.currentTime + offset;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(idx === 0 ? 290 : 350, t);
-      osc.frequency.exponentialRampToValueAtTime(115, t + 0.08);
-      gain.gain.setValueAtTime(0.18, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-      osc.connect(gain).connect(this.getOutputNode());
-      osc.start(t);
-      osc.stop(t + 0.1);
-    });
+    if (!this._canPlay()) return;
+    [290, 350].forEach((f, idx) => this._tone('triangle', f, 115, 0.08, 0.18, 0.09, idx * 0.09));
   }
 
   playVictory(won = true) {
-    if (this.muted || !this.isContextReady()) return;
-    const notes = won ? [523.25, 659.25, 783.99, 1046.5] : [392, 349.23, 311.13, 261.63];
-    notes.forEach((f, idx) => {
-      const t = this.ctx.currentTime + idx * 0.11;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, t);
-      gain.gain.setValueAtTime(0.12, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-      osc.connect(gain).connect(this.getOutputNode());
-      osc.start(t);
-      osc.stop(t + 0.35);
-    });
+    this._playNotes(won ? [523.25, 659.25, 783.99, 1046.5] : [392, 349.23, 311.13, 261.63], 0.11, 0.34, 0.12);
   }
 
   playTrophy(tierRank = 0) {
-    if (this.muted || !this.isContextReady()) return;
     const notes =
       tierRank >= 3
         ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
         : tierRank >= 2
           ? [523.25, 659.25, 783.99, 1046.5]
           : [587.33, 739.99, 880];
-    notes.forEach((f, idx) => {
-      const t = this.ctx.currentTime + idx * 0.075;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, t);
-      gain.gain.setValueAtTime(0.11, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
-      osc.connect(gain).connect(this.getOutputNode());
-      osc.start(t);
-      osc.stop(t + 0.27);
-    });
+    this._playNotes(notes, 0.075, 0.26, 0.11);
   }
 }
 
