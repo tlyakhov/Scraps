@@ -150,13 +150,13 @@ test('4-team AI-vs-AI free-for-all cycles turns across all participating teams a
   assert(report.outcome === 'win' || report.outcome === 'draw', `4-team FFA completed (${report.outcome})`);
 });
 
-test('Hard AI decisively outperforms Easy AI across seeded matches in wins and enemy damage', () => {
+test('Master AI decisively outperforms Novice AI across seeded matches in wins and enemy damage', () => {
   const agg = runHeadlessBatch({
-    matchCount: 5,
+    matchCount: 6,
     baseSeed: 6201,
     seedStep: 137,
     teamCount: 2,
-    teamSkills: { teamA: 'hard', teamB: 'easy' },
+    teamSkills: { teamA: 'master', teamB: 'novice' },
     rules: {
       mapSize: 'compact',
       teamACharacterCount: 2,
@@ -166,22 +166,22 @@ test('Hard AI decisively outperforms Easy AI across seeded matches in wins and e
     },
   });
 
-  const hardWins = agg.winsBySlot.teamA || 0;
-  const easyWins = agg.winsBySlot.teamB || 0;
-  let hardEnemyDmg = 0;
-  let easyEnemyDmg = 0;
+  const masterWins = agg.winsBySlot.teamA || 0;
+  const noviceWins = agg.winsBySlot.teamB || 0;
+  let masterEnemyDmg = 0;
+  let noviceEnemyDmg = 0;
   for (const r of agg.reports) {
     const tA = r.teams.find((t) => t.slotId === 'teamA');
     const tB = r.teams.find((t) => t.slotId === 'teamB');
-    hardEnemyDmg += tA?.enemyDamage || 0;
-    easyEnemyDmg += tB?.enemyDamage || 0;
+    masterEnemyDmg += tA?.enemyDamage || 0;
+    noviceEnemyDmg += tB?.enemyDamage || 0;
   }
 
   assertEqual(agg.totalNanErrors, 0, 'Zero NaN errors across calibration batch');
   assertEqual(agg.totalTimeouts, 0, 'Zero turn timeouts across calibration batch');
   assert(
-    hardWins >= easyWins && hardEnemyDmg > easyEnemyDmg,
-    `Hard AI should outperform Easy AI (wins ${hardWins}-${easyWins}, enemyDmg ${hardEnemyDmg} vs ${easyEnemyDmg})`
+    masterWins >= noviceWins && masterEnemyDmg > noviceEnemyDmg,
+    `Master AI should outperform Novice AI (wins ${masterWins}-${noviceWins}, enemyDmg ${masterEnemyDmg} vs ${noviceEnemyDmg})`
   );
 });
 
@@ -289,17 +289,21 @@ test('AI skips airstrike when a teammate stands inside the strike corridor', () 
   }
 });
 
-test('AI rejects obstructed close-wall rocket shots and picks a non-suicidal arc', () => {
-  // Close vertical wall at x=518 directly in front of Scrap at x=500
+test('Neural AI handles obstructed close-wall shots without firing flat into the wall', () => {
+  // Close vertical wall at x=518 directly in front of character at x=500
   const terrain = makeAnalyticTerrain({ floorY: 500, wallX: 518, wallWidth: 12 });
   const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
   const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 760, y: 500 });
   const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
+  const ai = new AIController(scene, 'master');
 
-  const rocketIdx = 0;
-  const blocked = ai._simulateShot(aiCharacter, aiCharacter.weapons[rocketIdx], 1, 0, 0.5, 0, enemy);
-  assertEqual(blocked.earlyBlocked, true, 'Flat rocket shot into 18px wall is flagged earlyBlocked');
+  const plan = ai._buildPlan(aiCharacter, false);
+  const w = aiCharacter.weapons[plan.weaponIdx];
+  const isSafeArcOrTool = w.utility || w.bounces || plan.aimAngle < -0.35 || plan.facing === -1;
+  assert(
+    isSafeArcOrTool,
+    `Master AI should lob high, bounce, or use a utility past an 18px wall (got weapon=${w.id}, aim=${plan.aimAngle.toFixed(2)})`
+  );
 });
 
 test('Sudden Death rising water guarantees timely resolution of custom AI-vs-AI matches', () => {

@@ -1,9 +1,11 @@
 'use strict';
 
 export const DIFFICULTY_LABELS = Object.freeze({
+  novice: 'Novice',
   easy: 'Easy',
   medium: 'Medium',
   hard: 'Hard',
+  master: 'Master',
 });
 
 export function formatTeamRole(team) {

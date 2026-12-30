@@ -166,7 +166,9 @@ export class AchievementStore {
       return;
     }
     const humanSlots = new Set(activeSlotIds.filter((id) => slotConfigs[id] && !slotConfigs[id].isAI));
-    const hasHardCpu = activeSlotIds.some((id) => slotConfigs[id]?.isAI && slotConfigs[id]?.aiSkill === 'hard');
+    const hasHardCpu = activeSlotIds.some(
+      (id) => slotConfigs[id]?.isAI && (slotConfigs[id]?.aiSkill === 'hard' || slotConfigs[id]?.aiSkill === 'master'),
+    );
     const teamAvailableOffensiveWeapons = {};
     const teamWeaponsUsed = {};
     const teamDamageTaken = {};

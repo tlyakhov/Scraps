@@ -1,7 +1,22 @@
 'use strict';
 
-import { AIController, AI_DIFFICULTY_PROFILES, AI_PLANNER_CONFIG } from '../src/game/ai.js';
-import { WeaponSystem } from '../src/game/projectiles.js';
+import {
+  AIController,
+  AI_DIFFICULTY_ORDER,
+  AI_DIFFICULTY_PROFILES,
+  NEURAL_AI_SPEC,
+  getLoadedPolicy,
+} from '../src/game/ai.js';
+import {
+  aimToAngleBinRes,
+  angleBinResToAim,
+  powerToBinRes,
+  powerBinResToValue,
+  walkToMoveAction,
+  retreatToAction,
+} from '../src/game/ai/neuralConfig.js';
+import { encodeBattleState } from '../src/game/ai/stateEncoder.js';
+import { SLOT_CONTROL_OPTIONS, resolveSlotControl } from '../src/game/matchConfig.js';
 import {
   createSuite,
   assert,
@@ -14,23 +29,116 @@ import {
 export const suite = createSuite('AI Behaviors');
 const { test } = suite;
 
-// ---- Difficulty Profiles & Lifecycle ----
+// ---- 5-Tier Neural Difficulty Profiles & Config ----
 
-test('AI difficulty profiles strictly tighten accuracy from easy -> medium -> hard', () => {
-  const { easy, medium, hard } = AI_DIFFICULTY_PROFILES;
-  assert(easy.angleJitter > medium.angleJitter && medium.angleJitter > hard.angleJitter, 'Angle jitter tightens');
-  assert(easy.powerJitter > medium.powerJitter && medium.powerJitter > hard.powerJitter, 'Power jitter tightens');
-  assert(easy.dartJitter > medium.dartJitter && medium.dartJitter > hard.dartJitter, 'Dart jitter tightens');
-  assert(easy.windReadFactor < medium.windReadFactor && medium.windReadFactor < hard.windReadFactor, 'Wind compensation improves');
+test('Neural AI exposes 5 difficulty tiers strictly tightening from novice -> easy -> medium -> hard -> master', () => {
+  assertEqual(AI_DIFFICULTY_ORDER.length, 5, 'Exactly 5 CPU difficulty tiers');
+  const tiers = AI_DIFFICULTY_ORDER.map((id) => AI_DIFFICULTY_PROFILES[id]);
+  for (let i = 0; i < tiers.length; i++) {
+    assert(Boolean(tiers[i]), `Difficulty profile ${AI_DIFFICULTY_ORDER[i]} exists`);
+    assertEqual(tiers[i].tier, i + 1, `Tier number matches order for ${tiers[i].id}`);
+    if (i > 0) {
+      assert(tiers[i - 1].temperature > tiers[i].temperature, `Temperature tightens ${tiers[i - 1].id} -> ${tiers[i].id}`);
+      assert(tiers[i - 1].angleScatter > tiers[i].angleScatter, `Angle scatter tightens ${tiers[i - 1].id} -> ${tiers[i].id}`);
+      assert(tiers[i - 1].powerScatter > tiers[i].powerScatter, `Power scatter tightens ${tiers[i - 1].id} -> ${tiers[i].id}`);
+      assert(tiers[i - 1].airstrikeFuzz > tiers[i].airstrikeFuzz, `Airstrike fuzz tightens ${tiers[i - 1].id} -> ${tiers[i].id}`);
+    }
+  }
+  assertEqual(AI_DIFFICULTY_PROFILES.master.angleScatter, 0, 'Master tier has zero artificial aim scatter');
+  assertEqual(AI_DIFFICULTY_PROFILES.master.powerScatter, 0, 'Master tier has zero artificial power scatter');
 });
 
-test('setDifficulty falls back to medium for unknown difficulty identifiers', () => {
+test('SLOT_CONTROL_OPTIONS and resolveSlotControl support human + all 5 CPU difficulty levels', () => {
+  assertEqual(SLOT_CONTROL_OPTIONS.length, 6, 'Human + 5 CPU options available');
+  for (const id of AI_DIFFICULTY_ORDER) {
+    const resolved = resolveSlotControl(`cpu_${id}`, 'teamA');
+    assertEqual(resolved.isAI, true, `cpu_${id} resolves to AI`);
+    assertEqual(resolved.aiSkill, id, `cpu_${id} preserves aiSkill=${id}`);
+  }
+});
+
+test('setDifficulty falls back to medium for unknown difficulty identifiers and accepts all 5 tiers', () => {
   const scene = makeHeadlessScene();
   const ai = new AIController(scene, 'impossible_mode');
   assertEqual(ai.difficulty, 'medium', 'Invalid difficulty defaults to medium');
-  ai.setDifficulty('hard');
-  assertEqual(ai.difficulty, 'hard', 'Valid difficulty applied');
+  for (const id of AI_DIFFICULTY_ORDER) {
+    ai.setDifficulty(id);
+    assertEqual(ai.difficulty, id, `Valid difficulty ${id} applied`);
+  }
 });
+
+// ---- Action Codec & State Encoder ----
+
+test('Angle and power action codecs round-trip accurately across all 4 quadrants', () => {
+  const cases = [
+    [1, -0.785],
+    [1, 0.35],
+    [-1, -0.785],
+    [-1, 0.35],
+    [1, -1.38],
+    [-1, -1.38],
+  ];
+  for (const [facing, localAngle] of cases) {
+    const { bin, res } = aimToAngleBinRes(facing, localAngle);
+    const decoded = angleBinResToAim(bin, res, 0);
+    assertEqual(decoded.facing, facing, `Facing preserved for (${facing}, ${localAngle})`);
+    assert(
+      Math.abs(decoded.aimAngle - localAngle) < 0.02,
+      `Local aimAngle round-trips within 0.02 rad (got ${decoded.aimAngle.toFixed(3)} vs ${localAngle})`
+    );
+  }
+  for (const p of [0.08, 0.33, 0.55, 0.82, 0.99]) {
+    const { bin, res } = powerToBinRes(p);
+    const decoded = powerBinResToValue(bin, res, 0);
+    assert(Math.abs(decoded - p) < 0.015, `Power ${p} round-trips cleanly (got ${decoded.toFixed(3)})`);
+  }
+  assertEqual(walkToMoveAction(0, 0), 0, 'Stay maps to move action 0');
+  assertEqual(retreatToAction(-1, 1.5), 2, 'Long left retreat maps to action 2');
+});
+
+test('encodeBattleState produces finite exact-shape tensors and respects weapon ammo masks', () => {
+  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'giraffe', x: 500, y: 500, isAI: true });
+  aiCharacter.weapons[3].ammo = 0;
+  aiCharacter.weapons[4].ammo = 0;
+  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
+  const scene = makeHeadlessScene({ characters: [aiCharacter, enemy], wind: 110 });
+  scene.weapons = { mines: [{ alive: true, x: 540, y: 494 }] };
+
+  const obs = encodeBattleState(scene, aiCharacter);
+  assertEqual(obs.globalFeat.length, NEURAL_AI_SPEC.GLOBAL_DIM, 'globalFeat matches GLOBAL_DIM');
+  assertEqual(obs.localGrid.length, 3 * 16 * 16, 'localGrid is 3x16x16');
+  assertEqual(obs.globalGrid.length, 3 * 12 * 24, 'globalGrid is 3x12x24');
+  assertEqual(obs.entityTokens.length, 16 * 24, 'entityTokens is 16x24');
+  assertEqual(obs.weaponMask[3], 0, 'Depleted weapon slot 3 is masked out');
+  assertEqual(obs.weaponMask[4], 0, 'Depleted weapon slot 4 is masked out');
+  assertEqual(obs.weaponMask[0], 1, 'Infinite shared slot 0 is enabled');
+  assertEqual(obs.globalFeat[37], 1, 'Nearby proximity mine flag detected');
+  for (let i = 0; i < obs.globalFeat.length; i++) {
+    assert(Number.isFinite(obs.globalFeat[i]), `globalFeat[${i}] is finite`);
+  }
+});
+
+test('Trained Micro-Transformer weights load cleanly and run pure-JS inference with zero NaN', () => {
+  const policy = getLoadedPolicy();
+  assert(Boolean(policy && policy.ready), 'Pre-trained neural policy binary loads synchronously in JSC');
+
+  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
+  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
+  const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
+  const obs = encodeBattleState(scene, aiCharacter);
+
+  const t0 = Date.now();
+  const act = policy.act(obs, { temperature: 0.1 });
+  const elapsedMs = Date.now() - t0;
+
+  assert(act.weaponIdx >= 0 && act.weaponIdx < 9, 'Valid weaponIdx output');
+  assert(act.angleBin >= 0 && act.angleBin < 36, 'Valid angleBin output');
+  assert(act.powerBin >= 0 && act.powerBin < 16, 'Valid powerBin output');
+  assert(Number.isFinite(act.value), 'Critic value estimate is finite');
+  assert(elapsedMs < 50, `Pure-JS inference is fast (took ${elapsedMs}ms)`);
+});
+
+// ---- AIController Lifecycle & Safety ----
 
 test('startTurn initializes THINK state with positive timer and clears prior plan', () => {
   const character = makeHeadlessCharacter({ isAI: true });
@@ -39,7 +147,7 @@ test('startTurn initializes THINK state with positive timer and clears prior pla
   ai.startTurn(character);
   assertEqual(ai.state, 'THINK', 'State enters THINK');
   assert(ai.timer > 0, 'Think timer is positive');
-  assertEqual(ai.character, character, 'Active scrap recorded');
+  assertEqual(ai.character, character, 'Active character recorded');
   assertEqual(ai.plan, null, 'Prior plan cleared');
 });
 
@@ -50,10 +158,10 @@ test('cancel resets AI controller cleanly to IDLE', () => {
   ai.startTurn(character);
   ai.cancel();
   assertEqual(ai.state, 'IDLE', 'Cancelled state is IDLE');
-  assertEqual(ai.character, null, 'Scrap cleared on cancel');
+  assertEqual(ai.character, null, 'Character cleared on cancel');
 });
 
-test('update pauses AI decisions while active Scrap is ragdolled, tumbling, or knocked', () => {
+test('update pauses AI decisions while active character is ragdolled, tumbling, or knocked', () => {
   const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
   const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 800, y: 500 });
   const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
@@ -76,7 +184,7 @@ test('update pauses AI decisions while active Scrap is ragdolled, tumbling, or k
   assertEqual(ai.timer, initialTimer, 'Timer frozen while knocked');
 });
 
-test('AI calls endTurnEarly cleanly when no alive enemy Scraps remain', () => {
+test('AI calls endTurnEarly cleanly when no alive enemy characters remain', () => {
   const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
   const deadEnemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 800, y: 500 });
   deadEnemy.alive = false;
@@ -89,124 +197,6 @@ test('AI calls endTurnEarly cleanly when no alive enemy Scraps remain', () => {
   assertEqual(scene.endedTurnEarly, 1, 'endTurnEarly invoked once');
 });
 
-// ---- Target Prioritization & Hazard Avoidance ----
-
-test('Hard AI prioritizes a wounded enemy standing near the water over a healthy distant enemy', () => {
-  const terrain = makeAnalyticTerrain({ floorY: 900, waterY: 960 });
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 600, y: 500, isAI: true });
-  const healthyFar = makeHeadlessCharacter({ id: 'far', teamId: 'teamA', x: 1400, y: 500, hp: 100 });
-  const woundedNearWater = makeHeadlessCharacter({ id: 'low', teamId: 'teamA', x: 920, y: 860, hp: 20 });
-  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, healthyFar, woundedNearWater] });
-  const ai = new AIController(scene, 'hard');
-
-  const plan = ai._buildPlan(aiCharacter);
-  assertEqual(plan.target.id, 'low', 'Hard AI targets wounded water-edge enemy');
-});
-
-test('AI walks right away from an immediate left-side water drop-off', () => {
-  const terrain = {
-    width: 1600,
-    height: 1000,
-    waterY: 900,
-    isSolid: (x, y) => x >= 490 && y >= 500,
-    findTopGroundY: (x) => (x >= 490 ? 500 : null),
-    findGroundNear: (x, y) => (x >= 490 && Math.abs(y - 500) <= 20 ? 500 : null),
-    sampleField: (x, y) => (x >= 490 ? y - 500 : -50),
-    getSurfaceNormal: () => ({ x: 0, y: -1 }),
-  };
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 900, y: 500 });
-  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
-
-  const plan = ai._buildPlan(aiCharacter);
-  assertEqual(plan.walkDir, 1, 'AI walks right away from left water cliff');
-  assert(plan.walkDuration > 0, 'AI schedules safety walk away from water');
-});
-
-test('AI walks left away from an immediate right-side water drop-off', () => {
-  const terrain = {
-    width: 1600,
-    height: 1000,
-    waterY: 900,
-    isSolid: (x, y) => x <= 510 && y >= 500,
-    findTopGroundY: (x) => (x <= 510 ? 500 : null),
-    findGroundNear: (x, y) => (x <= 510 && Math.abs(y - 500) <= 20 ? 500 : null),
-    sampleField: (x, y) => (x <= 510 ? y - 500 : -50),
-    getSurfaceNormal: () => ({ x: 0, y: -1 }),
-  };
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 200, y: 500 });
-  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
-
-  const plan = ai._buildPlan(aiCharacter);
-  assertEqual(plan.walkDir, -1, 'AI walks left away from right water cliff');
-  assert(plan.walkDuration > 0, 'AI schedules safety walk away from water');
-});
-
-// ---- Weapon Selection & Line-of-Sight Rules ----
-
-test('AI plans 3 turns ahead and uses offensive weapons cleanly when clear lethal shots exist', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 950, y: 500, hp: 35 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
-
-  const plan = ai._buildPlan(aiCharacter);
-  assertEqual(plan.horizonTurns, 3, 'AI plans 3 turns ahead (HORIZON_TURNS === 3)');
-  assertEqual(AI_PLANNER_CONFIG.HORIZON_TURNS, 3, 'Planner horizon configured to 3 turns');
-  assert(plan.lookahead && Number.isFinite(plan.lookahead.turn1Value), 'Lookahead records Turn 1 value');
-  assert(Number.isFinite(plan.lookahead.turn2CounterThreat), 'Lookahead evaluates Turn 2 enemy counter-threat');
-  assert(Number.isFinite(plan.lookahead.turn3FollowUp), 'Lookahead evaluates Turn 3 follow-up opportunity');
-  assert(!aiCharacter.weapons[plan.weaponIdx].utility, 'AI finishes wounded exposed enemy directly');
-});
-
-test('AI uses Paper Shovel to dig a Turn-3 firing corridor when boxed behind a wall', () => {
-  const terrain = makeAnalyticTerrain({ floorY: 500, wallX: 540, wallWidth: 36, ceilingY: 430 });
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 900, y: 500 });
-  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
-
-  const shovelIdx = aiCharacter.weapons.findIndex((w) => w.kind === 'shovel');
-  const cand = ai._planShovelCandidate(aiCharacter, shovelIdx, enemy, [enemy], -50);
-  assert(Boolean(cand), 'AI generates a 3-turn Shovel corridor plan when boxed in');
-  assertEqual(cand.lookahead.strategy, 'shovel_corridor', 'Shovel strategy tagged cleanly');
-  assert(cand.lookahead.turn3FollowUp > 40, 'Shovel plan values Turn-3 unlocked firing corridor');
-});
-
-test('AI uses Grappling Hook to escape water danger and claim high ground for Turn-3 vantage', () => {
-  const terrain = makeAnalyticTerrain({ floorY: 860, waterY: 920 });
-  // Elevated high-ground platform with open sky above it for a clean grapple climb
-  terrain.barriers.push({ cx: 690, cy: 690, angle: 0, length: 160, thickness: 36 });
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'dog', x: 500, y: 860, isAI: true });
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 950, y: 600 });
-  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
-
-  const grappleIdx = aiCharacter.weapons.findIndex((w) => w.kind === 'grapple');
-  const cand = ai._planGrappleCandidate(aiCharacter, grappleIdx, enemy, [enemy], 0);
-  assert(Boolean(cand), 'AI plans a parabolic Grappling Hook escape from waterline');
-  assertEqual(cand.lookahead.strategy, 'grapple_escape', 'Grapple water-escape strategy tagged');
-  assert(cand.lookahead.turn1Value > 60, 'Grapple plan strongly values escaping water hazard');
-});
-
-test('AI uses Wooden Barrier to reduce Turn-2 counter-threat when wounded and exposed', () => {
-  const terrain = makeAnalyticTerrain({ floorY: 500 });
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'dog', x: 500, y: 500, hp: 30, isAI: true });
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 950, y: 500, hp: 100 });
-  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
-  scene.weapons = new WeaponSystem(scene);
-  const ai = new AIController(scene, 'hard');
-
-  const barrierIdx = aiCharacter.weapons.findIndex((w) => w.kind === 'barrier');
-  const cand = ai._planBarrierCandidate(aiCharacter, barrierIdx, enemy, [enemy], 10);
-  assert(Boolean(cand), 'AI generates a valid Wooden Barrier cover placement');
-  assertEqual(cand.lookahead.strategy, 'barrier_cover', 'Barrier cover strategy tagged');
-  assert(Boolean(cand.sol.targetPoint), 'Barrier plan includes verified world placement coordinates');
-});
-
 test('AI stays locked on multi-shot weapon (Slingshot / Sniper) for Shot 2 during _multiShotActive', () => {
   const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
   const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
@@ -216,160 +206,69 @@ test('AI stays locked on multi-shot weapon (Slingshot / Sniper) for Shot 2 durin
   scene._multiShotActive = true;
   scene.shotsRemainingThisTurn = 1;
 
-  const ai = new AIController(scene, 'hard');
+  const ai = new AIController(scene, 'master');
   const plan = ai._buildPlan(aiCharacter);
-  assertEqual(plan.weaponIdx, slingIdx, 'AI stays locked on Slingshot for 2nd shot');
+  assertEqual(plan.weaponIdx, slingIdx, 'Neural AI stays locked on Slingshot for 2nd shot via weaponMask');
 });
 
 test('AI never selects a depleted weapon with zero ammo', () => {
   const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'kangaroo', x: 500, y: 500, isAI: true });
-  // Deplete all unique and utility weapons (leaving only shared infinite weapons)
   for (let i = 3; i < aiCharacter.weapons.length; i++) aiCharacter.weapons[i].ammo = 0;
   const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 540, y: 500 });
   const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
+  const ai = new AIController(scene, 'master');
 
-  const plan = ai._buildPlan(aiCharacter);
-  assert(aiCharacter.weapons[plan.weaponIdx].ammo > 0, 'Chosen weapon always has positive ammo');
+  for (let trial = 0; trial < 12; trial++) {
+    const plan = ai._buildPlan(aiCharacter);
+    assert(aiCharacter.weapons[plan.weaponIdx].ammo > 0, 'Chosen weapon always has positive ammo');
+  }
 });
 
-test('AI chooses melee weapon when enemy stands within close melee range (< 72 px)', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'kangaroo', x: 500, y: 500, isAI: true });
-  const closeEnemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 550, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, closeEnemy] });
-  const ai = new AIController(scene, 'hard');
+test('Master neural AI aims right toward right-side target and left toward left-side target', () => {
+  const rightAi = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 450, y: 500, isAI: true });
+  const rightEnemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 950, y: 500 });
+  const sceneR = makeHeadlessScene({ characters: [rightAi, rightEnemy] });
+  const planR = new AIController(sceneR, 'master')._buildPlan(rightAi, false);
+  assertEqual(planR.facing, 1, 'Master AI faces right toward enemy on right');
 
-  const plan = ai._buildPlan(aiCharacter);
-  assertEqual(aiCharacter.weapons[plan.weaponIdx].kind, 'melee', 'AI chooses Boxing Uppercut at melee distance');
+  const leftAi = makeHeadlessCharacter({ id: 'ai2', teamId: 'teamB', species: 'capybara', x: 1100, y: 500, isAI: true });
+  const leftEnemy = makeHeadlessCharacter({ id: 'hu2', teamId: 'teamA', x: 600, y: 500 });
+  const sceneL = makeHeadlessScene({ characters: [leftAi, leftEnemy] });
+  const planL = new AIController(sceneL, 'master')._buildPlan(leftAi, false);
+  assertEqual(planL.facing, -1, 'Master AI faces left toward enemy on left');
 });
 
-test('Hard AI chooses proximity mine when enemy is close (< 82 px) and no melee weapon exists', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'dog', x: 500, y: 500, isAI: true });
-  const closeEnemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 560, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, closeEnemy] });
-  const ai = new AIController(scene, 'hard');
-
-  const plan = ai._buildPlan(aiCharacter);
-  assertEqual(aiCharacter.weapons[plan.weaponIdx].kind, 'mine', 'Dog AI drops mine on close-range enemy');
+test('Master neural AI avoids stepping off immediate left or right cliff drop-offs', () => {
+  for (const leftCliff of [true, false]) {
+    const terrain = {
+      width: 1600,
+      height: 1000,
+      waterY: 900,
+      isSolid: (x, y) => (leftCliff ? x >= 490 : x <= 510) && y >= 500,
+      findTopGroundY: (x) => ((leftCliff ? x >= 490 : x <= 510) ? 500 : null),
+      findGroundNear: (x, y) => ((leftCliff ? x >= 490 : x <= 510) && Math.abs(y - 500) <= 20 ? 500 : null),
+      sampleField: (x, y) => ((leftCliff ? x >= 490 : x <= 510) ? y - 500 : -50),
+      getSurfaceNormal: () => ({ x: 0, y: -1 }),
+    };
+    const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
+    const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: leftCliff ? 900 : 200, y: 500 });
+    const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
+    const plan = new AIController(scene, 'master')._buildPlan(aiCharacter, true);
+    if (leftCliff) {
+      assert(plan.walkDir >= 0, 'AI never walks left into left cliff water drop-off');
+    } else {
+      assert(plan.walkDir <= 0, 'AI never walks right into right cliff water drop-off');
+    }
+  }
 });
-
-test('AI picks sniper dart when enemy is in clear line of sight (< 850 px)', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'giraffe', x: 500, y: 500, isAI: true });
-  // Disable airstrike so dart choice is deterministic
-  aiCharacter.weapons.find((w) => w.kind === 'airstrike').ammo = 0;
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
-
-  const plan = ai._buildPlan(aiCharacter);
-  assertEqual(aiCharacter.weapons[plan.weaponIdx].kind, 'dart', 'Giraffe picks sniper dart with clear LOS');
-});
-
-test('AI avoids sniper dart when a solid terrain wall blocks line of sight', () => {
-  const terrain = makeAnalyticTerrain({ floorY: 500, wallX: 700, wallWidth: 30 });
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'giraffe', x: 500, y: 500, isAI: true });
-  aiCharacter.weapons.find((w) => w.kind === 'airstrike').ammo = 0;
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
-  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
-
-  assertEqual(ai._hasLineOfSight(aiCharacter, enemy), false, 'LOS raycast detects intervening terrain wall');
-  const plan = ai._buildPlan(aiCharacter);
-  assert(aiCharacter.weapons[plan.weaponIdx].kind !== 'dart', 'AI switches to indirect arc weapon when LOS is blocked');
-});
-
-test('AI picks spread fan when enemy is within 380 px with clear line of sight', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'cat', x: 500, y: 500, isAI: true });
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 760, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
-
-  const plan = ai._buildPlan(aiCharacter);
-  assertEqual(aiCharacter.weapons[plan.weaponIdx].kind, 'spread', 'Cat picks Triple Claw Fan at mid-close LOS');
-});
-
-// ---- Ballistic Trajectory Solving ----
-
-test('Hard AI solves an accurate ballistic Rocket shot on calm flat terrain', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 1050, y: 500 });
-  const scene = makeHeadlessScene({ wind: 0, characters: [aiCharacter, target] });
-  const ai = new AIController(scene, 'hard');
-
-  const rocketIdx = aiCharacter.weapons.findIndex((w) => w.id === 'rocket');
-  const solved = ai._solveForWeapon(aiCharacter, rocketIdx, target);
-  const sim = ai._simulateShot(aiCharacter, aiCharacter.weapons[rocketIdx], solved.facing, solved.aimAngle, solved.power, 0, target);
-  assertEqual(solved.facing, 1, 'Faces right toward target');
-  assert(sim.minDist < 75, `Hard AI rocket lands accurately near target (minDist=${sim.minDist.toFixed(1)}px)`);
-});
-
-test('Hard AI compensates for strong headwind when solving Rocket shots', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 980, y: 500 });
-
-  const calmScene = makeHeadlessScene({ wind: 0, characters: [aiCharacter, target] });
-  const windyScene = makeHeadlessScene({ wind: -150, characters: [aiCharacter, target] });
-  const calmAI = new AIController(calmScene, 'hard');
-  const windyAI = new AIController(windyScene, 'hard');
-  const rocketIdx = aiCharacter.weapons.findIndex((w) => w.id === 'rocket');
-
-  const windySol = windyAI._solveForWeapon(aiCharacter, rocketIdx, target);
-  const sim = windyAI._simulateShot(
-    aiCharacter,
-    aiCharacter.weapons[rocketIdx],
-    windySol.facing,
-    windySol.aimAngle,
-    windySol.power,
-    -150,
-    target
-  );
-  assert(sim.minDist < 90, `Hard AI hits accurately into -150 headwind (minDist=${sim.minDist.toFixed(1)}px)`);
-  assert(calmAI.profile.windReadFactor === 1.0, 'Hard AI reads 100% of wind');
-});
-
-test('Hard AI solves left-facing shot accurately when enemy is to the left', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 1100, y: 500, isAI: true });
-  const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 650, y: 500 });
-  const scene = makeHeadlessScene({ wind: 0, characters: [aiCharacter, target] });
-  const ai = new AIController(scene, 'hard');
-
-  const rocketIdx = aiCharacter.weapons.findIndex((w) => w.id === 'rocket');
-  const solved = ai._solveForWeapon(aiCharacter, rocketIdx, target);
-  assertEqual(solved.facing, -1, 'AI flips facing to -1 when enemy is left');
-  const sim = ai._simulateShot(aiCharacter, aiCharacter.weapons[rocketIdx], solved.facing, solved.aimAngle, solved.power, 0, target);
-  assert(sim.minDist < 75, `Left-facing rocket lands near target (minDist=${sim.minDist.toFixed(1)}px)`);
-});
-
-test('Hard AI solves bouncing Grenade trajectory to land near target', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 860, y: 500 });
-  const scene = makeHeadlessScene({ wind: 0, characters: [aiCharacter, target] });
-  const ai = new AIController(scene, 'hard');
-
-  const grenIdx = aiCharacter.weapons.findIndex((w) => w.id === 'grenade');
-  const solved = ai._solveForWeapon(aiCharacter, grenIdx, target);
-  const sim = ai._simulateShot(aiCharacter, aiCharacter.weapons[grenIdx], solved.facing, solved.aimAngle, solved.power, 0, target);
-  assert(sim.minDist < 95, `Hard AI grenade bounces close to target (minDist=${sim.minDist.toFixed(1)}px)`);
-});
-
-test('AI clamps Airstrike targetPoint safely inside world horizontal margins', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'giraffe', x: 800, y: 500, isAI: true });
-  const edgeEnemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 40, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, edgeEnemy] });
-  const ai = new AIController(scene, 'hard');
-
-  const airIdx = aiCharacter.weapons.findIndex((w) => w.kind === 'airstrike');
-  const solved = ai._solveForWeapon(aiCharacter, airIdx, edgeEnemy);
-  assert(solved.targetPoint.x >= 140 && solved.targetPoint.x <= scene.worldW - 140, 'Airstrike target clamped inside world margins');
-});
-
-// ---- Turn State Machine Execution ----
 
 test('AI progresses cleanly through THINK -> AIM -> CHARGE -> fireActiveWeapon -> DONE for charged weapons', () => {
   const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
+  // Keep only charged shared Rocket/Grenade so this test specifically exercises CHARGE state
+  for (let i = 2; i < aiCharacter.weapons.length; i++) aiCharacter.weapons[i].ammo = 0;
   const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 960, y: 500 });
   const scene = makeHeadlessScene({ characters: [aiCharacter, target] });
-  const ai = new AIController(scene, 'hard');
+  const ai = new AIController(scene, 'master');
 
   ai.startTurn(aiCharacter);
   let sawCharging = false;
@@ -385,13 +284,19 @@ test('AI progresses cleanly through THINK -> AIM -> CHARGE -> fireActiveWeapon -
 
 test('AI fires instant-fire weapons directly from AIM without entering CHARGE', () => {
   const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'kangaroo', x: 500, y: 500, isAI: true });
+  const meleeIdx = aiCharacter.weapons.findIndex((w) => w.instantFire);
   const closeEnemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 545, y: 500 });
   const scene = makeHeadlessScene({ characters: [aiCharacter, closeEnemy] });
-  const ai = new AIController(scene, 'hard');
+  const ai = new AIController(scene, 'master');
 
-  ai.startTurn(aiCharacter);
+  ai.character = aiCharacter;
+  ai.plan = { weaponIdx: meleeIdx, facing: 1, aimAngle: -0.2, power: 1.0, target: closeEnemy, targetPoint: null, walkDir: 0, walkDuration: 0 };
+  aiCharacter.selectWeapon(meleeIdx, true);
+  ai.state = 'AIM';
+  ai.timer = 0.05;
+
   let enteredCharge = false;
-  for (let i = 0; i < 240 && ai.state !== 'DONE'; i++) {
+  for (let i = 0; i < 180 && ai.state !== 'DONE'; i++) {
     ai.update(1 / 60);
     if (ai.state === 'CHARGE') enteredCharge = true;
   }
@@ -401,7 +306,7 @@ test('AI fires instant-fire weapons directly from AIM without entering CHARGE', 
   assertEqual(scene.firedCalls[0].power, 1.0, 'Instant-fire uses power=1.0');
 });
 
-test('AI aborts MOVE early and re-solves aim if walking reaches a water drop-off', () => {
+test('AI aborts MOVE early and re-plans from post-walk position if walking reaches a water drop-off', () => {
   const terrain = {
     width: 1600,
     height: 1000,
@@ -414,7 +319,7 @@ test('AI aborts MOVE early and re-solves aim if walking reaches a water drop-off
   const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 525, y: 500, isAI: true });
   const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
   const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, target] });
-  const ai = new AIController(scene, 'hard');
+  const ai = new AIController(scene, 'master');
 
   ai.character = aiCharacter;
   ai.state = 'MOVE';
@@ -430,5 +335,5 @@ test('AI aborts MOVE early and re-solves aim if walking reaches a water drop-off
 
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
   const res = suite.run();
-  if (res.failed > 0) throw new Error(`${res.failed} test(s) failed in ${suite.name}`);
+  if (res.failed > 0) throw new Error(`${res.suiteName}: ${res.failed} test(s) failed`);
 }

@@ -47,9 +47,11 @@ export const START_TIME_OPTIONS = [
 
 export const SLOT_CONTROL_OPTIONS = Object.freeze([
   { id: 'human', label: 'Human Player' },
+  { id: 'cpu_novice', label: 'CPU (Novice)' },
   { id: 'cpu_easy', label: 'CPU (Easy)' },
   { id: 'cpu_medium', label: 'CPU (Medium)' },
   { id: 'cpu_hard', label: 'CPU (Hard)' },
+  { id: 'cpu_master', label: 'CPU (Master)' },
 ]);
 
 export const DEFAULT_SLOT_CONTROLS = Object.freeze({
@@ -64,7 +66,7 @@ const VALID_SLOT_CONTROLS = new Set(SLOT_CONTROL_OPTIONS.map((o) => o.id));
 export const DEFAULT_MATCH_RULES = {
   // Teams & Squads
   teamCount: 2, // 2..4 participating teams
-  teamAControl: DEFAULT_SLOT_CONTROLS.teamA, // 'human' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard'
+  teamAControl: DEFAULT_SLOT_CONTROLS.teamA, // 'human' | 'cpu_novice' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard' | 'cpu_master'
   teamBControl: DEFAULT_SLOT_CONTROLS.teamB,
   teamCControl: DEFAULT_SLOT_CONTROLS.teamC,
   teamDControl: DEFAULT_SLOT_CONTROLS.teamD,
@@ -348,7 +350,7 @@ export function getTeamRule(rules, slotId) {
 
 /**
  * Resolves effective `{ type, isAI, aiSkill }` strictly from the per-match slot
- * controller (`'human' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard'`).
+ * controller (`'human' | 'cpu_novice' | 'cpu_easy' | 'cpu_medium' | 'cpu_hard' | 'cpu_master'`).
  * Teams no longer store a default Human/CPU controller.
  */
 export function resolveSlotControl(controlMode, fallbackSlotId = 'teamA') {
@@ -360,22 +362,16 @@ export function resolveSlotControl(controlMode, fallbackSlotId = 'teamA') {
         ? fallbackSlotId
         : DEFAULT_SLOT_CONTROLS[fallbackSlotId] || DEFAULT_SLOT_CONTROLS.teamA;
 
-  switch (mode) {
-    case 'human':
-      return { type: 'human', isAI: false, aiSkill: 'medium' };
-    case 'cpu_easy':
-      return { type: 'cpu', isAI: true, aiSkill: 'easy' };
-    case 'cpu_medium':
-      return { type: 'cpu', isAI: true, aiSkill: 'medium' };
-    case 'cpu_hard':
-      return { type: 'cpu', isAI: true, aiSkill: 'hard' };
-    default: {
-      const defMode = DEFAULT_SLOT_CONTROLS[fallbackSlotId] || DEFAULT_SLOT_CONTROLS.teamA;
-      return defMode === 'human'
-        ? { type: 'human', isAI: false, aiSkill: 'medium' }
-        : resolveSlotControl(defMode, fallbackSlotId);
-    }
+  if (mode === 'human') {
+    return { type: 'human', isAI: false, aiSkill: 'medium' };
   }
+  if (mode.startsWith('cpu_') && VALID_SLOT_CONTROLS.has(mode)) {
+    return { type: 'cpu', isAI: true, aiSkill: mode.slice(4) };
+  }
+  const defMode = DEFAULT_SLOT_CONTROLS[fallbackSlotId] || DEFAULT_SLOT_CONTROLS.teamA;
+  return defMode === 'human'
+    ? { type: 'human', isAI: false, aiSkill: 'medium' }
+    : resolveSlotControl(defMode, fallbackSlotId);
 }
 
 /**

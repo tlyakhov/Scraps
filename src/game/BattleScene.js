@@ -48,7 +48,7 @@ import { BattleEffectsPresenter } from '../art/battleEffects.js';
 import { TerrainPhysics } from './terrainPhysics.js';
 import { Character } from './character.js';
 import { WeaponSystem } from './projectiles.js';
-import { AIController } from './ai.js';
+import { AIController, loadPolicyWeights } from './ai.js';
 import { BattleInputController } from './inputController.js';
 import { TestCaseController } from '../modes/TestCaseController.js';
 import { TrainingModeController } from '../modes/TrainingModeController.js';
@@ -240,8 +240,10 @@ export class BattleScene extends Phaser.Scene {
         }
       });
 
-    modularAssets
-      .ensureLoaded(this, emitLoad)
+    Promise.all([
+      modularAssets.ensureLoaded(this, emitLoad),
+      loadPolicyWeights(),
+    ])
       .then(async () => {
         emitLoad({ pct: 0.96, stage: 'weapons', label: 'Crafting paper arsenal…' });
         await nextPaint();

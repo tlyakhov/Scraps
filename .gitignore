@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 *.log
 node_modules/
+tools/train_ai/.venv/
+tools/train_ai/data/
+tools/train_ai/runs/

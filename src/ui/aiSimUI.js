@@ -278,7 +278,8 @@ export class AiSimUI {
           t.enemyDamage > 0 || t.selfDamage > 0
             ? `dmg:${t.enemyDamage}${t.selfDamage > 0 ? ` self:${t.selfDamage}` : ''}`
             : 'miss';
-        return `T${String(t.turn).padStart(2, '0')} [${t.teamId.slice(-1)}/${t.aiSkill[0].toUpperCase()}] ${t.characterName}: ${wLabel} -> ${dmgStr}${t.kills ? ` (${t.kills} KO)` : ''}`;
+        const skillTag = (t.aiSkill || 'med').slice(0, 3).toUpperCase();
+        return `T${String(t.turn).padStart(2, '0')} [${t.teamId.slice(-1)}/${skillTag}] ${t.characterName}: ${wLabel} -> ${dmgStr}${t.kills ? ` (${t.kills} KO)` : ''}`;
       });
       this.els.logPre.textContent =
         lines.length > 0

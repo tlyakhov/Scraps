@@ -25,7 +25,7 @@ import {
 import { TerrainPhysics } from './terrainPhysics.js';
 import { PhysicsWorld, FIXED_TIMESTEP_DT } from '../physics/index.js';
 import { WeaponSystem } from './projectiles.js';
-import { AIController } from './ai.js';
+import { AIController, AI_DIFFICULTY_ORDER } from './ai.js';
 import { MatchSimulation } from '../sim/MatchSimulation.js';
 import { HeadlessCharacter } from '../sim/HeadlessCharacter.js';
 import { aggregateHeadlessReports } from '../sim/headlessReports.js';
@@ -159,7 +159,7 @@ export class HeadlessBattleSimulator {
         slotId,
         name: teamNames[slotId] || TEAMS[slotId]?.name || slotId,
         isAI: true,
-        aiSkill: ['easy', 'medium', 'hard'].includes(teamSkills[slotId]) ? teamSkills[slotId] : fallbackSkills[i],
+        aiSkill: AI_DIFFICULTY_ORDER.includes(teamSkills[slotId]) ? teamSkills[slotId] : fallbackSkills[i],
         species:
           Array.isArray(teamSpecies[slotId]) && teamSpecies[slotId].length > 0
             ? teamSpecies[slotId]
