@@ -1,15 +1,16 @@
 'use strict';
 
 /**
- * Permutation-Invariant Battlefield State Encoder for the Neural AI Policy.
+ * Permutation-Invariant Battlefield State Encoder (SCRP v2) for the Neural AI Policy.
  *
  * Produces compact Float32Array tensors consumed identically by the pure-JS browser
- * inference engine (`neuralInference.js`) and the offline PyTorch PPO trainer:
- *   - `globalFeat`   [40]        : wind, gravity, actor status, species one-hot, ammo, safety
+ * inference engine (`neuralInference.js`) and the offline PyTorch trainer:
+ *   - `globalFeat`   [64]        : wind, gravity, actor status, species, ammo, safety, 24-ray lidar
  *   - `localGrid`    [3, 16, 16] : ego-centric high-res terrain/water/entity patch (±192px)
  *   - `globalGrid`   [3, 12, 24] : full-arena terrain & team presence overview
- *   - `entityTokens` [16, 24]    : relative kinematics, LOS, high-arc clearance, cluster & water risk
+ *   - `entityTokens` [16, 32]    : relative kinematics, LOS, high-arc, cluster, water risk, 8-pt ridge profile
  *   - `entityMask`   [16]        : 1.0 for valid tokens, 0.0 for padding
+ *   - `weaponFeats`  [9, 16]     : explicit weapon physics descriptors (speed, gravity, wind, kind, blast, dmg)
  *   - `weaponMask`   [9]         : 1.0 for usable weapon slots (respecting ammo & multi-shot lock)
  */
 
@@ -72,12 +73,43 @@ function rayClear(scene, x1, y1, x2, y2, stepPx = 14) {
   return true;
 }
 
+function castLidarRay(terrain, x, y, angle, maxDist = 240, stepPx = 12) {
+  if (!terrain) return 1.0;
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  for (let d = 16; d <= maxDist; d += stepPx) {
+    if (terrain.isSolid(x + dx * d, y + dy * d)) {
+      return clamp((d - 12) / maxDist, 0, 1);
+    }
+  }
+  return 1.0;
+}
+
 function measureOverheadClearance(terrain, x, y, maxHeight = 140) {
   if (!terrain) return 1;
   for (let dy = 18; dy <= maxHeight; dy += 16) {
     if (terrain.isSolid(x, y - dy)) return clamp((dy - 18) / maxHeight, 0, 1);
   }
   return 1;
+}
+
+/**
+ * Samples the highest blocking terrain pixel along a vertical slice at `sx` relative to
+ * the straight sightline `lineY`. Positive values mean terrain rises ABOVE the sightline
+ * (blocking direct fire); negative values mean open air below the sightline.
+ */
+function sampleRidgeAboveLine(terrain, sx, lineY, wy) {
+  if (!terrain) return -1.0;
+  const topY = terrain.findTopGroundY ? terrain.findTopGroundY(sx) : null;
+  if (topY === null || topY >= wy) return -1.0;
+  // Also check for solid overhangs near lineY in cavern archetypes
+  let effY = topY;
+  if (terrain.isSolid(sx, lineY)) {
+    let y = lineY;
+    while (y > 20 && terrain.isSolid(sx, y - 12)) y -= 12;
+    effY = Math.min(effY, y);
+  }
+  return clamp((lineY - effY) / 240, -1.5, 1.5);
 }
 
 /**
@@ -104,9 +136,9 @@ export function encodeBattleState(scene, character, opts = {}) {
   const globalGrid = new Float32Array(S.GLOBAL_MAP_C * S.GLOBAL_MAP_H * S.GLOBAL_MAP_W);
   const entityTokens = new Float32Array(S.MAX_ENTITIES * S.ENTITY_DIM);
   const entityMask = new Float32Array(S.MAX_ENTITIES);
+  const weaponFeats = new Float32Array(S.N_WEAPONS * S.WEAPON_DIM);
   const weaponMask = new Float32Array(S.N_WEAPONS);
 
-  // Active mines & alive characters
   const aliveChars = (scene.characters || []).filter((c) => c && c.alive);
   const activeMines = (scene.weapons?.mines || []).filter((m) => m && m.alive);
 
@@ -123,7 +155,7 @@ export function encodeBattleState(scene, character, opts = {}) {
     }
   }
 
-  // 1. Global context vector (40 floats)
+  // 1. Global context vector (64 floats: 40 scalar features + 24-ray 360-deg obstacle lidar)
   globalFeat[0] = clamp(wind / 200, -2, 2);
   globalFeat[1] = clamp(gravityScale - 1.0, -1, 1.5);
   globalFeat[2] = clamp((wy - character.y) / 400, -0.5, 2.0);
@@ -149,14 +181,42 @@ export function encodeBattleState(scene, character, opts = {}) {
   const lockedIdx = character.selectedWeaponIndex ?? 0;
   for (let i = 0; i < S.N_WEAPONS; i++) {
     const w = weapons[i];
-    const hasAmmo = Boolean(w && (w.ammo === Infinity || w.ammo > 0 || (lockedMulti && i === lockedIdx && (scene.shotsRemainingThisTurn || 0) > 0)));
-    globalFeat[26 + i] = !w ? 0 : w.ammo === Infinity ? 1.0 : clamp(w.ammo / 3, 0, 1);
-    weaponMask[i] = hasAmmo && (!lockedMulti || i === lockedIdx) ? 1.0 : 0.0;
+    const hasAmmo = Boolean(
+      w && (w.ammo === Infinity || w.ammo > 0 || (lockedMulti && i === lockedIdx && (scene.shotsRemainingThisTurn || 0) > 0))
+    );
+    const ammoNorm = !w ? 0 : w.ammo === Infinity ? 1.0 : clamp(w.ammo / 4, 0, 1);
+    const usable = hasAmmo && (!lockedMulti || i === lockedIdx) ? 1.0 : 0.0;
+    globalFeat[26 + i] = ammoNorm;
+    weaponMask[i] = usable;
+
+    if (w) {
+      const wb = i * S.WEAPON_DIM;
+      const shots = w.shotsPerTurn || 1;
+      const pellets = w.pelletCount || 1;
+      weaponFeats[wb + 0] = usable;
+      weaponFeats[wb + 1] = ammoNorm;
+      weaponFeats[wb + 2] = w.utility ? 1.0 : 0.0;
+      weaponFeats[wb + 3] = w.instantFire ? 1.0 : 0.0;
+      weaponFeats[wb + 4] = w.targetMap ? 1.0 : 0.0;
+      weaponFeats[wb + 5] = w.kind === 'melee' ? 1.0 : 0.0;
+      weaponFeats[wb + 6] = w.kind === 'mine' ? 1.0 : 0.0;
+      weaponFeats[wb + 7] = w.kind === 'walker' ? 1.0 : 0.0;
+      weaponFeats[wb + 8] = w.kind === 'boomerang' ? 1.0 : 0.0;
+      weaponFeats[wb + 9] = w.bounces ? 1.0 : 0.0;
+      weaponFeats[wb + 10] = clamp(w.windFactor ?? 0, 0, 2);
+      weaponFeats[wb + 11] = clamp(w.gravityFactor ?? 0, 0, 2);
+      weaponFeats[wb + 12] = clamp((w.maxSpeed || 0) / 1500, 0, 1.5);
+      weaponFeats[wb + 13] = clamp(((w.damage || 0) * Math.max(shots, Math.min(2, pellets))) / 80, 0, 2);
+      weaponFeats[wb + 14] = clamp((w.blastRadius || 0) / 90, 0, 1.5);
+      weaponFeats[wb + 15] = w.kind === 'airstrike' ? 1.0 : 0.0;
+    }
   }
-  // Guarantee at least one valid weapon slot in degenerate test setups
   let anyValidWeapon = false;
   for (let i = 0; i < S.N_WEAPONS; i++) if (weaponMask[i] > 0.5) anyValidWeapon = true;
-  if (!anyValidWeapon && weapons.length > 0) weaponMask[0] = 1.0;
+  if (!anyValidWeapon && weapons.length > 0) {
+    weaponMask[0] = 1.0;
+    weaponFeats[0] = 1.0;
+  }
 
   globalFeat[35] = nearestMineDist < 250 ? clamp(nearestMineDx / 250, -1, 1) : 0;
   globalFeat[36] = nearestMineDist < 250 ? clamp(nearestMineDy / 250, -1, 1) : 0;
@@ -164,6 +224,12 @@ export function encodeBattleState(scene, character, opts = {}) {
   globalFeat[38] = measureOverheadClearance(terrain, selfX, selfY, 140);
   const sdTurn = scene.rules?.suddenDeathTurn || 0;
   globalFeat[39] = sdTurn > 0 && (scene.turnNumber || 0) >= sdTurn ? 1.0 : 0.0;
+
+  // 24-ray local obstacle lidar (every 15 deg from -PI to +PI)
+  for (let r = 0; r < 24; r++) {
+    const ang = -Math.PI + (r / 24) * Math.PI * 2;
+    globalFeat[40 + r] = castLidarRay(terrain, selfX, selfY, ang, 240, 12);
+  }
 
   // 2. Local ego-centric high-res grid [3, 16, 16] (±192px around actor)
   const lh = S.LOCAL_H;
@@ -227,7 +293,7 @@ export function encodeBattleState(scene, character, opts = {}) {
     else stampGlobal(cx, cy, 1, 0.75);
   }
 
-  // 4. Entity tokens (up to 12 alive characters sorted by enemy-first / distance, plus up to 4 mines)
+  // 4. Entity tokens (up to 12 alive characters sorted enemy-first by distance, plus up to 4 mines)
   const teamAliveCounts = {};
   for (let i = 0; i < aliveChars.length; i++) {
     const tid = aliveChars[i].teamId;
@@ -262,18 +328,18 @@ export function encodeBattleState(scene, character, opts = {}) {
     const isAlly = e.teamId === character.teamId;
     const isEnemy = !isAlly;
 
-    const directLos = rayClear(scene, selfX, selfY, ex, ey, 16) ? 1.0 : 0.0;
+    const directLos = rayClear(scene, selfX, selfY, ex, ey, 14) ? 1.0 : 0.0;
     const midX = (selfX + ex) * 0.5;
-    const apexY = Math.min(selfY, ey) - clamp(dist * 0.38, 90, 280);
+    const apexY = Math.min(selfY, ey) - clamp(dist * 0.42, 95, 310);
     const highArcClear =
-      rayClear(scene, selfX, selfY, midX, apexY, 22) && rayClear(scene, midX, apexY, ex, ey, 22) ? 1.0 : 0.0;
+      rayClear(scene, selfX, selfY, midX, apexY, 20) && rayClear(scene, midX, apexY, ex, ey, 20) ? 1.0 : 0.0;
 
     let allyNear = 0;
     let enemyCluster = 0;
     for (let j = 0; j < aliveChars.length; j++) {
       const o = aliveChars[j];
       if (o.teamId === character.teamId) {
-        if (Math.abs((o.centerX ?? o.x) - ex) < 145) allyNear = 1.0;
+        if (Math.abs((o.centerX ?? o.x) - ex) < 165) allyNear = 1.0;
       } else if (o !== e && Math.hypot((o.centerX ?? o.x) - ex, (o.centerY ?? o.y) - ey) < 95) {
         enemyCluster += 1;
       }
@@ -304,6 +370,15 @@ export function encodeBattleState(scene, character, opts = {}) {
     entityTokens[base + 21] = clamp((teamAliveCounts[e.teamId] || 1) / 4, 0, 1);
     entityTokens[base + 22] = dist < 130 ? 1.0 : 0.0;
     entityTokens[base + 23] = 1.0; // valid flag
+
+    // 8-point terrain silhouette profile along the corridor to this entity
+    for (let k = 0; k < 8; k++) {
+      const t = (k + 1) / 9;
+      const sx = selfX + dx * t;
+      const ly = selfY + dy * t;
+      entityTokens[base + 24 + k] = sampleRidgeAboveLine(terrain, sx, ly, wy);
+    }
+
     entityMask[tokIdx] = 1.0;
     entities.push({ ref: e, x: ex, y: ey, isEnemy, isAlly, isMine: false, allyNear: allyNear > 0.5 });
   }
@@ -335,6 +410,7 @@ export function encodeBattleState(scene, character, opts = {}) {
     globalGrid,
     entityTokens,
     entityMask,
+    weaponFeats,
     weaponMask,
     entities,
   };

@@ -15,13 +15,11 @@ import { WORLD_W } from './constants.js';
 import {
   NEURAL_AI_SPEC,
   MOVE_ACTIONS,
-  RETREAT_ACTIONS,
   AI_DIFFICULTY_ORDER,
   AI_DIFFICULTY_PROFILES,
-  angleBinResToAim,
-  powerBinResToValue,
 } from './ai/neuralConfig.js';
 import { encodeBattleState, isWalkStepSafe } from './ai/stateEncoder.js';
+import { selectBestNeuralProposal, selectBestNeuralRetreat } from './ai/policySearch.js';
 import {
   getLoadedPolicy,
   loadPolicyWeights,
@@ -89,11 +87,7 @@ export class AIController {
     if (!policy) return;
 
     const obs = encodeBattleState(this.scene, character, { isRetreatPhase: true });
-    const act = policy.act(obs, {
-      temperature: this.profile.temperature,
-      topP: this.profile.topP,
-    });
-    const r = RETREAT_ACTIONS[act.retreatAction] || RETREAT_ACTIONS[0];
+    const r = selectBestNeuralRetreat(this.scene, character, policy, obs, this.profile);
     if (r.dir !== 0 && isWalkStepSafe(this.scene, character, r.dir, 26)) {
       this._retreatDir = r.dir;
       this._retreatWalkTimer = r.duration;
@@ -179,6 +173,7 @@ export class AIController {
         this.timer -= dt;
 
         if (Math.abs(diff) < 0.03 && this.timer <= 0) {
+          s.aimAngle = this.plan.aimAngle;
           const w = s.getSelectedWeapon();
           if (w && (w.instantFire || w.targetMap)) {
             this.state = 'DONE';
@@ -196,7 +191,8 @@ export class AIController {
       case 'CHARGE': {
         s.chargeRatio = Math.min(1, s.chargeRatio + dt * 0.85);
         if (s.chargeRatio >= this.plan.power) {
-          const finalPower = s.chargeRatio;
+          const finalPower = this.plan.power;
+          s.aimAngle = this.plan.aimAngle;
           s.isCharging = false;
           s.chargeRatio = 0;
           this.state = 'DONE';
@@ -229,18 +225,8 @@ export class AIController {
 
     const obs = encodeBattleState(this.scene, character, { isRetreatPhase: false });
     const p = this.profile;
-    const act = policy.act(obs, {
-      temperature: p.temperature,
-      weaponTemp: p.weaponTemp,
-      angleTemp: p.angleTemp,
-      powerTemp: p.powerTemp,
-      topP: p.topP,
-    });
-
-    const angScatter = p.angleScatter > 0 ? (Math.random() - 0.5) * 2 * p.angleScatter : 0;
-    const pwrScatter = p.powerScatter > 0 ? (Math.random() - 0.5) * 2 * p.powerScatter : 0;
-    const aim = angleBinResToAim(act.angleBin, act.angleResidual, angScatter);
-    const power = powerBinResToValue(act.powerBin, act.powerResidual, pwrScatter);
+    const chosen = selectBestNeuralProposal(this.scene, character, policy, obs, p);
+    const { act, aim, power, targetPoint, enemyEnt } = chosen;
 
     const mv = allowMove && !this.scene._multiShotActive ? MOVE_ACTIONS[act.moveAction] : MOVE_ACTIONS[0];
     let walkDir = mv.dir;
@@ -252,23 +238,7 @@ export class AIController {
       jump = false;
     }
 
-    const chosenEnt = act.targetEntitySlot >= 0 ? obs.entities[act.targetEntitySlot] : null;
-    const enemyEnt = chosenEnt && chosenEnt.isEnemy ? chosenEnt : obs.entities.find((e) => e.isEnemy);
     const targetRef = enemyEnt?.ref || enemies[0];
-
-    const w = character.weapons[act.weaponIdx];
-    let targetPoint = null;
-    if (w && w.kind === 'airstrike') {
-      const fuzz = p.airstrikeFuzz > 0 ? (Math.random() - 0.5) * 2 * p.airstrikeFuzz : 0;
-      const baseX = enemyEnt ? enemyEnt.x : (this.scene.worldW || WORLD_W) * power;
-      targetPoint = { x: Math.max(80, Math.min((this.scene.worldW || WORLD_W) - 80, baseX + fuzz)), y: enemyEnt?.y ?? 240 };
-    } else if (w && w.kind === 'barrier') {
-      const rad = 42 + power * 90;
-      targetPoint = {
-        x: (character.centerX ?? character.x) + Math.cos(aim.worldAngle) * rad,
-        y: (character.centerY ?? character.y - 22) + Math.sin(aim.worldAngle) * rad,
-      };
-    }
 
     return {
       weaponIdx: act.weaponIdx,

@@ -1,17 +1,23 @@
 'use strict';
 
 /**
- * Neural AI Model Architecture Hyperparameters, Action Space Codec,
+ * Neural AI Model Architecture Hyperparameters (SCRP v2), Action Space Codec,
  * and 5-Tier Difficulty Profiles (Novice -> Easy -> Medium -> Hard -> Master).
+ *
+ * SCRP v2 upgrades:
+ *  - 24-ray 360-degree local obstacle lidar in `globalFeat[40..63]`
+ *  - 8-point terrain silhouette ridge profile per entity token (`ENTITY_DIM = 32`)
+ *  - Explicit 16-dim weapon physics descriptors (`weaponFeats [9, 16]`) as Transformer tokens
+ *  - Causal Target -> Weapon -> Angle (72 bins x 5 deg + residual) -> Power (32 bins + residual) heads
  */
 
 export const NEURAL_AI_SPEC = Object.freeze({
-  VERSION: 1,
+  VERSION: 2,
   MAGIC: 0x50524353, // 'SCRP' little-endian
   WEIGHTS_URL: 'assets/ai/scraps_policy_v1.bin',
 
   // Observation dimensions (shared verbatim between JS encoder and PyTorch model)
-  GLOBAL_DIM: 40,
+  GLOBAL_DIM: 64,
   LOCAL_C: 3,
   LOCAL_H: 16,
   LOCAL_W: 16,
@@ -20,21 +26,25 @@ export const NEURAL_AI_SPEC = Object.freeze({
   GLOBAL_MAP_H: 12,
   GLOBAL_MAP_W: 24,
   MAX_ENTITIES: 16,
-  ENTITY_DIM: 24,
+  ENTITY_DIM: 32,
+  N_WEAPONS: 9,
+  WEAPON_DIM: 16,
 
   // Transformer / backbone dimensions
-  D_MODEL: 64,
+  D_MODEL: 96,
   N_HEADS: 4,
-  FFN_DIM: 128,
+  FFN_DIM: 192,
   N_LAYERS: 2,
   EMB_DIM: 16,
-  COND_DIM: 96,
+  TARGET_COND_DIM: 128,
+  AIM_COND_DIM: 160,
+  AIM_HIDDEN_DIM: 128,
+  POWER_COND_DIM: 128,
 
   // Action space sizes
   N_MOVE: 7,
-  N_WEAPONS: 9,
-  N_ANGLE_BINS: 36,
-  N_POWER_BINS: 16,
+  N_ANGLE_BINS: 72,
+  N_POWER_BINS: 32,
   N_RETREAT: 5,
 });
 
@@ -75,67 +85,100 @@ export const AI_DIFFICULTY_PROFILES = Object.freeze({
     id: 'novice',
     label: 'Novice',
     tier: 1,
-    temperature: 2.15,
-    weaponTemp: 2.1,
-    angleTemp: 2.0,
-    powerTemp: 2.0,
-    topP: 0.98,
-    angleScatter: 0.26,
-    powerScatter: 0.24,
-    airstrikeFuzz: 155,
+    temperature: 2.85,
+    targetTemp: 2.7,
+    weaponTemp: 2.9,
+    angleTemp: 2.8,
+    powerTemp: 2.7,
+    topP: 0.99,
+    searchRollouts: 1,
+    searchTemp: 2.85,
+    refineTopM: 0,
+    refineRounds: 0,
+    moveFallback: false,
+    angleScatter: 0.50,
+    powerScatter: 0.40,
+    airstrikeFuzz: 270,
     thinkTime: 0.88,
   }),
   easy: Object.freeze({
     id: 'easy',
     label: 'Easy',
     tier: 2,
-    temperature: 1.38,
+    temperature: 1.25,
+    targetTemp: 1.15,
     weaponTemp: 1.35,
-    angleTemp: 1.3,
-    powerTemp: 1.3,
+    angleTemp: 1.20,
+    powerTemp: 1.20,
     topP: 0.92,
+    searchRollouts: 2,
+    searchTemp: 1.20,
+    refineTopM: 0,
+    refineRounds: 0,
+    moveFallback: false,
     angleScatter: 0.145,
-    powerScatter: 0.14,
-    airstrikeFuzz: 95,
+    powerScatter: 0.135,
+    airstrikeFuzz: 105,
     thinkTime: 0.78,
   }),
   medium: Object.freeze({
     id: 'medium',
     label: 'Medium',
     tier: 3,
-    temperature: 0.78,
-    weaponTemp: 0.82,
-    angleTemp: 0.72,
-    powerTemp: 0.72,
+    temperature: 0.65,
+    targetTemp: 0.60,
+    weaponTemp: 0.72,
+    angleTemp: 0.58,
+    powerTemp: 0.58,
     topP: 0.84,
-    angleScatter: 0.055,
-    powerScatter: 0.055,
-    airstrikeFuzz: 42,
+    searchRollouts: 5,
+    searchTemp: 0.72,
+    refineJitter: 0.05,
+    refineTopM: 1,
+    refineRounds: 1,
+    moveFallback: false,
+    angleScatter: 0.068,
+    powerScatter: 0.068,
+    airstrikeFuzz: 54,
     thinkTime: 0.68,
   }),
   hard: Object.freeze({
     id: 'hard',
     label: 'Hard',
     tier: 4,
-    temperature: 0.34,
-    weaponTemp: 0.42,
-    angleTemp: 0.30,
-    powerTemp: 0.30,
-    topP: 0.68,
-    angleScatter: 0.015,
-    powerScatter: 0.015,
-    airstrikeFuzz: 14,
+    temperature: 0.25,
+    targetTemp: 0.22,
+    weaponTemp: 0.30,
+    angleTemp: 0.22,
+    powerTemp: 0.22,
+    topP: 0.62,
+    searchRollouts: 12,
+    searchTemp: 0.82,
+    refineJitter: 0.08,
+    refineTopM: 2,
+    refineRounds: 2,
+    moveFallback: true,
+    angleScatter: 0.036,
+    powerScatter: 0.036,
+    airstrikeFuzz: 24,
     thinkTime: 0.58,
   }),
   master: Object.freeze({
     id: 'master',
     label: 'Master',
     tier: 5,
-    temperature: 0.10,
-    weaponTemp: 0.14,
-    angleTemp: 0.08,
-    powerTemp: 0.08,
-    topP: 0.45,
+    temperature: 0.04,
+    targetTemp: 0.04,
+    weaponTemp: 0.05,
+    angleTemp: 0.03,
+    powerTemp: 0.03,
+    topP: 0.22,
+    searchRollouts: 48,
+    searchTemp: 1.15,
+    refineJitter: 0.14,
+    refineTopM: 5,
+    refineRounds: 3,
+    moveFallback: true,
     angleScatter: 0.0,
     powerScatter: 0.0,
     airstrikeFuzz: 0,
@@ -151,7 +194,7 @@ export function wrapAngle(rad) {
 }
 
 /**
- * Encodes a `(facing, localAngle)` pair into `{ bin: 0..35, res: [-0.5, 0.5] }`.
+ * Encodes a `(facing, localAngle)` pair into `{ bin: 0..71, res: [-0.5, 0.5] }`.
  */
 export function aimToAngleBinRes(facing, localAngle) {
   const worldAngle = wrapAngle(facing >= 0 ? localAngle : Math.PI - localAngle);
@@ -179,7 +222,7 @@ export function angleBinResToAim(bin, res = 0, scatter = 0) {
 }
 
 /**
- * Encodes a continuous charge power `[0.05, 1.0]` into `{ bin: 0..15, res: [-0.5, 0.5] }`.
+ * Encodes a continuous charge power `[0.05, 1.0]` into `{ bin: 0..31, res: [-0.5, 0.5] }`.
  */
 export function powerToBinRes(power) {
   const lo = 0.05;

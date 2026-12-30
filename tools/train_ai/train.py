@@ -1,20 +1,13 @@
 """
-Self-Play PPO Training Orchestrator for the Scraps Micro-Transformer AI Policy.
-
-Runs parallel JavaScriptCore (`jsc`) headless battle rollouts using the exact
-production `NeuralPolicyModel` (`src/game/ai/neuralInference.js`), trains the
-PyTorch mirror (`tools/train_ai/model.py`) with clipped PPO + GAE + historical
-league opponents + optional KL-anchor regularization, and exports quantized int8
-SCRP v1 weights (`assets/ai/scraps_policy_v1.bin`, ~158 KB).
+Two-Stage Training Orchestrator for the Scraps Micro-Transformer AI Policy (SCRP v2):
+  Stage 1: Parallel JSC Exact-Physics Oracle Distillation (supervised pre-training
+           with smooth-neighbor angle/power targets + high-precision continuous residuals)
+  Stage 2: Parallel JSC Self-Play PPO + Historical League + KL-anchor refinement
+  Export : Quantized int8 SCRP v2 binary (`assets/ai/scraps_policy_v1.bin`)
 
 Usage:
-  # Continue self-play PPO refinement from existing weights:
   tools/train_ai/.venv/bin/python tools/train_ai/train.py \
-      --init-weights assets/ai/scraps_policy_v1.bin --ppo-iters 12 --ppo-matches 64 --workers 6
-
-  # Train from scratch via pure self-play PPO:
-  tools/train_ai/.venv/bin/python tools/train_ai/train.py \
-      --from-scratch --ppo-iters 40 --ppo-matches 64 --workers 6
+      --oracle-matches 540 --bc-epochs 55 --ppo-iters 16 --ppo-matches 64 --workers 6
 """
 
 import argparse
@@ -34,7 +27,8 @@ from model import (
     load_weights_bin,
     GLOBAL_DIM, LOCAL_C, LOCAL_H, LOCAL_W,
     GLOBAL_MAP_C, GLOBAL_MAP_H, GLOBAL_MAP_W,
-    MAX_ENTITIES, ENTITY_DIM, N_WEAPONS,
+    MAX_ENTITIES, ENTITY_DIM, N_WEAPONS, WEAPON_DIM,
+    N_ANGLE_BINS, N_POWER_BINS,
 )
 
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc'
@@ -44,6 +38,7 @@ OBS_FLOATS = (
     + GLOBAL_MAP_C * GLOBAL_MAP_H * GLOBAL_MAP_W
     + MAX_ENTITIES * ENTITY_DIM
     + MAX_ENTITIES
+    + N_WEAPONS * WEAPON_DIM
     + N_WEAPONS
 )
 
@@ -62,8 +57,181 @@ def unpack_obs_batch(b64_list):
     e_sz = MAX_ENTITIES * ENTITY_DIM
     et = flat[:, off:off + e_sz].reshape(n, MAX_ENTITIES, ENTITY_DIM); off += e_sz
     em = flat[:, off:off + MAX_ENTITIES]; off += MAX_ENTITIES
+    w_sz = N_WEAPONS * WEAPON_DIM
+    wf = flat[:, off:off + w_sz].reshape(n, N_WEAPONS, WEAPON_DIM); off += w_sz
     wm = flat[:, off:off + N_WEAPONS]
-    return gf, lg, gg, et, em, wm
+    return gf, lg, gg, et, em, wf, wm
+
+
+def run_oracle_worker(worker_id, matches_per_worker, base_seed):
+    cmd = [JSC, '-m', 'tools/train_ai/harvest_oracle.mjs', '--', str(worker_id), str(matches_per_worker), str(base_seed)]
+    out = subprocess.check_output(cmd, text=True)
+    recs = []
+    meta = None
+    for line in out.splitlines():
+        line = line.strip()
+        if not line.startswith('{'):
+            continue
+        obj = json.loads(line)
+        if obj.get('_meta'):
+            meta = obj
+        else:
+            recs.append(obj)
+    return recs, meta
+
+
+def harvest_oracle_dataset(total_matches, workers, base_seed, cache_path):
+    t0 = time.time()
+    per_w = max(1, (total_matches + workers - 1) // workers)
+    all_recs = []
+    dmg_sum = self_sum = 0.0
+    m_sum = 0
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(run_oracle_worker, w, per_w, base_seed) for w in range(workers)]
+        for f in futs:
+            recs, meta = f.result()
+            all_recs.extend(recs)
+            if meta:
+                dmg_sum += meta['avgOracleDmgA'] * meta['matches']
+                self_sum += meta['avgOracleSelfA'] * meta['matches']
+                m_sum += meta['matches']
+
+    print(
+        f'[ORACLE] Harvested {len(all_recs):,} exact-physics steps from {m_sum} matches '
+        f'(oracle avg dmg={dmg_sum/max(1,m_sum):.0f}, self={self_sum/max(1,m_sum):.1f}) in {time.time()-t0:.1f}s'
+    )
+    b64s = [r['obs'] for r in all_recs]
+    gf, lg, gg, et, em, wf, wm = unpack_obs_batch(b64s)
+
+    data = {
+        'gf': gf, 'lg': lg, 'gg': gg, 'et': et, 'em': em, 'wf': wf, 'wm': wm,
+        'move': np.array([r['move'] for r in all_recs], dtype=np.int64),
+        'target_slot': np.array([r['targetSlot'] for r in all_recs], dtype=np.int64),
+        'weapon': np.array([r['weapon'] for r in all_recs], dtype=np.int64),
+        'angle_bin': np.array([r['angleBin'] for r in all_recs], dtype=np.int64),
+        'angle_res': np.array([r['angleRes'] for r in all_recs], dtype=np.float32),
+        'power_bin': np.array([r['powerBin'] for r in all_recs], dtype=np.int64),
+        'power_res': np.array([r['powerRes'] for r in all_recs], dtype=np.float32),
+        'retreat': np.array([r['retreat'] for r in all_recs], dtype=np.int64),
+        'val': np.array([r['val'] for r in all_recs], dtype=np.float32),
+    }
+    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+    np.savez_compressed(cache_path, **data)
+    return data
+
+
+def smooth_circular_ce(logits, targets, n_bins, neighbor_w=0.075):
+    """Circular label-smoothed cross-entropy so adjacent +-1 angle bins share gradient."""
+    log_p = F.log_softmax(logits, dim=-1)
+    n_prev = (targets - 1) % n_bins
+    n_next = (targets + 1) % n_bins
+    loss_c = -log_p.gather(1, targets.unsqueeze(1)).squeeze(1)
+    loss_l = -log_p.gather(1, n_prev.unsqueeze(1)).squeeze(1)
+    loss_r = -log_p.gather(1, n_next.unsqueeze(1)).squeeze(1)
+    return ((1.0 - 2.0 * neighbor_w) * loss_c + neighbor_w * (loss_l + loss_r)).mean()
+
+
+def smooth_linear_ce(logits, targets, n_bins, neighbor_w=0.075):
+    """Linear neighbor-smoothed cross-entropy for ordered power bins."""
+    log_p = F.log_softmax(logits, dim=-1)
+    n_prev = (targets - 1).clamp(min=0)
+    n_next = (targets + 1).clamp(max=n_bins - 1)
+    loss_c = -log_p.gather(1, targets.unsqueeze(1)).squeeze(1)
+    loss_l = -log_p.gather(1, n_prev.unsqueeze(1)).squeeze(1)
+    loss_r = -log_p.gather(1, n_next.unsqueeze(1)).squeeze(1)
+    return ((1.0 - 2.0 * neighbor_w) * loss_c + neighbor_w * (loss_l + loss_r)).mean()
+
+
+def train_supervised(model, data, epochs=55, batch_size=256, lr=2.2e-3):
+    N = data['gf'].shape[0]
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=1.2e-4)
+
+    T = {k: torch.from_numpy(v) for k, v in data.items()}
+    t0 = time.time()
+    for ep in range(1, epochs + 1):
+        model.train()
+        perm = torch.randperm(N)
+        tot_loss = 0.0
+        n_batches = 0
+        t_ok = t_den = w_ok = w_den = a_ok = p_ok = 0
+
+        for start in range(0, N, batch_size):
+            idx = perm[start:start + batch_size]
+            gf = T['gf'][idx]; lg = T['lg'][idx]; gg = T['gg'][idx]
+            et = T['et'][idx]; em = T['em'][idx]
+            wf = T['wf'][idx]; wm = T['wm'][idx]
+            mv = T['move'][idx]; ts = T['target_slot'][idx]; wp = T['weapon'][idx]
+            ab = T['angle_bin'][idx]; ar = T['angle_res'][idx]
+            pb = T['power_bin'][idx]; pr = T['power_res'][idx]
+            rt = T['retreat'][idx]; val = T['val'][idx]
+
+            safe_ts = ts.clamp(min=0)
+            safe_wp = wp.clamp(min=0)
+            safe_ab = ab.clamp(min=0)
+            out = model(gf, lg, gg, et, em, wf, wm, safe_ts, safe_wp, safe_ab, angle_res_override=ar)
+
+            loss = torch.tensor(0.0)
+            mv_m = mv >= 0
+            if mv_m.any():
+                loss = loss + 0.7 * F.cross_entropy(out['move_logits'][mv_m], mv[mv_m])
+
+            ts_m = ts >= 0
+            if ts_m.any():
+                loss = loss + 1.2 * F.cross_entropy(out['target_logits'][ts_m], ts[ts_m])
+                with torch.no_grad():
+                    t_ok += int((out['target_logits'][ts_m].argmax(1) == ts[ts_m]).sum())
+                    t_den += int(ts_m.sum())
+
+            wp_m = wp >= 0
+            if wp_m.any():
+                loss = loss + 1.4 * F.cross_entropy(out['weapon_logits'][wp_m], wp[wp_m])
+                loss = loss + 2.2 * smooth_circular_ce(out['angle_logits'][wp_m], ab[wp_m], N_ANGLE_BINS, 0.075)
+                loss = loss + 1.8 * smooth_linear_ce(out['power_logits'][wp_m], pb[wp_m], N_POWER_BINS, 0.075)
+
+                # Supervise continuous residual on true bin AND teach +-1 adjacent bins to pull toward true value
+                pred_ar = out['angle_res_all'][wp_m].gather(1, ab[wp_m].unsqueeze(1)).squeeze(1)
+                pred_pr = out['power_res_all'][wp_m].gather(1, pb[wp_m].unsqueeze(1)).squeeze(1)
+                loss = loss + 4.5 * F.smooth_l1_loss(pred_ar, ar[wp_m])
+                loss = loss + 4.0 * F.smooth_l1_loss(pred_pr, pr[wp_m])
+
+                ab_prev = (ab[wp_m] - 1) % N_ANGLE_BINS
+                ab_next = (ab[wp_m] + 1) % N_ANGLE_BINS
+                pred_ar_prev = out['angle_res_all'][wp_m].gather(1, ab_prev.unsqueeze(1)).squeeze(1)
+                pred_ar_next = out['angle_res_all'][wp_m].gather(1, ab_next.unsqueeze(1)).squeeze(1)
+                loss = loss + 0.6 * F.smooth_l1_loss(pred_ar_prev, torch.full_like(pred_ar_prev, 0.48))
+                loss = loss + 0.6 * F.smooth_l1_loss(pred_ar_next, torch.full_like(pred_ar_next, -0.48))
+
+                with torch.no_grad():
+                    w_ok += int((out['weapon_logits'][wp_m].argmax(1) == wp[wp_m]).sum())
+                    w_den += int(wp_m.sum())
+                    a_pred = out['angle_logits'][wp_m].argmax(1)
+                    a_diff = torch.minimum((a_pred - ab[wp_m]).abs(), N_ANGLE_BINS - (a_pred - ab[wp_m]).abs())
+                    a_ok += int((a_diff <= 1).sum())
+                    p_pred = out['power_logits'][wp_m].argmax(1)
+                    p_ok += int(((p_pred - pb[wp_m]).abs() <= 1).sum())
+
+            rt_m = rt >= 0
+            if rt_m.any():
+                loss = loss + 1.0 * F.cross_entropy(out['retreat_logits'][rt_m], rt[rt_m])
+
+            loss = loss + 0.25 * F.mse_loss(out['value'], val)
+
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.5)
+            opt.step()
+
+            tot_loss += float(loss.item())
+            n_batches += 1
+
+        sched.step()
+        if ep == 1 or ep % 5 == 0 or ep == epochs:
+            print(
+                f'[DISTILL] Ep {ep:02d}/{epochs} | loss={tot_loss/n_batches:.3f} | '
+                f'tgt={100*t_ok/max(1,t_den):.1f}% | weap={100*w_ok/max(1,w_den):.1f}% | '
+                f'ang(±5°)={100*a_ok/max(1,w_den):.1f}% | pwr(±3%)={100*p_ok/max(1,w_den):.1f}% | {time.time()-t0:.1f}s'
+            )
 
 
 def run_ppo_worker(worker_id, matches_per_worker, base_seed, policy_bin, opp_arg, temp, eval_only=False):
@@ -93,7 +261,7 @@ def evaluate_policy(policy_bin, opp_bin, matches, workers, seed):
     dmgA = selfA = 0.0
     tot_m = 0
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        futs = [ex.submit(run_ppo_worker, w, per_w, seed, policy_bin, opp_bin, 0.12, True) for w in range(workers)]
+        futs = [ex.submit(run_ppo_worker, w, per_w, seed, policy_bin, opp_bin, 0.05, True) for w in range(workers)]
         for f in futs:
             _, s = f.result()
             if not s:
@@ -111,8 +279,8 @@ def evaluate_policy(policy_bin, opp_bin, matches, workers, seed):
     }
 
 
-def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_iter=64, workers=6,
-              gamma=0.96, gae_lambda=0.94, clip_eps=0.18, kl_coef=0.03, lr=3.0e-4):
+def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_iter=60, workers=6,
+              gamma=0.96, gae_lambda=0.94, clip_eps=0.16, kl_coef=0.05, lr=1.8e-4):
     os.makedirs(out_dir, exist_ok=True)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     league = [baseline_bin] if baseline_bin else []
@@ -122,7 +290,7 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
 
     for it in range(1, iters + 1):
         t0 = time.time()
-        cur_bin = os.path.join(out_dir, f'policy_iter_{it}.bin')
+        cur_bin = os.path.join(out_dir, f'policy_v2_iter_{it}.bin')
         export_weights_bin(model, cur_bin, quantize_int8=True)
         if it == 1 or it % 3 == 0:
             league.append(cur_bin)
@@ -135,7 +303,7 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
             futs = []
             for w in range(workers):
                 opp = 'self' if (w % 2 == 0 or not league) else league[(it + w) % len(league)]
-                futs.append(ex.submit(run_ppo_worker, w, per_w, 40000 + it * 700, cur_bin, opp, 0.55, False))
+                futs.append(ex.submit(run_ppo_worker, w, per_w, 52000 + it * 733, cur_bin, opp, 0.32, False))
             for f in futs:
                 tr, s = f.result()
                 trajs.extend(tr)
@@ -144,8 +312,7 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
                     roll_self += s['avgSelfDmgA'] * s['numMatches']
                     roll_m += s['numMatches']
 
-        # Compute GAE returns & advantages
-        b64s, moves, weapons, abins, pbins, old_lps, advs, rets = [], [], [], [], [], [], [], []
+        b64s, moves, tslots, weapons, abins, pbins, old_lps, advs, rets = [], [], [], [], [], [], [], [], []
         for steps in trajs:
             t_len = len(steps)
             if t_len == 0:
@@ -163,6 +330,7 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
             for t, s in enumerate(steps):
                 b64s.append(s['obs'])
                 moves.append(s['move'])
+                tslots.append(s['targetSlot'])
                 weapons.append(s['weapon'])
                 abins.append(s['angleBin'])
                 pbins.append(s['powerBin'])
@@ -173,10 +341,12 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
         n_steps = len(b64s)
         if n_steps < 64:
             continue
-        gf, lg, gg, et, em, wm = unpack_obs_batch(b64s)
+        gf, lg, gg, et, em, wf, wm = unpack_obs_batch(b64s)
         t_gf = torch.from_numpy(gf); t_lg = torch.from_numpy(lg); t_gg = torch.from_numpy(gg)
-        t_et = torch.from_numpy(et); t_em = torch.from_numpy(em); t_wm = torch.from_numpy(wm)
+        t_et = torch.from_numpy(et); t_em = torch.from_numpy(em)
+        t_wf = torch.from_numpy(wf); t_wm = torch.from_numpy(wm)
         t_mv = torch.tensor(moves, dtype=torch.long)
+        t_ts = torch.tensor(tslots, dtype=torch.long)
         t_wp = torch.tensor(weapons, dtype=torch.long)
         t_ab = torch.tensor(abins, dtype=torch.long)
         t_pb = torch.tensor(pbins, dtype=torch.long)
@@ -185,10 +355,11 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
         t_adv = (t_adv - t_adv.mean()) / (t_adv.std() + 1e-6)
         t_ret = torch.tensor(rets, dtype=torch.float32)
 
-        ref_w_p = ref_a_p = ref_p_p = None
+        ref_t_p = ref_w_p = ref_a_p = ref_p_p = None
         if ref_model is not None and kl_coef > 0:
             with torch.no_grad():
-                ref_out = ref_model(t_gf, t_lg, t_gg, t_et, t_em, t_wm, t_wp, t_ab)
+                ref_out = ref_model(t_gf, t_lg, t_gg, t_et, t_em, t_wf, t_wm, t_ts, t_wp, t_ab)
+                ref_t_p = F.softmax(ref_out['target_logits'], dim=-1)
                 ref_w_p = F.softmax(ref_out['weapon_logits'], dim=-1)
                 ref_a_p = F.softmax(ref_out['angle_logits'], dim=-1)
                 ref_p_p = F.softmax(ref_out['power_logits'], dim=-1)
@@ -199,13 +370,17 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
             perm = torch.randperm(n_steps)
             for s0 in range(0, n_steps, batch_size):
                 idx = perm[s0:s0 + batch_size]
-                out = model(t_gf[idx], t_lg[idx], t_gg[idx], t_et[idx], t_em[idx], t_wm[idx], t_wp[idx], t_ab[idx])
+                out = model(
+                    t_gf[idx], t_lg[idx], t_gg[idx], t_et[idx], t_em[idx],
+                    t_wf[idx], t_wm[idx], t_ts[idx], t_wp[idx], t_ab[idx]
+                )
 
                 lp_mv = F.log_softmax(out['move_logits'], dim=-1).gather(1, t_mv[idx].unsqueeze(1)).squeeze(1)
+                lp_ts = F.log_softmax(out['target_logits'], dim=-1).gather(1, t_ts[idx].unsqueeze(1)).squeeze(1)
                 lp_wp = F.log_softmax(out['weapon_logits'], dim=-1).gather(1, t_wp[idx].unsqueeze(1)).squeeze(1)
                 lp_ab = F.log_softmax(out['angle_logits'], dim=-1).gather(1, t_ab[idx].unsqueeze(1)).squeeze(1)
                 lp_pb = F.log_softmax(out['power_logits'], dim=-1).gather(1, t_pb[idx].unsqueeze(1)).squeeze(1)
-                new_lp = lp_mv + lp_wp + lp_ab + lp_pb
+                new_lp = lp_mv + lp_ts + lp_wp + lp_ab + lp_pb
 
                 ratio = torch.exp((new_lp - t_old_lp[idx]).clamp(-4.0, 4.0))
                 surr1 = ratio * t_adv[idx]
@@ -214,11 +389,12 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
                 value_loss = 0.5 * F.mse_loss(out['value'], t_ret[idx])
 
                 ent = -(F.softmax(out['weapon_logits'], dim=-1) * F.log_softmax(out['weapon_logits'], dim=-1)).sum(-1).mean()
-                loss = policy_loss + 0.5 * value_loss - 0.008 * ent
+                loss = policy_loss + 0.5 * value_loss - 0.005 * ent
 
                 if ref_w_p is not None:
                     kl = (
-                        F.kl_div(F.log_softmax(out['weapon_logits'], dim=-1), ref_w_p[idx], reduction='batchmean')
+                        F.kl_div(F.log_softmax(out['target_logits'], dim=-1), ref_t_p[idx], reduction='batchmean')
+                        + F.kl_div(F.log_softmax(out['weapon_logits'], dim=-1), ref_w_p[idx], reduction='batchmean')
                         + F.kl_div(F.log_softmax(out['angle_logits'], dim=-1), ref_a_p[idx], reduction='batchmean')
                         + F.kl_div(F.log_softmax(out['power_logits'], dim=-1), ref_p_p[idx], reduction='batchmean')
                     )
@@ -231,21 +407,21 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
 
         eval_str = ''
         if baseline_bin and (it % 2 == 0 or it == iters):
-            tmp_eval = os.path.join(out_dir, 'eval_tmp.bin')
+            tmp_eval = os.path.join(out_dir, 'eval_v2_tmp.bin')
             export_weights_bin(model, tmp_eval, quantize_int8=True)
-            ev = evaluate_policy(tmp_eval, baseline_bin, matches=18, workers=workers, seed=71001)
-            score = ev['winRate'] + 0.15 * ev['avgEnemyDmg'] - 0.4 * ev['avgSelfDmg']
+            ev = evaluate_policy(tmp_eval, baseline_bin, matches=18, workers=workers, seed=77001)
+            score = ev['winRate'] + 0.25 * ev['avgEnemyDmg'] - 0.6 * ev['avgSelfDmg']
             if score > best_score:
                 best_score = score
                 best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
             eval_str = (
                 f" | vsBase: {ev['winsA']}W-{ev['winsB']}L-{ev['draws']}D ({ev['winRate']:.0f}%) "
-                f"dmg={ev['avgEnemyDmg']:.0f} self={ev['avgSelfDmg']:.0f}"
+                f"dmg={ev['avgEnemyDmg']:.0f} self={ev['avgSelfDmg']:.1f}"
             )
 
         print(
             f"[PPO] Iter {it:02d}/{iters} | steps={n_steps:4d} | selfPlay dmg={roll_dmg/max(1,roll_m):.0f} "
-            f"self={roll_self/max(1,roll_m):.0f}{eval_str} | {time.time()-t0:.1f}s"
+            f"self={roll_self/max(1,roll_m):.1f}{eval_str} | {time.time()-t0:.1f}s"
         )
 
     model.load_state_dict(best_state)
@@ -253,33 +429,43 @@ def train_ppo(model, ref_model, baseline_bin, out_dir, iters=12, matches_per_ite
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--init-weights', type=str, default='assets/ai/scraps_policy_v1.bin')
-    ap.add_argument('--from-scratch', action='store_true')
+    ap.add_argument('--oracle-matches', type=int, default=540)
+    ap.add_argument('--bc-epochs', type=int, default=55)
     ap.add_argument('--ppo-iters', type=int, default=12)
-    ap.add_argument('--ppo-matches', type=int, default=64)
+    ap.add_argument('--ppo-matches', type=int, default=60)
     ap.add_argument('--workers', type=int, default=6)
-    ap.add_argument('--kl-coef', type=float, default=0.03)
+    ap.add_argument('--reuse-oracle', action='store_true')
+    ap.add_argument('--init-weights', type=str, default='')
     ap.add_argument('--out', type=str, default='assets/ai/scraps_policy_v1.bin')
     args = ap.parse_args()
 
-    torch.manual_seed(1337)
-    np.random.seed(1337)
+    torch.manual_seed(2026)
+    np.random.seed(2026)
 
     model = ScrapsPolicyNet()
-    ref_model = None
     os.makedirs('tools/train_ai/runs', exist_ok=True)
-    baseline_bin = 'tools/train_ai/runs/baseline.bin'
+    baseline_bin = 'tools/train_ai/runs/baseline_v2.bin'
 
-    if not args.from_scratch and args.init_weights and os.path.exists(args.init_weights):
+    if args.init_weights and os.path.exists(args.init_weights):
         load_weights_bin(model, args.init_weights)
-        ref_model = ScrapsPolicyNet()
-        ref_model.load_state_dict({k: v.detach().clone() for k, v in model.state_dict().items()})
-        ref_model.eval()
-        print(f'[INIT] Loaded policy weights from {args.init_weights}')
+        print(f'[INIT] Loaded existing SCRP v2 weights from {args.init_weights}')
     else:
-        print('[INIT] Initializing fresh ScrapsPolicyNet from scratch')
+        cache_path = 'tools/train_ai/data/oracle_v2_dataset.npz'
+        if args.reuse_oracle and os.path.exists(cache_path):
+            print(f'[ORACLE] Loading cached dataset from {cache_path}')
+            loaded = np.load(cache_path)
+            data = {k: loaded[k] for k in loaded.files}
+        else:
+            data = harvest_oracle_dataset(args.oracle_matches, args.workers, base_seed=15001, cache_path=cache_path)
+        train_supervised(model, data, epochs=args.bc_epochs)
 
     export_weights_bin(model, baseline_bin, quantize_int8=True)
+    ev0 = evaluate_policy(baseline_bin, 'self', matches=18, workers=args.workers, seed=75001)
+    print(f"[DISTILL Self-Play Check] dmg={ev0['avgEnemyDmg']:.0f} self={ev0['avgSelfDmg']:.1f} timeouts={ev0['timeouts']} stalls={ev0['stalls']}")
+
+    ref_model = ScrapsPolicyNet()
+    ref_model.load_state_dict({k: v.detach().clone() for k, v in model.state_dict().items()})
+    ref_model.eval()
 
     if args.ppo_iters > 0:
         train_ppo(
@@ -290,17 +476,16 @@ def main():
             iters=args.ppo_iters,
             matches_per_iter=args.ppo_matches,
             workers=args.workers,
-            kl_coef=args.kl_coef if ref_model is not None else 0.0,
         )
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     n_params, sz = export_weights_bin(model, args.out, quantize_int8=True)
-    ev = evaluate_policy(args.out, baseline_bin, matches=24, workers=args.workers, seed=81001)
+    ev_final = evaluate_policy(args.out, baseline_bin, matches=24, workers=args.workers, seed=81001)
     print(f'\n[FINAL] Exported {args.out} ({n_params:,} params, {sz/1024:.1f} KB int8)')
     print(
-        f"[FINAL Eval] vs Baseline: {ev['winsA']}W-{ev['winsB']}L-{ev['draws']}D ({ev['winRate']:.0f}%) "
-        f"dmg={ev['avgEnemyDmg']:.0f} self={ev['avgSelfDmg']:.0f} "
-        f"timeouts={ev['timeouts']} stalls={ev['stalls']}"
+        f"[FINAL Eval] vs Distill Baseline: {ev_final['winsA']}W-{ev_final['winsB']}L-{ev_final['draws']}D "
+        f"({ev_final['winRate']:.0f}%) dmg={ev_final['avgEnemyDmg']:.0f} self={ev_final['avgSelfDmg']:.1f} "
+        f"timeouts={ev_final['timeouts']} stalls={ev_final['stalls']}"
     )
 
 

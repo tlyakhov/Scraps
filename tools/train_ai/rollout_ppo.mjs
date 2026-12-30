@@ -1,12 +1,11 @@
 'use strict';
 
 /**
- * Parallel Headless Self-Play PPO Rollout Worker (JSC).
+ * Parallel Headless Self-Play PPO Rollout Worker (JSC) for SCRP v2.
  *
  * Runs complete Scraps matches inside `HeadlessBattleSimulator` using the exact
  * production `NeuralPolicyModel` (`src/game/ai/neuralInference.js`) for teamA (learner)
- * vs. either itself or an opponent checkpoint from the historical league, computing
- * per-turn shaped + terminal match rewards and streaming PPO trajectories to stdout.
+ * vs. itself or an opponent checkpoint, streaming full causal trajectories to stdout.
  *
  * Usage:
  *   jsc -m tools/train_ai/rollout_ppo.mjs -- <workerId> <numMatches> <baseSeed> <policyBin> [oppBin|self] [temp] [evalOnly]
@@ -49,6 +48,7 @@ function packObsBase64(obs) {
     S.GLOBAL_MAP_C * S.GLOBAL_MAP_H * S.GLOBAL_MAP_W +
     S.MAX_ENTITIES * S.ENTITY_DIM +
     S.MAX_ENTITIES +
+    S.N_WEAPONS * S.WEAPON_DIM +
     S.N_WEAPONS;
   const flat = new Float32Array(total);
   let off = 0;
@@ -57,6 +57,7 @@ function packObsBase64(obs) {
   flat.set(obs.globalGrid, off); off += obs.globalGrid.length;
   flat.set(obs.entityTokens, off); off += obs.entityTokens.length;
   flat.set(obs.entityMask, off); off += obs.entityMask.length;
+  flat.set(obs.weaponFeats, off); off += obs.weaponFeats.length;
   flat.set(obs.weaponMask, off);
   return bytesToBase64(new Uint8Array(flat.buffer));
 }
@@ -69,9 +70,6 @@ function makeRng(seed) {
   };
 }
 
-/**
- * Lightweight neural controller attached to `HeadlessBattleSimulator` during PPO rollouts.
- */
 class RolloutNeuralAI {
   constructor(scene, learnerModel, oppModel, temp, rng, evalOnly) {
     this.scene = scene;
@@ -121,8 +119,8 @@ class RolloutNeuralAI {
   _buildNeuralPlan(character, allowMove) {
     const obs = encodeBattleState(this.scene, character, { isRetreatPhase: false });
     const model = this._modelFor(character.teamId);
-    const t = this.evalOnly ? 0.12 : this.temp;
-    const act = model.act(obs, { temperature: t, topP: this.evalOnly ? 0.5 : 0.95, rng: this.rng });
+    const t = this.evalOnly ? 0.05 : this.temp;
+    const act = model.act(obs, { temperature: t, topP: this.evalOnly ? 0.25 : 0.92, rng: this.rng });
 
     const mv = allowMove && !this.scene._multiShotActive ? MOVE_ACTIONS[act.moveAction] : MOVE_ACTIONS[0];
     const aim = angleBinResToAim(act.angleBin, act.angleResidual, 0);
@@ -148,13 +146,14 @@ class RolloutNeuralAI {
         teamId: character.teamId,
         obs: packObsBase64(obs),
         move: act.moveAction,
+        targetSlot: act.targetEntitySlot,
         weapon: act.weaponIdx,
         angleBin: act.angleBin,
         powerBin: act.powerBin,
         retreat: act.retreatAction,
         logProb: act.logProb,
         value: act.value,
-        reward: -0.02, // mild time pressure
+        reward: -0.02,
       };
       this.steps.push(this._activeStep);
     }
@@ -178,7 +177,7 @@ class RolloutNeuralAI {
     if (!character || !character.alive) return;
     const obs = encodeBattleState(this.scene, character, { isRetreatPhase: true });
     const model = this._modelFor(character.teamId);
-    const act = model.act(obs, { temperature: this.evalOnly ? 0.12 : this.temp, rng: this.rng });
+    const act = model.act(obs, { temperature: this.evalOnly ? 0.05 : this.temp, rng: this.rng });
     const r = RETREAT_ACTIONS[act.retreatAction];
     if (r.dir !== 0 && isWalkStepSafe(this.scene, character, r.dir, 26)) {
       this._retreatDir = r.dir;
@@ -299,7 +298,7 @@ const numMatches = Number(arguments[1] || 16);
 const baseSeed = Number(arguments[2] || 30001);
 const policyPath = arguments[3];
 const oppArg = arguments[4] || 'self';
-const temp = Number(arguments[5] || 0.7);
+const temp = Number(arguments[5] || 0.45);
 const evalOnly = arguments[6] === '1';
 
 const learnerModel = new NeuralPolicyModel(parsePolicyWeightsBuffer(readFile(policyPath, 'binary')));
@@ -321,7 +320,7 @@ for (let m = 0; m < numMatches; m++) {
     seed,
     teamCount: 2,
     maxTurns: 34,
-    teamSkills: { teamA: 'hard', teamB: 'hard' },
+    teamSkills: { teamA: 'master', teamB: 'master' },
     teamSpecies: { teamA: pickSp(), teamB: pickSp() },
     rules: {
       mapSize: 'compact',
@@ -329,24 +328,23 @@ for (let m = 0; m < numMatches; m++) {
       teamACharacterCount: 2,
       teamBCharacterCount: 2,
       ammoMode: rng() < 0.6 ? 'standard' : 'double',
-      suddenDeathTurn: 16,
+      suddenDeathTurn: 18,
     },
   });
 
   const neuralAi = new RolloutNeuralAI(sim, learnerModel, oppModel, temp, rng, evalOnly);
   sim.ai = neuralAi;
 
-  // Hook turn finalization to attach per-turn dense shaped rewards to the active learner step
   const origFinalize = sim._finalizeActiveTurnLog.bind(sim);
   sim._finalizeActiveTurnLog = () => {
     const entry = sim._activeTurnEntry;
     if (entry && neuralAi._activeStep && neuralAi._activeStep.teamId === entry.teamId) {
-      let r = -0.02;
-      r += (entry.enemyDamage || 0) / 85.0;
-      r -= (entry.selfDamage || 0) / 60.0;
-      r -= (entry.friendlyDamage || 0) / 70.0;
-      r += (entry.kills || 0) * 0.45;
-      if (entry.timedOut) r -= 0.4;
+      let r = -0.025;
+      r += (entry.enemyDamage || 0) / 70.0;
+      r -= (entry.selfDamage || 0) / 45.0;
+      r -= (entry.friendlyDamage || 0) / 55.0;
+      r += (entry.kills || 0) * 0.55;
+      if (entry.timedOut) r -= 0.45;
       neuralAi._activeStep.reward = Number(r.toFixed(4));
       neuralAi._activeStep = null;
     }
@@ -368,14 +366,13 @@ for (let m = 0; m < numMatches; m++) {
   }
 
   if (!evalOnly && neuralAi.steps.length > 0) {
-    // Split trajectory per team so GAE computes exact per-team returns
     const byTeam = {};
     for (const st of neuralAi.steps) {
       if (!byTeam[st.teamId]) byTeam[st.teamId] = [];
       byTeam[st.teamId].push(st);
     }
     for (const [tid, traj] of Object.entries(byTeam)) {
-      const outcomeReward = report.winnerSlot === 'draw' ? 0.0 : report.winnerSlot === tid ? 1.5 : -1.5;
+      const outcomeReward = report.winnerSlot === 'draw' ? 0.0 : report.winnerSlot === tid ? 1.6 : -1.6;
       traj[traj.length - 1].reward = Number((traj[traj.length - 1].reward + outcomeReward).toFixed(4));
       print(JSON.stringify({ type: 'traj', steps: traj }));
     }

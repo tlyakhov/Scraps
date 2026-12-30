@@ -108,7 +108,8 @@ test('encodeBattleState produces finite exact-shape tensors and respects weapon 
   assertEqual(obs.globalFeat.length, NEURAL_AI_SPEC.GLOBAL_DIM, 'globalFeat matches GLOBAL_DIM');
   assertEqual(obs.localGrid.length, 3 * 16 * 16, 'localGrid is 3x16x16');
   assertEqual(obs.globalGrid.length, 3 * 12 * 24, 'globalGrid is 3x12x24');
-  assertEqual(obs.entityTokens.length, 16 * 24, 'entityTokens is 16x24');
+  assertEqual(obs.entityTokens.length, NEURAL_AI_SPEC.MAX_ENTITIES * NEURAL_AI_SPEC.ENTITY_DIM, 'entityTokens matches MAX_ENTITIES x ENTITY_DIM');
+  assertEqual(obs.weaponFeats.length, NEURAL_AI_SPEC.N_WEAPONS * NEURAL_AI_SPEC.WEAPON_DIM, 'weaponFeats matches N_WEAPONS x WEAPON_DIM');
   assertEqual(obs.weaponMask[3], 0, 'Depleted weapon slot 3 is masked out');
   assertEqual(obs.weaponMask[4], 0, 'Depleted weapon slot 4 is masked out');
   assertEqual(obs.weaponMask[0], 1, 'Infinite shared slot 0 is enabled');
@@ -127,13 +128,15 @@ test('Trained Micro-Transformer weights load cleanly and run pure-JS inference w
   const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
   const obs = encodeBattleState(scene, aiCharacter);
 
+  // Warm up JIT once, then verify steady-state inference latency
+  policy.act(obs, { temperature: 0.1 });
   const t0 = Date.now();
   const act = policy.act(obs, { temperature: 0.1 });
   const elapsedMs = Date.now() - t0;
 
-  assert(act.weaponIdx >= 0 && act.weaponIdx < 9, 'Valid weaponIdx output');
-  assert(act.angleBin >= 0 && act.angleBin < 36, 'Valid angleBin output');
-  assert(act.powerBin >= 0 && act.powerBin < 16, 'Valid powerBin output');
+  assert(act.weaponIdx >= 0 && act.weaponIdx < NEURAL_AI_SPEC.N_WEAPONS, 'Valid weaponIdx output');
+  assert(act.angleBin >= 0 && act.angleBin < NEURAL_AI_SPEC.N_ANGLE_BINS, 'Valid angleBin output');
+  assert(act.powerBin >= 0 && act.powerBin < NEURAL_AI_SPEC.N_POWER_BINS, 'Valid powerBin output');
   assert(Number.isFinite(act.value), 'Critic value estimate is finite');
   assert(elapsedMs < 50, `Pure-JS inference is fast (took ${elapsedMs}ms)`);
 });
