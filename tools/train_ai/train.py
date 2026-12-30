@@ -142,21 +142,29 @@ def smooth_linear_ce(logits, targets, n_bins, neighbor_w=0.075):
     return ((1.0 - 2.0 * neighbor_w) * loss_c + neighbor_w * (loss_l + loss_r)).mean()
 
 
-def train_supervised(model, data, epochs=55, batch_size=256, lr=2.2e-3):
+def train_supervised(model, data, epochs=42, batch_size=256, lr=2.4e-3):
     N = data['gf'].shape[0]
-    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    perm_all = torch.randperm(N)
+    n_val = max(256, int(N * 0.10))
+    val_idx = perm_all[:n_val]
+    tr_idx = perm_all[n_val:]
+    n_tr = len(tr_idx)
+
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=3e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=1.2e-4)
 
     T = {k: torch.from_numpy(v) for k, v in data.items()}
+    best_val_score = -1e9
+    best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
     t0 = time.time()
+
     for ep in range(1, epochs + 1):
         model.train()
-        perm = torch.randperm(N)
+        perm = tr_idx[torch.randperm(n_tr)]
         tot_loss = 0.0
         n_batches = 0
-        t_ok = t_den = w_ok = w_den = a_ok = p_ok = 0
 
-        for start in range(0, N, batch_size):
+        for start in range(0, n_tr, batch_size):
             idx = perm[start:start + batch_size]
             gf = T['gf'][idx]; lg = T['lg'][idx]; gg = T['gg'][idx]
             et = T['et'][idx]; em = T['em'][idx]
@@ -174,14 +182,11 @@ def train_supervised(model, data, epochs=55, batch_size=256, lr=2.2e-3):
             loss = torch.tensor(0.0)
             mv_m = mv >= 0
             if mv_m.any():
-                loss = loss + 0.7 * F.cross_entropy(out['move_logits'][mv_m], mv[mv_m])
+                loss = loss + 1.0 * F.cross_entropy(out['move_logits'][mv_m], mv[mv_m])
 
             ts_m = ts >= 0
             if ts_m.any():
                 loss = loss + 1.2 * F.cross_entropy(out['target_logits'][ts_m], ts[ts_m])
-                with torch.no_grad():
-                    t_ok += int((out['target_logits'][ts_m].argmax(1) == ts[ts_m]).sum())
-                    t_den += int(ts_m.sum())
 
             wp_m = wp >= 0
             if wp_m.any():
@@ -189,7 +194,6 @@ def train_supervised(model, data, epochs=55, batch_size=256, lr=2.2e-3):
                 loss = loss + 2.2 * smooth_circular_ce(out['angle_logits'][wp_m], ab[wp_m], N_ANGLE_BINS, 0.075)
                 loss = loss + 1.8 * smooth_linear_ce(out['power_logits'][wp_m], pb[wp_m], N_POWER_BINS, 0.075)
 
-                # Supervise continuous residual on true bin AND teach +-1 adjacent bins to pull toward true value
                 pred_ar = out['angle_res_all'][wp_m].gather(1, ab[wp_m].unsqueeze(1)).squeeze(1)
                 pred_pr = out['power_res_all'][wp_m].gather(1, pb[wp_m].unsqueeze(1)).squeeze(1)
                 loss = loss + 4.5 * F.smooth_l1_loss(pred_ar, ar[wp_m])
@@ -202,20 +206,11 @@ def train_supervised(model, data, epochs=55, batch_size=256, lr=2.2e-3):
                 loss = loss + 0.6 * F.smooth_l1_loss(pred_ar_prev, torch.full_like(pred_ar_prev, 0.48))
                 loss = loss + 0.6 * F.smooth_l1_loss(pred_ar_next, torch.full_like(pred_ar_next, -0.48))
 
-                with torch.no_grad():
-                    w_ok += int((out['weapon_logits'][wp_m].argmax(1) == wp[wp_m]).sum())
-                    w_den += int(wp_m.sum())
-                    a_pred = out['angle_logits'][wp_m].argmax(1)
-                    a_diff = torch.minimum((a_pred - ab[wp_m]).abs(), N_ANGLE_BINS - (a_pred - ab[wp_m]).abs())
-                    a_ok += int((a_diff <= 1).sum())
-                    p_pred = out['power_logits'][wp_m].argmax(1)
-                    p_ok += int(((p_pred - pb[wp_m]).abs() <= 1).sum())
-
             rt_m = rt >= 0
             if rt_m.any():
-                loss = loss + 1.0 * F.cross_entropy(out['retreat_logits'][rt_m], rt[rt_m])
+                loss = loss + 1.2 * F.cross_entropy(out['retreat_logits'][rt_m], rt[rt_m])
 
-            loss = loss + 0.25 * F.mse_loss(out['value'], val)
+            loss = loss + 0.35 * F.mse_loss(out['value'], val)
 
             opt.zero_grad()
             loss.backward()
@@ -226,12 +221,42 @@ def train_supervised(model, data, epochs=55, batch_size=256, lr=2.2e-3):
             n_batches += 1
 
         sched.step()
-        if ep == 1 or ep % 5 == 0 or ep == epochs:
+
+        # Held-out validation evaluation for early-stopping (zero overfitting!)
+        if ep == 1 or ep % 3 == 0 or ep == epochs:
+            model.eval()
+            with torch.no_grad():
+                v_gf = T['gf'][val_idx]; v_lg = T['lg'][val_idx]; v_gg = T['gg'][val_idx]
+                v_et = T['et'][val_idx]; v_em = T['em'][val_idx]
+                v_wf = T['wf'][val_idx]; v_wm = T['wm'][val_idx]
+                v_mv = T['move'][val_idx]; v_ts = T['target_slot'][val_idx]; v_wp = T['weapon'][val_idx]
+                v_ab = T['angle_bin'][val_idx]; v_pb = T['power_bin'][val_idx]; v_rt = T['retreat'][val_idx]
+                v_out = model(
+                    v_gf, v_lg, v_gg, v_et, v_em, v_wf, v_wm,
+                    v_ts.clamp(min=0), v_wp.clamp(min=0), v_ab.clamp(min=0)
+                )
+                wp_m = v_wp >= 0
+                mv_m = v_mv >= 0
+                rt_m = v_rt >= 0
+                v_tgt = float((v_out['target_logits'][wp_m].argmax(1) == v_ts[wp_m]).float().mean()) * 100.0
+                v_weap = float((v_out['weapon_logits'][wp_m].argmax(1) == v_wp[wp_m]).float().mean()) * 100.0
+                a_diff = torch.minimum((v_out['angle_logits'][wp_m].argmax(1) - v_ab[wp_m]).abs(), N_ANGLE_BINS - (v_out['angle_logits'][wp_m].argmax(1) - v_ab[wp_m]).abs())
+                v_ang = float((a_diff <= 1).float().mean()) * 100.0
+                v_pwr = float(((v_out['power_logits'][wp_m].argmax(1) - v_pb[wp_m]).abs() <= 1).float().mean()) * 100.0
+                v_mov = float((v_out['move_logits'][mv_m].argmax(1) == v_mv[mv_m]).float().mean()) * 100.0 if mv_m.any() else 0.0
+                v_ret = float((v_out['retreat_logits'][rt_m].argmax(1) == v_rt[rt_m]).float().mean()) * 100.0 if rt_m.any() else 0.0
+                v_score = 0.25 * v_weap + 0.30 * v_ang + 0.25 * v_pwr + 0.10 * v_mov + 0.10 * v_ret
+                if v_score > best_val_score:
+                    best_val_score = v_score
+                    best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
             print(
                 f'[DISTILL] Ep {ep:02d}/{epochs} | loss={tot_loss/n_batches:.3f} | '
-                f'tgt={100*t_ok/max(1,t_den):.1f}% | weap={100*w_ok/max(1,w_den):.1f}% | '
-                f'ang(±5°)={100*a_ok/max(1,w_den):.1f}% | pwr(±3%)={100*p_ok/max(1,w_den):.1f}% | {time.time()-t0:.1f}s'
+                f'VAL tgt={v_tgt:.1f}% weap={v_weap:.1f}% ang(±5°)={v_ang:.1f}% pwr(±3%)={v_pwr:.1f}% '
+                f'mov={v_mov:.1f}% ret={v_ret:.1f}% | {time.time()-t0:.1f}s'
             )
+
+    model.load_state_dict(best_state)
+    print(f'[DISTILL] Restored best validation checkpoint (val_score={best_val_score:.2f})')
 
 
 def run_ppo_worker(worker_id, matches_per_worker, base_seed, policy_bin, opp_arg, temp, eval_only=False):
@@ -450,7 +475,7 @@ def main():
         load_weights_bin(model, args.init_weights)
         print(f'[INIT] Loaded existing SCRP v2 weights from {args.init_weights}')
     else:
-        cache_path = 'tools/train_ai/data/oracle_v2_dataset.npz'
+        cache_path = 'tools/train_ai/data/oracle_v3_dataset.npz'
         if args.reuse_oracle and os.path.exists(cache_path):
             print(f'[ORACLE] Loading cached dataset from {cache_path}')
             loaded = np.load(cache_path)

@@ -355,6 +355,44 @@ test('HeadlessBattleSimulator.stepBatch advances incrementally for chunked non-b
   assertEqual(report.telemetry.nanErrors, 0, 'Chunked run finishes with zero NaN errors');
 });
 
+test('Master AI thinks ahead when last character is low-HP: defends vs healthy enemy, finishes weak enemy', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 540, wallX: 490, wallWidth: 26, wallTopY: 420 });
+  const lowHpLast = makeHeadlessCharacter({
+    id: 'ai_last', teamId: 'teamB', species: 'capybara', x: 580, y: 540, hp: 25, maxHp: 100, isAI: true,
+  });
+  const healthyEnemy = makeHeadlessCharacter({
+    id: 'en_hi', teamId: 'teamA', species: 'fox', x: 960, y: 540, hp: 95, maxHp: 100,
+  });
+  const sceneHi = makeHeadlessScene({ terrain, characters: [lowHpLast, healthyEnemy] });
+  const aiHi = new AIController(sceneHi, 'master');
+  const planHi = aiHi._buildPlan(lowHpLast, true);
+  const wHi = lowHpLast.weapons[planHi.weaponIdx];
+  const choseDefense = (planHi.walkDir === -1 && planHi.walkDuration > 0.4) || (wHi && (wHi.kind === 'barrier' || wHi.kind === 'shovel'));
+  assert(choseDefense, `Low-HP last survivor should defend/seek cover vs 95 HP enemy (got walkDir=${planHi.walkDir}, weapon=${wHi?.id})`);
+
+  const weakEnemy = makeHeadlessCharacter({
+    id: 'en_lo', teamId: 'teamA', species: 'fox', x: 960, y: 540, hp: 35, maxHp: 100,
+  });
+  const sceneLo = makeHeadlessScene({ terrain, characters: [lowHpLast, weakEnemy] });
+  const aiLo = new AIController(sceneLo, 'master');
+  const planLo = aiLo._buildPlan(lowHpLast, true);
+  const wLo = lowHpLast.weapons[planLo.weaponIdx];
+  assert(wLo && !wLo.utility, `Low-HP last survivor should finish 35 HP killable enemy (got weapon=${wLo?.id})`);
+});
+
+test('Master AI actively ducks behind terrain cover during RETREAT when exposed to enemy LOS', () => {
+  // Ridge wall at x=500..526 blocks enemy LOS from x=920; character at x=575 is exposed to the right of the wall
+  const terrain = makeAnalyticTerrain({ floorY: 540, wallX: 500, wallWidth: 26, wallTopY: 420 });
+  const aiChar = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 575, y: 540, isAI: true });
+  const enemy = makeHeadlessCharacter({ id: 'en', teamId: 'teamA', species: 'fox', x: 920, y: 540 });
+  const scene = makeHeadlessScene({ terrain, characters: [aiChar, enemy] });
+  const ai = new AIController(scene, 'master');
+  ai.startRetreat(aiChar);
+  const startX = aiChar.x;
+  for (let i = 0; i < 90; i++) ai.updateRetreat(1 / 60);
+  assert(aiChar.x < startX - 30, `AI should retreat left toward protective terrain wall (moved ${startX} -> ${aiChar.x.toFixed(1)})`);
+});
+
 // Standalone execution when invoked directly via `jsc -m tests/aiSelfPlay.integration.test.mjs`
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
   const res = suite.run();

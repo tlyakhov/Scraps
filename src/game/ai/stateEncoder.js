@@ -1,11 +1,12 @@
 'use strict';
 
 /**
- * Permutation-Invariant Battlefield State Encoder (SCRP v2) for the Neural AI Policy.
+ * Permutation-Invariant Battlefield State Encoder (SCRP v3) for the Neural AI Policy.
  *
  * Produces compact Float32Array tensors consumed identically by the pure-JS browser
  * inference engine (`neuralInference.js`) and the offline PyTorch trainer:
- *   - `globalFeat`   [64]        : wind, gravity, actor status, species, ammo, safety, 24-ray lidar
+ *   - `globalFeat`   [72]        : wind, gravity, actor status, species, ammo, safety,
+ *                                  24-ray lidar, endgame survival & cover-shelter metrics
  *   - `localGrid`    [3, 16, 16] : ego-centric high-res terrain/water/entity patch (±192px)
  *   - `globalGrid`   [3, 12, 24] : full-arena terrain & team presence overview
  *   - `entityTokens` [16, 32]    : relative kinematics, LOS, high-arc, cluster, water risk, 8-pt ridge profile
@@ -37,15 +38,60 @@ export function isWalkStepSafe(scene, character, dir, lookAheadPx = 26) {
   const nextX = character.x + dir * lookAheadPx;
   if (nextX < 42 || nextX > W - 42) return false;
 
-  const nearY = terrain.findGroundNear ? terrain.findGroundNear(nextX, character.y, 26, 76) : null;
+  const nearY = terrain.findGroundNear ? terrain.findGroundNear(nextX, character.y, 28, 80) : null;
   if (nearY !== null) return nearY < wy - 42;
 
   const topY = terrain.findTopGroundY ? terrain.findTopGroundY(nextX) : null;
   if (topY === null || topY > wy - 42) return false;
-  return topY - character.y <= 90;
+  return topY - character.y <= 92;
 }
 
-function measureCliffDrop(scene, character, dir, distPx = 44) {
+/**
+ * Traces a realistic walkable/jumpable terrain path from `(startX, startY)` in direction `dir`
+ * for up to `maxDistPx`, returning the furthest reachable safe ground point `{ x, y, dist, neededJump }`.
+ */
+export function traceReachableTerrainPoint(scene, startX, startY, dir, maxDistPx, allowJump = true) {
+  const terrain = scene?.terrainPhysics;
+  if (!terrain || !dir || maxDistPx <= 0) {
+    return { x: startX, y: startY, dist: 0, neededJump: false };
+  }
+  const W = scene.worldW || WORLD_W;
+  const wy = scene.waterY || WATER_Y;
+  const stepPx = 14;
+  let cx = startX;
+  let cy = startY;
+  let walked = 0;
+  let neededJump = false;
+
+  const maxClimbUp = allowJump ? 52 : 24;
+  const maxDropDown = 72;
+
+  while (walked + stepPx <= maxDistPx) {
+    const nx = cx + dir * stepPx;
+    if (nx < 46 || nx > W - 46) break;
+
+    let ny = terrain.findGroundNear ? terrain.findGroundNear(nx, cy, maxClimbUp, maxDropDown) : null;
+    if (ny === null) break;
+    if (ny >= wy - 44) break;
+
+    // Check head clearance at destination
+    if (terrain.isSolid(nx, ny - 20)) break;
+
+    const dyUp = cy - ny;
+    if (dyUp > 20) {
+      if (!allowJump) break;
+      neededJump = true;
+    }
+
+    cx = nx;
+    cy = ny;
+    walked += stepPx;
+  }
+
+  return { x: cx, y: cy, dist: walked, neededJump };
+}
+
+export function measureCliffDrop(scene, character, dir, distPx = 44) {
   const terrain = scene?.terrainPhysics;
   if (!terrain) return 0;
   const W = scene.worldW || WORLD_W;
@@ -58,7 +104,7 @@ function measureCliffDrop(scene, character, dir, distPx = 44) {
   return clamp((gy - character.y) / 140, 0, 1);
 }
 
-function rayClear(scene, x1, y1, x2, y2, stepPx = 14) {
+export function rayClear(scene, x1, y1, x2, y2, stepPx = 14) {
   if (scene.physicsWorld?.raycastTerrain) {
     return !scene.physicsWorld.raycastTerrain(x1, y1, x2, y2, stepPx).hit;
   }
@@ -71,6 +117,82 @@ function rayClear(scene, x1, y1, x2, y2, stepPx = 14) {
     if (terrain.isSolid(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) return false;
   }
   return true;
+}
+
+/**
+ * Evaluates defensive exposure at ground point `(gx, gy)` against a list of alive enemies.
+ * Returns `{ exposure: 0..1, expectedCounterDmg, losCount, coverScore: 0..1 }`.
+ * Lower exposure / higher coverScore means the Scrap is tucked behind a hill, dip,
+ * overhang, or wooden barrier where enemies cannot easily hit it next turn.
+ */
+export function evaluatePositionCover(scene, gx, gy, enemies, activeMines = []) {
+  const terrain = scene?.terrainPhysics;
+  const wy = scene?.waterY || WATER_Y;
+  const cx = gx;
+  const cy = gy - 22;
+
+  if (!enemies || enemies.length === 0) {
+    return { exposure: 0, expectedCounterDmg: 0, losCount: 0, coverScore: 1 };
+  }
+
+  let losCount = 0;
+  let highArcCount = 0;
+  let maxThreatDmg = 0;
+  let sumThreat = 0;
+
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    const ex = e.centerX ?? e.x;
+    const ey = e.centerY ?? e.y - 22;
+    const dist = Math.hypot(ex - cx, ey - cy);
+    const hasLos = rayClear(scene, ex, ey, cx, cy, 16);
+    const midX = (ex + cx) * 0.5;
+    const apexY = Math.min(ey, cy) - clamp(dist * 0.40, 90, 290);
+    const hasHighArc =
+      rayClear(scene, ex, ey, midX, apexY, 22) && rayClear(scene, midX, apexY, cx, cy, 22);
+
+    let threat = 0;
+    if (hasLos) {
+      losCount++;
+      // Direct LOS exposes Scrap to wind-proof Slingshot x2 (48 dmg) / Sniper (64) / Rocket (45)
+      threat = dist < 130 ? 52 : dist < 520 ? 44 : 36;
+    } else if (hasHighArc) {
+      highArcCount++;
+      // Indirect lob is harder to land, especially if Scrap is behind a tall ridge or dip
+      threat = dist < 240 ? 28 : dist < 600 ? 20 : 12;
+    } else {
+      // Sheltered under overhang / deep behind tall wall
+      threat = 5;
+    }
+
+    // Extra danger if standing right near water (knock-in risk)
+    if (wy - gy < 120) threat += 16;
+    if (threat > maxThreatDmg) maxThreatDmg = threat;
+    sumThreat += threat;
+  }
+
+  // Proximity mine hazard penalty
+  for (let i = 0; i < activeMines.length; i++) {
+    const m = activeMines[i];
+    const md = Math.hypot(m.x - cx, m.y - cy);
+    if (md < 125) {
+      maxThreatDmg += (125 - md) * 0.55;
+    }
+  }
+
+  // Local flanking terrain shelter bonus (solid ground walls slightly above feet on left or right)
+  let flankCover = 0;
+  if (terrain) {
+    if (terrain.isSolid(cx - 26, cy - 4) || terrain.isSolid(cx - 40, cy - 12)) flankCover += 0.14;
+    if (terrain.isSolid(cx + 26, cy - 4) || terrain.isSolid(cx + 40, cy - 12)) flankCover += 0.14;
+    if (terrain.isSolid(cx, cy - 48) || terrain.isSolid(cx, cy - 72)) flankCover += 0.22; // roof/overhang
+  }
+
+  const exposure = clamp((losCount * 1.0 + highArcCount * 0.42) / Math.max(1, enemies.length) - flankCover * 0.5, 0, 1);
+  // Multi-enemy danger scales primarily with the strongest single counter-attacker + slight pressure from extra enemies
+  const expectedCounterDmg = Math.max(0, maxThreatDmg + Math.max(0, sumThreat - maxThreatDmg) * 0.18 - flankCover * 18);
+  const coverScore = clamp(1 - exposure, 0, 1);
+  return { exposure, expectedCounterDmg, losCount, coverScore };
 }
 
 function castLidarRay(terrain, x, y, angle, maxDist = 240, stepPx = 12) {
@@ -93,16 +215,10 @@ function measureOverheadClearance(terrain, x, y, maxHeight = 140) {
   return 1;
 }
 
-/**
- * Samples the highest blocking terrain pixel along a vertical slice at `sx` relative to
- * the straight sightline `lineY`. Positive values mean terrain rises ABOVE the sightline
- * (blocking direct fire); negative values mean open air below the sightline.
- */
 function sampleRidgeAboveLine(terrain, sx, lineY, wy) {
   if (!terrain) return -1.0;
   const topY = terrain.findTopGroundY ? terrain.findTopGroundY(sx) : null;
   if (topY === null || topY >= wy) return -1.0;
-  // Also check for solid overhangs near lineY in cavern archetypes
   let effY = topY;
   if (terrain.isSolid(sx, lineY)) {
     let y = lineY;
@@ -141,6 +257,8 @@ export function encodeBattleState(scene, character, opts = {}) {
 
   const aliveChars = (scene.characters || []).filter((c) => c && c.alive);
   const activeMines = (scene.weapons?.mines || []).filter((m) => m && m.alive);
+  const aliveEnemies = aliveChars.filter((c) => c.teamId !== character.teamId);
+  const myTeamAlive = aliveChars.filter((c) => c.teamId === character.teamId).length;
 
   let nearestMineDx = 0;
   let nearestMineDy = 0;
@@ -155,7 +273,7 @@ export function encodeBattleState(scene, character, opts = {}) {
     }
   }
 
-  // 1. Global context vector (64 floats: 40 scalar features + 24-ray 360-deg obstacle lidar)
+  // 1. Global context vector (72 floats: 40 base + 24-ray lidar + 8 tactical/endgame channels)
   globalFeat[0] = clamp(wind / 200, -2, 2);
   globalFeat[1] = clamp(gravityScale - 1.0, -1, 1.5);
   globalFeat[2] = clamp((wy - character.y) / 400, -0.5, 2.0);
@@ -230,6 +348,27 @@ export function encodeBattleState(scene, character, opts = {}) {
     const ang = -Math.PI + (r / 24) * Math.PI * 2;
     globalFeat[40 + r] = castLidarRay(terrain, selfX, selfY, ang, 240, 12);
   }
+
+  // 8 new tactical positioning, cover & endgame survival channels [64..71]
+  const curCov = evaluatePositionCover(scene, character.x, character.y, aliveEnemies, activeMines);
+  const leftReach = traceReachableTerrainPoint(scene, character.x, character.y, -1, 170, true);
+  const rightReach = traceReachableTerrainPoint(scene, character.x, character.y, 1, 170, true);
+  const leftCov = leftReach.dist > 20 ? evaluatePositionCover(scene, leftReach.x, leftReach.y, aliveEnemies, activeMines) : curCov;
+  const rightCov = rightReach.dist > 20 ? evaluatePositionCover(scene, rightReach.x, rightReach.y, aliveEnemies, activeMines) : curCov;
+  const minEnemyHp = aliveEnemies.reduce((mn, e) => Math.min(mn, e.hp || 100), 999);
+  const canOneShotAny = minEnemyHp <= 54 || aliveEnemies.some((e) => wy - e.y < 110) ? 1.0 : 0.0;
+  const isLastSurvivor = myTeamAlive <= 1 ? 1.0 : 0.0;
+  const isFragileLast = isLastSurvivor > 0.5 && (character.hp || 0) <= 52 ? 1.0 : 0.0;
+  const sdUrgency = sdTurn > 0 ? clamp(1 - Math.max(0, sdTurn - (scene.turnNumber || 0)) / 8, 0, 1) : 0;
+
+  globalFeat[64] = clamp(myTeamAlive / 4, 0, 1);
+  globalFeat[65] = clamp(aliveEnemies.length / 4, 0, 1);
+  globalFeat[66] = isLastSurvivor;
+  globalFeat[67] = isFragileLast;
+  globalFeat[68] = curCov.exposure;
+  globalFeat[69] = leftCov.coverScore;
+  globalFeat[70] = rightCov.coverScore;
+  globalFeat[71] = canOneShotAny * 0.65 + sdUrgency * 0.35;
 
   // 2. Local ego-centric high-res grid [3, 16, 16] (±192px around actor)
   const lh = S.LOCAL_H;
@@ -351,10 +490,10 @@ export function encodeBattleState(scene, character, opts = {}) {
     entityTokens[base + 2] = clamp(dist / 800, 0, 3);
     entityTokens[base + 3] = bearing / Math.PI;
     entityTokens[base + 4] = clamp((e.hp || 0) / Math.max(1, e.maxHp || 100), 0, 2);
-    entityTokens[base + 5] = 0.0; // isSelf
+    entityTokens[base + 5] = 0.0;
     entityTokens[base + 6] = isAlly ? 1.0 : 0.0;
     entityTokens[base + 7] = isEnemy ? 1.0 : 0.0;
-    entityTokens[base + 8] = 0.0; // isMine
+    entityTokens[base + 8] = 0.0;
     entityTokens[base + 9] = clamp((wy - e.y) / 300, -0.5, 2.0);
     entityTokens[base + 10] = directLos;
     entityTokens[base + 11] = highArcClear;
@@ -366,12 +505,11 @@ export function encodeBattleState(scene, character, opts = {}) {
     entityTokens[base + 17] = clamp(enemyCluster / 3, 0, 1);
     entityTokens[base + 18] = measureCliffDrop(scene, e, -1, 56);
     entityTokens[base + 19] = measureCliffDrop(scene, e, 1, 56);
-    entityTokens[base + 20] = (e.hp || 0) <= 45 ? 1.0 : 0.0;
+    entityTokens[base + 20] = (e.hp || 0) <= 50 ? 1.0 : 0.0;
     entityTokens[base + 21] = clamp((teamAliveCounts[e.teamId] || 1) / 4, 0, 1);
     entityTokens[base + 22] = dist < 130 ? 1.0 : 0.0;
-    entityTokens[base + 23] = 1.0; // valid flag
+    entityTokens[base + 23] = 1.0;
 
-    // 8-point terrain silhouette profile along the corridor to this entity
     for (let k = 0; k < 8; k++) {
       const t = (k + 1) / 9;
       const sx = selfX + dx * t;
@@ -394,7 +532,7 @@ export function encodeBattleState(scene, character, opts = {}) {
     entityTokens[base + 1] = clamp(dy / 400, -2, 2);
     entityTokens[base + 2] = clamp(dist / 800, 0, 3);
     entityTokens[base + 3] = bearing / Math.PI;
-    entityTokens[base + 8] = 1.0; // isMine
+    entityTokens[base + 8] = 1.0;
     entityTokens[base + 9] = clamp((wy - m.y) / 300, -0.5, 2.0);
     entityTokens[base + 13] = Math.sin(bearing);
     entityTokens[base + 14] = Math.cos(bearing);

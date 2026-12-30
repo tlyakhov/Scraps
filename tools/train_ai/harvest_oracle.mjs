@@ -25,9 +25,16 @@ import {
   RETREAT_ACTIONS,
   aimToAngleBinRes,
   powerToBinRes,
+  walkToMoveAction,
+  retreatToAction,
   wrapAngle,
 } from '../../src/game/ai/neuralConfig.js';
-import { encodeBattleState, isWalkStepSafe } from '../../src/game/ai/stateEncoder.js';
+import {
+  encodeBattleState,
+  isWalkStepSafe,
+  traceReachableTerrainPoint,
+  evaluatePositionCover,
+} from '../../src/game/ai/stateEncoder.js';
 
 const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -514,43 +521,25 @@ function solveBestAttackFrom(scene, shooter, obs, startX, startY) {
 }
 
 function chooseBestRetreat(scene, character) {
-  const selfX = character.centerX ?? character.x;
-  const selfY = character.centerY ?? character.y - 22;
   const activeMines = (scene.weapons?.mines || []).filter((m) => m && m.alive);
   const enemies = (scene.characters || []).filter((c) => c && c.alive && c.teamId !== character.teamId);
+  const curCov = evaluatePositionCover(scene, character.x, character.y, enemies, activeMines);
+  let bestIdx = 0;
+  let bestUtil = -curCov.expectedCounterDmg + curCov.coverScore * 20;
 
-  let threatX = null;
-  let threatDist = 200;
-  for (const m of activeMines) {
-    const d = Math.hypot(m.x - selfX, m.y - selfY);
-    if (d < threatDist) {
-      threatDist = d;
-      threatX = m.x;
+  for (let i = 1; i < RETREAT_ACTIONS.length; i++) {
+    const r = RETREAT_ACTIONS[i];
+    const reach = traceReachableTerrainPoint(scene, character.x, character.y, r.dir, r.duration * 100, true);
+    if (reach.dist < 24) continue;
+    const cov = evaluatePositionCover(scene, reach.x, reach.y, enemies, activeMines);
+    const elevBonus = (character.y - reach.y) * 0.03;
+    const util = -cov.expectedCounterDmg + cov.coverScore * 24 + elevBonus;
+    if (util > bestUtil + 1.8) {
+      bestUtil = util;
+      bestIdx = i;
     }
   }
-  const urgentMine = threatX !== null;
-  if (!urgentMine) {
-    let nearD = 260;
-    for (const e of enemies) {
-      const d = Math.hypot((e.centerX ?? e.x) - selfX, (e.centerY ?? e.y) - selfY);
-      if (d < nearD) {
-        nearD = d;
-        threatX = e.centerX ?? e.x;
-      }
-    }
-  }
-
-  if (threatX === null) return 0;
-  const awayDir = threatX >= selfX ? -1 : 1;
-  const safeAway = isWalkStepSafe(scene, character, awayDir, 28);
-  const safeOther = isWalkStepSafe(scene, character, -awayDir, 28);
-  if (safeAway) {
-    return awayDir < 0 ? (urgentMine ? 2 : 1) : (urgentMine ? 4 : 3);
-  }
-  if (safeOther && urgentMine) {
-    return -awayDir < 0 ? 1 : 3;
-  }
-  return 0;
+  return bestIdx;
 }
 
 class OracleHarvestAI {
@@ -593,27 +582,57 @@ class OracleHarvestAI {
     let best = solveBestAttackFrom(this.scene, character, obs, selfX, selfY);
     if (!best) return null;
 
+    const aliveChars = (this.scene.characters || []).filter((c) => c && c.alive);
+    const aliveEnemies = aliveChars.filter((c) => c.teamId !== character.teamId);
+    const activeMines = (this.scene.weapons?.mines || []).filter((m) => m && m.alive);
+    const myTeamAlive = aliveChars.filter((c) => c.teamId === character.teamId).length;
+    const isFragileLast = myTeamAlive <= 1 && (character.hp || 100) <= 54;
+    const survivalMult = isFragileLast ? 2.0 : myTeamAlive <= 1 ? 1.15 : 0.55;
+
+    const evalSpot = (gx, gy, atk) => {
+      const cov = evaluatePositionCover(this.scene, gx, gy, aliveEnemies, activeMines);
+      let bestCov = cov;
+      for (const rDir of [-1, 1]) {
+        const rr = traceReachableTerrainPoint(this.scene, gx, gy, rDir, 180, true);
+        if (rr.dist > 24) {
+          const rc = evaluatePositionCover(this.scene, rr.x, rr.y, aliveEnemies, activeMines);
+          if (rc.expectedCounterDmg < bestCov.expectedCounterDmg) bestCov = rc;
+        }
+      }
+      let nearOrig = Infinity;
+      let nearNew = Infinity;
+      for (const e of aliveEnemies) {
+        nearOrig = Math.min(nearOrig, Math.hypot(e.x - character.x, e.y - character.y));
+        nearNew = Math.min(nearNew, Math.hypot(e.x - gx, e.y - gy));
+      }
+      const approach = !isFragileLast && nearOrig > 260 ? clamp(nearOrig - nearNew, -150, 240) * 0.055 : 0;
+      const elev = clamp(character.y - gy, -100, 160) * 0.045;
+      const lethalPenalty = isFragileLast && bestCov.expectedCounterDmg >= (character.hp || 100) - 6 ? 85 : 0;
+      return (atk?.score || 0) - bestCov.expectedCounterDmg * survivalMult - lethalPenalty + bestCov.coverScore * 16 + approach + elev;
+    };
+
     let moveAction = 0;
-    if (allowMove && !this.scene._multiShotActive && best.score < 28) {
-      const terrain = this.scene.terrainPhysics;
-      const moveTests = [
-        { idx: 1, dx: -36 },
-        { idx: 2, dx: -76 },
-        { idx: 3, dx: 36 },
-        { idx: 4, dx: 76 },
+    if (allowMove && !this.scene._multiShotActive && aliveEnemies.length > 0) {
+      let bestTwoPly = evalSpot(character.x, character.y, best);
+      const nearestE = aliveEnemies.reduce((b, e) =>
+        Math.hypot(e.x - character.x, e.y - character.y) < Math.hypot(b.x - character.x, b.y - character.y) ? e : b
+      );
+      const tDir = nearestE.x >= character.x ? 1 : -1;
+      const probes = [
+        { dir: tDir, dist: 95 },
+        { dir: tDir, dist: 195 },
+        { dir: -tDir, dist: 95 },
+        { dir: -tDir, dist: 195 },
       ];
-      let bestMoveScore = best.score;
-      for (const mt of moveTests) {
-        const dir = mt.dx < 0 ? -1 : 1;
-        if (!isWalkStepSafe(this.scene, character, dir, Math.abs(mt.dx))) continue;
-        const nx = selfX + mt.dx;
-        const gy = terrain?.findGroundNear ? terrain.findGroundNear(nx, character.y, 28, 70) : null;
-        if (gy === null) continue;
-        const ny = gy - 22;
-        const movedBest = solveBestAttackFrom(this.scene, character, obs, nx, ny);
-        if (movedBest && movedBest.score > bestMoveScore + 14) {
-          bestMoveScore = movedBest.score;
-          moveAction = mt.idx;
+      for (const pr of probes) {
+        const reach = traceReachableTerrainPoint(this.scene, character.x, character.y, pr.dir, pr.dist, true);
+        if (reach.dist < 32) continue;
+        const movedBest = solveBestAttackFrom(this.scene, character, obs, reach.x, reach.y - 22);
+        const val = evalSpot(reach.x, reach.y, movedBest);
+        if (val > bestTwoPly + 5) {
+          bestTwoPly = val;
+          const dur = clamp(reach.dist / 98 + (reach.neededJump ? 0.3 : 0.1), 0.45, 2.4);
+          moveAction = walkToMoveAction(pr.dir, dur, reach.neededJump);
         }
       }
     }

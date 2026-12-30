@@ -1,23 +1,25 @@
 'use strict';
 
 /**
- * Neural AI Model Architecture Hyperparameters (SCRP v2), Action Space Codec,
+ * Neural AI Model Architecture Hyperparameters (SCRP v3), Action Space Codec,
  * and 5-Tier Difficulty Profiles (Novice -> Easy -> Medium -> Hard -> Master).
  *
- * SCRP v2 upgrades:
- *  - 24-ray 360-degree local obstacle lidar in `globalFeat[40..63]`
- *  - 8-point terrain silhouette ridge profile per entity token (`ENTITY_DIM = 32`)
- *  - Explicit 16-dim weapon physics descriptors (`weaponFeats [9, 16]`) as Transformer tokens
- *  - Causal Target -> Weapon -> Angle (72 bins x 5 deg + residual) -> Power (32 bins + residual) heads
+ * SCRP v3 upgrades:
+ *  - Expanded `globalFeat[72]` with endgame survival flags (last survivor, low-HP
+ *    last survivor, 1-shot kill feasibility), exposure-to-enemies, nearby cover
+ *    shelter scores, and Sudden Death urgency
+ *  - 11 expressive pre-shot movement primitives (up to 2.4s walks + jump-climbs)
+ *  - 7 cover-seeking post-shot retreat primitives (including jump-to-cover)
+ *  - Policy-guided tactical positioning & 2-ply counter-threat lookahead scaled by tier
  */
 
 export const NEURAL_AI_SPEC = Object.freeze({
-  VERSION: 2,
+  VERSION: 3,
   MAGIC: 0x50524353, // 'SCRP' little-endian
   WEIGHTS_URL: 'assets/ai/scraps_policy_v1.bin',
 
   // Observation dimensions (shared verbatim between JS encoder and PyTorch model)
-  GLOBAL_DIM: 64,
+  GLOBAL_DIM: 72,
   LOCAL_C: 3,
   LOCAL_H: 16,
   LOCAL_W: 16,
@@ -30,55 +32,62 @@ export const NEURAL_AI_SPEC = Object.freeze({
   N_WEAPONS: 9,
   WEAPON_DIM: 16,
 
-  // Transformer / backbone dimensions
-  D_MODEL: 96,
+  // Transformer / backbone dimensions (leaner d=64 for fast inference + strong generalization)
+  D_MODEL: 64,
   N_HEADS: 4,
-  FFN_DIM: 192,
+  FFN_DIM: 128,
   N_LAYERS: 2,
   EMB_DIM: 16,
-  TARGET_COND_DIM: 128,
-  AIM_COND_DIM: 160,
-  AIM_HIDDEN_DIM: 128,
-  POWER_COND_DIM: 128,
+  TARGET_COND_DIM: 96,
+  AIM_COND_DIM: 128,
+  AIM_HIDDEN_DIM: 96,
+  POWER_COND_DIM: 96,
 
   // Action space sizes
-  N_MOVE: 7,
+  N_MOVE: 11,
   N_ANGLE_BINS: 72,
   N_POWER_BINS: 32,
-  N_RETREAT: 5,
+  N_RETREAT: 7,
 });
 
 /**
- * 7 discrete pre-shot movement primitives:
- * [dir (-1/0/+1), durationSec, jump (boolean)]
+ * 11 expressive pre-shot movement primitives allowing real terrain traversal,
+ * advancing toward adversaries, taking high ground, and jump-climbing ridges.
  */
 export const MOVE_ACTIONS = Object.freeze([
   { id: 'stay', dir: 0, duration: 0, jump: false },
-  { id: 'walk_l_short', dir: -1, duration: 0.35, jump: false },
-  { id: 'walk_l_long', dir: -1, duration: 0.85, jump: false },
-  { id: 'walk_r_short', dir: 1, duration: 0.35, jump: false },
-  { id: 'walk_r_long', dir: 1, duration: 0.85, jump: false },
-  { id: 'jump_l', dir: -1, duration: 0.25, jump: true },
-  { id: 'jump_r', dir: 1, duration: 0.25, jump: true },
+  { id: 'walk_l_short', dir: -1, duration: 0.55, jump: false },
+  { id: 'walk_l_med', dir: -1, duration: 1.35, jump: false },
+  { id: 'walk_l_long', dir: -1, duration: 2.35, jump: false },
+  { id: 'walk_r_short', dir: 1, duration: 0.55, jump: false },
+  { id: 'walk_r_med', dir: 1, duration: 1.35, jump: false },
+  { id: 'walk_r_long', dir: 1, duration: 2.35, jump: false },
+  { id: 'jump_l_short', dir: -1, duration: 0.75, jump: true },
+  { id: 'jump_l_climb', dir: -1, duration: 1.85, jump: true },
+  { id: 'jump_r_short', dir: 1, duration: 0.75, jump: true },
+  { id: 'jump_r_climb', dir: 1, duration: 1.85, jump: true },
 ]);
 
 /**
- * 5 discrete post-shot retreat primitives:
- * [dir (-1/0/+1), durationSec]
+ * 7 post-shot retreat primitives enabling Scraps to duck behind hills, dip into
+ * craters, or jump over ridges into terrain cover during the retreat window.
  */
 export const RETREAT_ACTIONS = Object.freeze([
-  { id: 'stay', dir: 0, duration: 0 },
-  { id: 'walk_l_short', dir: -1, duration: 0.7 },
-  { id: 'walk_l_long', dir: -1, duration: 1.65 },
-  { id: 'walk_r_short', dir: 1, duration: 0.7 },
-  { id: 'walk_r_long', dir: 1, duration: 1.65 },
+  { id: 'stay', dir: 0, duration: 0, jump: false },
+  { id: 'walk_l_short', dir: -1, duration: 0.85, jump: false },
+  { id: 'walk_l_full', dir: -1, duration: 2.40, jump: false },
+  { id: 'walk_r_short', dir: 1, duration: 0.85, jump: false },
+  { id: 'walk_r_full', dir: 1, duration: 2.40, jump: false },
+  { id: 'jump_l_cover', dir: -1, duration: 1.95, jump: true },
+  { id: 'jump_r_cover', dir: 1, duration: 1.95, jump: true },
 ]);
 
 export const AI_DIFFICULTY_ORDER = Object.freeze(['novice', 'easy', 'medium', 'hard', 'master']);
 
 /**
- * 5 calibrated neural CPU difficulty tiers controlled purely via policy sampling
- * temperature, top-p nucleus cutoff, and subtle aim/power execution scatter.
+ * 5 calibrated neural CPU difficulty tiers scaling policy sampling temperature,
+ * tactical position search breadth, 2-ply counter-threat lookahead depth, and
+ * execution scatter.
  */
 export const AI_DIFFICULTY_PROFILES = Object.freeze({
   novice: Object.freeze({
@@ -95,11 +104,14 @@ export const AI_DIFFICULTY_PROFILES = Object.freeze({
     searchTemp: 2.85,
     refineTopM: 0,
     refineRounds: 0,
-    moveFallback: false,
+    tacticalPositions: 0,
+    counterThreatWeight: 0.0,
+    coverRetreatLookahead: false,
     angleScatter: 0.50,
     powerScatter: 0.40,
     airstrikeFuzz: 270,
-    thinkTime: 0.88,
+    thinkTime: 0.95,
+    aimPause: 0.65,
   }),
   easy: Object.freeze({
     id: 'easy',
@@ -115,11 +127,14 @@ export const AI_DIFFICULTY_PROFILES = Object.freeze({
     searchTemp: 1.20,
     refineTopM: 0,
     refineRounds: 0,
-    moveFallback: false,
-    angleScatter: 0.145,
-    powerScatter: 0.135,
-    airstrikeFuzz: 105,
-    thinkTime: 0.78,
+    tacticalPositions: 1,
+    counterThreatWeight: 0.25,
+    coverRetreatLookahead: false,
+    angleScatter: 0.155,
+    powerScatter: 0.145,
+    airstrikeFuzz: 110,
+    thinkTime: 0.85,
+    aimPause: 0.72,
   }),
   medium: Object.freeze({
     id: 'medium',
@@ -136,11 +151,14 @@ export const AI_DIFFICULTY_PROFILES = Object.freeze({
     refineJitter: 0.05,
     refineTopM: 1,
     refineRounds: 1,
-    moveFallback: false,
-    angleScatter: 0.068,
-    powerScatter: 0.068,
+    tacticalPositions: 3,
+    counterThreatWeight: 0.60,
+    coverRetreatLookahead: true,
+    angleScatter: 0.072,
+    powerScatter: 0.072,
     airstrikeFuzz: 54,
-    thinkTime: 0.68,
+    thinkTime: 0.80,
+    aimPause: 0.78,
   }),
   hard: Object.freeze({
     id: 'hard',
@@ -157,11 +175,14 @@ export const AI_DIFFICULTY_PROFILES = Object.freeze({
     refineJitter: 0.08,
     refineTopM: 2,
     refineRounds: 2,
-    moveFallback: true,
+    tacticalPositions: 5,
+    counterThreatWeight: 0.90,
+    coverRetreatLookahead: true,
     angleScatter: 0.036,
     powerScatter: 0.036,
     airstrikeFuzz: 24,
-    thinkTime: 0.58,
+    thinkTime: 0.78,
+    aimPause: 0.82,
   }),
   master: Object.freeze({
     id: 'master',
@@ -173,16 +194,19 @@ export const AI_DIFFICULTY_PROFILES = Object.freeze({
     angleTemp: 0.03,
     powerTemp: 0.03,
     topP: 0.22,
-    searchRollouts: 48,
+    searchRollouts: 36,
     searchTemp: 1.15,
     refineJitter: 0.14,
-    refineTopM: 5,
+    refineTopM: 4,
     refineRounds: 3,
-    moveFallback: true,
+    tacticalPositions: 7,
+    counterThreatWeight: 1.15,
+    coverRetreatLookahead: true,
     angleScatter: 0.0,
     powerScatter: 0.0,
     airstrikeFuzz: 0,
-    thinkTime: 0.48,
+    thinkTime: 0.75,
+    aimPause: 0.88,
   }),
 });
 
@@ -199,7 +223,7 @@ export function wrapAngle(rad) {
 export function aimToAngleBinRes(facing, localAngle) {
   const worldAngle = wrapAngle(facing >= 0 ? localAngle : Math.PI - localAngle);
   const binWidth = (Math.PI * 2) / NEURAL_AI_SPEC.N_ANGLE_BINS;
-  const shifted = worldAngle + Math.PI; // [0, 2*PI]
+  const shifted = worldAngle + Math.PI;
   const rawIdx = Math.floor(shifted / binWidth);
   const bin = Math.max(0, Math.min(NEURAL_AI_SPEC.N_ANGLE_BINS - 1, rawIdx));
   const center = -Math.PI + (bin + 0.5) * binWidth;
@@ -245,20 +269,24 @@ export function powerBinResToValue(bin, res = 0, scatter = 0) {
 }
 
 /**
- * Maps a continuous `(walkDir, walkDuration)` pair to the closest discrete MOVE_ACTIONS index.
+ * Maps a continuous `(walkDir, walkDuration, jump)` tuple to the closest MOVE_ACTIONS index.
  */
 export function walkToMoveAction(walkDir, walkDuration, jump = false) {
-  if (jump) return walkDir < 0 ? 5 : 6;
-  if (!walkDir || walkDuration < 0.08) return 0;
-  if (walkDir < 0) return walkDuration < 0.58 ? 1 : 2;
-  return walkDuration < 0.58 ? 3 : 4;
+  if (!walkDir || walkDuration < 0.12) return 0;
+  if (jump) {
+    if (walkDir < 0) return walkDuration < 1.25 ? 7 : 8;
+    return walkDuration < 1.25 ? 9 : 10;
+  }
+  if (walkDir < 0) return walkDuration < 0.90 ? 1 : walkDuration < 1.80 ? 2 : 3;
+  return walkDuration < 0.90 ? 4 : walkDuration < 1.80 ? 5 : 6;
 }
 
 /**
- * Maps a retreat `(dir, duration)` pair to the closest discrete RETREAT_ACTIONS index.
+ * Maps a retreat `(dir, duration, jump)` tuple to the closest RETREAT_ACTIONS index.
  */
-export function retreatToAction(dir, duration) {
-  if (!dir || duration < 0.1) return 0;
-  if (dir < 0) return duration < 1.15 ? 1 : 2;
-  return duration < 1.15 ? 3 : 4;
+export function retreatToAction(dir, duration, jump = false) {
+  if (!dir || duration < 0.12) return 0;
+  if (jump) return dir < 0 ? 5 : 6;
+  if (dir < 0) return duration < 1.50 ? 1 : 2;
+  return duration < 1.50 ? 3 : 4;
 }

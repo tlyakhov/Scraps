@@ -141,7 +141,7 @@ print(JSON.stringify({{
             if label == 'fp32':
                 assert res['greedyTarget'] == pt_t_best
                 assert res['greedyWeapon'] == pt_w_best
-    print('SCRP v2 PARITY VERIFIED!')
+    print('SCRP v3 PARITY VERIFIED!')
 
 
 if __name__ == '__main__':
