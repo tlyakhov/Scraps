@@ -23,12 +23,14 @@ const POINTER_BOB_SPEED = 0.007;
 const POINTER_BOB_AMP_PX = 5;
 const TAG_HEAD_CLEARANCE_PAD_PX = 4;
 const TAG_SCREEN_GAP_PX = 20;
-const AIM_MELEE_DIST_PX = 46;
-const AIM_DEFAULT_DIST_PX = 64;
-const AIM_RETICLE_RADIUS_PX = 8.5;
-const AIM_CHARGE_DOT_COUNT = 12;
-const AIM_CHARGE_START_R = 20;
-const AIM_CHARGE_SPAN_R = 56;
+const AIM_MELEE_ARC_RADIUS_PX = 48;
+const AIM_PROTRACTOR_RADIUS_PX = 58;
+const AIM_PROTRACTOR_HALF_SPAN_RAD = 0.60; // +/- ~34 deg clean arc around live aim angle
+const AIM_PROTRACTOR_BAND_WIDTH_PX = 6.2;
+const AIM_POINTER_LENGTH_PX = 13;
+const AIM_POINTER_HALF_WIDTH_PX = 5.4;
+const AIM_GAUGE_START_OFFSET_PX = 5;
+const AIM_GAUGE_LENGTH_PX = 66;
 const WEAPON_SWITCH_DURATION_MS = 240;
 const WEAPON_RECOIL_OFFSET_PX = -11;
 const WEAPON_RECOIL_DURATION_MS = 220;
@@ -110,6 +112,52 @@ export function computeConstantSizeHudLayout({
     pointerX: x,
     pointerY,
     pointerScale: POINTER_BASE_SCALE * invZoom,
+  };
+}
+
+/**
+ * Computes geometry and contextual visibility for the Draftsman's Protractor aim instrument:
+ *  - Strictly clears the Scrap's silhouette (`arcRadius >= 48 px`, nothing drawn over body/weapon)
+ *  - Fades smoothly to zero while walking/holstered, tumbling, or during RETREAT/FIRING
+ *  - Normalizes hairline stroke weight gently across camera zoom levels
+ *  - Slides the folded-paper pointer outward along a graduated 0..100% power strip when charging
+ */
+export function computeDraftsmanAimMetrics({
+  weaponKind = 'rocket',
+  weaponVisible = true,
+  holsterBlend = 1,
+  isCharging = false,
+  chargeRatio = 0,
+  isKnocked = false,
+  isTumbling = false,
+  camZoom = 1,
+} = {}) {
+  const blend = Math.max(0, Math.min(1, Number.isFinite(holsterBlend) ? holsterBlend : 0));
+  const visible =
+    Boolean(weaponVisible) && !isKnocked && !isTumbling && (isCharging || blend > 0.04);
+  const alpha = visible ? (isCharging ? 1 : blend) : 0;
+  const safeZoom = Math.max(0.25, Number.isFinite(camZoom) && camZoom > 0 ? camZoom : 1);
+  const strokeScale = Math.max(0.55, Math.min(1.35, 1 / Math.sqrt(safeZoom)));
+  const arcRadius =
+    weaponKind === 'melee' ? AIM_MELEE_ARC_RADIUS_PX : AIM_PROTRACTOR_RADIUS_PX;
+  const clampedCharge = Math.max(0, Math.min(1, Number.isFinite(chargeRatio) ? chargeRatio : 0));
+  const gaugeStartR = arcRadius + AIM_GAUGE_START_OFFSET_PX;
+  const gaugeEndR = gaugeStartR + AIM_GAUGE_LENGTH_PX;
+  const pointerBaseR =
+    isCharging && weaponKind !== 'grapple' && weaponKind !== 'shovel'
+      ? gaugeStartR + clampedCharge * AIM_GAUGE_LENGTH_PX
+      : arcRadius;
+  return {
+    visible,
+    alpha,
+    strokeScale,
+    arcRadius,
+    halfSpanRad: AIM_PROTRACTOR_HALF_SPAN_RAD,
+    gaugeStartR,
+    gaugeEndR,
+    pointerBaseR,
+    pointerTipR: pointerBaseR + AIM_POINTER_LENGTH_PX,
+    chargeRatio: clampedCharge,
   };
 }
 
@@ -652,45 +700,188 @@ export class CharacterView {
     const weapon = s.getSelectedWeapon();
     if (!weapon || weapon.targetMap || weapon.kind === 'mine') return;
 
+    const camZoom = this.scene?.cameras?.main?.zoom ?? 1;
+    const m = computeDraftsmanAimMetrics({
+      weaponKind: weapon.kind,
+      weaponVisible: this.weaponVisible,
+      holsterBlend: this.weaponHolsterBlend,
+      isCharging: s.isCharging,
+      chargeRatio: s.chargeRatio,
+      isKnocked: s.isKnocked,
+      isTumbling: s.isTumbling,
+      camZoom,
+    });
+    if (!m.visible || m.alpha <= 0.01) return;
+
+    const g = this.aimGfx;
     const ang = s.getWorldAimAngle();
+    const cos = Math.cos(ang);
+    const sin = Math.sin(ang);
+    const perpX = -sin;
+    const perpY = cos;
     const cx = s.centerX;
     const cy = s.centerY;
-    const dist = weapon.kind === 'melee' ? AIM_MELEE_DIST_PX : AIM_DEFAULT_DIST_PX;
-    const tx = cx + Math.cos(ang) * dist;
-    const ty = cy + Math.sin(ang) * dist;
+    const sw = m.strokeScale;
+    const a = m.alpha;
+    const R = m.arcRadius;
+    const startA = ang - m.halfSpanRad;
+    const endA = ang + m.halfSpanRad;
+    const arcDim = s.isCharging ? 0.56 : 1.0;
 
-    // Tactile braided craft-twine dashed aim line (warm umber under-dash + cream twine dash)
-    for (let i = 1; i <= 5; i++) {
-      const f0 = i / 6.4;
-      const f1 = (i + 0.48) / 6.4;
-      const x0 = cx + Math.cos(ang) * dist * f0;
-      const y0 = cy + Math.sin(ang) * dist * f0;
-      const x1 = cx + Math.cos(ang) * dist * f1;
-      const y1 = cy + Math.sin(ang) * dist * f1;
-      this.aimGfx.lineStyle(3.2, 0x3a2a20, 0.34);
-      this.aimGfx.beginPath();
-      this.aimGfx.moveTo(x0, y0);
-      this.aimGfx.lineTo(x1, y1);
-      this.aimGfx.strokePath();
-      this.aimGfx.lineStyle(1.6, 0xfaf3e3, 0.82);
-      this.aimGfx.beginPath();
-      this.aimGfx.moveTo(x0, y0);
-      this.aimGfx.lineTo(x1, y1);
-      this.aimGfx.strokePath();
+    // 1. Subtle Draftsman's Protractor Arc orbiting strictly outside the Scrap silhouette
+    //    (warm-umber shadow + translucent ivory parchment band + crisp brass/ivory rim)
+    g.lineStyle(AIM_PROTRACTOR_BAND_WIDTH_PX * sw, 0x2d1b10, 0.12 * a * arcDim);
+    g.beginPath();
+    g.arc(cx + 1.2, cy + 1.6, R, startA, endA, false);
+    g.strokePath();
+
+    g.lineStyle(AIM_PROTRACTOR_BAND_WIDTH_PX * sw, 0xfaf3e3, 0.24 * a * arcDim);
+    g.beginPath();
+    g.arc(cx, cy, R, startA, endA, false);
+    g.strokePath();
+
+    // Fine outer parchment/brass rim & delicate inner drafting arc
+    const outerR = R + AIM_PROTRACTOR_BAND_WIDTH_PX * 0.5 * sw;
+    const innerR = R - AIM_PROTRACTOR_BAND_WIDTH_PX * 0.5 * sw;
+    g.lineStyle(1.3 * sw, 0xf7ecd4, 0.78 * a * arcDim);
+    g.beginPath();
+    g.arc(cx, cy, outerR, startA, endA, false);
+    g.strokePath();
+
+    g.lineStyle(0.9 * sw, 0x5c3e26, 0.26 * a * arcDim);
+    g.beginPath();
+    g.arc(cx, cy, innerR, startA, endA, false);
+    g.strokePath();
+
+    // 2. Graduated 15-degree angle tick marks snapped to world compass angles (0°, ±15°, ±30°, ±45°...)
+    const degStep = Math.PI / 12; // 15 deg
+    const firstIdx = Math.ceil(startA / degStep);
+    const lastIdx = Math.floor(endA / degStep);
+    for (let idx = firstIdx; idx <= lastIdx; idx++) {
+      const ta = idx * degStep;
+      const distFromCenter = Math.abs(ta - ang) / m.halfSpanRad;
+      const edgeFade = Math.max(0.15, 1 - distFromCenter * distFromCenter * 0.72);
+      const isMajor = idx % 3 === 0; // 0°, 45°, 90°, 135°, 180°
+      const tCos = Math.cos(ta);
+      const tSin = Math.sin(ta);
+      const r0 = innerR + (isMajor ? -1.4 * sw : 0.8 * sw);
+      const r1 = outerR + (isMajor ? 2.6 * sw : 0.8 * sw);
+
+      g.lineStyle((isMajor ? 1.45 : 0.95) * sw, isMajor ? 0xfaf3e3 : 0x6b4c33, (isMajor ? 0.82 : 0.42) * a * arcDim * edgeFade);
+      g.beginPath();
+      g.moveTo(cx + tCos * r0, cy + tSin * r0);
+      g.lineTo(cx + tCos * r1, cy + tSin * r1);
+      g.strokePath();
     }
 
-    // Layered cut-paper diamond reticle with cream core & team-colored center stitch
-    const r = AIM_RETICLE_RADIUS_PX;
-    this.aimGfx.fillStyle(0x2d1b10, 0.24);
-    this.aimGfx.fillCircle(tx + 1.5, ty + 2, r + 0.5);
-    this.aimGfx.fillStyle(0xf9f3e6, 0.94);
-    this.aimGfx.fillCircle(tx, ty, r);
-    this.aimGfx.lineStyle(2.1, s.team.accentHex, 1);
-    this.aimGfx.strokeCircle(tx, ty, r);
-    this.aimGfx.fillStyle(s.team.accentHex, 1);
-    this.aimGfx.fillCircle(tx, ty, 2.7);
+    // 3. Graduated Paper-Strip Power Gauge when charging standard ballistic weapons
+    const showLinearGauge = s.isCharging && weapon.kind !== 'grapple' && weapon.kind !== 'shovel';
+    if (showLinearGauge) {
+      const gStart = m.gaugeStartR;
+      const gLen = m.gaugeEndR - m.gaugeStartR;
+      const fillLen = Math.max(3, m.chargeRatio * gLen);
+      const trackHalfW = 2.9 * sw;
 
-    // Live dig-tunnel preview when holding or charging the Paper Shovel
+      // Translucent parchment ruler track (0% -> 100%)
+      const drawStripQuad = (r0, r1, hw0, hw1, color, alphaVal, ox = 0, oy = 0) => {
+        g.fillStyle(color, alphaVal);
+        g.beginPath();
+        g.moveTo(cx + cos * r0 + perpX * hw0 + ox, cy + sin * r0 + perpY * hw0 + oy);
+        g.lineTo(cx + cos * r1 + perpX * hw1 + ox, cy + sin * r1 + perpY * hw1 + oy);
+        g.lineTo(cx + cos * r1 - perpX * hw1 + ox, cy + sin * r1 - perpY * hw1 + oy);
+        g.lineTo(cx + cos * r0 - perpX * hw0 + ox, cy + sin * r0 - perpY * hw0 + oy);
+        g.closePath();
+        g.fillPath();
+      };
+
+      drawStripQuad(gStart, m.gaugeEndR, trackHalfW * 0.72, trackHalfW * 1.15, 0x2d1b10, 0.16 * a, 1.1, 1.4);
+      drawStripQuad(gStart, m.gaugeEndR, trackHalfW * 0.72, trackHalfW * 1.15, 0xfaf3e3, 0.30 * a);
+
+      // Smoothly tapered power ribbon fill (sage green -> ochre gold -> vermilion coral)
+      const pCol =
+        m.chargeRatio < 0.45 ? 0x6fa161 : m.chargeRatio < 0.78 ? 0xeeb14a : 0xd65a47;
+      const tipHalfW = trackHalfW * (0.72 + 0.43 * m.chargeRatio);
+      drawStripQuad(gStart, gStart + fillLen, trackHalfW * 0.65, tipHalfW, pCol, 0.94 * a);
+
+      // Subtle top-edge sunlit paper highlight along the filled power strip
+      g.lineStyle(1.0 * sw, 0xfffaf0, 0.55 * a);
+      g.beginPath();
+      g.moveTo(cx + cos * gStart + perpX * (trackHalfW * 0.5), cy + sin * gStart + perpY * (trackHalfW * 0.5));
+      g.lineTo(cx + cos * (gStart + fillLen) + perpX * (tipHalfW * 0.75), cy + sin * (gStart + fillLen) + perpY * (tipHalfW * 0.75));
+      g.strokePath();
+
+      // Crisp 25% / 50% / 75% / 100% drafting graduation hairlines
+      for (const frac of [0.25, 0.5, 0.75, 1.0]) {
+        const nr = gStart + frac * gLen;
+        const nhw = trackHalfW * (0.8 + 0.48 * frac) + (frac === 1 ? 1.4 * sw : 0.4 * sw);
+        g.lineStyle((frac === 0.5 || frac === 1 ? 1.3 : 0.95) * sw, 0xfaf3e3, 0.78 * a);
+        g.beginPath();
+        g.moveTo(cx + cos * nr + perpX * nhw, cy + sin * nr + perpY * nhw);
+        g.lineTo(cx + cos * nr - perpX * nhw, cy + sin * nr - perpY * nhw);
+        g.strokePath();
+      }
+    }
+
+    // 4. Origami Two-Facet Folded-Paper Compass Pointer riding smoothly along the rim (or power tip!)
+    const pBase = m.pointerBaseR;
+    const pTip = m.pointerTipR;
+    const pHw = AIM_POINTER_HALF_WIDTH_PX * sw;
+    const bx = cx + cos * pBase;
+    const by = cy + sin * pBase;
+    const tx = cx + cos * pTip;
+    const ty = cy + sin * pTip;
+    const lx = bx + perpX * pHw;
+    const ly = by + perpY * pHw;
+    const rx = bx - perpX * pHw;
+    const ry = by - perpY * pHw;
+
+    // Grounded paper drop shadow behind pointer
+    g.fillStyle(0x2d1b10, 0.24 * a);
+    g.beginPath();
+    g.moveTo(tx + 1.3, ty + 1.7);
+    g.lineTo(lx + 1.3, ly + 1.7);
+    g.lineTo(rx + 1.3, ry + 1.7);
+    g.closePath();
+    g.fillPath();
+
+    // Sunlit upper origami facet + warm shaded lower facet
+    g.fillStyle(0xfcf7eb, 0.96 * a);
+    g.beginPath();
+    g.moveTo(tx, ty);
+    g.lineTo(lx, ly);
+    g.lineTo(bx, by);
+    g.closePath();
+    g.fillPath();
+
+    g.fillStyle(0xe2d2b5, 0.96 * a);
+    g.beginPath();
+    g.moveTo(tx, ty);
+    g.lineTo(bx, by);
+    g.lineTo(rx, ry);
+    g.closePath();
+    g.fillPath();
+
+    // Team-colored craft rivet dot anchored cleanly on the pointer base
+    g.fillStyle(s.team.accentHex, 0.96 * a);
+    g.fillCircle(bx + cos * (3.2 * sw), by + sin * (3.2 * sw), 2.3 * sw);
+
+    // Crisp hairline sight tick extending lightly beyond the pointer tip (zero opaque blob!)
+    if (!showLinearGauge) {
+      const tick0 = pTip + 4 * sw;
+      const tick1 = pTip + 11 * sw;
+      g.lineStyle(2.1 * sw, 0x2d1b10, 0.22 * a);
+      g.beginPath();
+      g.moveTo(cx + cos * tick0 + 0.8, cy + sin * tick0 + 1.0);
+      g.lineTo(cx + cos * tick1 + 0.8, cy + sin * tick1 + 1.0);
+      g.strokePath();
+      g.lineStyle(1.3 * sw, 0xfcf7eb, 0.86 * a);
+      g.beginPath();
+      g.moveTo(cx + cos * tick0, cy + sin * tick0);
+      g.lineTo(cx + cos * tick1, cy + sin * tick1);
+      g.strokePath();
+    }
+
+    // 5. Live dig-tunnel preview when holding or charging the Paper Shovel
     if (weapon.kind === 'shovel') {
       const steps = s.isCharging
         ? computeShovelDigSteps(weapon, s.chargeRatio)
@@ -698,56 +889,42 @@ export class CharacterView {
       const stepDist = weapon.digStepDist || UTILITY_CONFIG.SHOVEL_DIG_STEP_DIST_PX;
       const rad = (weapon.digRadius || UTILITY_CONFIG.SHOVEL_DIG_RADIUS_PX) * 0.72;
       const ringColor = s.isCharging ? 0xf2b94b : 0xfaf3e3;
-      const ringAlpha = s.isCharging ? 0.76 : 0.5;
-      this.aimGfx.lineStyle(2.0, ringColor, ringAlpha);
+      const ringAlpha = (s.isCharging ? 0.76 : 0.45) * a;
+      g.lineStyle(1.8 * sw, ringColor, ringAlpha);
       for (let i = 0; i < steps; i++) {
         const d = UTILITY_CONFIG.SHOVEL_DIG_START_DIST_PX + i * stepDist;
-        this.aimGfx.strokeCircle(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, rad);
+        g.strokeCircle(cx + cos * d, cy + sin * d, rad);
       }
     }
 
-    if (s.isCharging) {
-      // Parabolic trajectory preview for the Grappling Hook!
-      if (weapon.kind === 'grapple') {
-        const speed = computeChargedWeaponSpeed(weapon, s.chargeRatio);
-        const g = this.scene.gravity || GRAVITY;
-        const vx = Math.cos(ang) * speed;
-        const vy = Math.sin(ang) * speed;
-        const startX = cx + Math.cos(ang) * 20;
-        const startY = cy + Math.sin(ang) * 20;
-        const maxRope = weapon.maxRopeLength || UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX;
-        const dtStep = 0.055;
-        for (let k = 1; k <= 22; k++) {
-          const t = k * dtStep;
-          const px = startX + vx * t;
-          const py = startY + vy * t + 0.5 * g * t * t;
-          if (Math.hypot(px - cx, py - cy) > maxRope) break;
-          const dotR = Math.max(1.8, 3.6 - k * 0.075);
-          const alpha = Math.max(0.28, 0.92 - k * 0.028);
-          this.aimGfx.fillStyle(0x5c3e26, alpha * 0.55);
-          this.aimGfx.fillCircle(px + 1, py + 1.2, dotR + 0.6);
-          this.aimGfx.fillStyle(0xf5e2bc, alpha);
-          this.aimGfx.fillCircle(px, py, dotR);
-          if (this.scene.terrainPhysics?.isSolid(px, py)) {
-            this.aimGfx.lineStyle(2.0, 0xe7ba5e, 0.95);
-            this.aimGfx.strokeCircle(px, py, 7.5);
-            break;
-          }
+    // 6. Clean parabolic trajectory preview when charging the Grappling Hook
+    if (s.isCharging && weapon.kind === 'grapple') {
+      const speed = computeChargedWeaponSpeed(weapon, s.chargeRatio);
+      const grav = this.scene.gravity || GRAVITY;
+      const vx = cos * speed;
+      const vy = sin * speed;
+      const startX = cx + cos * 20;
+      const startY = cy + sin * 20;
+      const maxRope = weapon.maxRopeLength || UTILITY_CONFIG.GRAPPLE_MAX_ROPE_PX;
+      const dtStep = 0.055;
+      for (let k = 1; k <= 22; k++) {
+        const t = k * dtStep;
+        const px = startX + vx * t;
+        const py = startY + vy * t + 0.5 * grav * t * t;
+        const distFromChar = Math.hypot(px - cx, py - cy);
+        if (distFromChar > maxRope) break;
+        if (distFromChar < R - 4) continue; // Keep Scrap silhouette unobstructed!
+        const dotR = Math.max(1.8, (3.4 - k * 0.07) * sw);
+        const alphaDot = Math.max(0.28, 0.9 - k * 0.028) * a;
+        g.fillStyle(0x5c3e26, alphaDot * 0.48);
+        g.fillCircle(px + 1, py + 1.2, dotR + 0.5);
+        g.fillStyle(0xf5e2bc, alphaDot);
+        g.fillCircle(px, py, dotR);
+        if (this.scene.terrainPhysics?.isSolid(px, py)) {
+          g.lineStyle(1.9 * sw, 0xe7ba5e, 0.95 * a);
+          g.strokeCircle(px, py, 7.5 * sw);
+          break;
         }
-      }
-
-      const lit = Math.max(1, Math.ceil(s.chargeRatio * AIM_CHARGE_DOT_COUNT));
-      for (let i = 0; i < lit; i++) {
-        const t = (i + 1) / AIM_CHARGE_DOT_COUNT;
-        const r = AIM_CHARGE_START_R + t * AIM_CHARGE_SPAN_R;
-        const px = cx + Math.cos(ang) * r;
-        const py = cy + Math.sin(ang) * r;
-        const rad = 2.6 + t * 3.8;
-        const col = t < 0.45 ? 0x76a465 : t < 0.78 ? 0xf2b44e : 0xd65a47;
-        this.aimGfx.fillStyle(0x2a1b12, 0.22);
-        this.aimGfx.fillCircle(px + 1, py + 1.5, rad);
-        this.aimGfx.fillStyle(col, 0.96);
-        this.aimGfx.fillCircle(px, py, rad);
       }
     }
   }

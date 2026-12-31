@@ -52,7 +52,11 @@ import {
   sampleReplayClip,
 } from '../src/game/actionReplay.js';
 import { CharacterRig, sanitizeSquashFactor } from '../src/art/characterRig.js';
-import { CharacterView, computeConstantSizeHudLayout } from '../src/art/characterView.js';
+import {
+  CharacterView,
+  computeConstantSizeHudLayout,
+  computeDraftsmanAimMetrics,
+} from '../src/art/characterView.js';
 import { applyPaperThicknessRim } from '../src/art/assetPixelUtils.js';
 import {
   computeBackgroundPropTint,
@@ -2062,6 +2066,55 @@ test('Phase 3 CharacterRig toggles diegetic low-HP masking-tape wear and reactiv
     rig.triggerFlinch(0.4);
     assert(rig.flinchTimer >= 0.39, 'triggerFlinch arms reactive nearby-blast flinch timer');
   });
+});
+
+test('Draftsman protractor aim instrument clears Scrap silhouette, hides when holstered, and slides on charge', () => {
+  const idle = computeDraftsmanAimMetrics({
+    weaponKind: 'rocket',
+    weaponVisible: true,
+    holsterBlend: 1,
+    isCharging: false,
+    camZoom: 1,
+  });
+  assertEqual(idle.visible, true, 'protractor is visible when idle with weapon drawn');
+  assert(idle.arcRadius >= 54, `protractor arc clears Scrap silhouette cleanly (got ${idle.arcRadius})`);
+  assertEqual(idle.pointerBaseR, idle.arcRadius, 'idle pointer rests on protractor rim');
+
+  const stowed = computeDraftsmanAimMetrics({
+    weaponKind: 'rocket',
+    weaponVisible: true,
+    holsterBlend: 0,
+    isCharging: false,
+  });
+  assertEqual(stowed.visible, false, 'protractor hides cleanly while Scrap walks with weapon stowed');
+
+  const retreat = computeDraftsmanAimMetrics({
+    weaponKind: 'rocket',
+    weaponVisible: false,
+    holsterBlend: 1,
+    isCharging: false,
+  });
+  assertEqual(retreat.visible, false, 'protractor hides cleanly during RETREAT / FIRING');
+
+  const halfCharge = computeDraftsmanAimMetrics({
+    weaponKind: 'rocket',
+    weaponVisible: true,
+    holsterBlend: 1,
+    isCharging: true,
+    chargeRatio: 0.5,
+  });
+  const fullCharge = computeDraftsmanAimMetrics({
+    weaponKind: 'rocket',
+    weaponVisible: true,
+    holsterBlend: 1,
+    isCharging: true,
+    chargeRatio: 1.0,
+  });
+  assert(halfCharge.pointerBaseR > idle.arcRadius, 'charging slides pointer outward past protractor rim');
+  assert(fullCharge.pointerBaseR > halfCharge.pointerBaseR, 'higher charge slides pointer further along gauge');
+
+  const zoomedIn = computeDraftsmanAimMetrics({ weaponKind: 'rocket', camZoom: 2.5 });
+  assert(zoomedIn.strokeScale < idle.strokeScale, 'zooming in thins strokeScale to stay crisp');
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`
