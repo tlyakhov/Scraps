@@ -156,30 +156,89 @@ export function drawPaperGrainToContext(ctx, size = PAPER_GRAIN_SIZE) {
     return (seed - 1) / 2147483646;
   };
 
-  for (let i = 0; i < 1800; i++) {
+  // Tactile 300gsm cardstock tooth: fine warm-cream highlights & subtle cool-umber cotton specks
+  for (let i = 0; i < 2200; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const bright = rand() > 0.5;
-    const alpha = 0.025 + rand() * 0.045;
+    const bright = rand() > 0.48;
+    const alpha = 0.032 + rand() * 0.056;
     ctx.fillStyle = bright
       ? `rgba(255, 250, 238, ${alpha})`
-      : `rgba(60, 40, 25, ${alpha})`;
-    ctx.fillRect(x, y, 1 + rand() * 1.4, 1 + rand() * 1.4);
+      : `rgba(56, 38, 24, ${alpha})`;
+    ctx.fillRect(x, y, 1 + rand() * 1.35, 1 + rand() * 1.35);
   }
 
-  ctx.lineWidth = 0.7;
-  for (let i = 0; i < 75; i++) {
+  // Micro cotton/linen paper fibers
+  ctx.lineWidth = 0.75;
+  for (let i = 0; i < 105; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const angle = rand() * Math.PI * 2;
-    const len = 3 + rand() * 7;
+    const len = 3 + rand() * 7.5;
     ctx.strokeStyle =
-      rand() > 0.45 ? 'rgba(255, 248, 235, 0.07)' : 'rgba(72, 48, 30, 0.055)';
+      rand() > 0.45 ? 'rgba(255, 249, 236, 0.095)' : 'rgba(68, 45, 28, 0.072)';
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
     ctx.stroke();
   }
+}
+
+/**
+ * Applies a razor-thin physical cut-cardstock thickness edge directly onto an RGBA pixel
+ * buffer (off-thread during load — zero runtime FPS cost):
+ *  - Upper-left exposed silhouette pixels catch the warm studio key light (#FFF8EA core edge)
+ *  - Lower-right exposed silhouette pixels gain a whisper-soft warm-umber paper thickness edge
+ * Creates tactile 3D paper-cutout readability without introducing cartoon black outlines.
+ */
+export function applyPaperThicknessRim(
+  data,
+  w,
+  h,
+  {
+    solidAlphaMin = 175,
+    airAlphaMax = 95,
+    lightStrength = 0.24,
+    shadeStrength = 0.14,
+  } = {}
+) {
+  if (!data || w < 3 || h < 3) return data;
+  // Snapshot original alpha channel so edge tests stay symmetric across scan order
+  const alphaCopy = new Uint8Array(w * h);
+  for (let p = 0; p < w * h; p++) {
+    alphaCopy[p] = data[p * 4 + 3];
+  }
+
+  for (let y = 1; y < h - 1; y++) {
+    const row = y * w;
+    for (let x = 1; x < w - 1; x++) {
+      const idx = row + x;
+      if (alphaCopy[idx] < solidAlphaMin) continue;
+
+      const aUL = alphaCopy[idx - w - 1];
+      const aU = alphaCopy[idx - w];
+      const aL = alphaCopy[idx - 1];
+      const isLitRim = aUL < airAlphaMax || (aU < airAlphaMax && aL < airAlphaMax);
+
+      const aDR = alphaCopy[idx + w + 1];
+      const aD = alphaCopy[idx + w];
+      const aR = alphaCopy[idx + 1];
+      const isShadeRim = !isLitRim && (aDR < airAlphaMax || (aD < airAlphaMax && aR < airAlphaMax));
+
+      if (isLitRim) {
+        const o = idx * 4;
+        data[o] = Math.min(255, Math.round(data[o] + (255 - data[o]) * lightStrength));
+        data[o + 1] = Math.min(255, Math.round(data[o + 1] + (248 - data[o + 1]) * lightStrength));
+        data[o + 2] = Math.min(255, Math.round(data[o + 2] + (234 - data[o + 2]) * lightStrength));
+      } else if (isShadeRim) {
+        const o = idx * 4;
+        data[o] = Math.max(0, Math.round(data[o] + (44 - data[o]) * shadeStrength));
+        data[o + 1] = Math.max(0, Math.round(data[o + 1] + (26 - data[o + 1]) * shadeStrength));
+        data[o + 2] = Math.max(0, Math.round(data[o + 2] + (15 - data[o + 2]) * shadeStrength));
+      }
+    }
+  }
+  return data;
 }
 
 /**
@@ -193,9 +252,10 @@ export function applySvgTokens(svgText, tokens) {
 }
 
 /**
- * Composites subtle cardstock grain (when enabled) and runs optional perch/foot pixel readbacks.
+ * Composites subtle cardstock grain + physical paper-core edge rim (when enabled)
+ * and runs optional perch/foot pixel readbacks in a single `getImageData` pass.
  */
-export function compositeGrainAndMeasure(ctx, w, h, grainCanvas, { grain, measurePerch, measureFoot }) {
+export function compositeGrainAndMeasure(ctx, w, h, grainCanvas, { grain, paperRim, measurePerch, measureFoot }) {
   if (grain && grainCanvas) {
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
@@ -206,12 +266,18 @@ export function compositeGrainAndMeasure(ctx, w, h, grainCanvas, { grain, measur
     }
     ctx.restore();
   }
+  const wantRim = paperRim !== undefined ? !!paperRim : !!grain;
   let perchPoint = null;
   let footOriginY = null;
-  if (measurePerch || measureFoot) {
-    const data = ctx.getImageData(0, 0, w, h).data;
+  if (wantRim || measurePerch || measureFoot) {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
     if (measurePerch) perchPoint = measurePerchPointFromPixels(data, w, h);
     if (measureFoot) footOriginY = measureFootOriginYFromPixels(data, w, h);
+    if (wantRim) {
+      applyPaperThicknessRim(data, w, h);
+      ctx.putImageData(imgData, 0, 0);
+    }
   }
   return { perchPoint, footOriginY };
 }

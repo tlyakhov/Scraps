@@ -2,8 +2,24 @@
 
 let cachedGrainCanvas = null;
 
+function mixHexColor(hex, targetHex, t) {
+  if (typeof hex !== 'string' || !hex.startsWith('#')) return hex;
+  const parse = (s) => {
+    const h = s.slice(1);
+    const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;
+    const n = parseInt(full, 16);
+    return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
+  };
+  const [r1, g1, b1] = parse(hex);
+  const [r2, g2, b2] = parse(targetHex);
+  const r = Math.max(0, Math.min(255, Math.round(r1 + (r2 - r1) * t)));
+  const g = Math.max(0, Math.min(255, Math.round(g1 + (g2 - g1) * t)));
+  const b = Math.max(0, Math.min(255, Math.round(b1 + (b2 - b1) * t)));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 /**
- * Generates a tileable subtle cardstock fiber texture canvas.
+ * Generates a tileable subtle cardstock fiber texture canvas matching `assetPixelUtils`.
  */
 export function getPaperGrainCanvas() {
   if (cachedGrainCanvas) return cachedGrainCanvas;
@@ -19,25 +35,25 @@ export function getPaperGrainCanvas() {
     return (seed - 1) / 2147483646;
   };
 
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < 2200; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const bright = rand() > 0.5;
-    const alpha = 0.025 + rand() * 0.045;
+    const bright = rand() > 0.48;
+    const alpha = 0.032 + rand() * 0.056;
     ctx.fillStyle = bright
       ? `rgba(255, 250, 238, ${alpha})`
-      : `rgba(60, 40, 25, ${alpha})`;
-    ctx.fillRect(x, y, 1 + rand() * 1.4, 1 + rand() * 1.4);
+      : `rgba(56, 38, 24, ${alpha})`;
+    ctx.fillRect(x, y, 1 + rand() * 1.35, 1 + rand() * 1.35);
   }
 
-  ctx.lineWidth = 0.7;
-  for (let i = 0; i < 75; i++) {
+  ctx.lineWidth = 0.75;
+  for (let i = 0; i < 105; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const angle = rand() * Math.PI * 2;
-    const len = 3 + rand() * 7;
+    const len = 3 + rand() * 7.5;
     ctx.strokeStyle =
-      rand() > 0.45 ? 'rgba(255, 248, 235, 0.07)' : 'rgba(72, 48, 30, 0.055)';
+      rand() > 0.45 ? 'rgba(255, 249, 236, 0.095)' : 'rgba(68, 45, 28, 0.072)';
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
@@ -49,34 +65,47 @@ export function getPaperGrainCanvas() {
 }
 
 /**
- * Draws a closed path with genuine cut-paper fill, cardstock grain,
- * subtle top-left cut bevel, and soft physical drop shadow.
- * Never draws black cartoon outlines.
+ * Draws a closed path with unified cut-paper studio shading (matching SVG Scrap art):
+ *  - 3-stop warm studio cardstock gradient (upper-left key light -> lower-right shade)
+ *  - Crisp short paper-offset shadow (never fuzzy halo blur)
+ *  - Cardstock fiber grain + subtle cut-paper sunlit rim (no straight fold lines or cartoon outlines)
  */
 export function fillPaperShape(ctx, buildPath, fillColor, opts = {}) {
   const {
     shadow = true,
-    shadowBlur = 4,
-    shadowX = 2.2,
-    shadowY = 3.2,
-    shadowAlpha = 0.26,
-    bevel = false,
+    shadowBlur = 1.6,
+    shadowX = 1.6,
+    shadowY = 2.1,
+    shadowAlpha = 0.24,
+    bevel = true,
     outline = false,
     outlineWidth = 1.45,
     grain = true,
-    foldLine = null,
+    studioGrad = true,
   } = opts;
+
+  // Compute unified top-left -> bottom-right studio cardstock gradient matching SVG Scraps
+  let fillStyle = fillColor;
+  if (studioGrad && typeof fillColor === 'string' && fillColor.startsWith('#')) {
+    const cw = ctx.canvas?.width || 64;
+    const ch = ctx.canvas?.height || 64;
+    const grad = ctx.createLinearGradient(cw * 0.12, ch * 0.06, cw * 0.88, ch * 0.94);
+    grad.addColorStop(0, mixHexColor(fillColor, '#FFF9EB', 0.20));
+    grad.addColorStop(0.52, fillColor);
+    grad.addColorStop(1, mixHexColor(fillColor, '#2A170C', 0.22));
+    fillStyle = grad;
+  }
 
   ctx.save();
   if (shadow) {
-    ctx.shadowColor = `rgba(42, 28, 18, ${shadowAlpha})`;
-    ctx.shadowBlur = shadowBlur;
+    ctx.shadowColor = `rgba(38, 23, 14, ${shadowAlpha})`;
+    ctx.shadowBlur = Math.min(2.2, shadowBlur);
     ctx.shadowOffsetX = shadowX;
     ctx.shadowOffsetY = shadowY;
   }
   ctx.beginPath();
   buildPath(ctx);
-  ctx.fillStyle = fillColor;
+  ctx.fillStyle = fillStyle;
   ctx.fill();
   ctx.restore();
 
@@ -93,38 +122,29 @@ export function fillPaperShape(ctx, buildPath, fillColor, opts = {}) {
     }
   }
 
-  if (foldLine) {
-    ctx.strokeStyle = 'rgba(255, 250, 238, 0.25)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(foldLine.x1, foldLine.y1);
-    ctx.lineTo(foldLine.x2, foldLine.y2);
-    ctx.stroke();
-  }
-
+  // Subtle cut-paper sunlit core bevel inside clip (matches applyPaperThicknessRim on SVGs)
   if (bevel) {
     ctx.save();
-    ctx.translate(0.9, 0.9);
+    ctx.translate(0.75, 0.75);
     ctx.beginPath();
     buildPath(ctx);
-    ctx.strokeStyle = 'rgba(255, 253, 245, 0.40)';
-    ctx.lineWidth = 1.35;
+    ctx.strokeStyle = 'rgba(255, 250, 238, 0.34)';
+    ctx.lineWidth = 1.15;
     ctx.stroke();
     ctx.restore();
 
     ctx.save();
-    ctx.translate(-0.9, -0.9);
+    ctx.translate(-0.75, -0.75);
     ctx.beginPath();
     buildPath(ctx);
-    ctx.strokeStyle = 'rgba(48, 32, 20, 0.14)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(44, 26, 15, 0.14)';
+    ctx.lineWidth = 1.0;
     ctx.stroke();
     ctx.restore();
   }
 
   ctx.restore();
 
-  // Crisp unified cut-paper outer edge matching Scrap & terrain prop SVG outlines (~1.05 world px)
   if (outline) {
     ctx.save();
     ctx.beginPath();

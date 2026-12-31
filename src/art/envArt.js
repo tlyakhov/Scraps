@@ -270,7 +270,14 @@ export function buildDioramaBackdrop(scene, theme) {
       const sunDirX = Math.cos(sunArcU * Math.PI) * -0.9;
       const sunDirY = Math.max(0.32, Math.sin(sunArcU * Math.PI));
       const sdLen = Math.hypot(sunDirX, sunDirY) || 1;
-      this.lastMeta = { ...todMeta, nightWeight, goldenWeight, sunDirX: sunDirX / sdLen, sunDirY: sunDirY / sdLen };
+      this.lastMeta = {
+        ...todMeta,
+        nightWeight,
+        goldenWeight,
+        terrainTint,
+        sunDirX: sunDirX / sdLen,
+        sunDirY: sunDirY / sdLen,
+      };
       return this.lastMeta;
     },
   };

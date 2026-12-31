@@ -14,6 +14,7 @@ import {
   ModularFrameAnimator,
   computeSpriteWorldPoint,
 } from '../modularAssetLoader.js';
+import { getBackgroundPropBaseTint } from '../sceneLightingTint.js';
 
 export function spawnBackgroundSceneryProps(renderer, rng) {
   const W = renderer.physics.width;
@@ -40,13 +41,9 @@ export function spawnBackgroundSceneryProps(renderer, rng) {
     return null;
   };
 
-  const bgTint = renderer.theme.id === 'alpine' || renderer.theme.id === 'coastal'
-    ? 0xeaf0f5
-    : renderer.theme.id === 'autumn'
-      ? 0xf6ede2
-      : 0xf2f4ec;
+  const bgTint = getBackgroundPropBaseTint(renderer.theme.id);
 
-  const addBgProp = (texKey, x, y, scale, rot = 0, frames = null, fps = 0, flipX = false, alpha = 0.88) => {
+  const addBgProp = (texKey, x, y, scale, rot = 0, frames = null, fps = 0, flipX = false, alpha = 0.78) => {
     if (!texKey) return;
     const sp = renderer.scene.add
       .image(x, y + 6, texKey)

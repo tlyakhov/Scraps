@@ -189,7 +189,24 @@ export class CharacterView {
 
     this.aimGfx = scene.add.graphics().setDepth(RENDER_DEPTH.CHARACTER_TAG);
     this.ragdollView = null;
+    this._lastWeaponTint = 0xffffff;
     this._syncHeadHudTransform(character.x, character.y, false, 0);
+  }
+
+  /**
+   * Synchronizes the Scrap rig and held weapon sprite with live scene lighting (time-of-day + nearby lamps).
+   */
+  setSceneTint(tintHex) {
+    const next = tintHex ?? 0xffffff;
+    this.rig?.setSceneTint?.(next);
+    if (this.weaponSprite && this._lastWeaponTint !== next) {
+      this._lastWeaponTint = next;
+      if (next === 0xffffff) {
+        if (typeof this.weaponSprite.clearTint === 'function') this.weaponSprite.clearTint();
+      } else if (typeof this.weaponSprite.setTint === 'function') {
+        this.weaponSprite.setTint(next);
+      }
+    }
   }
 
   /**

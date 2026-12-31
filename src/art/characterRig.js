@@ -2,11 +2,89 @@
 
 import { modularAssets, ModularFrameAnimator } from './modularAssetLoader.js';
 import { getDefaultAccessories } from './accessories.js';
+import { makeCanvasTexture } from './paperPrimitives.js';
 import {
+  TEAMS,
   CHARACTER_HULL_CONFIG,
   QUADRUPED_SIT_CONFIG,
   computeGroundedRigCenterY,
 } from '../game/constants.js';
+
+/**
+ * Ensures the shared soft paper-lift diorama shadow texture exists once per scene.
+ * Rendered directly behind every Scrap rig so silhouettes float cleanly off matching terrain.
+ */
+function ensurePaperLiftShadowTexture(scene) {
+  const key = 'char_paper_lift_shadow';
+  if (scene.textures.exists(key)) return key;
+  makeCanvasTexture(scene, key, 128, 128, (ctx) => {
+    const grad = ctx.createRadialGradient(64, 66, 14, 64, 66, 56);
+    grad.addColorStop(0, 'rgba(34, 20, 12, 0.34)');
+    grad.addColorStop(0.58, 'rgba(34, 20, 12, 0.16)');
+    grad.addColorStop(1, 'rgba(34, 20, 12, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+  return key;
+}
+
+/**
+ * Ensures a small stitched felt team-badge texture exists once per team color so team
+ * ownership reads directly on every Scrap silhouette (even without accessories equipped).
+ */
+function ensureTeamCraftPatchTexture(scene, teamId) {
+  const key = `char_team_patch_${teamId}`;
+  if (scene.textures.exists(key)) return key;
+  const team = TEAMS[teamId] || TEAMS.teamA;
+  makeCanvasTexture(scene, key, 28, 28, (ctx) => {
+    // Soft paper drop shadow
+    ctx.save();
+    ctx.translate(1.5, 2.0);
+    ctx.fillStyle = 'rgba(34, 20, 12, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(14, 3);
+    ctx.lineTo(24, 13);
+    ctx.lineTo(14, 23);
+    ctx.lineTo(4, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Sewn felt diamond patch with studio top-left highlight
+    const g = ctx.createLinearGradient(5, 4, 23, 22);
+    g.addColorStop(0, team.color);
+    g.addColorStop(1, team.colorDark || team.color);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(14, 3);
+    ctx.lineTo(24, 13);
+    ctx.lineTo(14, 23);
+    ctx.lineTo(4, 13);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp cream cut-paper highlight rim + hand-sewn dotted craft border
+    ctx.strokeStyle = 'rgba(255, 249, 236, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([2.4, 2.0]);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(14, 6.2);
+    ctx.lineTo(20.8, 13);
+    ctx.lineTo(14, 19.8);
+    ctx.lineTo(7.2, 13);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Center cream cross-stitch button accent
+    ctx.fillStyle = '#FFF7E8';
+    ctx.beginPath();
+    ctx.arc(14, 13, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  return key;
+}
 
 /**
  * Modular multi-component Paper-Cutout Scrap Rig.
@@ -54,9 +132,19 @@ export class CharacterRig {
 
     this.container = scene.add.container(0, 0).setDepth(30).setScale(this.baseScale);
     this.animators = [];
-    this.allSprites = []; // Tracked for crisp full-silhouette white hit flash!
+    this.allSprites = []; // Tracked for crisp full-silhouette white hit flash & live scene lighting!
     this.hitFlashTimer = 0;
     this._isFlashingWhite = false;
+    this._sceneTint = 0xffffff;
+
+    // 0. Subtle diorama paper-lift backdrop shadow (separates Scrap cleanly from terrain behind it)
+    const shadowKey = ensurePaperLiftShadowTexture(scene);
+    this.liftShadow = scene.add
+      .image(4.5, 6.5, shadowKey)
+      .setOrigin(0.5, 0.5)
+      .setScale(this.locomotion === 'bipedal' ? 0.92 : 1.02, this.locomotion === 'bipedal' ? 1.06 : 0.84)
+      .setAlpha(0.68);
+    this.container.add(this.liftShadow);
 
     const makePart = (texKey, lx, ly, ox = 0.5, oy = 0.5) => {
       if (!texKey || !scene.textures.exists(texKey)) return null;
@@ -193,10 +281,12 @@ export class CharacterRig {
       }
     }
 
-    // 4. Neckwear
+    // 4. Neckwear (or built-in sewn team craft patch when no team-colored outfit/neckwear is worn)
     this.neckSprite = null;
     this.neckBaseY = 0;
-    if (this.acc.neckwear && this.acc.neckwear !== 'none') {
+    const hasOutfit = !!(this.acc.outfit && this.acc.outfit !== 'none');
+    const hasNeckwear = !!(this.acc.neckwear && this.acc.neckwear !== 'none');
+    if (hasNeckwear) {
       const neckItem = this.acc.neckwear === 'cape' ? 'cape_collar' : this.acc.neckwear;
       const neck = addAnimatedAcc('neckwear', neckItem, neckAnchor[0], neckAnchor[1], 0.56, 0.36, neckItem === 'knit_scarf' ? 3.5 : 0);
       if (neck) {
@@ -204,6 +294,15 @@ export class CharacterRig {
         this.neckBaseY = neck.img.y;
         this.container.add(this.neckSprite);
       }
+    } else if (!hasOutfit) {
+      const patchKey = ensureTeamCraftPatchTexture(scene, teamId);
+      const px = this.rig.bodyPos[0] + (this.locomotion === 'bipedal' ? 5 : 9) - this.pivotX;
+      const py = this.rig.bodyPos[1] - (this.locomotion === 'bipedal' ? 6 : 2) - this.pivotY;
+      const patchImg = scene.add.image(px, py, patchKey).setOrigin(0.5, 0.5).setScale(0.68);
+      this.allSprites.push(patchImg);
+      this.neckSprite = patchImg;
+      this.neckBaseY = patchImg.y;
+      this.container.add(patchImg);
     }
 
     // 5. Articulated Head Sub-Container
@@ -323,6 +422,27 @@ export class CharacterRig {
     this._applyWhiteFlash(true);
   }
 
+  /**
+   * Applies live time-of-day & nearby-lamp scene lighting tint to all Scrap parts
+   * (dirty-checked; seamlessly paused while a crisp white damage flash is active).
+   */
+  setSceneTint(tintHex) {
+    const next = tintHex ?? 0xffffff;
+    if (this._sceneTint === next) return;
+    this._sceneTint = next;
+    if (this._isFlashingWhite) return;
+    const multMode = Phaser.TintModes ? Phaser.TintModes.MULTIPLY : 0;
+    for (const sp of this.allSprites) {
+      if (!sp || !sp.scene) continue;
+      if (next === 0xffffff) {
+        if (typeof sp.clearTint === 'function') sp.clearTint();
+      } else if (typeof sp.setTint === 'function') {
+        sp.setTint(next);
+      }
+      if (typeof sp.setTintMode === 'function') sp.setTintMode(multMode);
+    }
+  }
+
   _applyWhiteFlash(active) {
     if (this._isFlashingWhite === active) return;
     this._isFlashingWhite = active;
@@ -335,7 +455,11 @@ export class CharacterRig {
         if (typeof sp.setTint === 'function') sp.setTint(0xffffff);
         if (typeof sp.setTintMode === 'function') sp.setTintMode(fillMode);
       } else {
-        if (typeof sp.clearTint === 'function') sp.clearTint();
+        if (this._sceneTint === 0xffffff) {
+          if (typeof sp.clearTint === 'function') sp.clearTint();
+        } else if (typeof sp.setTint === 'function') {
+          sp.setTint(this._sceneTint);
+        }
         if (typeof sp.setTintMode === 'function') sp.setTintMode(multMode);
       }
     }

@@ -162,7 +162,10 @@ self.onmessage = async (event) => {
         }
 
         const off = new OffscreenCanvas(w, h);
-        const ctx = off.getContext('2d', job.measurePerch || job.measureFoot ? { willReadFrequently: true } : undefined);
+        const ctx = off.getContext(
+          '2d',
+          job.grain || job.measurePerch || job.measureFoot ? { willReadFrequently: true } : undefined
+        );
         ctx.drawImage(decodedBmp, 0, 0, w, h);
         decodedBmp.close();
 

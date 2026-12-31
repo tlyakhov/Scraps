@@ -11,6 +11,7 @@
 import { WATER_Y, RENDER_DEPTH } from '../../game/constants.js';
 import { EDITOR_PROP_KINDS } from '../../game/customLevelStore.js';
 import { modularAssets, ModularFrameAnimator } from '../modularAssetLoader.js';
+import { computeBackgroundPropTint } from '../sceneLightingTint.js';
 
 export function spawnLandscapeLights(renderer, rng) {
   renderer.lights = [];
@@ -247,16 +248,10 @@ export function setLightingTint(renderer, tintHex, timeOfDayMeta = null) {
     renderer.glassDisplay.setTint(tintHex);
   }
 
-  const baseTint =
-    renderer.theme.id === 'alpine' || renderer.theme.id === 'coastal'
-      ? 0xeaf0f5
-      : renderer.theme.id === 'autumn'
-        ? 0xf6ede2
-        : 0xf2f4ec;
-  const r = Math.round(((baseTint >> 16) & 0xff) * tr);
-  const g = Math.round(((baseTint >> 8) & 0xff) * tg);
-  const b = Math.round((baseTint & 0xff) * tb);
-  const combined = (r << 16) | (g << 8) | b;
+  const combined = computeBackgroundPropTint({
+    themeId: renderer.theme.id,
+    terrainTintHex: tintHex,
+  });
   for (let i = 0; i < renderer.decorations.length; i++) {
     const d = renderer.decorations[i];
     if (!d.destroyed && d.sprite) {

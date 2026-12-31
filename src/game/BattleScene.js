@@ -40,6 +40,7 @@ import {
   buildDioramaBackdrop,
   buildPaperOceanWaves,
 } from '../art/envArt.js';
+import { computeCharacterSceneTint } from '../art/sceneLightingTint.js';
 import { modularAssets } from '../art/modularAssetLoader.js';
 import { generateWeaponAndProjectileTextures } from '../art/weaponArt.js';
 import { TerrainArtRenderer } from '../art/terrainArt.js';
@@ -1246,6 +1247,9 @@ export class BattleScene extends Phaser.Scene {
       scale,
     } = this.sim.createExplosion(x, y, opts);
 
+    // 1b. Brief warm bounce-light flash for nearby Scraps & props (decays over ~0.35s)
+    this._explosionFlash = { x, y, radius: Math.max(180, blastRadius * 4.4), remaining: 0.35, duration: 0.35 };
+
     // 2. Phaser terrain crater visual paint, replay recording & bird startle
     this.carvedCraters.push({
       cx: Math.round(x),
@@ -1682,6 +1686,40 @@ export class BattleScene extends Phaser.Scene {
         perf?.begin('atmo.lighting');
         this.landscapeLighting.update(rawDt, meta, this.characters);
         perf?.end('atmo.lighting');
+      }
+
+      // Synchronize every alive Scrap & held weapon with live time-of-day, nearby lamps & explosion bounce light
+      if (this._explosionFlash) {
+        this._explosionFlash.remaining -= rawDt;
+        if (this._explosionFlash.remaining <= 0) this._explosionFlash = null;
+      }
+      if (meta && this.characters && this.characters.length > 0) {
+        const lights = this.terrainArt?.lights || null;
+        const lightsExtinguished = !!this.terrainArt?.lightsExtinguished;
+        const flash = this._explosionFlash;
+        for (let i = 0; i < this.characters.length; i++) {
+          const ch = this.characters[i];
+          if (!ch || !ch.alive || !ch.view?.setSceneTint) continue;
+          let flashBoost = 0;
+          if (flash) {
+            const fd = Math.hypot(ch.x - flash.x, (ch.y - 22) - flash.y);
+            if (fd < flash.radius) {
+              flashBoost = (1 - fd / flash.radius) * (flash.remaining / flash.duration);
+            }
+          }
+          const tint = computeCharacterSceneTint({
+            terrainTintHex: meta.terrainTint ?? 0xffffff,
+            x: ch.x,
+            y: ch.y,
+            nightWeight: meta.nightWeight || 0,
+            goldenWeight: meta.goldenWeight || 0,
+            lights,
+            lightsExtinguished,
+            timeSec: t,
+            flashBoost,
+          });
+          ch.view.setSceneTint(tint);
+        }
       }
       if (meta && meta.label !== this._lastTodLabel) {
         this._lastTodLabel = meta.label;

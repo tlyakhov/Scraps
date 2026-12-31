@@ -53,6 +53,11 @@ import {
 } from '../src/game/actionReplay.js';
 import { CharacterRig, sanitizeSquashFactor } from '../src/art/characterRig.js';
 import { CharacterView, computeConstantSizeHudLayout } from '../src/art/characterView.js';
+import { applyPaperThicknessRim } from '../src/art/assetPixelUtils.js';
+import {
+  computeBackgroundPropTint,
+  computeCharacterSceneTint,
+} from '../src/art/sceneLightingTint.js';
 import { modularAssets } from '../src/art/modularAssetLoader.js';
 import { buildAssetManifestPlan } from '../src/art/assetPixelUtils.js';
 import { TEAMS } from '../src/game/constants.js';
@@ -1939,6 +1944,77 @@ test('teams have no stored human/CPU default and controllers are strictly per-ma
     assertEqual(html.includes('id="tm-type-group"'), false, 'Team Manager removes Control Type selector');
     assertEqual(html.includes('id="tm-skill-row"'), false, 'Team Manager removes AI Skill selector');
   }
+});
+
+test('applyPaperThicknessRim brightens upper-left cut edges and shades lower-right edges cleanly', () => {
+  const w = 8;
+  const h = 8;
+  const data = new Uint8ClampedArray(w * h * 4);
+  // Paint a solid 4x4 square in the center (x=2..5, y=2..5) with mid-tone brown (120, 90, 70, 255)
+  for (let y = 2; y <= 5; y++) {
+    for (let x = 2; x <= 5; x++) {
+      const o = (y * w + x) * 4;
+      data[o] = 120;
+      data[o + 1] = 90;
+      data[o + 2] = 70;
+      data[o + 3] = 255;
+    }
+  }
+  applyPaperThicknessRim(data, w, h);
+
+  const topLeftR = data[(2 * w + 2) * 4];
+  const centerR = data[(3 * w + 3) * 4];
+  const botRightR = data[(5 * w + 5) * 4];
+  const airA = data[(0 * w + 0) * 4 + 3];
+
+  assert(topLeftR > centerR, `upper-left cut edge (${topLeftR}) should catch warm key highlight over interior (${centerR})`);
+  assert(botRightR < centerR, `lower-right cut edge (${botRightR}) should darken slightly below interior (${centerR})`);
+  assertEqual(centerR, 120, 'interior pixels remain untouched');
+  assertEqual(airA, 0, 'transparent pixels remain completely transparent');
+});
+
+test('sceneLightingTint softens midground scenery and lights Scraps dynamically with day/night and nearby lamps', () => {
+  const bgDay = computeBackgroundPropTint({ themeId: 'meadow', terrainTintHex: 0xffffff });
+  assert(((bgDay >> 16) & 0xff) < 245, 'midground scenery props are softly desaturated below pure white');
+
+  const dayTint = computeCharacterSceneTint({
+    terrainTintHex: 0xffffff,
+    x: 400,
+    y: 500,
+    nightWeight: 0,
+    goldenWeight: 0,
+  });
+  assertEqual(dayTint, 0xffffff, 'bright daytime leaves Scrap tint crisp white');
+
+  const nightDark = computeCharacterSceneTint({
+    terrainTintHex: 0x8ea0c7,
+    x: 400,
+    y: 500,
+    nightWeight: 1,
+    lights: [{ x: 1400, y: 500, lightX: 1400, lightY: 450, radius: 320, color: [1, 0.85, 0.5], destroyed: false }],
+    lightsExtinguished: false,
+  });
+  const nightLit = computeCharacterSceneTint({
+    terrainTintHex: 0x8ea0c7,
+    x: 400,
+    y: 500,
+    nightWeight: 1,
+    lights: [{ x: 420, y: 500, lightX: 420, lightY: 455, radius: 340, color: [1, 0.85, 0.5], destroyed: false }],
+    lightsExtinguished: false,
+  });
+  const darkR = (nightDark >> 16) & 0xff;
+  const litR = (nightLit >> 16) & 0xff;
+  assert(darkR > 0x8e, 'unlit night Scrap stays brighter than raw terrain tint for figure-ground clarity');
+  assert(litR > darkR + 25, `nearby streetlamp visibly warms & brightens Scrap (${litR} vs ${darkR})`);
+
+  const blastLit = computeCharacterSceneTint({
+    terrainTintHex: 0x8ea0c7,
+    x: 400,
+    y: 500,
+    nightWeight: 1,
+    flashBoost: 0.9,
+  });
+  assert(((blastLit >> 16) & 0xff) > darkR + 40, 'nearby explosion flash adds warm bounce light');
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`

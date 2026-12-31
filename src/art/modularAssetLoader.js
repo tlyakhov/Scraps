@@ -275,7 +275,10 @@ class ModularAssetRegistry {
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d', item.measurePerch || item.measureFoot ? { willReadFrequently: true } : undefined);
+    const ctx = canvas.getContext(
+      '2d',
+      item.grain || item.measurePerch || item.measureFoot ? { willReadFrequently: true } : undefined
+    );
     ctx.drawImage(img, 0, 0, w, h);
 
     const { perchPoint, footOriginY } = compositeGrainAndMeasure(ctx, w, h, getPaperGrainCanvas(), item);
