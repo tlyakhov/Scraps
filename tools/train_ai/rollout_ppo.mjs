@@ -1,27 +1,27 @@
 'use strict';
 
 /**
- * Parallel Headless Self-Play PPO Rollout Worker (JSC) for SCRP v2.
+ * Parallel Headless Self-Play PPO Rollout Worker (JSC) for SCRP v4 (Option A).
  *
- * Runs complete Scraps matches inside `HeadlessBattleSimulator` using the exact
- * production `NeuralPolicyModel` (`src/game/ai/neuralInference.js`) for teamA (learner)
- * vs. itself or an opponent checkpoint, streaming full causal trajectories to stdout.
+ * Trains ALL heads jointly — including the 288-cell full-map Pre-Shot & Retreat
+ * Spatial Waypoint heatmaps AND the Multi-Turn Value Critic `V_theta(s)` — from
+ * real full-match & randomized-endgame self-play win/loss outcomes!
  *
- * Usage:
- *   jsc -m tools/train_ai/rollout_ppo.mjs -- <workerId> <numMatches> <baseSeed> <policyBin> [oppBin|self] [temp] [evalOnly]
+ * Also emits post-retreat state observations labeled with true match outcome so
+ * `V_theta(s')` learns cover, shelter, underground positioning, and endgame survival
+ * directly from real enemy counter-attacks.
  */
 
 import { HeadlessBattleSimulator } from '../../src/game/headlessBattleSim.js';
 import { ALL_SPECIES_IDS } from '../../src/game/constants.js';
 import {
   NEURAL_AI_SPEC,
-  MOVE_ACTIONS,
-  RETREAT_ACTIONS,
   angleBinResToAim,
   powerBinResToValue,
 } from '../../src/game/ai/neuralConfig.js';
 import { encodeBattleState, isWalkStepSafe } from '../../src/game/ai/stateEncoder.js';
 import { parsePolicyWeightsBuffer, NeuralPolicyModel } from '../../src/game/ai/neuralInference.js';
+import { planRouteToGoalCell } from '../../src/game/ai/terrainTraverser.js';
 
 const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -45,7 +45,8 @@ function packObsBase64(obs) {
   const total =
     S.GLOBAL_DIM +
     S.LOCAL_C * S.LOCAL_H * S.LOCAL_W +
-    S.GLOBAL_MAP_C * S.GLOBAL_MAP_H * S.GLOBAL_MAP_W +
+    S.MAP_C * S.MAP_H * S.MAP_W +
+    S.N_GOAL_CELLS +
     S.MAX_ENTITIES * S.ENTITY_DIM +
     S.MAX_ENTITIES +
     S.N_WEAPONS * S.WEAPON_DIM +
@@ -54,7 +55,8 @@ function packObsBase64(obs) {
   let off = 0;
   flat.set(obs.globalFeat, off); off += obs.globalFeat.length;
   flat.set(obs.localGrid, off); off += obs.localGrid.length;
-  flat.set(obs.globalGrid, off); off += obs.globalGrid.length;
+  flat.set(obs.mapGrid, off); off += obs.mapGrid.length;
+  flat.set(obs.goalMask, off); off += obs.goalMask.length;
   flat.set(obs.entityTokens, off); off += obs.entityTokens.length;
   flat.set(obs.entityMask, off); off += obs.entityMask.length;
   flat.set(obs.weaponFeats, off); off += obs.weaponFeats.length;
@@ -70,7 +72,7 @@ function makeRng(seed) {
   };
 }
 
-class RolloutNeuralAI {
+class RolloutSpatialAI {
   constructor(scene, learnerModel, oppModel, temp, rng, evalOnly) {
     this.scene = scene;
     this.learnerModel = learnerModel;
@@ -86,6 +88,7 @@ class RolloutNeuralAI {
     this._retreatDir = 0;
     this._retreatWalkTimer = 0;
     this.steps = [];
+    this.postRetreatObs = [];
     this._activeStep = null;
   }
 
@@ -120,9 +123,12 @@ class RolloutNeuralAI {
     const obs = encodeBattleState(this.scene, character, { isRetreatPhase: false });
     const model = this._modelFor(character.teamId);
     const t = this.evalOnly ? 0.05 : this.temp;
-    const act = model.act(obs, { temperature: t, topP: this.evalOnly ? 0.25 : 0.92, rng: this.rng });
+    const act = model.act(obs, { temperature: t, goalTemp: t * 1.1, topP: this.evalOnly ? 0.25 : 0.94, rng: this.rng });
 
-    const mv = allowMove && !this.scene._multiShotActive ? MOVE_ACTIONS[act.moveAction] : MOVE_ACTIONS[0];
+    const route = allowMove && !this.scene._multiShotActive
+      ? planRouteToGoalCell(this.scene, character, obs.mapGrid, act.preGoalCell, 200)
+      : { dir: 0, duration: 0, jump: false };
+
     const aim = angleBinResToAim(act.angleBin, act.angleResidual, 0);
     const power = powerBinResToValue(act.powerBin, act.powerResidual, 0);
     const w = character.weapons[act.weaponIdx];
@@ -130,28 +136,28 @@ class RolloutNeuralAI {
     let targetPoint = null;
     if (w && w.kind === 'airstrike') {
       const ent = act.targetEntitySlot >= 0 ? obs.entities[act.targetEntitySlot] : null;
-      const fallbackEnemy = obs.entities.find((e) => e.isEnemy);
-      const chosen = ent && ent.isEnemy ? ent : fallbackEnemy;
+      const chosen = ent && ent.isEnemy ? ent : obs.entities.find((e) => e.isEnemy);
       targetPoint = chosen ? { x: chosen.x, y: chosen.y } : { x: (this.scene.worldW || 1920) * power, y: 200 };
     } else if (w && w.kind === 'barrier') {
-      const rad = 42 + power * 90;
+      const rad = 52 + power * 48;
       targetPoint = {
         x: (character.centerX ?? character.x) + Math.cos(aim.worldAngle) * rad,
         y: (character.centerY ?? character.y - 22) + Math.sin(aim.worldAngle) * rad,
       };
     }
 
-    if (!this.evalOnly && this._isLearner(character.teamId) && (!allowMove || mv.duration <= 0.01)) {
+    if (!this.evalOnly && this._isLearner(character.teamId) && (!allowMove || route.dir === 0)) {
       this._activeStep = {
         teamId: character.teamId,
         obs: packObsBase64(obs),
-        move: act.moveAction,
+        preGoalCell: act.preGoalCell,
+        retGoalCell: act.retGoalCell,
         targetSlot: act.targetEntitySlot,
         weapon: act.weaponIdx,
         angleBin: act.angleBin,
         powerBin: act.powerBin,
-        retreat: act.retreatAction,
         logProb: act.logProb,
+        retLogProb: act.retGoalLogProb,
         value: act.value,
         reward: -0.02,
       };
@@ -164,9 +170,9 @@ class RolloutNeuralAI {
       aimAngle: aim.aimAngle,
       power,
       targetPoint,
-      walkDir: mv.dir,
-      walkDuration: mv.duration,
-      jump: mv.jump,
+      walkDir: route.dir,
+      walkDuration: route.duration,
+      jump: route.jump,
     };
   }
 
@@ -175,13 +181,27 @@ class RolloutNeuralAI {
     this._retreatDir = 0;
     this._retreatWalkTimer = 0;
     if (!character || !character.alive) return;
+
     const obs = encodeBattleState(this.scene, character, { isRetreatPhase: true });
     const model = this._modelFor(character.teamId);
-    const act = model.act(obs, { temperature: this.evalOnly ? 0.05 : this.temp, rng: this.rng });
-    const r = RETREAT_ACTIONS[act.retreatAction];
-    if (r.dir !== 0 && isWalkStepSafe(this.scene, character, r.dir, 26)) {
-      this._retreatDir = r.dir;
-      this._retreatWalkTimer = r.duration;
+    const t = this.evalOnly ? 0.05 : this.temp;
+    const act = model.act(obs, { temperature: t, goalTemp: t * 1.1, rng: this.rng });
+    const route = planRouteToGoalCell(this.scene, character, obs.mapGrid, act.retGoalCell, 200);
+
+    if (!this.evalOnly && this._isLearner(character.teamId)) {
+      this.postRetreatObs.push({
+        teamId: character.teamId,
+        turnIdx: this.scene.turnNumber || 0,
+        obs: packObsBase64(obs),
+        retGoalCell: act.retGoalCell,
+        retLogProb: act.retGoalLogProb,
+        value: act.value,
+      });
+    }
+
+    if (route.dir !== 0 && isWalkStepSafe(this.scene, character, route.dir, 26)) {
+      this._retreatDir = route.dir;
+      this._retreatWalkTimer = route.duration;
     }
   }
 
@@ -211,17 +231,9 @@ class RolloutNeuralAI {
       this.timer -= dt;
       if (this.timer <= 0) {
         const hasEnemy = (this.scene.characters || []).some((c) => c.alive && c.teamId !== s.teamId);
-        if (!hasEnemy) {
-          this.state = 'DONE';
-          this.scene.endTurnEarly();
-          return;
-        }
+        if (!hasEnemy) { this.state = 'DONE'; this.scene.endTurnEarly(); return; }
         this.plan = this._buildNeuralPlan(s, true);
         s.selectWeapon(this.plan.weaponIdx, true);
-        if (this.plan.jump && s.grounded) {
-          s.facing = this.plan.walkDir || s.facing;
-          if (typeof s.jump === 'function') s.jump(false);
-        }
         if (this.plan.walkDuration > 0.05 && !this.scene._multiShotActive) {
           this.state = 'MOVE';
           this.timer = this.plan.walkDuration;
@@ -232,13 +244,10 @@ class RolloutNeuralAI {
       }
       return;
     }
-
     if (this.state === 'MOVE') {
       this.timer -= dt;
-      const safeAhead = isWalkStepSafe(this.scene, s, this.plan.walkDir, 26);
-      const moved = safeAhead ? s.walk(this.plan.walkDir, dt, terrain) : false;
-      const stillSafe = moved && isWalkStepSafe(this.scene, s, this.plan.walkDir, 24);
-      if (!moved || !stillSafe || this.timer <= 0) {
+      const moved = isWalkStepSafe(this.scene, s, this.plan.walkDir, 26) ? s.walk(this.plan.walkDir, dt, terrain) : false;
+      if (!moved || this.timer <= 0) {
         this.plan = this._buildNeuralPlan(s, false);
         s.selectWeapon(this.plan.weaponIdx, true);
         s.facing = this.plan.facing;
@@ -247,7 +256,6 @@ class RolloutNeuralAI {
       }
       return;
     }
-
     if (this.state === 'AIM') {
       s.facing = this.plan.facing;
       s.aimAngle = this.plan.aimAngle;
@@ -256,8 +264,7 @@ class RolloutNeuralAI {
         const w = s.getSelectedWeapon();
         if (w && (w.instantFire || w.targetMap)) {
           this.state = 'DONE';
-          const fired = this.scene.fireActiveWeapon(1.0, this.plan.targetPoint || null);
-          if (fired === false) this._fireFallback(s);
+          if (this.scene.fireActiveWeapon(1.0, this.plan.targetPoint || null) === false) this._fireFallback(s);
         } else {
           s.isCharging = true;
           s.chargeRatio = 0.05;
@@ -266,16 +273,14 @@ class RolloutNeuralAI {
       }
       return;
     }
-
     if (this.state === 'CHARGE') {
       s.chargeRatio = Math.min(1, s.chargeRatio + dt * 2.5);
       if (s.chargeRatio >= this.plan.power) {
-        const p = s.chargeRatio;
+        const p = this.plan.power;
         s.isCharging = false;
         s.chargeRatio = 0;
         this.state = 'DONE';
-        const fired = this.scene.fireActiveWeapon(p, null);
-        if (fired === false) this._fireFallback(s);
+        if (this.scene.fireActiveWeapon(p, null) === false) this._fireFallback(s);
       }
     }
   }
@@ -289,16 +294,16 @@ class RolloutNeuralAI {
 }
 
 const ARCHETYPES = [
-  'random', 'classic_hills', 'swiss_cheese', 'archipelago',
+  'random', 'classic_hills', 'swiss_cheese', 'swiss_cheese', 'archipelago',
   'floating_platforms', 'tiered_cliffs', 'twin_peaks', 'flat_cliff', 'twin_towers',
 ];
 
 const workerId = Number(arguments[0] || 0);
 const numMatches = Number(arguments[1] || 16);
-const baseSeed = Number(arguments[2] || 30001);
+const baseSeed = Number(arguments[2] || 41001);
 const policyPath = arguments[3];
 const oppArg = arguments[4] || 'self';
-const temp = Number(arguments[5] || 0.45);
+const temp = Number(arguments[5] || 0.35);
 const evalOnly = arguments[6] === '1';
 
 const learnerModel = new NeuralPolicyModel(parsePolicyWeightsBuffer(readFile(policyPath, 'binary')));
@@ -309,11 +314,14 @@ const oppModel =
 const rng = makeRng(baseSeed + workerId * 6151);
 
 let winsA = 0, winsB = 0, draws = 0, totalEnemyDmg = 0, totalSelfDmg = 0, totalTimeouts = 0, totalStalls = 0;
-const weaponsUsed = {};
 
 for (let m = 0; m < numMatches; m++) {
   const seed = baseSeed + workerId * 1000 + m * 53;
   const archetype = ARCHETYPES[Math.floor(rng() * ARCHETYPES.length)];
+  const isEndgame = !evalOnly && rng() < 0.28;
+  const squadSz = isEndgame ? 1 : 2;
+  const hpA = isEndgame ? Math.round(20 + rng() * 80) : 100;
+  const hpB = isEndgame ? Math.round(20 + rng() * 80) : 100;
   const pickSp = () => Array.from({ length: 4 }, () => ALL_SPECIES_IDS[Math.floor(rng() * ALL_SPECIES_IDS.length)]);
 
   const sim = new HeadlessBattleSimulator({
@@ -325,26 +333,29 @@ for (let m = 0; m < numMatches; m++) {
     rules: {
       mapSize: 'compact',
       terrainArchetype: archetype,
-      teamACharacterCount: 2,
-      teamBCharacterCount: 2,
+      teamACharacterCount: squadSz,
+      teamBCharacterCount: squadSz,
+      teamAStartHp: hpA,
+      teamBStartHp: hpB,
       ammoMode: rng() < 0.6 ? 'standard' : 'double',
       suddenDeathTurn: 18,
     },
   });
 
-  const neuralAi = new RolloutNeuralAI(sim, learnerModel, oppModel, temp, rng, evalOnly);
+  const neuralAi = new RolloutSpatialAI(sim, learnerModel, oppModel, temp, rng, evalOnly);
   sim.ai = neuralAi;
 
   const origFinalize = sim._finalizeActiveTurnLog.bind(sim);
   sim._finalizeActiveTurnLog = () => {
     const entry = sim._activeTurnEntry;
     if (entry && neuralAi._activeStep && neuralAi._activeStep.teamId === entry.teamId) {
-      let r = -0.025;
-      r += (entry.enemyDamage || 0) / 70.0;
-      r -= (entry.selfDamage || 0) / 45.0;
-      r -= (entry.friendlyDamage || 0) / 55.0;
-      r += (entry.kills || 0) * 0.55;
-      if (entry.timedOut) r -= 0.45;
+      // Minimal sparse HP-delta shaping (dominantly driven by terminal win/loss!)
+      let r = -0.015;
+      r += (entry.enemyDamage || 0) / 140.0;
+      r -= (entry.selfDamage || 0) / 90.0;
+      r -= (entry.friendlyDamage || 0) / 100.0;
+      r += (entry.kills || 0) * 0.35;
+      if (entry.timedOut) r -= 0.4;
       neuralAi._activeStep.reward = Number(r.toFixed(4));
       neuralAi._activeStep = null;
     }
@@ -361,9 +372,6 @@ for (let m = 0; m < numMatches; m++) {
   totalSelfDmg += tA?.selfDamage || 0;
   totalTimeouts += report.telemetry.turnsTimedOut || 0;
   totalStalls += report.telemetry.phaseStalls || 0;
-  for (const [wid, cnt] of Object.entries(tA?.weaponsUsed || {})) {
-    weaponsUsed[wid] = (weaponsUsed[wid] || 0) + cnt;
-  }
 
   if (!evalOnly && neuralAi.steps.length > 0) {
     const byTeam = {};
@@ -372,9 +380,22 @@ for (let m = 0; m < numMatches; m++) {
       byTeam[st.teamId].push(st);
     }
     for (const [tid, traj] of Object.entries(byTeam)) {
-      const outcomeReward = report.winnerSlot === 'draw' ? 0.0 : report.winnerSlot === tid ? 1.6 : -1.6;
-      traj[traj.length - 1].reward = Number((traj[traj.length - 1].reward + outcomeReward).toFixed(4));
+      const outcome = report.winnerSlot === 'draw' ? 0.0 : report.winnerSlot === tid ? 1.0 : -1.0;
+      traj[traj.length - 1].reward = Number((traj[traj.length - 1].reward + outcome * 1.8).toFixed(4));
+      for (let k = 0; k < traj.length; k++) {
+        traj[k].outcomeZ = Number((outcome * Math.pow(0.97, traj.length - 1 - k)).toFixed(4));
+      }
       print(JSON.stringify({ type: 'traj', steps: traj }));
+    }
+    // Emit post-retreat state observations labeled with true match outcome so V_theta(s') learns cover & survival!
+    const totalT = Math.max(1, report.turns || 1);
+    const valSamples = neuralAi.postRetreatObs.map((p) => {
+      const outcome = report.winnerSlot === 'draw' ? 0.0 : report.winnerSlot === p.teamId ? 1.0 : -1.0;
+      const z = Number((outcome * Math.pow(0.97, Math.max(0, totalT - p.turnIdx))).toFixed(4));
+      return { obs: p.obs, retGoalCell: p.retGoalCell, retLogProb: p.retLogProb, z, adv: Number((z - p.value).toFixed(4)) };
+    });
+    if (valSamples.length > 0) {
+      print(JSON.stringify({ type: 'retreat_val', samples: valSamples }));
     }
   }
 }
@@ -386,5 +407,4 @@ print(JSON.stringify({
   avgSelfDmgA: Number((totalSelfDmg / Math.max(1, numMatches)).toFixed(1)),
   timeouts: totalTimeouts,
   stalls: totalStalls,
-  uniqueWeaponsA: Object.keys(weaponsUsed).length,
 }));

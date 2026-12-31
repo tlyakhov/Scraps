@@ -1,48 +1,33 @@
 'use strict';
 
 /**
- * Policy-Guided Neural Tactical Search & 2-Ply Multi-Turn Lookahead (SCRP v3).
+ * AlphaZero-Style Value-Guided Spatial Search (SCRP v4 — Option A).
  *
- * Combines the trained Micro-Transformer neural policy (`NeuralPolicyModel`) with:
- *  1. Tactical Position Search: explores reachable terrain perches (closer to
- *     adversaries, higher ground, adjacent to retreat cover) using neural move
- *     priors and terrain traversal checks.
- *  2. Exact Swept-CCD 1-Step Rollout Scoring: scores neural weapon/aim/power
- *     proposals with exact PhysicsWorld projectile parity and local refinement.
- *  3. 2-Ply Counter-Threat & Endgame Survival Lookahead: simulates post-shot
- *     retreat cover behind hills/dips/barriers and penalizes exposed positions
- *     against surviving enemies — especially when the AI's last character is
- *     low-HP facing enemies that cannot be killed in a single shot.
- *  4. Active Cover-Seeking Retreat: during the retreat window, steers the
- *     character behind terrain/barriers out of enemy LOS and away from mines.
+ * ZERO hand-coded tactical/cover/endgame scoring weights!
+ *  - Holistic full-map positioning comes from the neural network's `12x24`
+ *    Spatial Waypoint Heatmap routed via the generic `24x48` terrain-graph BFS
+ *    traverser (`terrainTraverser.js`), including multi-turn discounted value
+ *    for distant/underground reachable destinations.
+ *  - Candidate outcomes are ranked via exact AlphaZero Negamax (`-V_theta(s'_enemy)`):
+ *    evaluating the post-turn state from the next opponent's perspective so cover,
+ *    underground shelter, self-preservation, and endgame defense emerge naturally.
  */
 
 import { GRAVITY, CHARACTER_RADIUS } from '../constants.js';
 import { WEAPON_CONFIG } from '../../sim/weapons/weaponTables.js';
 import { computeChargedWeaponSpeed, computeBoomerangAccel } from '../../data/physicsConstants.js';
-import {
-  angleBinResToAim,
-  powerBinResToValue,
-  wrapAngle,
-  RETREAT_ACTIONS,
-  walkToMoveAction,
-} from './neuralConfig.js';
-import {
-  isWalkStepSafe,
-  traceReachableTerrainPoint,
-  evaluatePositionCover,
-  encodeBattleState,
-} from './stateEncoder.js';
+import { angleBinResToAim, powerBinResToValue, wrapAngle, worldToGoalCell } from './neuralConfig.js';
+import { encodeBattleState } from './stateEncoder.js';
+import { planRouteToGoalCell } from './terrainTraverser.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 /**
- * Lightweight swept-CCD forward physics rollout matching `PhysicsWorld._stepBulletBody`
- * and `resolveMuzzleSpawn` in `src/sim/weapons/projectileSystem.js`.
+ * Pure physics forward rollout matching `PhysicsWorld._stepBulletBody` & `resolveMuzzleSpawn`.
  */
-function rolloutProposalTrajectory(scene, shooter, weapon, worldAngle, powerRatio, startX, startY) {
+function rolloutShotPhysics(scene, shooter, weapon, worldAngle, powerRatio, startX, startY) {
   const terrain = scene.terrainPhysics;
   const W = scene.worldW || 1920;
   const wy = scene.waterY || 960;
@@ -66,7 +51,7 @@ function rolloutProposalTrajectory(scene, shooter, weapon, worldAngle, powerRati
       const px = startX + cos * d;
       const py = startY + sin * d;
       if (terrain.isSolid(px, py)) {
-        if (!bounces) return { hit: true, x: px, y: py, water: false };
+        if (!bounces) return { hit: true, x: px, y: py };
         x = startX + cos * Math.max(2, d - 4);
         y = startY + sin * Math.max(2, d - 4);
         break;
@@ -95,20 +80,13 @@ function rolloutProposalTrajectory(scene, shooter, weapon, worldAngle, powerRati
     const spd = Math.hypot(vx, vy);
     const steps = Math.max(1, Math.min(24, Math.ceil((spd * dt) / 3.8)));
     const subDt = dt / steps;
-
     for (let s = 0; s < steps; s++) {
       const nx = x + vx * subDt;
       const ny = y + vy * subDt;
-
-      if (nx < -120 || nx > W + 120 || ny >= wy) {
-        return { hit: false, x: nx, y: ny, water: true };
-      }
-
+      if (nx < -120 || nx > W + 120 || ny >= wy) return { hit: false, x: nx, y: ny };
       if (terrain && ny > 0 && terrain.isSolid(nx, ny)) {
-        if (!bounces) return { hit: true, x: nx, y: ny, water: false };
-        const norm = terrain.getSurfaceNormal
-          ? terrain.getSurfaceNormal(nx, ny)
-          : { x: 0, y: -1 };
+        if (!bounces) return { hit: true, x: nx, y: ny };
+        const norm = terrain.getSurfaceNormal ? terrain.getSurfaceNormal(nx, ny) : { x: 0, y: -1 };
         const dot = vx * norm.x + vy * norm.y;
         if (dot < 0) {
           vx = (vx - 2 * dot * norm.x) * rest;
@@ -118,7 +96,6 @@ function rolloutProposalTrajectory(scene, shooter, weapon, worldAngle, powerRati
         y = ny + norm.y * 2.5;
         break;
       }
-
       x = nx;
       y = ny;
     }
@@ -129,7 +106,7 @@ function rolloutProposalTrajectory(scene, shooter, weapon, worldAngle, powerRati
       const cx = ch.centerX ?? ch.x;
       const cy = ch.centerY ?? ch.y - 22;
       if (Math.hypot(x - cx, y - cy) < charHitRad) {
-        if (!bounces) return { hit: true, x, y, water: false };
+        if (!bounces) return { hit: true, x, y };
         const d = Math.hypot(x - cx, y - cy) || 1;
         const dx = (x - cx) / d;
         const dy = (y - cy) / d;
@@ -141,540 +118,223 @@ function rolloutProposalTrajectory(scene, shooter, weapon, worldAngle, powerRati
       }
     }
   }
-  return { hit: bounces, x, y, water: false };
+  return { hit: bounces, x, y };
 }
 
 /**
- * Evaluates explosion impact, returning detailed damage + projected kills so
- * 2-ply counter-threat lookahead knows which enemies survive to counter-attack.
+ * Pure physics HP-delta predictor for a proposed weapon action (zero tactical heuristics).
  */
-function analyzeBlastAt(scene, shooter, weapon, ex, ey, startX, startY) {
-  const rad = Math.max(24, weapon.blastRadius || 64);
-  const baseDmg = weapon.damage || 40;
-  const mult =
-    weapon.kind === 'cluster' ? 1.55 :
-    weapon.kind === 'napalm' ? 1.75 :
-    weapon.kind === 'dart' ? (weapon.shotsPerTurn || 1) :
-    weapon.kind === 'spread' ? 1.6 : 1.0;
-  const wy = scene.waterY || 960;
-  const aliveChars = (scene.characters || []).filter((c) => c && c.alive);
-  const totalEnemies = aliveChars.filter((c) => c.teamId !== shooter.teamId).length;
-
-  let score = 0;
+function predictPhysicsOutcome(scene, shooter, weapon, aim, power, targetPoint, startX, startY) {
+  const hpDeltas = new Map();
   let enemyDmg = 0;
-  let selfDmg = 0;
-  let nearestEnemyDist = Infinity;
-  const killedIds = new Set();
+  let friendlyDmg = 0;
+  let nearEnemyDist = Infinity;
+  if (!weapon || weapon.utility) return { hpDeltas, enemyDmg, friendlyDmg, nearEnemyDist };
 
-  for (let i = 0; i < aliveChars.length; i++) {
-    const ch = aliveChars[i];
-    const cx = ch === shooter ? startX : (ch.centerX ?? ch.x);
-    const cy = ch === shooter ? startY : (ch.centerY ?? ch.y - 22);
-    const d = Math.hypot(cx - ex, cy - ey);
-    if (ch.teamId !== shooter.teamId && d < nearestEnemyDist) nearestEnemyDist = d;
-    if (d >= rad + 18) continue;
-    const falloff = clamp(1 - Math.max(0, d - 14) / rad, 0.08, 1.0);
-    const estDmg = baseDmg * falloff * mult;
-    if (ch === shooter) {
-      selfDmg += estDmg;
-      score -= estDmg * 3.6 + (estDmg >= ch.hp ? 120 : 0);
-    } else if (ch.teamId === shooter.teamId) {
-      score -= estDmg * 2.8 + (estDmg >= ch.hp ? 90 : 0);
-    } else {
-      enemyDmg += estDmg;
-      const lethal = estDmg >= (ch.hp || 100);
-      const waterKnock = wy - cy < 135 && (weapon.knockback || 0) >= 350 && falloff > 0.45;
-      if (lethal || waterKnock) killedIds.add(ch.id);
-      score += estDmg + (lethal ? 55 : 0);
-      if (lethal && totalEnemies <= 1) score += 95; // Match-winning kill!
-      if (waterKnock) score += 32 * falloff;
-    }
-  }
-
-  if (score <= 0 && nearestEnemyDist < 260) {
-    score += Math.max(0, (260 - nearestEnemyDist) * 0.04);
-  }
-  return { score, enemyDmg, selfDmg, killedIds };
-}
-
-/**
- * Evaluates a single neural-proposed action `(weapon, aim, power, targetPoint)` from `(startX, startY)`.
- * Returns `{ score, enemyDmg, selfDmg, killedIds, createsCover }`.
- */
-export function evaluateNeuralProposalDetailed(scene, shooter, obs, weapon, aim, power, targetPoint, startX, startY) {
-  const empty = { score: -50, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: false };
-  if (!weapon) return empty;
-
-  const sx = startX ?? (shooter.centerX ?? shooter.x);
-  const sy = startY ?? (shooter.centerY ?? shooter.y - 22);
+  const aliveChars = (scene.characters || []).filter((c) => c && c.alive);
   const wy = scene.waterY || 960;
   const terrain = scene.terrainPhysics;
 
-  if (weapon.utility) {
-    const cos = Math.cos(aim.worldAngle);
-    const sin = Math.sin(aim.worldAngle);
-    const anyDirectLos = obs.entities.some((e, idx) => e.isEnemy && obs.entityTokens[idx * 32 + 10] > 0.5);
-    const isFragileLast = obs.globalFeat[67] > 0.5;
-    const exposed = obs.globalFeat[68] > 0.45;
-
-    if (weapon.kind === 'shovel' && terrain) {
-      let solidHits = 0;
-      for (let d = 18; d <= 54; d += 12) {
-        if (terrain.isSolid(sx + cos * d, sy + sin * d)) solidHits++;
-      }
-      // Digging a firing tunnel in caverns OR digging a defensive foxhole when last-alive & exposed
-      if (solidHits >= 2 && (!anyDirectLos || obs.globalFeat[38] < 0.7)) {
-        return { score: 15, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: sin > 0.25 };
-      }
-      if (isFragileLast && exposed && sin > 0.35 && solidHits >= 1) {
-        return { score: 22, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: true };
-      }
-      return { score: -12, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: false };
+  const applyBlast = (ex, ey, scale = 1.0) => {
+    const rad = Math.max(24, weapon.blastRadius || 64);
+    const mult =
+      weapon.kind === 'cluster' ? 1.55 :
+      weapon.kind === 'napalm' ? 1.75 :
+      weapon.kind === 'dart' ? (weapon.shotsPerTurn || 1) :
+      weapon.kind === 'spread' ? 1.6 : 1.0;
+    const baseDmg = (weapon.damage || 40) * mult * scale;
+    for (let i = 0; i < aliveChars.length; i++) {
+      const ch = aliveChars[i];
+      const cx = ch === shooter ? startX : (ch.centerX ?? ch.x);
+      const cy = ch === shooter ? startY : (ch.centerY ?? ch.y - 22);
+      const d = Math.hypot(cx - ex, cy - ey);
+      if (ch.teamId !== shooter.teamId && d < nearEnemyDist) nearEnemyDist = d;
+      if (d >= rad + 18) continue;
+      const falloff = clamp(1 - Math.max(0, d - 14) / rad, 0.08, 1.0);
+      const dmg = baseDmg * falloff;
+      hpDeltas.set(ch, (hpDeltas.get(ch) || 0) + dmg);
+      if (ch.teamId === shooter.teamId) friendlyDmg += dmg;
+      else enemyDmg += dmg;
     }
-    if (weapon.kind === 'grapple' && terrain) {
-      if (sin < -0.25 && (!anyDirectLos || obs.globalFeat[38] < 0.75)) {
-        for (let d = 60; d <= 260; d += 22) {
-          if (terrain.isSolid(sx + cos * d, sy + sin * d)) {
-            return { score: 13, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: false };
-          }
-        }
-      }
-      return { score: -14, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: false };
-    }
-    if (weapon.kind === 'barrier' && terrain && targetPoint) {
-      const clearSpot = !terrain.isSolid(targetPoint.x, targetPoint.y);
-      if (clearSpot && isFragileLast && exposed) {
-        // Placing a wooden shield between our vulnerable last Scrap and the nearest enemy
-        const nearestEnemy = obs.entities.find((e) => e.isEnemy);
-        const betweenEnemy =
-          nearestEnemy &&
-          Math.sign(targetPoint.x - sx) === Math.sign(nearestEnemy.x - sx) &&
-          Math.abs(targetPoint.x - sx) >= 32 &&
-          Math.abs(targetPoint.x - sx) <= 105;
-        if (betweenEnemy) {
-          return { score: 26, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: true };
-        }
-      }
-      if (clearSpot && !anyDirectLos) {
-        return { score: 9, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: true };
-      }
-      return { score: -14, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: false };
-    }
-    return { score: -14, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: false };
-  }
+  };
 
   if (weapon.kind === 'airstrike') {
-    const tx = targetPoint?.x ?? sx;
-    let totalScore = 0;
-    let totalEnemyDmg = 0;
-    let totalSelfDmg = 0;
-    const killedIds = new Set();
+    const tx = targetPoint?.x ?? startX;
     for (let b = -2; b <= 2; b++) {
       const bx = clamp(tx + b * 44, 60, (scene.worldW || 1920) - 60);
-      const gy = terrain?.findTopGroundY ? terrain.findTopGroundY(bx) : sy;
-      if (gy === null || gy >= wy) continue;
-      const res = analyzeBlastAt(scene, shooter, weapon, bx, gy, sx, sy);
-      totalScore += res.score * 0.72;
-      totalEnemyDmg += res.enemyDmg * 0.72;
-      totalSelfDmg += res.selfDmg;
-      for (const id of res.killedIds) killedIds.add(id);
+      const gy = terrain?.findTopGroundY ? terrain.findTopGroundY(bx) : startY;
+      if (gy !== null && gy < wy) applyBlast(bx, gy, 0.72);
     }
-    return { score: totalScore, enemyDmg: totalEnemyDmg, selfDmg: totalSelfDmg, killedIds, createsCover: false };
+    return { hpDeltas, enemyDmg, friendlyDmg, nearEnemyDist };
   }
 
   if (weapon.kind === 'melee') {
     const range = (weapon.range || 68) + 18;
-    let bestScore = -20;
-    let bestDmg = 0;
-    const killedIds = new Set();
-    for (const ent of obs.entities) {
-      if (!ent.isEnemy) continue;
-      const d = Math.hypot(ent.x - sx, ent.y - sy);
-      if (d <= range && Math.sign(ent.x - sx || aim.facing) === aim.facing) {
+    for (const ch of aliveChars) {
+      if (ch === shooter) continue;
+      const cx = ch.centerX ?? ch.x;
+      const cy = ch.centerY ?? ch.y - 22;
+      const d = Math.hypot(cx - startX, cy - startY);
+      if (d <= range && Math.sign(cx - startX || aim.facing) === aim.facing) {
         const dmg = weapon.damage || 40;
-        const edgeBonus = wy - ent.y < 180 ? 40 : 0;
-        const lethal = dmg >= (ent.ref.hp || 100);
-        const sc = dmg + edgeBonus + (lethal ? 55 : 0);
-        if (sc > bestScore) {
-          bestScore = sc;
-          bestDmg = dmg;
-          killedIds.clear();
-          if (lethal || edgeBonus > 0) killedIds.add(ent.ref.id);
-        }
+        hpDeltas.set(ch, dmg);
+        if (ch.teamId === shooter.teamId) friendlyDmg += dmg;
+        else enemyDmg += dmg;
       }
     }
-    return { score: bestScore, enemyDmg: bestDmg, selfDmg: 0, killedIds, createsCover: false };
+    return { hpDeltas, enemyDmg, friendlyDmg, nearEnemyDist };
   }
 
-  if (weapon.kind === 'mine') {
-    const canRetreat = isWalkStepSafe(scene, shooter, -1, 30) || isWalkStepSafe(scene, shooter, 1, 30);
-    if (!canRetreat) return { score: -40, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: false };
-    let bestScore = -25;
-    let bestDmg = 0;
-    for (const ent of obs.entities) {
-      if (!ent.isEnemy) continue;
-      const d = Math.hypot(ent.x - sx, ent.y - sy);
-      if (d <= 85) {
-        bestDmg = weapon.damage || 50;
-        bestScore = Math.max(bestScore, bestDmg * 0.9);
+  if (weapon.kind === 'mine' || weapon.kind === 'walker') {
+    for (const ch of aliveChars) {
+      if (ch.teamId === shooter.teamId) continue;
+      const d = Math.hypot((ch.centerX ?? ch.x) - startX, (ch.centerY ?? ch.y - 22) - startY);
+      if (
+        (weapon.kind === 'mine' && d <= 85) ||
+        (weapon.kind === 'walker' && d > 60 && d < 260 && Math.sign(ch.x - startX) === aim.facing)
+      ) {
+        const dmg = (weapon.damage || 50) * 0.8;
+        hpDeltas.set(ch, dmg);
+        enemyDmg += dmg;
       }
     }
-    return { score: bestScore, enemyDmg: bestDmg, selfDmg: 0, killedIds: new Set(), createsCover: false };
+    return { hpDeltas, enemyDmg, friendlyDmg, nearEnemyDist };
   }
 
-  if (weapon.kind === 'walker') {
-    if (!isWalkStepSafe(scene, shooter, aim.facing, 34)) {
-      return { score: -35, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: false };
-    }
-    let bestScore = -15;
-    let bestDmg = 0;
-    for (const ent of obs.entities) {
-      if (!ent.isEnemy) continue;
-      const dx = ent.x - sx;
-      const dy = ent.y - sy;
-      if (Math.sign(dx) === aim.facing && Math.abs(dx) > 60 && Math.abs(dx) < 280 && Math.abs(dy) < 95) {
-        bestDmg = weapon.damage || 55;
-        bestScore = Math.max(bestScore, bestDmg * 0.78);
-      }
-    }
-    return { score: bestScore, enemyDmg: bestDmg, selfDmg: 0, killedIds: new Set(), createsCover: false };
-  }
-
-  const res = rolloutProposalTrajectory(scene, shooter, weapon, aim.worldAngle, power, sx, sy);
-  if (!res.hit) return { score: -18, enemyDmg: 0, selfDmg: 0, killedIds: new Set(), createsCover: false };
-  const blast = analyzeBlastAt(scene, shooter, weapon, res.x, res.y, sx, sy);
-  return { ...blast, createsCover: false };
-}
-
-export function evaluateNeuralProposal(scene, shooter, obs, weapon, aim, power, targetPoint, startX, startY) {
-  return evaluateNeuralProposalDetailed(scene, shooter, obs, weapon, aim, power, targetPoint, startX, startY).score;
+  const res = rolloutShotPhysics(scene, shooter, weapon, aim.worldAngle, power, startX, startY);
+  if (res.hit) applyBlast(res.x, res.y, 1.0);
+  return { hpDeltas, enemyDmg, friendlyDmg, nearEnemyDist };
 }
 
 /**
- * Coarse-to-fine coordinate pattern refinement around a neural-proposed `(angle, power)`.
+ * AlphaZero Negamax Evaluation (`-V_theta(s'_nextEnemy)`):
+ * Evaluates a hypothetical post-turn state `s'` from the next opposing actor's
+ * perspective (since the opponent moves next!). Exact `+1 / -1` on terminal wipeouts.
+ * Cover, underground shelter, self-preservation, and endgame survival all emerge
+ * purely from minimizing the opponent's learned win probability `V_theta(s'_enemy)`.
  */
-function refineProposal(scene, shooter, obs, cand, rounds, startX, startY) {
-  const initEval = evaluateNeuralProposalDetailed(
-    scene, shooter, obs, cand.weapon, cand.aim, cand.power, cand.targetPoint, startX, startY
-  );
+export function evaluateNegamaxPostTurnValue(scene, shooter, policy, endX, endY, hpDeltas) {
+  const chars = scene.characters || [];
+  const saved = chars.map((c) => ({ c, x: c.x, y: c.y, hp: c.hp, alive: c.alive }));
+  try {
+    shooter.x = endX;
+    shooter.y = endY;
+    for (const [ch, dmg] of hpDeltas.entries()) {
+      ch.hp = Math.max(0, (ch.hp || 0) - dmg);
+      if (ch.hp <= 0) ch.alive = false;
+    }
+
+    let myAlive = 0;
+    const survivingEnemies = [];
+    for (let i = 0; i < chars.length; i++) {
+      const c = chars[i];
+      if (!c || !c.alive) continue;
+      if (c.teamId === shooter.teamId) myAlive++;
+      else survivingEnemies.push(c);
+    }
+    if (survivingEnemies.length === 0 && myAlive > 0) return 1.0;
+    if (myAlive === 0) return -1.0;
+
+    // Evaluate from the nearest surviving enemy's perspective (next turn threat)
+    let threatEnemy = survivingEnemies[0];
+    let bestD = Math.hypot(threatEnemy.x - endX, threatEnemy.y - endY);
+    for (let i = 1; i < survivingEnemies.length; i++) {
+      const d = Math.hypot(survivingEnemies[i].x - endX, survivingEnemies[i].y - endY);
+      if (d < bestD) { bestD = d; threatEnemy = survivingEnemies[i]; }
+    }
+
+    const oppObs = encodeBattleState(scene, threatEnemy, { isRetreatPhase: false });
+    return -policy.evaluateValue(oppObs);
+  } finally {
+    for (let i = 0; i < saved.length; i++) {
+      const s = saved[i];
+      s.c.x = s.x;
+      s.c.y = s.y;
+      s.c.hp = s.hp;
+      s.c.alive = s.alive;
+    }
+  }
+}
+
+/**
+ * Extracts up to `k` spatially diverse valid cells from a `12x24` neural waypoint heatmap.
+ */
+function topDistinctGoalCells(logits, mask, k, alwaysIncludeCell = -1, minSpacing = 3) {
+  const picked = [];
+  if (alwaysIncludeCell >= 0) picked.push(alwaysIncludeCell);
+  const scored = [];
+  for (let i = 0; i < logits.length; i++) {
+    if (mask && mask[i] <= 0.5) continue;
+    if (logits[i] < -1e8) continue;
+    scored.push({ i, v: logits[i] });
+  }
+  scored.sort((a, b) => b.v - a.v);
+  for (let s = 0; s < scored.length && picked.length < k; s++) {
+    const idx = scored[s].i;
+    const r = Math.floor(idx / 24);
+    const c = idx % 24;
+    if (picked.some((p) => Math.abs(Math.floor(p / 24) - r) + Math.abs((p % 24) - c) < minSpacing)) continue;
+    picked.push(idx);
+  }
+  return picked;
+}
+
+/**
+ * Coordinate refinement around a neural proposal to maximize pure net physical HP swing
+ * before passing the refined outcome into AlphaZero Negamax `-V_theta(s'_enemy)`.
+ */
+function refineAimPhysics(scene, shooter, cand, rounds, startX, startY) {
+  const initOut = predictPhysicsOutcome(scene, shooter, cand.weapon, cand.aim, cand.power, cand.targetPoint, startX, startY);
   if (
-    !cand || !cand.weapon || cand.weapon.utility || cand.weapon.targetMap ||
+    !cand.weapon || cand.weapon.utility || cand.weapon.targetMap ||
     cand.weapon.kind === 'melee' || cand.weapon.kind === 'mine' || cand.weapon.kind === 'walker'
   ) {
-    return { cand, evalRes: initEval };
+    return { cand, outcome: initOut };
   }
-
+  const physRank = (o) => o.enemyDmg - o.friendlyDmg * 2.0 + (o.enemyDmg <= 0 && o.nearEnemyDist < 240 ? (240 - o.nearEnemyDist) * 0.03 : 0);
   let best = cand;
-  let bestEval = initEval;
-  const isInstant = Boolean(best.weapon.instantFire);
-  const angSteps = rounds >= 3 ? [0.10, 0.045, 0.018, 0.007] : rounds === 2 ? [0.09, 0.035] : [0.07];
-  const pwrSteps = rounds >= 3 ? [0.10, 0.045, 0.020, 0.008] : rounds === 2 ? [0.09, 0.035] : [0.07];
+  let bestOut = initOut;
+  let bestScore = physRank(initOut);
 
-  for (let r = 0; r < angSteps.length; r++) {
-    const aStep = angSteps[r];
-    const pStep = pwrSteps[r];
+  const isInstant = Boolean(cand.weapon.instantFire);
+  const steps = rounds >= 3 ? [0.10, 0.045, 0.018, 0.007] : rounds === 2 ? [0.09, 0.035] : [0.07];
+  for (let r = 0; r < steps.length; r++) {
+    const st = steps[r];
     const baseWa = best.aim.worldAngle;
     const baseP = best.power;
-
     const deltas = isInstant
-      ? [[-aStep, 0], [aStep, 0], [-aStep * 2, 0], [aStep * 2, 0]]
-      : [
-          [-aStep, 0], [aStep, 0], [0, -pStep], [0, pStep],
-          [-aStep, -pStep], [-aStep, pStep], [aStep, -pStep], [aStep, pStep],
-        ];
-
+      ? [[-st, 0], [st, 0], [-st * 2, 0], [st * 2, 0]]
+      : [[-st, 0], [st, 0], [0, -st], [0, st], [-st, -st], [-st, st], [st, -st], [st, st]];
     for (let d = 0; d < deltas.length; d++) {
       const wa = wrapAngle(baseWa + deltas[d][0]);
       const facing = Math.cos(wa) >= 0 ? 1 : -1;
       const aimAngle = facing === 1 ? wa : wrapAngle(Math.PI - wa);
       if (aimAngle < -1.42 || aimAngle > 1.25) continue;
       const np = clamp(baseP + deltas[d][1], 0.05, 1.0);
-      const trial = {
-        ...best,
-        aim: { facing, aimAngle, worldAngle: wa },
-        power: np,
-      };
-      const ev = evaluateNeuralProposalDetailed(
-        scene, shooter, obs, trial.weapon, trial.aim, trial.power, trial.targetPoint, startX, startY
-      );
-      if (ev.score > bestEval.score + 0.15) {
-        bestEval = ev;
+      const trial = { ...best, aim: { facing, aimAngle, worldAngle: wa }, power: np };
+      const out = predictPhysicsOutcome(scene, shooter, trial.weapon, trial.aim, trial.power, trial.targetPoint, startX, startY);
+      const sc = physRank(out);
+      if (sc > bestScore + 0.1) {
+        bestScore = sc;
         best = trial;
+        bestOut = out;
       }
     }
   }
-  return { cand: best, evalRes: bestEval };
+  return { cand: best, outcome: bestOut };
 }
 
 /**
- * Finds the best retreat shelter spot reachable from ground point `(gx, gy)` during
- * the retreat window, returning `{ retreatIdx, retreatAction, endX, endY, cover }`.
+ * Selects the best holistic full-map move + shot plan using the neural spatial
+ * policy and pure AlphaZero Negamax `-V_theta(s'_enemy)` evaluation.
  */
-function findBestRetreatShelterFrom(scene, gx, gy, survivingEnemies, activeMines, preferredIdx = -1) {
-  const walkSpeed = 104; // px/s effective traverse speed
-  const curCov = evaluatePositionCover(scene, gx, gy, survivingEnemies, activeMines);
-  let best = {
-    retreatIdx: 0,
-    retreatAction: RETREAT_ACTIONS[0],
-    endX: gx,
-    endY: gy,
-    cover: curCov,
-    utility: -curCov.expectedCounterDmg + curCov.coverScore * 20,
-  };
-
-  for (let i = 1; i < RETREAT_ACTIONS.length; i++) {
-    const r = RETREAT_ACTIONS[i];
-    const maxDist = Math.min(235, r.duration * walkSpeed);
-    const reach = traceReachableTerrainPoint(scene, gx, gy, r.dir, maxDist, true);
-    if (reach.dist < 24) continue;
-    const cov = evaluatePositionCover(scene, reach.x, reach.y, survivingEnemies, activeMines);
-    const priorBonus = i === preferredIdx ? 3 : 0;
-    const elevBonus = (gy - reach.y) * 0.03; // prefer retreating onto higher ground if safe
-    const util = -cov.expectedCounterDmg + cov.coverScore * 24 + elevBonus + priorBonus;
-    if (util > best.utility + 1.5) {
-      best = {
-        retreatIdx: i,
-        retreatAction: r,
-        endX: reach.x,
-        endY: reach.y,
-        cover: cov,
-        utility: util,
-      };
-    }
-  }
-  return best;
-}
-
-/**
- * Computes 2-ply multi-turn strategic value of executing `attackEval` from ground
- * position `(gx, gy)`, accounting for:
- *  - immediate damage + lethal kills
- *  - best post-shot retreat shelter reachable during the retreat window
- *  - next-turn counter-attack risk from surviving enemies (heavily amplified when
- *    our last character is low-HP and cannot 1-shot the adversary!)
- *  - tactical advance toward distant enemies + high-ground / Sudden Death elevation
- */
-function computeTwoPlyTacticalScore(scene, character, gx, gy, attackEval, profile, aliveEnemies, myTeamAlive, activeMines) {
-  const wy = scene.waterY || 960;
-  const selfHp = character.hp || 100;
-  const survivingEnemies = aliveEnemies.filter((e) => !attackEval.killedIds.has(e.id));
-
-  // If this shot wins the match immediately, nothing else matters!
-  if (survivingEnemies.length === 0 && attackEval.selfDmg < selfHp) {
-    return {
-      total: attackEval.score + 160,
-      bestRetreat: { retreatIdx: 0, retreatAction: RETREAT_ACTIONS[0], endX: gx, endY: gy, cover: { expectedCounterDmg: 0, coverScore: 1 } },
-    };
-  }
-
-  const bestRetreat = findBestRetreatShelterFrom(scene, gx, gy, survivingEnemies, activeMines);
-  const rawCounterDmg = bestRetreat.cover.expectedCounterDmg;
-  // Placing a wooden barrier or digging a foxhole shields against next-turn counter-fire
-  const effectiveCounterDmg = attackEval.createsCover ? rawCounterDmg * 0.35 : rawCounterDmg;
-
-  const isLastSurvivor = myTeamAlive <= 1;
-  const isLowHp = selfHp <= 54;
-  const isFragileLast = isLastSurvivor && isLowHp;
-
-  // Survival urgency ramps sharply when our last Scrap is low-HP facing surviving enemies
-  let survivalWeight = 0.55;
-  if (isFragileLast) survivalWeight = 2.15;
-  else if (isLastSurvivor) survivalWeight = 1.20;
-  else if (isLowHp) survivalWeight = 1.05;
-  survivalWeight *= profile.counterThreatWeight ?? 1.0;
-
-  let counterPenalty = effectiveCounterDmg * survivalWeight;
-  // Heavy multi-turn death penalty when leaving a fragile last Scrap exposed to a lethal counter-shot!
-  if (isFragileLast && effectiveCounterDmg >= Math.max(18, selfHp - 6)) {
-    counterPenalty += 95 * (profile.counterThreatWeight ?? 1.0);
-  } else if (isLowHp && effectiveCounterDmg >= selfHp) {
-    counterPenalty += 38 * (profile.counterThreatWeight ?? 1.0);
-  }
-
-  // Tactical positioning value: approach distant enemies, take high ground, stage near retreat cover
-  const origX = character.x;
-  const origY = character.y;
-  let nearestOrigDist = Infinity;
-  let nearestNewDist = Infinity;
-  for (let i = 0; i < aliveEnemies.length; i++) {
-    const e = aliveEnemies[i];
-    const d0 = Math.hypot(e.x - origX, e.y - origY);
-    const d1 = Math.hypot(e.x - gx, e.y - gy);
-    if (d0 < nearestOrigDist) nearestOrigDist = d0;
-    if (d1 < nearestNewDist) nearestNewDist = d1;
-  }
-
-  let positionBonus = 0;
-  // Approach distant adversaries when healthy enough to push the fight (closes distance across the map)
-  if (!isFragileLast && nearestOrigDist > 260) {
-    const distReduced = clamp(nearestOrigDist - nearestNewDist, -160, 260);
-    positionBonus += distReduced * 0.055;
-  } else if (isFragileLast && bestRetreat.cover.coverScore > 0.55) {
-    // Reward finding strong defensive shelter when last-alive & wounded
-    positionBonus += bestRetreat.cover.coverScore * 28;
-  }
-
-  // Reward staging at a firing perch with strong nearby retreat cover
-  positionBonus += bestRetreat.cover.coverScore * 16 * (profile.counterThreatWeight ?? 1.0);
-
-  // Reward climbing to high ground (extra strong near/during Sudden Death rising water!)
-  const sdTurn = scene.rules?.suddenDeathTurn || 0;
-  const sdUrgent = sdTurn > 0 && (scene.turnNumber || 0) >= sdTurn - 5;
-  const elevGain = clamp(origY - gy, -120, 180);
-  positionBonus += elevGain * (sdUrgent ? 0.14 : 0.045);
-
-  // Penalize moving close to water edge
-  if (wy - gy < 120) positionBonus -= (120 - (wy - gy)) * 0.25;
-
-  return {
-    total: attackEval.score - counterPenalty + positionBonus,
-    bestRetreat,
-  };
-}
-
-/**
- * Evaluates neural attack proposals from a specific ground position `(gx, gy)` using
- * a pre-encoded Transformer state `enc` (or freshly encoded if needed).
- */
-function searchBestShotAtPosition(scene, character, policy, enc, obs, profile, gx, gy, rolloutBudget, refineTopM, refineRounds) {
-  const startX = gx;
-  const startY = gy - 22;
-
-  const buildCandidate = (act, angOffset = 0, pwrOffset = 0) => {
-    const aim = angleBinResToAim(act.angleBin, act.angleResidual, angOffset);
-    const power = powerBinResToValue(act.powerBin, act.powerResidual, pwrOffset);
-    const chosenEnt = act.targetEntitySlot >= 0 ? obs.entities[act.targetEntitySlot] : null;
-    const enemyEnt = chosenEnt && chosenEnt.isEnemy ? chosenEnt : obs.entities.find((e) => e.isEnemy);
-    const w = character.weapons[act.weaponIdx];
-
-    let targetPoint = null;
-    if (w && w.kind === 'airstrike') {
-      const fuzz = profile.airstrikeFuzz > 0 ? (Math.random() - 0.5) * 2 * profile.airstrikeFuzz : 0;
-      const baseX = enemyEnt ? enemyEnt.x : (scene.worldW || 1920) * power;
-      targetPoint = {
-        x: clamp(baseX + fuzz, 80, (scene.worldW || 1920) - 80),
-        y: enemyEnt?.y ?? 240,
-      };
-    } else if (w && w.kind === 'barrier') {
-      const nearestEnemy = enemyEnt || obs.entities.find((e) => e.isEnemy);
-      const dir = nearestEnemy ? Math.sign(nearestEnemy.x - startX) || aim.facing : aim.facing;
-      const rad = 54 + power * 42;
-      targetPoint = {
-        x: startX + dir * rad,
-        y: startY - 6,
-      };
-    }
-    return { act, aim, power, targetPoint, enemyEnt, weapon: w };
-  };
-
-  const scored = [];
-  const searchTemp = profile.searchTemp ?? 0.75;
-  const priorWeight = profile.priorWeight ?? 0.25;
-
-  const evalPush = (cand) => {
-    const evalRes = evaluateNeuralProposalDetailed(
-      scene, character, obs, cand.weapon, cand.aim, cand.power, cand.targetPoint, startX, startY
-    );
-    const total = evalRes.score + priorWeight * Math.max(-12, cand.act.logProb || 0);
-    scored.push({ cand, evalRes, total });
-  };
-
-  // Proposal 0: greedy mode of the neural policy
-  evalPush(buildCandidate(policy.sampleFromEncoded(enc, obs, {
-    temperature: 0.03, targetTemp: 0.03, weaponTemp: 0.03, angleTemp: 0.03, powerTemp: 0.03, topP: 0.2,
-  }), 0, 0));
-
-  const halfK = Math.max(1, Math.floor((rolloutBudget - 1) * 0.5));
-  for (let i = 1; i < rolloutBudget; i++) {
-    const tScale = i <= halfK ? searchTemp : Math.min(2.0, searchTemp * 1.9);
-    const act = policy.sampleFromEncoded(enc, obs, {
-      temperature: tScale,
-      targetTemp: tScale * 1.1,
-      weaponTemp: tScale * 1.35,
-      angleTemp: tScale,
-      powerTemp: tScale,
-      topP: 0.96,
-    });
-    const refineJitter = profile.refineJitter ?? 0;
-    const da = refineJitter > 0 && i > 2 ? (Math.random() - 0.5) * 2 * refineJitter : 0;
-    const dp = refineJitter > 0 && i > 2 ? (Math.random() - 0.5) * 2 * refineJitter : 0;
-    evalPush(buildCandidate(act, da, dp));
-  }
-
-  scored.sort((a, b) => b.total - a.total);
-  let bestCand = scored[0].cand;
-  let bestEval = scored[0].evalRes;
-
-  if (refineTopM > 0 && refineRounds > 0) {
-    const seenWeapons = new Set();
-    let refinedCount = 0;
-    for (let i = 0; i < scored.length && refinedCount < refineTopM; i++) {
-      const c = scored[i].cand;
-      const key = `${c.act.weaponIdx}_${c.act.targetEntitySlot}`;
-      if (seenWeapons.has(key) && refinedCount > 0) continue;
-      seenWeapons.add(key);
-      refinedCount++;
-      const res = refineProposal(scene, character, obs, c, refineRounds, startX, startY);
-      if (res.evalRes.score > bestEval.score + 0.1) {
-        bestEval = res.evalRes;
-        bestCand = res.cand;
-      }
-    }
-  }
-
-  // Consider tactical utilities when boxed in OR when fragile last-survivor is exposed
-  const isFragileLastExposed = obs.globalFeat[67] > 0.5 && obs.globalFeat[68] > 0.45;
-  if (bestEval.score < 14 || isFragileLastExposed) {
-    for (let u = 6; u < 9; u++) {
-      if (obs.weaponMask[u] <= 0.5) continue;
-      const uAct = policy.sampleFromEncoded(enc, obs, {
-        temperature: 0.35,
-        forcedWeapon: u,
-      });
-      const uCand = buildCandidate(uAct, 0, 0);
-      const uEval = evaluateNeuralProposalDetailed(
-        scene, character, obs, uCand.weapon, uCand.aim, uCand.power, uCand.targetPoint, startX, startY
-      );
-      if (uEval.score > bestEval.score || (isFragileLastExposed && uEval.createsCover && bestEval.killedIds.size === 0)) {
-        // Keep best defensive utility as a candidate if better on 2-ply value
-        if (uEval.score > bestEval.score) {
-          bestEval = uEval;
-          bestCand = uCand;
-        } else if (isFragileLastExposed && uEval.createsCover) {
-          // Return both attack and defensive utility via comparison below
-          scored.push({ cand: uCand, evalRes: uEval, total: uEval.score });
-        }
-      }
-    }
-  }
-
-  return { cand: bestCand, evalRes: bestEval, extraDefensive: scored.find((s) => s.evalRes.createsCover) || null };
-}
-
-/**
- * Draws proposals from the neural policy and runs Tier-scaled Tactical Position
- * Search + 2-Ply Multi-Turn Counter-Threat Lookahead.
- */
-export function selectBestNeuralProposal(scene, character, policy, obs, profile, allowMove = true) {
-  const K = profile.searchRollouts || 1;
+export function selectBestNeuralPlan(scene, character, policy, obs, profile, allowMove = true) {
+  const K = profile.valueRollouts || 1;
   const enc = policy.encode(obs);
-  const origX = character.x;
-  const origY = character.y;
 
-  // Single-sample pure neural execution (Novice)
-  if (K <= 1) {
-    const act = policy.sampleFromEncoded(enc, obs, {
-      temperature: profile.temperature,
-      targetTemp: profile.targetTemp,
-      weaponTemp: profile.weaponTemp,
-      angleTemp: profile.angleTemp,
-      powerTemp: profile.powerTemp,
-      topP: profile.topP,
-    });
-    const angScatter = profile.angleScatter > 0 ? (Math.random() - 0.5) * 2 * profile.angleScatter : 0;
-    const pwrScatter = profile.powerScatter > 0 ? (Math.random() - 0.5) * 2 * profile.powerScatter : 0;
-    const aim = angleBinResToAim(act.angleBin, act.angleResidual, angScatter);
-    const power = powerBinResToValue(act.powerBin, act.powerResidual, pwrScatter);
+  const buildCand = (act, da = 0, dp = 0, sx = character.centerX ?? character.x, sy = character.centerY ?? character.y - 22) => {
+    const aim = angleBinResToAim(act.angleBin, act.angleResidual, da);
+    const power = powerBinResToValue(act.powerBin, act.powerResidual, dp);
     const chosenEnt = act.targetEntitySlot >= 0 ? obs.entities[act.targetEntitySlot] : null;
     const enemyEnt = chosenEnt && chosenEnt.isEnemy ? chosenEnt : obs.entities.find((e) => e.isEnemy);
     const w = character.weapons[act.weaponIdx];
@@ -684,202 +344,235 @@ export function selectBestNeuralProposal(scene, character, policy, obs, profile,
       const baseX = enemyEnt ? enemyEnt.x : (scene.worldW || 1920) * power;
       targetPoint = { x: clamp(baseX + fuzz, 80, (scene.worldW || 1920) - 80), y: enemyEnt?.y ?? 240 };
     } else if (w && w.kind === 'barrier') {
-      const rad = 48 + power * 70;
-      targetPoint = { x: origX + Math.cos(aim.worldAngle) * rad, y: origY - 22 + Math.sin(aim.worldAngle) * rad };
+      const rad = 52 + power * 48;
+      targetPoint = { x: sx + Math.cos(aim.worldAngle) * rad, y: sy + Math.sin(aim.worldAngle) * rad };
     }
-    return { act, aim, power, targetPoint, enemyEnt, weapon: w, plannedMove: null, plannedRetreat: null };
-  }
+    return { act, aim, power, targetPoint, enemyEnt, weapon: w };
+  };
 
-  const aliveChars = (scene.characters || []).filter((c) => c && c.alive);
-  const aliveEnemies = aliveChars.filter((c) => c.teamId !== character.teamId);
-  const myTeamAlive = aliveChars.filter((c) => c.teamId === character.teamId).length;
-  const activeMines = (scene.weapons?.mines || []).filter((m) => m && m.alive);
-
-  // 1. Evaluate standing position first (full rollout budget)
-  const standRes = searchBestShotAtPosition(
-    scene, character, policy, enc, obs, profile, origX, origY, K, profile.refineTopM || 0, profile.refineRounds || 0
-  );
-  let standTwoPly = computeTwoPlyTacticalScore(
-    scene, character, origX, origY, standRes.evalRes, profile, aliveEnemies, myTeamAlive, activeMines
-  );
-  let winningCand = standRes.cand;
-  let winningTwoPly = standTwoPly;
-  let winningMove = { dir: 0, duration: 0, jump: false, targetX: origX };
-
-  // Also compare defensive utility (barrier/foxhole) at standing spot under 2-ply survival score
-  if (standRes.extraDefensive) {
-    const defTwoPly = computeTwoPlyTacticalScore(
-      scene, character, origX, origY, standRes.extraDefensive.evalRes, profile, aliveEnemies, myTeamAlive, activeMines
-    );
-    if (defTwoPly.total > winningTwoPly.total + 2) {
-      winningCand = standRes.extraDefensive.cand;
-      winningTwoPly = defTwoPly;
-    }
-  }
-
-  // 2. Tactical Position Search: evaluate reachable spots left & right along the terrain
-  const maxPosChecks = allowMove && !scene._multiShotActive && (scene.turnTimer ?? 20) > 6.5
-    ? (profile.tacticalPositions || 0)
-    : 0;
-
-  if (maxPosChecks > 0 && aliveEnemies.length > 0) {
-    const nearestEnemy = aliveEnemies.reduce((best, e) =>
-      Math.hypot(e.x - origX, e.y - origY) < Math.hypot(best.x - origX, best.y - origY) ? e : best
-    );
-    const towardDir = nearestEnemy.x >= origX ? 1 : -1;
-    const awayDir = -towardDir;
-
-    // Candidate move probes ordered toward adversary + away into defensive cover
-    const probeSpecs = [
-      { dir: towardDir, dist: 95 },
-      { dir: towardDir, dist: 195 },
-      { dir: awayDir, dist: 95 },
-      { dir: awayDir, dist: 195 },
-      { dir: towardDir, dist: 265 },
-      { dir: awayDir, dist: 265 },
-      { dir: towardDir, dist: 50 },
-    ].slice(0, maxPosChecks);
-
-    const visitedX = [origX];
-    const subBudget = Math.max(4, Math.min(10, Math.floor(K * 0.35)));
-    const subRefineM = Math.min(2, profile.refineTopM || 1);
-    const subRefineR = Math.min(2, profile.refineRounds || 1);
-
-    for (let i = 0; i < probeSpecs.length; i++) {
-      const sp = probeSpecs[i];
-      const reach = traceReachableTerrainPoint(scene, origX, origY, sp.dir, sp.dist, true);
-      if (reach.dist < 30) continue;
-      if (visitedX.some((vx) => Math.abs(vx - reach.x) < 28)) continue;
-      visitedX.push(reach.x);
-
-      // Re-encode only if the position shifted significantly (> 95px), else reuse fast enc
-      let posObs = obs;
-      let posEnc = enc;
-      if (reach.dist > 110 && (profile.tier || 0) >= 4) {
-        const savedX = character.x;
-        const savedY = character.y;
-        character.x = reach.x;
-        character.y = reach.y;
-        posObs = encodeBattleState(scene, character, { isRetreatPhase: false });
-        posEnc = policy.encode(posObs);
-        character.x = savedX;
-        character.y = savedY;
-      }
-
-      const posRes = searchBestShotAtPosition(
-        scene, character, policy, posEnc, posObs, profile, reach.x, reach.y, subBudget, subRefineM, subRefineR
-      );
-      const posTwoPly = computeTwoPlyTacticalScore(
-        scene, character, reach.x, reach.y, posRes.evalRes, profile, aliveEnemies, myTeamAlive, activeMines
-      );
-
-      // Check defensive utility from this moved cover position too
-      let bestPosCand = posRes.cand;
-      let bestPosTwoPly = posTwoPly;
-      if (posRes.extraDefensive) {
-        const defTwoPly = computeTwoPlyTacticalScore(
-          scene, character, reach.x, reach.y, posRes.extraDefensive.evalRes, profile, aliveEnemies, myTeamAlive, activeMines
-        );
-        if (defTwoPly.total > bestPosTwoPly.total + 2) {
-          bestPosCand = posRes.extraDefensive.cand;
-          bestPosTwoPly = defTwoPly;
-        }
-      }
-
-      // Small hysteresis (+3.5) so we only move when it genuinely improves our tactical position
-      if (bestPosTwoPly.total > winningTwoPly.total + 3.5) {
-        const estDuration = clamp(reach.dist / 98 + (reach.neededJump ? 0.35 : 0.1), 0.45, 2.8);
-        winningTwoPly = bestPosTwoPly;
-        winningCand = bestPosCand;
-        winningMove = {
-          dir: sp.dir,
-          duration: estDuration,
-          jump: reach.neededJump,
-          targetX: reach.x,
-          moveActionIdx: walkToMoveAction(sp.dir, estDuration, reach.neededJump),
-        };
-      }
-    }
-  }
-
-  // Apply tier-appropriate execution scatter (0.0 for Master)
-  if (winningCand && (profile.angleScatter > 0 || profile.powerScatter > 0)) {
+  // Single-sample pure neural execution (Novice)
+  if (K <= 1) {
+    const act = policy.sampleFromEncoded(enc, obs, {
+      temperature: profile.temperature,
+      goalTemp: profile.goalTemp,
+      targetTemp: profile.targetTemp,
+      weaponTemp: profile.weaponTemp,
+      angleTemp: profile.angleTemp,
+      powerTemp: profile.powerTemp,
+      topP: profile.topP,
+    });
     const da = profile.angleScatter > 0 ? (Math.random() - 0.5) * 2 * profile.angleScatter : 0;
     const dp = profile.powerScatter > 0 ? (Math.random() - 0.5) * 2 * profile.powerScatter : 0;
-    const wa = wrapAngle(winningCand.aim.worldAngle + da);
+    const route = allowMove && !scene._multiShotActive
+      ? planRouteToGoalCell(scene, character, obs.mapGrid, act.preGoalCell, 180)
+      : null;
+    return { ...buildCand(act, da, dp), route };
+  }
+
+  // 1. Gather holistic full-map waypoint candidates:
+  //    - Stay put (`selfGoalCell`)
+  //    - Spatially diverse peaks from the neural `12x24` full-map heatmap (minSpacing=4 -> spans whole map!)
+  //    - Reachable sectors around distant/underground enemies (for holistic cross-map target evaluation)
+  const maxGoals = allowMove && !scene._multiShotActive && (scene.turnTimer ?? 20) > 6.0
+    ? (profile.goalCandidates || 1)
+    : 1;
+  const goalCells = maxGoals > 1
+    ? topDistinctGoalCells(enc.preGoalLogits, obs.goalMask, maxGoals, obs.selfGoalCell, 4)
+    : [obs.selfGoalCell];
+
+  if (maxGoals >= 3) {
+    const W = scene.worldW || 1920;
+    const wy = scene.waterY || 960;
+    // Also include a distant enemy sector cell if reachable on the terrain graph (lets V_negamax evaluate cross-map/underground targets!)
+    const enemies = obs.entities.filter((e) => e.isEnemy);
+    if (enemies.length > 0) {
+      const farthest = enemies.reduce((a, b) =>
+        Math.hypot(b.x - character.x, b.y - character.y) > Math.hypot(a.x - character.x, a.y - character.y) ? b : a
+      );
+      const farCell = worldToGoalCell(farthest.x, farthest.y, W, wy);
+      if (obs.goalMask[farCell] > 0.5 && !goalCells.includes(farCell)) {
+        goalCells.push(farCell);
+      }
+    }
+  }
+
+  const routeOptions = [];
+  const seenEndX = [];
+  for (let i = 0; i < goalCells.length; i++) {
+    const gCell = goalCells[i];
+    const r = gCell === obs.selfGoalCell
+      ? { dir: 0, duration: 0, jump: false, targetX: character.x, endX: character.x, endY: character.y, destX: character.x, destY: character.y, stepsToGoal: 0 }
+      : planRouteToGoalCell(scene, character, obs.mapGrid, gCell, 220);
+    if (seenEndX.some((ex) => Math.abs(ex - r.endX) < 28)) continue;
+    seenEndX.push(r.endX);
+    routeOptions.push({ goalCell: gCell, route: r });
+  }
+
+  // 2. For each destination, draw neural shot proposals, refine hit physics, and rank PURELY by AlphaZero Negamax!
+  let bestOverall = null;
+  let bestValue = -Infinity;
+
+  for (let rIdx = 0; rIdx < routeOptions.length; rIdx++) {
+    const { route } = routeOptions[rIdx];
+    const sx = route.endX;
+    const sy = route.endY - 22;
+
+    let posObs = obs;
+    let posEnc = enc;
+    if (rIdx > 0 && Math.abs(route.endX - character.x) > 105 && (profile.tier || 0) >= 4) {
+      const ox = character.x;
+      const oy = character.y;
+      character.x = route.endX;
+      character.y = route.endY;
+      posObs = encodeBattleState(scene, character, { isRetreatPhase: false });
+      posEnc = policy.encode(posObs);
+      character.x = ox;
+      character.y = oy;
+    }
+
+    const budget = rIdx === 0 ? K : Math.max(4, Math.floor(K * 0.32));
+    const proposals = [];
+    const pushProp = (cand) => {
+      const out = predictPhysicsOutcome(scene, character, cand.weapon, cand.aim, cand.power, cand.targetPoint, sx, sy);
+      proposals.push({ cand, out, netPhys: out.enemyDmg - out.friendlyDmg * 2.0 });
+    };
+
+    pushProp(buildCand(policy.sampleFromEncoded(posEnc, posObs, {
+      temperature: 0.03, targetTemp: 0.03, weaponTemp: 0.03, angleTemp: 0.03, powerTemp: 0.03, topP: 0.2,
+    }), 0, 0, sx, sy));
+
+    for (let i = 1; i < budget; i++) {
+      const t = i <= budget * 0.5 ? Math.max(0.55, profile.temperature) : 1.55;
+      const act = policy.sampleFromEncoded(posEnc, posObs, {
+        temperature: t, targetTemp: t, weaponTemp: t * 1.25, angleTemp: t, powerTemp: t, topP: 0.96,
+      });
+      pushProp(buildCand(act, 0, 0, sx, sy));
+    }
+
+    proposals.sort((a, b) => b.netPhys - a.netPhys);
+
+    const refinedList = [];
+    const seenW = new Set();
+    const mLimit = rIdx === 0 ? Math.min(3, Math.max(1, profile.refineTopM || 1)) : 1;
+    const rounds = rIdx === 0 ? (profile.refineRounds || 0) : Math.min(2, profile.refineRounds || 0);
+    for (let i = 0; i < proposals.length && refinedList.length < mLimit; i++) {
+      const p = proposals[i];
+      if (seenW.has(p.cand.act.weaponIdx) && refinedList.length > 0) continue;
+      seenW.add(p.cand.act.weaponIdx);
+      refinedList.push(rounds > 0 ? refineAimPhysics(scene, character, p.cand, rounds, sx, sy) : { cand: p.cand, outcome: p.out });
+    }
+
+    // When boxed in with zero enemy damage, also let the neural policy propose available utility tools
+    if (refinedList[0] && refinedList[0].outcome.enemyDmg <= 0) {
+      for (let u = 6; u < 9; u++) {
+        if (posObs.weaponMask[u] <= 0.5) continue;
+        const uAct = policy.sampleFromEncoded(posEnc, posObs, { temperature: 0.3, forcedWeapon: u });
+        const uCand = buildCand(uAct, 0, 0, sx, sy);
+        refinedList.push({ cand: uCand, outcome: predictPhysicsOutcome(scene, character, uCand.weapon, uCand.aim, uCand.power, uCand.targetPoint, sx, sy) });
+      }
+    }
+
+    // Pick best immediate post-shot retreat cell from the neural retreat heatmap (fast 1-pass check)
+    const retCells = topDistinctGoalCells(posEnc.retGoalLogits, posObs.goalMask, 2, posObs.selfGoalCell, 2);
+    const retCell = retCells[retCells.length > 1 ? 1 : 0] ?? posObs.selfGoalCell;
+    const savedX = character.x;
+    const savedY = character.y;
+    character.x = route.endX;
+    character.y = route.endY;
+    const retRoute = retCell === posObs.selfGoalCell
+      ? { endX: route.endX, endY: route.endY }
+      : planRouteToGoalCell(scene, character, posObs.mapGrid, retCell, 190);
+    character.x = savedX;
+    character.y = savedY;
+
+    // Multi-turn discounted destination value when routing toward a distant/underground waypoint (> 1 turn away)
+    let farDestBonus = 0;
+    if (route.stepsToGoal > 6 && route.reachable && Number.isFinite(route.destX)) {
+      const turnsAway = Math.max(1, Math.ceil(route.stepsToGoal / 6));
+      const vDest = evaluateNegamaxPostTurnValue(scene, character, policy, route.destX, route.destY, new Map());
+      const vHere = evaluateNegamaxPostTurnValue(scene, character, policy, character.x, character.y, new Map());
+      const discDelta = Math.pow(0.92, turnsAway) * vDest - vHere;
+      if (discDelta > 0) farDestBonus = 0.45 * discDelta;
+    }
+
+    for (let i = 0; i < refinedList.length; i++) {
+      const { cand, outcome } = refinedList[i];
+      const vNegamax = evaluateNegamaxPostTurnValue(scene, character, policy, retRoute.endX, retRoute.endY, outcome.hpDeltas);
+      // Pure AlphaZero Negamax value + discounted multi-turn destination gain + tiny tie-break on net damage
+      const score = vNegamax + farDestBonus + 0.002 * (outcome.enemyDmg - outcome.friendlyDmg * 1.8);
+      if (score > bestValue) {
+        bestValue = score;
+        bestOverall = { ...cand, route: route.dir !== 0 ? route : null };
+      }
+    }
+  }
+
+  if (bestOverall && (profile.angleScatter > 0 || profile.powerScatter > 0)) {
+    const da = profile.angleScatter > 0 ? (Math.random() - 0.5) * 2 * profile.angleScatter : 0;
+    const dp = profile.powerScatter > 0 ? (Math.random() - 0.5) * 2 * profile.powerScatter : 0;
+    const wa = wrapAngle(bestOverall.aim.worldAngle + da);
     const facing = Math.cos(wa) >= 0 ? 1 : -1;
     const aimAngle = clamp(facing === 1 ? wa : wrapAngle(Math.PI - wa), -1.42, 1.25);
-    winningCand = {
-      ...winningCand,
+    bestOverall = {
+      ...bestOverall,
       aim: { facing, aimAngle, worldAngle: wa },
-      power: clamp(winningCand.power + dp, 0.05, 1.0),
+      power: clamp(bestOverall.power + dp, 0.05, 1.0),
     };
   }
 
-  return {
-    ...winningCand,
-    plannedMove: winningMove.dir !== 0 ? winningMove : null,
-    plannedRetreat: winningTwoPly.bestRetreat,
-  };
+  return bestOverall;
 }
 
 /**
- * Policy-guided cover-seeking retreat selection: evaluates all 7 retreat primitives
- * against nearby proximity mines AND enemy line-of-sight cover so higher tiers
- * actively hide behind hills, dips, overhangs, and wooden barriers after firing.
+ * Selects the post-shot retreat route by evaluating top neural `retGoalLogits`
+ * waypoints through pure AlphaZero Negamax `-V_theta(s'_enemy)`.
  */
 export function selectBestNeuralRetreat(scene, character, policy, obs, profile) {
-  const act = policy.act(obs, {
-    temperature: profile.temperature,
-    topP: profile.topP,
-  });
-  const baseChoice = RETREAT_ACTIONS[act.retreatAction] || RETREAT_ACTIONS[0];
-  if (!profile.coverRetreatLookahead) return baseChoice;
+  const enc = policy.encode(obs);
+  const kGoals = Math.max(1, profile.goalCandidates || 1);
 
-  const aliveChars = (scene.characters || []).filter((c) => c && c.alive);
-  const aliveEnemies = aliveChars.filter((c) => c.teamId !== character.teamId);
+  if (kGoals <= 1) {
+    const act = policy.sampleFromEncoded(enc, obs, { temperature: profile.temperature, goalTemp: profile.goalTemp, topP: profile.topP });
+    return planRouteToGoalCell(scene, character, obs.mapGrid, act.retGoalCell, 200);
+  }
+
+  // Evaluate top distinct neural retreat goals + immediate left/right retreat cells via Negamax -V_theta
+  const cells = topDistinctGoalCells(enc.retGoalLogits, obs.goalMask, Math.max(3, kGoals), obs.selfGoalCell, 2);
+  const W = scene.worldW || 1920;
+  const wy = scene.waterY || 960;
+  for (const dx of [-130, 130]) {
+    const c = worldToGoalCell(clamp(character.x + dx, 60, W - 60), character.y - 16, W, wy);
+    if (obs.goalMask[c] > 0.5 && !cells.includes(c)) cells.push(c);
+  }
+
   const activeMines = (scene.weapons?.mines || []).filter((m) => m && m.alive);
+  let bestRoute = { dir: 0, duration: 0, jump: false, targetX: character.x, endX: character.x, endY: character.y };
+  let bestVal = -Infinity;
 
-  // Urgent proximity mine clearance always takes top priority
-  const sx = character.centerX ?? character.x;
-  const sy = character.centerY ?? character.y - 22;
-  let nearMine = null;
-  let nearMineDist = 170;
-  for (let i = 0; i < activeMines.length; i++) {
-    const m = activeMines[i];
-    const d = Math.hypot(m.x - sx, m.y - sy);
-    if (d < nearMineDist) {
-      nearMineDist = d;
-      nearMine = m;
+  for (let i = 0; i < cells.length; i++) {
+    const r = cells[i] === obs.selfGoalCell
+      ? { dir: 0, duration: 0, jump: false, targetX: character.x, endX: character.x, endY: character.y }
+      : planRouteToGoalCell(scene, character, obs.mapGrid, cells[i], 210);
+
+    const mineDeltas = new Map();
+    const minX = Math.min(character.x, r.endX);
+    const maxX = Math.max(character.x, r.endX);
+    for (let m = 0; m < activeMines.length; m++) {
+      const mx = activeMines[m].x;
+      const my = activeMines[m].y;
+      const crossesMine = mx > minX + 4 && mx < maxX - 4 && Math.abs(my - r.endY) < 48;
+      const dEnd = Math.hypot(mx - r.endX, my - (r.endY - 22));
+      const effD = crossesMine ? 0 : dEnd;
+      if (effD < 85) mineDeltas.set(character, (mineDeltas.get(character) || 0) + 56 * (1 - effD / 92));
+    }
+
+    const v = evaluateNegamaxPostTurnValue(scene, character, policy, r.endX, r.endY, mineDeltas);
+    const selfMineDmg = mineDeltas.get(character) || 0;
+    const score = v - 0.012 * selfMineDmg;
+    if (score > bestVal) {
+      bestVal = score;
+      bestRoute = r;
     }
   }
-  if (nearMine) {
-    let bestR = RETREAT_ACTIONS[0];
-    let bestScore = nearMineDist;
-    for (let i = 0; i < RETREAT_ACTIONS.length; i++) {
-      const r = RETREAT_ACTIONS[i];
-      if (r.dir !== 0 && !isWalkStepSafe(scene, character, r.dir, 26)) continue;
-      const reach = r.dir === 0
-        ? { x: character.x, y: character.y }
-        : traceReachableTerrainPoint(scene, character.x, character.y, r.dir, r.duration * 100, true);
-      const dist = Math.hypot(reach.x - nearMine.x, reach.y - nearMine.y);
-      const bonus = i === act.retreatAction ? 8 : 0;
-      if (dist + bonus > bestScore) {
-        bestScore = dist + bonus;
-        bestR = r;
-      }
-    }
-    return bestR;
-  }
-
-  // Otherwise seek the best terrain cover / lowest enemy LOS exposure reachable in the retreat window!
-  const bestShelter = findBestRetreatShelterFrom(
-    scene,
-    character.x,
-    character.y,
-    aliveEnemies,
-    activeMines,
-    act.retreatAction
-  );
-  return bestShelter.retreatAction || baseChoice;
+  return bestRoute;
 }

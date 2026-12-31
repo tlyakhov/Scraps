@@ -12,10 +12,11 @@ import {
   angleBinResToAim,
   powerToBinRes,
   powerBinResToValue,
-  walkToMoveAction,
-  retreatToAction,
+  worldToGoalCell,
+  goalCellToWorld,
 } from '../src/game/ai/neuralConfig.js';
 import { encodeBattleState } from '../src/game/ai/stateEncoder.js';
+import { planRouteToGoalCell } from '../src/game/ai/terrainTraverser.js';
 import { SLOT_CONTROL_OPTIONS, resolveSlotControl } from '../src/game/matchConfig.js';
 import {
   createSuite,
@@ -92,8 +93,9 @@ test('Angle and power action codecs round-trip accurately across all 4 quadrants
     const decoded = powerBinResToValue(bin, res, 0);
     assert(Math.abs(decoded - p) < 0.015, `Power ${p} round-trips cleanly (got ${decoded.toFixed(3)})`);
   }
-  assertEqual(walkToMoveAction(0, 0), 0, 'Stay maps to move action 0');
-  assertEqual(retreatToAction(-1, 1.5), 2, 'Long left retreat maps to action 2');
+  const gCell = worldToGoalCell(1280, 520, 1920, 960);
+  const gWorld = goalCellToWorld(gCell, 1920, 960);
+  assert(Math.abs(gWorld.x - 1280) < 90 && Math.abs(gWorld.y - 520) < 90, 'Spatial goal cell round-trips to world coords');
 });
 
 test('encodeBattleState produces finite exact-shape tensors and respects weapon ammo masks', () => {
@@ -107,16 +109,29 @@ test('encodeBattleState produces finite exact-shape tensors and respects weapon 
   const obs = encodeBattleState(scene, aiCharacter);
   assertEqual(obs.globalFeat.length, NEURAL_AI_SPEC.GLOBAL_DIM, 'globalFeat matches GLOBAL_DIM');
   assertEqual(obs.localGrid.length, 3 * 16 * 16, 'localGrid is 3x16x16');
-  assertEqual(obs.globalGrid.length, 3 * 12 * 24, 'globalGrid is 3x12x24');
+  assertEqual(obs.mapGrid.length, NEURAL_AI_SPEC.MAP_C * NEURAL_AI_SPEC.MAP_H * NEURAL_AI_SPEC.MAP_W, 'mapGrid is 5x24x48');
+  assertEqual(obs.goalMask.length, NEURAL_AI_SPEC.N_GOAL_CELLS, 'goalMask is 12x24');
   assertEqual(obs.entityTokens.length, NEURAL_AI_SPEC.MAX_ENTITIES * NEURAL_AI_SPEC.ENTITY_DIM, 'entityTokens matches MAX_ENTITIES x ENTITY_DIM');
   assertEqual(obs.weaponFeats.length, NEURAL_AI_SPEC.N_WEAPONS * NEURAL_AI_SPEC.WEAPON_DIM, 'weaponFeats matches N_WEAPONS x WEAPON_DIM');
   assertEqual(obs.weaponMask[3], 0, 'Depleted weapon slot 3 is masked out');
   assertEqual(obs.weaponMask[4], 0, 'Depleted weapon slot 4 is masked out');
   assertEqual(obs.weaponMask[0], 1, 'Infinite shared slot 0 is enabled');
-  assertEqual(obs.globalFeat[37], 1, 'Nearby proximity mine flag detected');
+  assert(obs.entities.some((e) => e.isMine), 'Nearby proximity mine encoded in entity tokens');
   for (let i = 0; i < obs.globalFeat.length; i++) {
     assert(Number.isFinite(obs.globalFeat[i]), `globalFeat[${i}] is finite`);
   }
+});
+
+test('planRouteToGoalCell routes holistically across terrain toward distant waypoints', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 540 });
+  const ch = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 300, y: 540, isAI: true });
+  const en = makeHeadlessCharacter({ id: 'en', teamId: 'teamA', x: 1500, y: 540 });
+  const scene = makeHeadlessScene({ terrain, characters: [ch, en] });
+  const obs = encodeBattleState(scene, ch);
+  const farGoal = worldToGoalCell(1480, 520, scene.worldW || 1920, scene.waterY || 960);
+  const route = planRouteToGoalCell(scene, ch, obs.mapGrid, farGoal, 200);
+  assertEqual(route.dir, 1, 'Traverser steers right toward far-side goal');
+  assert(route.duration > 0.5 && route.endX > ch.x + 80, 'Traverser commits a meaningful movement leg');
 });
 
 test('Trained Micro-Transformer weights load cleanly and run pure-JS inference with zero NaN', () => {
@@ -134,6 +149,8 @@ test('Trained Micro-Transformer weights load cleanly and run pure-JS inference w
   const act = policy.act(obs, { temperature: 0.1 });
   const elapsedMs = Date.now() - t0;
 
+  assert(act.preGoalCell >= 0 && act.preGoalCell < NEURAL_AI_SPEC.N_GOAL_CELLS, 'Valid preGoalCell output');
+  assert(act.retGoalCell >= 0 && act.retGoalCell < NEURAL_AI_SPEC.N_GOAL_CELLS, 'Valid retGoalCell output');
   assert(act.weaponIdx >= 0 && act.weaponIdx < NEURAL_AI_SPEC.N_WEAPONS, 'Valid weaponIdx output');
   assert(act.angleBin >= 0 && act.angleBin < NEURAL_AI_SPEC.N_ANGLE_BINS, 'Valid angleBin output');
   assert(act.powerBin >= 0 && act.powerBin < NEURAL_AI_SPEC.N_POWER_BINS, 'Valid powerBin output');

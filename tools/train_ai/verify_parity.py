@@ -1,5 +1,5 @@
 """
-Verifies exact 1:1 numerical parity between PyTorch `ScrapsPolicyNet` (SCRP v2) and
+Verifies exact 1:1 numerical parity between PyTorch `ScrapsPolicyNet` (SCRP v4) and
 pure-JS `NeuralPolicyModel` (`src/game/ai/neuralInference.js`) in both fp32 and int8.
 """
 
@@ -14,7 +14,7 @@ from model import (
     ScrapsPolicyNet,
     export_weights_bin,
     GLOBAL_DIM, LOCAL_C, LOCAL_H, LOCAL_W,
-    GLOBAL_MAP_C, GLOBAL_MAP_H, GLOBAL_MAP_W,
+    MAP_C, MAP_H, MAP_W, N_GOAL_CELLS,
     MAX_ENTITIES, ENTITY_DIM, N_WEAPONS, WEAPON_DIM,
 )
 
@@ -30,9 +30,11 @@ def main():
 
     gf = np.random.randn(1, GLOBAL_DIM).astype(np.float32)
     lg = np.random.rand(1, LOCAL_C, LOCAL_H, LOCAL_W).astype(np.float32)
-    gg = np.random.rand(1, GLOBAL_MAP_C, GLOBAL_MAP_H, GLOBAL_MAP_W).astype(np.float32)
+    mg = np.random.rand(1, MAP_C, MAP_H, MAP_W).astype(np.float32)
+    gm = (np.random.rand(1, N_GOAL_CELLS) > 0.6).astype(np.float32)
+    gm[0, 50] = 1.0
     et = np.random.randn(1, MAX_ENTITIES, ENTITY_DIM).astype(np.float32)
-    et[0, :3, 7] = 1.0  # first 3 entities are enemies
+    et[0, :3, 7] = 1.0
     et[0, 3:, 7] = 0.0
     em = np.zeros((1, MAX_ENTITIES), dtype=np.float32)
     em[0, :5] = 1.0
@@ -48,7 +50,8 @@ def main():
         out = model(
             torch.from_numpy(gf),
             torch.from_numpy(lg),
-            torch.from_numpy(gg),
+            torch.from_numpy(mg),
+            torch.from_numpy(gm),
             torch.from_numpy(et),
             torch.from_numpy(em),
             torch.from_numpy(wf),
@@ -61,10 +64,10 @@ def main():
     pt_val = float(out['value'][0])
     pt_ar = float(out['angle_res_all'][0, angle_bin])
     pt_pr = float(out['power_res_all'][0, power_bin])
-    pt_w_best = int(out['weapon_logits'][0].argmax())
-    pt_t_best = int(out['target_logits'][0].argmax())
-    pt_a_best = int(out['angle_logits'][0].argmax())
-    pt_p_best = int(out['power_logits'][0].argmax())
+    pt_pg = int(out['pre_goal_logits'][0].argmax())
+    pt_rg = int(out['ret_goal_logits'][0].argmax())
+    pt_t = int(out['target_logits'][0].argmax())
+    pt_w = int(out['weapon_logits'][0].argmax())
 
     with tempfile.TemporaryDirectory() as tmp:
         fp32_bin = os.path.join(tmp, 'fp32.bin')
@@ -78,7 +81,8 @@ def main():
             json.dump({
                 'globalFeat': gf[0].tolist(),
                 'localGrid': lg[0].ravel().tolist(),
-                'globalGrid': gg[0].ravel().tolist(),
+                'mapGrid': mg[0].ravel().tolist(),
+                'goalMask': gm[0].tolist(),
                 'entityTokens': et[0].ravel().tolist(),
                 'entityMask': em[0].tolist(),
                 'weaponFeats': wf[0].ravel().tolist(),
@@ -89,19 +93,18 @@ def main():
         with open(probe_mjs, 'w') as f:
             f.write(f"""'use strict';
 import {{ parsePolicyWeightsBuffer, NeuralPolicyModel }} from '{INF_PATH}';
-const binPath = arguments[0];
-const obsPath = arguments[1];
-const rawObs = JSON.parse(readFile(obsPath));
+const rawObs = JSON.parse(readFile(arguments[1]));
 const obs = {{
   globalFeat: new Float32Array(rawObs.globalFeat),
   localGrid: new Float32Array(rawObs.localGrid),
-  globalGrid: new Float32Array(rawObs.globalGrid),
+  mapGrid: new Float32Array(rawObs.mapGrid),
+  goalMask: new Float32Array(rawObs.goalMask),
   entityTokens: new Float32Array(rawObs.entityTokens),
   entityMask: new Float32Array(rawObs.entityMask),
   weaponFeats: new Float32Array(rawObs.weaponFeats),
   weaponMask: new Float32Array(rawObs.weaponMask),
 }};
-const model = new NeuralPolicyModel(parsePolicyWeightsBuffer(readFile(binPath, 'binary')));
+const model = new NeuralPolicyModel(parsePolicyWeightsBuffer(readFile(arguments[0], 'binary')));
 const t0 = Date.now();
 let act;
 for (let i = 0; i < 15; i++) {{
@@ -119,10 +122,10 @@ print(JSON.stringify({{
   value: act.value,
   angleResidual: act.angleResidual,
   powerResidual: act.powerResidual,
-  greedyTarget: greedy.targetEntitySlot,
-  greedyWeapon: greedy.weaponIdx,
-  greedyAngle: greedy.angleBin,
-  greedyPower: greedy.powerBin,
+  preGoal: greedy.preGoalCell,
+  retGoal: greedy.retGoalCell,
+  target: greedy.targetEntitySlot,
+  weapon: greedy.weaponIdx,
   ms,
 }}));
 """)
@@ -134,14 +137,12 @@ print(JSON.stringify({{
             pd = abs(res['powerResidual'] - pt_pr)
             print(
                 f"[{label}] val_diff={vd:.6f} ang_res_diff={ad:.6f} pwr_res_diff={pd:.6f} | "
-                f"t={res['greedyTarget']}/{pt_t_best} w={res['greedyWeapon']}/{pt_w_best} "
-                f"a={res['greedyAngle']}/{pt_a_best} p={res['greedyPower']}/{pt_p_best} | {res['ms']:.2f} ms/call"
+                f"preG={res['preGoal']}/{pt_pg} retG={res['retGoal']}/{pt_rg} t={res['target']}/{pt_t} | {res['ms']:.2f} ms/call"
             )
             assert vd < tol and ad < tol and pd < tol, f'Parity mismatch in {label}: {vd}, {ad}, {pd}'
             if label == 'fp32':
-                assert res['greedyTarget'] == pt_t_best
-                assert res['greedyWeapon'] == pt_w_best
-    print('SCRP v3 PARITY VERIFIED!')
+                assert res['preGoal'] == pt_pg and res['retGoal'] == pt_rg and res['target'] == pt_t
+    print('SCRP v4 PARITY VERIFIED!')
 
 
 if __name__ == '__main__':

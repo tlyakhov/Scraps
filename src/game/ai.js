@@ -1,24 +1,22 @@
 'use strict';
 
 /**
- * Neural Micro-Transformer AI Controller (`AIController`, SCRP v3).
+ * Neural Value-Guided Spatial AI Controller (`AIController`, SCRP v4 — Option A).
  *
- * Driven by a learned CNN + 2-layer Entity+Weapon Self-Attention Transformer
- * (`src/game/ai/neuralInference.js`) paired with policy-guided tactical
- * positioning, 2-ply counter-threat survival lookahead, and cover-seeking
- * retreats (`src/game/ai/policySearch.js`).
+ * Driven by a learned 24x48 Spatial U-Net + 2-Layer Entity+Weapon Transformer
+ * (`neuralInference.js`), generic full-map terrain-graph routing (`terrainTraverser.js`),
+ * and pure Neural Value Critic `V_theta(s')` evaluation (`policySearch.js`).
  *
  * Supports 5 calibrated CPU difficulty tiers (`novice`, `easy`, `medium`, `hard`, `master`).
  */
 
 import {
   NEURAL_AI_SPEC,
-  MOVE_ACTIONS,
   AI_DIFFICULTY_ORDER,
   AI_DIFFICULTY_PROFILES,
 } from './ai/neuralConfig.js';
 import { encodeBattleState, isWalkStepSafe } from './ai/stateEncoder.js';
-import { selectBestNeuralProposal, selectBestNeuralRetreat } from './ai/policySearch.js';
+import { selectBestNeuralPlan, selectBestNeuralRetreat } from './ai/policySearch.js';
 import {
   getLoadedPolicy,
   loadPolicyWeights,
@@ -45,6 +43,7 @@ export class AIController {
     this._retreatDir = 0;
     this._retreatWalkTimer = 0;
     this._retreatJump = false;
+    this._retreatTargetX = null;
     this._jumpCooldown = 0;
     if (!getLoadedPolicy() && typeof fetch === 'function') {
       loadPolicyWeights();
@@ -64,6 +63,7 @@ export class AIController {
     this._retreatDir = 0;
     this._retreatWalkTimer = 0;
     this._retreatJump = false;
+    this._retreatTargetX = null;
     this._jumpCooldown = 0;
   }
 
@@ -74,18 +74,16 @@ export class AIController {
     this._retreatDir = 0;
     this._retreatWalkTimer = 0;
     this._retreatJump = false;
+    this._retreatTargetX = null;
     this._jumpCooldown = 0;
   }
 
-  /**
-   * Evaluates the cover-seeking neural retreat right after firing so the Scrap
-   * actively ducks behind hills, dips, overhangs, or barriers and clears mines.
-   */
   startRetreat(character) {
     this.character = character;
     this._retreatDir = 0;
     this._retreatWalkTimer = 0;
     this._retreatJump = false;
+    this._retreatTargetX = null;
     this._jumpCooldown = 0;
     if (!character || !character.alive || !this.scene?.terrainPhysics) return;
 
@@ -93,15 +91,15 @@ export class AIController {
     if (!policy) return;
 
     const obs = encodeBattleState(this.scene, character, { isRetreatPhase: true });
-    const r = selectBestNeuralRetreat(this.scene, character, policy, obs, this.profile);
-    if (r.dir !== 0 && isWalkStepSafe(this.scene, character, r.dir, 26)) {
-      this._retreatDir = r.dir;
-      this._retreatWalkTimer = r.duration;
-      this._retreatJump = Boolean(r.jump);
-    } else if (r.dir !== 0 && isWalkStepSafe(this.scene, character, -r.dir, 26)) {
-      this._retreatDir = -r.dir;
-      this._retreatWalkTimer = r.duration * 0.75;
-      this._retreatJump = false;
+    const route = selectBestNeuralRetreat(this.scene, character, policy, obs, this.profile);
+    if (route && route.dir !== 0 && isWalkStepSafe(this.scene, character, route.dir, 26)) {
+      this._retreatDir = route.dir;
+      this._retreatWalkTimer = route.duration;
+      this._retreatJump = Boolean(route.jump);
+      this._retreatTargetX = route.targetX ?? null;
+    } else if (route && route.dir !== 0 && isWalkStepSafe(this.scene, character, -route.dir, 26)) {
+      this._retreatDir = -route.dir;
+      this._retreatWalkTimer = route.duration * 0.75;
     }
   }
 
@@ -114,8 +112,13 @@ export class AIController {
 
     this._jumpCooldown = Math.max(0, this._jumpCooldown - dt);
     this._retreatWalkTimer -= dt;
-
     if (!s.grounded) return;
+
+    if (Number.isFinite(this._retreatTargetX) && Math.abs(s.x - this._retreatTargetX) <= 14) {
+      this._retreatDir = 0;
+      this._retreatWalkTimer = 0;
+      return;
+    }
     if (!isWalkStepSafe(this.scene, s, this._retreatDir, 26)) {
       this._retreatDir = 0;
       this._retreatWalkTimer = 0;
@@ -124,7 +127,6 @@ export class AIController {
 
     const moved = s.walk(this._retreatDir, dt, terrain);
     if (!moved) {
-      // Hop over a steep step or crater lip only if landing zone 44..88px ahead is safe land
       if (
         this._jumpCooldown <= 0 &&
         typeof s.jump === 'function' &&
@@ -198,13 +200,10 @@ export class AIController {
         const lowClock = (this.scene.turnTimer ?? 20) < 4.2;
         if (!s.grounded && !lowClock) return;
 
-        const reachedTarget =
-          Number.isFinite(this.plan.targetMoveX) &&
-          Math.abs(s.x - this.plan.targetMoveX) <= 14;
+        const reachedTarget = Number.isFinite(this.plan.targetMoveX) && Math.abs(s.x - this.plan.targetMoveX) <= 14;
         const safeAhead = isWalkStepSafe(this.scene, s, this.plan.walkDir, 26);
-        let moved = safeAhead && !reachedTarget && !lowClock ? s.walk(this.plan.walkDir, dt, terrain) : false;
+        const moved = safeAhead && !reachedTarget && !lowClock ? s.walk(this.plan.walkDir, dt, terrain) : false;
 
-        // Automatically hop over steep terrain steps only if landing zone ahead is safe land
         if (!moved && safeAhead && !reachedTarget && !lowClock && this.timer > 0.25 && this._jumpCooldown <= 0) {
           if (
             s.grounded &&
@@ -276,57 +275,34 @@ export class AIController {
     return this._buildPlan(character, false) || prevPlan;
   }
 
-  /**
-   * Runs the loaded neural policy + tier-scaled tactical positioning & 2-ply
-   * survival lookahead to produce a complete turn plan.
-   */
   _buildPlan(character, allowMove = true) {
     const enemies = (this.scene.characters || []).filter((o) => o && o.alive && o.teamId !== character.teamId);
     if (!enemies.length) return null;
 
     const policy = getLoadedPolicy();
-    if (!policy) {
-      return this._fallbackPlan(character, enemies);
-    }
+    if (!policy) return this._fallbackPlan(character, enemies);
 
     const obs = encodeBattleState(this.scene, character, { isRetreatPhase: false });
-    const p = this.profile;
-    const chosen = selectBestNeuralProposal(this.scene, character, policy, obs, p, allowMove);
-    const { act, aim, power, targetPoint, enemyEnt, plannedMove } = chosen;
+    const chosen = selectBestNeuralPlan(this.scene, character, policy, obs, this.profile, allowMove);
+    const { act, aim, power, targetPoint, enemyEnt, route } = chosen;
 
     let walkDir = 0;
     let walkDuration = 0;
     let jump = false;
     let targetMoveX = null;
-
-    if (allowMove && !this.scene._multiShotActive) {
-      if (plannedMove && plannedMove.dir !== 0) {
-        walkDir = plannedMove.dir;
-        walkDuration = plannedMove.duration;
-        jump = Boolean(plannedMove.jump);
-        targetMoveX = plannedMove.targetX;
-      } else {
-        const mv = MOVE_ACTIONS[act.moveAction] || MOVE_ACTIONS[0];
-        walkDir = mv.dir;
-        walkDuration = mv.duration;
-        jump = Boolean(mv.jump);
-      }
-      if (walkDir !== 0 && !isWalkStepSafe(this.scene, character, walkDir, 28)) {
-        walkDir = 0;
-        walkDuration = 0;
-        jump = false;
-        targetMoveX = null;
-      }
+    if (allowMove && !this.scene._multiShotActive && route && route.dir !== 0 && isWalkStepSafe(this.scene, character, route.dir, 28)) {
+      walkDir = route.dir;
+      walkDuration = route.duration;
+      jump = Boolean(route.jump);
+      targetMoveX = route.targetX ?? null;
     }
-
-    const targetRef = enemyEnt?.ref || enemies[0];
 
     return {
       weaponIdx: act.weaponIdx,
       facing: aim.facing,
       aimAngle: aim.aimAngle,
       power,
-      target: targetRef,
+      target: enemyEnt?.ref || enemies[0],
       targetPoint,
       walkDir,
       walkDuration,
@@ -340,10 +316,9 @@ export class AIController {
   _fallbackPlan(character, enemies) {
     const target = enemies[0];
     const idx = Math.max(0, character.weapons.findIndex((w) => !w.utility && (w.ammo === Infinity || w.ammo > 0)));
-    const facing = target.x >= character.x ? 1 : -1;
     return {
       weaponIdx: idx,
-      facing,
+      facing: target.x >= character.x ? 1 : -1,
       aimAngle: -0.55,
       power: 0.55,
       target,
@@ -359,18 +334,11 @@ export class AIController {
 
   _fireEmergencyFallback(character) {
     const enemies = (this.scene.characters || []).filter((o) => o && o.alive && o.teamId !== character.teamId);
-    if (!enemies.length) {
-      this.scene.endTurnEarly();
-      return;
-    }
+    if (!enemies.length) return this.scene.endTurnEarly();
     const idx = character.weapons.findIndex((w) => !w.utility && (w.ammo === Infinity || w.ammo > 0));
-    if (idx < 0) {
-      this.scene.endTurnEarly();
-      return;
-    }
-    const target = enemies[0];
+    if (idx < 0) return this.scene.endTurnEarly();
     character.selectWeapon(idx, true);
-    character.facing = target.x >= character.x ? 1 : -1;
+    character.facing = enemies[0].x >= character.x ? 1 : -1;
     character.aimAngle = -0.55;
     this.scene.fireActiveWeapon(0.55, null);
   }

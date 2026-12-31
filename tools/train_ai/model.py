@@ -1,19 +1,18 @@
 """
-PyTorch 1:1 Mirror of Scraps Micro-Transformer Actor-Critic SCRP v3 (`src/game/ai/neuralInference.js`).
+PyTorch 1:1 Mirror of Scraps Value-Guided Spatial Policy SCRP v4 (`src/game/ai/neuralInference.js`).
 
-Architecture (~215K params, ~220 KB quantized int8, ~1.5 ms/call in pure JS):
-  - Local Terrain CNN:   [3, 16, 16] -> Conv3x3s2(16) -> Conv3x3s2(32) -> Conv3x3s2(32) -> FC(64)
-  - Global Terrain CNN:  [3, 12, 24] -> Conv3x3s2(16) -> Conv3x3s2(32) -> Avg+MaxPool(64) -> FC(64)
-  - Global Context+Lidar:[72] -> FC(64) -> FC(64)  (incl. 24-ray lidar + endgame/cover channels)
-  - Entity Projection:   [16, 32] -> FC(64)        (incl. 8-pt terrain silhouette ridge profile)
-  - Weapon Projection:   [9, 16] -> FC(64)         (explicit per-slot weapon physics descriptors)
-  - 2-Layer Pre-LN Multi-Head Self-Attention Transformer (d=64, 4 heads, FFN=128)
-  - Causal Factored Action Heads:
-      move(11), retreat(7),
-      target_pointer(16) -> weapon_pointer(9, conditioned on target) ->
-      angle(72 bins x 5 deg + residual, conditioned on target + weapon) ->
-      power(32 bins + residual, conditioned on target + weapon + angle),
-      value(1) multi-turn critic head.
+Architecture (~235K params, ~240 KB quantized int8):
+  - Local Terrain CNN:    [3, 16, 16] -> Conv3x3s2(16) -> Conv3x3s2(32) -> Conv3x3s2(32) -> FC(64)
+  - Full-Arena U-Net CNN: [5, 24, 48] -> Conv3x3s2(16@12x24) -> Conv3x3s2(32@6x12) -> Conv3x3s2(32@3x6) -> Pool(64) -> FC(64)
+  - Global Context MLP:   [32] -> FC(64) -> FC(64)
+  - Entity Projection:    [16, 16] -> FC(64)
+  - Weapon Projection:    [9, 16] -> FC(64)
+  - 2-Layer Pre-LN Entity+Weapon Transformer (d=64, 4 heads, FFN=128)
+  - 2D Spatial Waypoint Decoder: fuses 16@12x24 + upsampled (32@6x12 + goal_cond(h)) -> [2, 12, 24]
+      Channel 0 = pre-shot full-map waypoint heatmap (288 cells)
+      Channel 1 = post-shot retreat full-map waypoint heatmap (288 cells)
+  - Causal Target(16) -> Weapon(9) -> Angle(72+res) -> Power(32+res) heads
+  - Multi-Turn Value Critic V_theta(s) in [-1, 1] (tanh)
 """
 
 import struct
@@ -24,13 +23,15 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 MAGIC = 0x50524353  # 'SCRP'
-VERSION = 3
+VERSION = 4
 
-GLOBAL_DIM = 72
+GLOBAL_DIM = 32
 LOCAL_C, LOCAL_H, LOCAL_W = 3, 16, 16
-GLOBAL_MAP_C, GLOBAL_MAP_H, GLOBAL_MAP_W = 3, 12, 24
+MAP_C, MAP_H, MAP_W = 5, 24, 48
+GOAL_H, GOAL_W = 12, 24
+N_GOAL_CELLS = GOAL_H * GOAL_W
 MAX_ENTITIES = 16
-ENTITY_DIM = 32
+ENTITY_DIM = 16
 N_WEAPONS = 9
 WEAPON_DIM = 16
 
@@ -44,14 +45,12 @@ AIM_COND_DIM = 128
 AIM_HIDDEN_DIM = 96
 POWER_COND_DIM = 96
 
-N_MOVE = 11
 N_ANGLE_BINS = 72
 N_POWER_BINS = 32
-N_RETREAT = 7
 
 
 class PreLNTransformerBlock(nn.Module):
-    def __init__(self, d_model=D_MODEL, n_heads=N_HEADS, ffn_dim=FFN_DIM, dropout=0.08):
+    def __init__(self, d_model=D_MODEL, n_heads=N_HEADS, ffn_dim=FFN_DIM, dropout=0.06):
         super().__init__()
         self.d_model = d_model
         self.n_heads = n_heads
@@ -83,21 +82,23 @@ class PreLNTransformerBlock(nn.Module):
 
 
 class ScrapsPolicyNet(nn.Module):
-    def __init__(self, dropout=0.08):
+    def __init__(self, dropout=0.06):
         super().__init__()
         self.drop = nn.Dropout(dropout)
+
         # Local Terrain CNN
         self.local_conv1 = nn.Conv2d(LOCAL_C, 16, kernel_size=3, stride=2, padding=1)
         self.local_conv2 = nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1)
         self.local_conv3 = nn.Conv2d(32, 32, kernel_size=3, stride=2, padding=1)
         self.local_fc = nn.Linear(32 * 2 * 2, D_MODEL)
 
-        # Global Terrain CNN
-        self.global_conv1 = nn.Conv2d(GLOBAL_MAP_C, 16, kernel_size=3, stride=2, padding=1)
-        self.global_conv2 = nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1)
-        self.global_fc = nn.Linear(64, D_MODEL)
+        # Full-Arena 24x48 Spatial U-Net Encoder
+        self.map_conv1 = nn.Conv2d(MAP_C, 16, kernel_size=3, stride=2, padding=1)   # -> 16 @ 12x24
+        self.map_conv2 = nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1)      # -> 32 @ 6x12
+        self.map_conv3 = nn.Conv2d(32, 32, kernel_size=3, stride=2, padding=1)      # -> 32 @ 3x6
+        self.map_fc = nn.Linear(64, D_MODEL)
 
-        # Global Context + 24-ray Lidar + Endgame/Cover MLP
+        # Global Context MLP
         self.ctx_fc1 = nn.Linear(GLOBAL_DIM, D_MODEL)
         self.ctx_fc2 = nn.Linear(D_MODEL, D_MODEL)
 
@@ -110,12 +111,12 @@ class ScrapsPolicyNet(nn.Module):
         self.blocks = nn.ModuleList([PreLNTransformerBlock(dropout=dropout) for _ in range(N_LAYERS)])
         self.final_ln = nn.LayerNorm(D_MODEL, eps=1e-5)
 
-        # Causal Factored Action Heads
-        self.move_head = nn.Linear(2 * D_MODEL, N_MOVE)
-        self.retreat_head = nn.Linear(2 * D_MODEL, N_RETREAT)
-        self.target_query = nn.Linear(2 * D_MODEL, D_MODEL)
+        # 2D Spatial Waypoint Decoder (fuses m1[16@12x24] + upsampled(m2[32@6x12] + goal_cond(h)))
+        self.goal_cond = nn.Linear(2 * D_MODEL, 32)
+        self.goal_head = nn.Linear(48, 2)  # applied per spatial cell as a 1x1 conv
 
         # Target-conditioned weapon selector
+        self.target_query = nn.Linear(2 * D_MODEL, D_MODEL)
         self.target_cond = nn.Linear(3 * D_MODEL + ENTITY_DIM, TARGET_COND_DIM)
         self.weapon_query = nn.Linear(TARGET_COND_DIM, D_MODEL)
         self.weapon_bias = nn.Linear(TARGET_COND_DIM, N_WEAPONS)
@@ -132,27 +133,29 @@ class ScrapsPolicyNet(nn.Module):
         self.power_head = nn.Linear(POWER_COND_DIM, N_POWER_BINS)
         self.power_res_head = nn.Linear(POWER_COND_DIM, N_POWER_BINS)
 
+        # Multi-Turn Win-Probability Critic V_theta(s) in [-1, 1]
         self.value_head = nn.Linear(2 * D_MODEL, 1)
 
-    def encode(self, global_feat, local_grid, global_grid, entity_tokens, entity_mask, weapon_feats, weapon_mask):
+    def encode(self, global_feat, local_grid, map_grid, goal_mask, entity_tokens, entity_mask, weapon_feats, weapon_mask):
         B = global_feat.shape[0]
         loc = F.relu(self.local_conv1(local_grid))
         loc = F.relu(self.local_conv2(loc))
         loc = F.relu(self.local_conv3(loc))
         local_tok = F.relu(self.local_fc(loc.flatten(1)))
 
-        glob = F.relu(self.global_conv1(global_grid))
-        glob = F.relu(self.global_conv2(glob))
-        avg_p = glob.mean(dim=(2, 3))
-        max_p = glob.amax(dim=(2, 3))
-        global_tok = F.relu(self.global_fc(torch.cat([avg_p, max_p], dim=1)))
+        m1 = F.relu(self.map_conv1(map_grid))   # [B, 16, 12, 24]
+        m2 = F.relu(self.map_conv2(m1))         # [B, 32, 6, 12]
+        m3 = F.relu(self.map_conv3(m2))         # [B, 32, 3, 6]
+        avg_p = m3.mean(dim=(2, 3))
+        max_p = m3.amax(dim=(2, 3))
+        map_tok = F.relu(self.map_fc(torch.cat([avg_p, max_p], dim=1)))
 
         ctx_tok = F.relu(self.ctx_fc2(F.relu(self.ctx_fc1(global_feat))))
         ent_tok = F.relu(self.ent_fc(entity_tokens))
         weap_tok = F.relu(self.weap_fc(weapon_feats))
 
         seq = torch.cat(
-            [ctx_tok.unsqueeze(1), local_tok.unsqueeze(1), global_tok.unsqueeze(1), ent_tok, weap_tok],
+            [ctx_tok.unsqueeze(1), local_tok.unsqueeze(1), map_tok.unsqueeze(1), ent_tok, weap_tok],
             dim=1,
         )
         type_ids = torch.tensor(
@@ -174,13 +177,27 @@ class ScrapsPolicyNet(nn.Module):
         h = torch.cat([seq[:, 0], pooled], dim=1)
         ent_hidden = seq[:, 3:3 + MAX_ENTITIES]
         weap_hidden = seq[:, 3 + MAX_ENTITIES:3 + MAX_ENTITIES + N_WEAPONS]
-        return h, ent_hidden, weap_hidden
+
+        # 2D Spatial Waypoint Decoder (nearest-neighbor 2x upsample matches r>>1, c>>1 in JS!)
+        g_cond = F.relu(self.goal_cond(h)).unsqueeze(-1).unsqueeze(-1)  # [B, 32, 1, 1]
+        m2_up = F.interpolate(m2, size=(GOAL_H, GOAL_W), mode='nearest')
+        m2_fused = F.relu(m2_up + g_cond)                               # [B, 32, 12, 24]
+        spatial = torch.cat([m1, m2_fused], dim=1)                      # [B, 48, 12, 24]
+        spatial_flat = spatial.permute(0, 2, 3, 1).reshape(B, N_GOAL_CELLS, 48)
+        goal_out = self.goal_head(spatial_flat)                         # [B, 288, 2]
+        g_invalid = goal_mask <= 0.5
+        pre_goal_logits = goal_out[:, :, 0].masked_fill(g_invalid, -1e9)
+        ret_goal_logits = goal_out[:, :, 1].masked_fill(g_invalid, -1e9)
+
+        value = torch.tanh(self.value_head(h).squeeze(-1))
+        return h, ent_hidden, weap_hidden, pre_goal_logits, ret_goal_logits, value
 
     def forward(
         self,
         global_feat,
         local_grid,
-        global_grid,
+        map_grid,
+        goal_mask,
         entity_tokens,
         entity_mask,
         weapon_feats,
@@ -192,12 +209,9 @@ class ScrapsPolicyNet(nn.Module):
     ):
         B = global_feat.shape[0]
         batch_idx = torch.arange(B, device=global_feat.device)
-        h, ent_hidden, weap_hidden = self.encode(
-            global_feat, local_grid, global_grid, entity_tokens, entity_mask, weapon_feats, weapon_mask
+        h, ent_hidden, weap_hidden, pre_goal_logits, ret_goal_logits, value = self.encode(
+            global_feat, local_grid, map_grid, goal_mask, entity_tokens, entity_mask, weapon_feats, weapon_mask
         )
-
-        move_logits = self.move_head(h)
-        retreat_logits = self.retreat_head(h)
 
         is_enemy = (entity_mask > 0.5) & (entity_tokens[:, :, 7] > 0.5)
         has_enemy = is_enemy.any(dim=1, keepdim=True)
@@ -225,10 +239,7 @@ class ScrapsPolicyNet(nn.Module):
         angle_res_all = torch.tanh(self.angle_res_head(ha)) * 0.5
 
         safe_ab = angle_bin.clamp(0, N_ANGLE_BINS - 1)
-        if angle_res_override is not None:
-            ar_used = angle_res_override
-        else:
-            ar_used = angle_res_all[batch_idx, safe_ab]
+        ar_used = angle_res_override if angle_res_override is not None else angle_res_all[batch_idx, safe_ab]
         bin_w = (2.0 * math.pi) / N_ANGLE_BINS
         approx_ang = -math.pi + (safe_ab.float() + 0.5 + ar_used) * bin_w
         a_emb = self.angle_emb(safe_ab)
@@ -237,10 +248,9 @@ class ScrapsPolicyNet(nn.Module):
         power_logits = self.power_head(hp)
         power_res_all = torch.tanh(self.power_res_head(hp)) * 0.5
 
-        value = self.value_head(h).squeeze(-1)
         return {
-            'move_logits': move_logits,
-            'retreat_logits': retreat_logits,
+            'pre_goal_logits': pre_goal_logits,
+            'ret_goal_logits': ret_goal_logits,
             'target_logits': target_logits,
             'weapon_logits': weapon_logits,
             'angle_logits': angle_logits,
@@ -252,7 +262,7 @@ class ScrapsPolicyNet(nn.Module):
 
 
 def export_weights_bin(model: nn.Module, path: str, quantize_int8: bool = True):
-    """Exports model state_dict into compact SCRP v3 binary format."""
+    """Exports model state_dict into compact SCRP v4 binary format."""
     sd = model.state_dict()
     chunks = [struct.pack('<IIII', MAGIC, VERSION, len(sd), 0)]
 
@@ -287,7 +297,7 @@ def export_weights_bin(model: nn.Module, path: str, quantize_int8: bool = True):
 
 
 def load_weights_bin(model: nn.Module, path: str):
-    """Loads SCRP v3 binary weights (fp32 or int8) back into a `ScrapsPolicyNet`."""
+    """Loads SCRP v4 binary weights (fp32 or int8) back into a `ScrapsPolicyNet`."""
     with open(path, 'rb') as f:
         buf = f.read()
     magic, version, num_tensors, _ = struct.unpack_from('<IIII', buf, 0)
