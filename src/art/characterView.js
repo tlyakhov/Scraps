@@ -21,8 +21,8 @@ const POINTER_OFFSET_Y = -34;
 const POINTER_BASE_SCALE = 0.44;
 const POINTER_BOB_SPEED = 0.007;
 const POINTER_BOB_AMP_PX = 5;
-const TAG_HEAD_CLEARANCE_PAD_PX = 4;
-const TAG_SCREEN_GAP_PX = 20;
+const TAG_HEAD_CLEARANCE_PAD_PX = 14;
+const TAG_SCREEN_GAP_PX = 30;
 const AIM_MELEE_ARC_RADIUS_PX = 48;
 const AIM_PROTRACTOR_RADIUS_PX = 58;
 const AIM_PROTRACTOR_HALF_SPAN_RAD = 0.60; // +/- ~34 deg clean arc around live aim angle
@@ -180,7 +180,7 @@ export class CharacterView {
     });
 
     this.hull = this.rig.getWorldCollisionHull();
-    this.headTagOffset = Math.round(this.hull.height + 24);
+    this.headTagOffset = Math.round(this.hull.height + 38);
 
     const startWeapon = character.getSelectedWeapon();
     this.weaponSprite = scene.add

@@ -1525,10 +1525,10 @@ test('computeConstantSizeHudLayout and ScrapView keep name/HP HUD constant scree
     assertNear(layout.tagScale * z, 1.0, 1e-6, `tag screen scale stays 1.0 at zoom=${z}`);
     // Screen-space pointer scale = pointerScale * z === 0.44 always!
     assertNear(layout.pointerScale * z, 0.44, 1e-6, `pointer screen scale stays 0.44 at zoom=${z}`);
-    // Screen-space clearance above character head top (y - 50) stays constant 20 screen px!
-    const headTopY = 400 - 50;
+    // Screen-space clearance above character head/hat top (y - 60) stays constant 30 screen px!
+    const headTopY = 400 - 60;
     const screenGapPx = (headTopY - layout.tagY) * z;
-    assertNear(screenGapPx, 20, 1e-6, `tag clearance above head stays 20 screen px at zoom=${z}`);
+    assertNear(screenGapPx, 30, 1e-6, `tag clearance above head/hat stays 30 screen px at zoom=${z}`);
   }
 
   withMockCharacterAssets(() => {
