@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 142" width="88" height="142">
+  <defs>
+    <linearGradient id="lhCream" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#FFFBF2"/>
+      <stop offset="52%" stop-color="#EFE4CF"/>
+      <stop offset="100%" stop-color="#C9B99F"/>
+    </linearGradient>
+    <linearGradient id="lhRed" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#E36E5B"/>
+      <stop offset="52%" stop-color="#C95241"/>
+      <stop offset="100%" stop-color="#963628"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(2.5,3)" opacity="0.20">
+    <path d="M22,138 L31,42 L57,42 L66,138 Z" fill="#26170E"/>
+    <path d="M28,42 L44,12 L60,42 Z" fill="#26170E"/>
+  </g>
+  <!-- Stone foundation plinth -->
+  <path d="M18,138 L22,122 L66,122 L70,138 Z" fill="#8C8D8A"/>
+  <!-- Tapered striped paper tower -->
+  <path d="M22,124 L31,44 L57,44 L66,124 Z" fill="url(#lhCream)"/>
+  <!-- Layered red cardstock bands -->
+  <polygon points="28,69 60,69 62,88 26,88" fill="url(#lhRed)"/>
+  <polygon points="24,104 64,104 66,122 22,122" fill="url(#lhRed)"/>
+  <!-- Sunlit & shaded half-planes -->
+  <polygon points="31,44 44,44 44,124 22,124" fill="#FFFDF6" opacity="0.16"/>
+  <polygon points="44,44 57,44 66,124 44,124" fill="#2C180C" opacity="0.12"/>
+  <!-- Craft stitching along stripes -->
+  <path d="M28,69 L60,69 M26,88 L62,88 M24,104 L64,104" fill="none" stroke="#FFF8EB" stroke-width="1.2" stroke-dasharray="3,2.4" opacity="0.62"/>
+  <!-- Tiny porthole windows -->
+  <circle cx="44" cy="58" r="4.2" fill="#4E5F6E"/>
+  <circle cx="44" cy="58" r="2.6" fill="#F5D78A"/>
+  <circle cx="44" cy="96" r="4.2" fill="#4E5F6E"/>
+  <circle cx="44" cy="96" r="2.6" fill="#F5D78A"/>
+  <!-- Gallery walkway deck -->
+  <rect x="23" y="40" width="42" height="6" rx="2.5" fill="#6F594A"/>
+  <!-- Glowing lantern glass room -->
+  <rect x="33" y="25" width="22" height="16" rx="2" fill="#FCE08B"/>
+  <rect x="35" y="27" width="8" height="12" rx="1" fill="#FFFBF0" opacity="0.68"/>
+  <rect x="43" y="25" width="2" height="16" fill="#6F594A" opacity="0.65"/>
+  <!-- Red cupola dome & finial -->
+  <path d="M29,26 Q44,10 59,26 Z" fill="url(#lhRed)"/>
+  <circle cx="44" cy="11" r="3" fill="#E8C16F"/>
+</svg>

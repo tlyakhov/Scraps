@@ -1228,6 +1228,22 @@
       ],
       "light_crystal_beacon_off": [
         "assets/svg/terrain/light_crystal_beacon_off.svg"
+      ],
+      "landmark_windmill": [
+        "assets/svg/terrain/landmark_windmill_0.svg",
+        "assets/svg/terrain/landmark_windmill_1.svg"
+      ],
+      "landmark_alpine_chalet": [
+        "assets/svg/terrain/landmark_alpine_chalet.svg"
+      ],
+      "landmark_lighthouse": [
+        "assets/svg/terrain/landmark_lighthouse.svg"
+      ],
+      "landmark_brick_arch": [
+        "assets/svg/terrain/landmark_brick_arch.svg"
+      ],
+      "landmark_greenhouse": [
+        "assets/svg/terrain/landmark_greenhouse.svg"
       ]
     },
     "marine": {

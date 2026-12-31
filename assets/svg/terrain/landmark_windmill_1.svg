@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 138" width="112" height="138">
+  <defs>
+    <linearGradient id="wmBody1" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#F6E9D2"/>
+      <stop offset="52%" stop-color="#E3CEAE"/>
+      <stop offset="100%" stop-color="#BA9F7B"/>
+    </linearGradient>
+    <linearGradient id="wmRoof1" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#DB7A5C"/>
+      <stop offset="52%" stop-color="#C15F44"/>
+      <stop offset="100%" stop-color="#8F3F2B"/>
+    </linearGradient>
+    <linearGradient id="wmSail1" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#FFFBF2"/>
+      <stop offset="52%" stop-color="#EFE2C8"/>
+      <stop offset="100%" stop-color="#CDBBA0"/>
+    </linearGradient>
+    <linearGradient id="wmWood1" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#A87E5B"/>
+      <stop offset="52%" stop-color="#865E3F"/>
+      <stop offset="100%" stop-color="#5E3E28"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(2.5,3)" opacity="0.20">
+    <path d="M36,134 L43,54 L69,54 L76,134 Z" fill="#26170E"/>
+    <path d="M37,56 L56,28 L75,56 Z" fill="#26170E"/>
+  </g>
+  <path d="M34,134 L37,112 L75,112 L78,134 Z" fill="#A69C8F"/>
+  <path d="M36,114 L43,54 L69,54 L76,114 Z" fill="url(#wmBody1)"/>
+  <polygon points="43,54 56,54 56,114 36,114" fill="#FFFDF6" opacity="0.18"/>
+  <polygon points="56,54 69,54 76,114 56,114" fill="#2C180C" opacity="0.10"/>
+  <path d="M40,86 L72,86" fill="none" stroke="#FAF1DF" stroke-width="1.3" stroke-dasharray="3.2,2.4" stroke-linecap="round" opacity="0.65"/>
+  <path d="M49,134 L49,116 Q56,108 63,116 L63,134 Z" fill="url(#wmWood1)"/>
+  <circle cx="59.5" cy="124" r="1.4" fill="#F2D28B"/>
+  <rect x="51" y="72" width="10" height="11" rx="5" fill="#F2CF7E"/>
+  <rect x="51" y="72" width="10" height="11" rx="5" fill="#FFF7DE" opacity="0.45"/>
+  <path d="M37,57 Q56,49 75,57 L56,26 Z" fill="url(#wmRoof1)"/>
+  <polygon points="56,26 56,53 37,57" fill="#FFFDF6" opacity="0.18"/>
+  <path d="M42,50 Q56,44 70,50" fill="none" stroke="#FAF1DF" stroke-width="1.2" stroke-dasharray="3,2.4" opacity="0.55"/>
+  <!-- Rotating 4-blade paper pinwheel sails (frame 1: 57 deg) -->
+  <g transform="translate(56,56) rotate(57)">
+    <g transform="translate(2,2.5)" opacity="0.18">
+      <path d="M-3,-4 L-12,-48 L8,-45 L3,-4 Z" fill="#26170E"/>
+      <path d="M3,4 L12,48 L-8,45 L-3,4 Z" fill="#26170E"/>
+      <path d="M4,-3 L48,-12 L45,8 L4,3 Z" fill="#26170E"/>
+      <path d="M-4,3 L-48,12 L-45,-8 L-4,-3 Z" fill="#26170E"/>
+    </g>
+    <path d="M-2,-3 L-11,-46 L8,-43 L2,-3 Z" fill="url(#wmSail1)"/>
+    <path d="M2,3 L11,46 L-8,43 L-2,3 Z" fill="url(#wmSail1)"/>
+    <path d="M3,-2 L46,-11 L43,8 L3,2 Z" fill="url(#wmSail1)"/>
+    <path d="M-3,2 L-46,11 L-43,-8 L-3,-2 Z" fill="url(#wmSail1)"/>
+    <rect x="-2" y="-47" width="4" height="94" rx="1.8" fill="url(#wmWood1)"/>
+    <rect x="-47" y="-2" width="94" height="4" rx="1.8" fill="url(#wmWood1)"/>
+    <path d="M-5,-15 L5,-14 M-7,-28 L6,-27 M-5,15 L5,14 M-6,28 L7,27" fill="none" stroke="#9C7A58" stroke-width="1.2" opacity="0.55"/>
+    <path d="M15,-5 L14,5 M28,-7 L27,6 M-15,-5 L-14,5 M-28,-6 L-27,7" fill="none" stroke="#9C7A58" stroke-width="1.2" opacity="0.55"/>
+    <circle cx="0" cy="0" r="6.2" fill="url(#wmRoof1)"/>
+    <circle cx="0" cy="0" r="2.6" fill="#F2D28B"/>
+  </g>
+</svg>

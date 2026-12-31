@@ -186,24 +186,62 @@ export function paintSoilInterior(renderer, ctx, minX, maxX, H) {
   ]);
 
   ctx.save();
+  // Broad watercolor/gouache tonal washes across wide spans so hills have organic warmth
+  for (let wx = Math.floor(minX / 360) * 360; wx <= maxX + 360; wx += 360) {
+    const cy = 440 + Math.abs(Math.sin(wx * 0.005)) * 280;
+    const rad = 220 + Math.abs(Math.cos(wx * 0.009)) * 120;
+    const wash = ctx.createRadialGradient(wx, cy, 20, wx, cy, rad);
+    const warm = Math.sin(wx * 0.013) >= 0;
+    wash.addColorStop(0, warm ? 'rgba(255, 242, 214, 0.085)' : 'rgba(42, 24, 14, 0.085)');
+    wash.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(Math.max(minX, wx - rad), Math.max(0, cy - rad), rad * 2, rad * 2);
+  }
+
+  // Layered torn-paper soil strata with subtle drop shadow + deckled cream top edge
   for (let band = 0; band < 5; band++) {
-    const yBase = 560 + band * 135;
+    const yBase = 540 + band * 135;
+    const pts = [];
+    for (let x = Math.floor(minX / 28) * 28; x <= maxX + 28; x += 28) {
+      const y =
+        yBase +
+        Math.sin(x * 0.004 + band * 1.7) * 34 +
+        Math.cos(x * 0.011 - band) * 14 +
+        Math.sin(x * 0.037 + band * 2.3) * 2.5;
+      pts.push([x, y]);
+    }
     ctx.beginPath();
     ctx.moveTo(minX, H);
-    for (let x = Math.floor(minX / 28) * 28; x <= maxX + 28; x += 28) {
-      ctx.lineTo(x, yBase + Math.sin(x * 0.004 + band * 1.7) * 34 + Math.cos(x * 0.011 - band) * 14);
-    }
+    for (let i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
     ctx.lineTo(maxX, H);
     ctx.closePath();
-    ctx.fillStyle = band % 2 === 0 ? 'rgba(54, 33, 18, 0.12)' : 'rgba(255, 245, 225, 0.06)';
+    ctx.fillStyle = band % 2 === 0 ? 'rgba(54, 33, 18, 0.11)' : 'rgba(255, 245, 225, 0.055)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 248, 232, 0.16)';
-    ctx.lineWidth = 2;
+
+    // Soft cast shadow just below the torn edge + warm cream cut-paper seam highlight
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      if (i === 0) ctx.moveTo(pts[i][0], pts[i][1] + 2.6);
+      else ctx.lineTo(pts[i][0], pts[i][1] + 2.6);
+    }
+    ctx.strokeStyle = 'rgba(38, 22, 12, 0.14)';
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]);
+      else ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+    ctx.strokeStyle = 'rgba(255, 248, 232, 0.22)';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(48, 28, 16, 0.065)';
-  ctx.lineWidth = 3;
-  for (let i = Math.floor((minX - H * 0.35) / 14) * 14; i <= Math.ceil((maxX + H * 0.45) / 14) * 14; i += 14) {
+
+  // Whisper-subtle diagonal kraft paper weave (low contrast so foreground Scraps pop cleanly)
+  ctx.strokeStyle = 'rgba(48, 28, 16, 0.032)';
+  ctx.lineWidth = 2.6;
+  for (let i = Math.floor((minX - H * 0.35) / 16) * 16; i <= Math.ceil((maxX + H * 0.45) / 16) * 16; i += 16) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
     ctx.lineTo(i - H * 0.35, H);
@@ -278,47 +316,77 @@ export function paintBiomeInteriorStyle(renderer, ctx, biome, clipPath, x0, x1, 
       ctx.stroke();
     }
   } else if (biome === 'concrete') {
-    const panelW = 110, panelH = 74;
-    ctx.strokeStyle = 'rgba(54, 60, 68, 0.26)';
-    ctx.lineWidth = 2;
-    for (let y = 160; y < H; y += panelH) {
-      ctx.beginPath();
-      ctx.moveTo(minX, y);
-      ctx.lineTo(maxX, y);
-      ctx.stroke();
-      const rowShift = (Math.floor(y / panelH) % 2) * (panelW * 0.5);
-      for (let x = Math.floor(minX / panelW) * panelW - panelW + rowShift; x < maxX + panelW; x += panelW) {
+    const panelW = 112, panelH = 74;
+    // Per-panel subtle cast-cardstock tonal variation (quiet contrast behind Scraps)
+    for (let row = 0, y = 160; y < H; row++, y += panelH) {
+      const rowShift = (row % 2) * (panelW * 0.5);
+      for (let col = Math.floor((minX - rowShift) / panelW) - 1; col * panelW + rowShift < maxX + panelW; col++) {
+        const px = col * panelW + rowShift;
+        const shade = Math.sin(row * 19.3 + col * 37.7);
+        if (Math.abs(shade) > 0.25) {
+          ctx.fillStyle = shade > 0 ? 'rgba(255, 253, 248, 0.045)' : 'rgba(34, 40, 48, 0.055)';
+          ctx.fillRect(px + 2, y + 2, panelW - 4, panelH - 4);
+        }
+        // Soft recessed formwork seam & tie-rod dimples
+        ctx.strokeStyle = 'rgba(48, 54, 62, 0.18)';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(px, y, panelW, panelH);
+        ctx.strokeStyle = 'rgba(255, 252, 246, 0.14)';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y + panelH);
+        ctx.moveTo(px + 1, y + 1.5);
+        ctx.lineTo(px + panelW - 1, y + 1.5);
         ctx.stroke();
-        ctx.fillStyle = 'rgba(48, 54, 62, 0.34)';
+
+        ctx.fillStyle = 'rgba(42, 48, 56, 0.26)';
         ctx.beginPath();
-        ctx.arc(x + 14, y + 14, 2.2, 0, Math.PI * 2);
-        ctx.arc(x + panelW - 14, y + 14, 2.2, 0, Math.PI * 2);
+        ctx.arc(px + 14, y + 14, 2.2, 0, Math.PI * 2);
+        ctx.arc(px + panelW - 14, y + 14, 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
-    for (let i = 0; i < Math.round(spanW * 0.45); i++) {
-      ctx.fillStyle = rng() < 0.5 ? 'rgba(245, 248, 250, 0.16)' : 'rgba(42, 47, 54, 0.16)';
-      ctx.fillRect(minX + rng() * spanW, 180 + rng() * (H - 180), 2.2, 2.2);
+    // Delicate weathered hairline fissures
+    ctx.strokeStyle = 'rgba(46, 52, 60, 0.22)';
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < Math.round(spanW * 0.025); i++) {
+      const cx = minX + rng() * spanW, cy = 220 + rng() * (H - 260);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + (rng() - 0.5) * 28, cy + 12 + rng() * 18);
+      ctx.lineTo(cx + (rng() - 0.5) * 34, cy + 28 + rng() * 20);
+      ctx.stroke();
+    }
+    for (let i = 0; i < Math.round(spanW * 0.36); i++) {
+      ctx.fillStyle = rng() < 0.5 ? 'rgba(245, 248, 250, 0.13)' : 'rgba(42, 47, 54, 0.13)';
+      ctx.fillRect(minX + rng() * spanW, 180 + rng() * (H - 180), 2.1, 2.1);
     }
   } else if (biome === 'brick') {
-    ctx.fillStyle = '#E5D8C5';
+    // Quieter weathered limestone mortar so characters read crisply over brick walls
+    ctx.fillStyle = '#D5C6B2';
     ctx.fillRect(minX, 0, spanW, H);
-    const brickW = 46, brickH = 20, mortar = 3;
-    const brickTones = ['#BA5C43', '#AD523B', '#C4684D', '#9F4934', '#C06348'];
+    const brickW = 46, brickH = 20, mortar = 2.8;
+    const brickTones = ['#B45D45', '#A8533D', '#BE684F', '#9B4A36', '#B86249', '#AC5842'];
     for (let row = 0; row * brickH < H; row++) {
-      const y = row * brickH, offset = (row % 2) * (brickW * 0.5);
+      const y = row * brickH;
+      const offset = (row % 2) * (brickW * 0.5) + ((row * 7) % 5) - 2;
       for (let col = Math.floor((minX - offset) / brickW) - 1; col <= Math.ceil((maxX - offset) / brickW) + 1; col++) {
+        const h = Math.abs(Math.sin(row * 17.1 + col * 31.7));
         const x = col * brickW + offset;
+        const bw = brickW - mortar;
+        const bh = brickH - mortar;
+        const bx = x + mortar * 0.5;
+        const by = y + mortar * 0.5;
         ctx.fillStyle = brickTones[Math.abs((row * 17 + col * 31) % brickTones.length)];
-        ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, brickH - mortar);
-        ctx.fillStyle = 'rgba(255, 244, 228, 0.14)';
-        ctx.fillRect(x + mortar * 0.5, y + mortar * 0.5, brickW - mortar, 3);
+        ctx.fillRect(bx, by, bw, bh);
+        // Subtle cut-paper top-left key highlight & bottom-right thickness shade per brick
+        ctx.fillStyle = h > 0.65 ? 'rgba(255, 246, 232, 0.16)' : 'rgba(255, 244, 228, 0.10)';
+        ctx.fillRect(bx, by, bw, 2.4);
+        ctx.fillStyle = 'rgba(42, 18, 10, 0.14)';
+        ctx.fillRect(bx, by + bh - 2.2, bw, 2.2);
       }
     }
-    fillVGrad(ctx, minX, 320, H, spanW, H, [[0, 'rgba(30, 14, 8, 0.0)'], [1, 'rgba(30, 14, 8, 0.24)']]);
+    // Gentle vertical weathering gradient & subtle mortar dust washes
+    fillVGrad(ctx, minX, 280, H, spanW, H, [[0, 'rgba(30, 14, 8, 0.0)'], [1, 'rgba(30, 14, 8, 0.24)']]);
   } else {
     renderer._paintSoilInterior(ctx, minX, maxX, H);
   }

@@ -122,7 +122,69 @@ export function spawnBackgroundSceneryProps(renderer, rng) {
     daisy: modularAssets.getFrames('mod_terrain_flower_daisy'),
     tulip: modularAssets.getFrames('mod_terrain_flower_tulip'),
     cosmos: modularAssets.getFrames('mod_terrain_flower_cosmos'),
+    // Curated biome-specific Hero Landmarks (Phase 2 environmental storytelling)
+    landmarkWindmill: modularAssets.getFrames('mod_terrain_landmark_windmill'),
+    landmarkChalet: modularAssets.getFrames('mod_terrain_landmark_alpine_chalet'),
+    landmarkLighthouse: modularAssets.getFrames('mod_terrain_landmark_lighthouse'),
+    landmarkBrickArch: modularAssets.getFrames('mod_terrain_landmark_brick_arch'),
+    landmarkGreenhouse: modularAssets.getFrames('mod_terrain_landmark_greenhouse'),
   };
+
+  // 0. Curated Hero Landmarks (1-2 memorable biome focal points spaced widely across the map)
+  const landmarkCount = Math.max(1, Math.min(3, Math.round(2 * scaleCount)));
+  const landmarkXs = [];
+  for (let i = 0; i < landmarkCount; i++) {
+    let pt = null;
+    for (let tries = 0; tries < 24; tries++) {
+      const cand = pickValidSpot(110);
+      if (!cand) break;
+      if (landmarkXs.some((lx) => Math.abs(lx - cand.x) < 420)) continue;
+      pt = cand;
+      break;
+    }
+    if (!pt) continue;
+    landmarkXs.push(pt.x);
+    const flip = rng() < 0.5;
+    switch (pt.biome) {
+      case 'snow_ice':
+        if (assets.landmarkChalet.length) {
+          addBgProp(assets.landmarkChalet[0], pt.x, pt.y + 2, 1.04 + rng() * 0.14, pt.slope * 0.08, null, 0, flip, 0.84);
+        }
+        break;
+      case 'brick':
+      case 'concrete':
+        if (assets.landmarkBrickArch.length) {
+          addBgProp(assets.landmarkBrickArch[0], pt.x, pt.y + 2, 1.02 + rng() * 0.14, pt.slope * 0.06, null, 0, flip, 0.84);
+        }
+        break;
+      case 'glass':
+        if (assets.landmarkGreenhouse.length) {
+          addBgProp(assets.landmarkGreenhouse[0], pt.x, pt.y + 2, 1.02 + rng() * 0.14, pt.slope * 0.08, null, 0, flip, 0.82);
+        }
+        break;
+      case 'shallow_water':
+      case 'dirt':
+        if (assets.landmarkLighthouse.length) {
+          addBgProp(assets.landmarkLighthouse[0], pt.x, pt.y + 2, 1.02 + rng() * 0.14, pt.slope * 0.08, null, 0, flip, 0.84);
+        }
+        break;
+      default:
+        if (assets.landmarkWindmill.length) {
+          addBgProp(
+            assets.landmarkWindmill[0],
+            pt.x,
+            pt.y + 2,
+            1.05 + rng() * 0.14,
+            pt.slope * 0.08,
+            assets.landmarkWindmill,
+            1.6,
+            flip,
+            0.84
+          );
+        }
+        break;
+    }
+  }
 
   // 1. Large landmark biome props (trees, snow pines, streetlamps, brick pillars, glass spires, cattails)
   const largeCount = Math.round(24 * scaleCount);
@@ -222,6 +284,46 @@ export function spawnBackgroundSceneryProps(renderer, rng) {
         break;
     }
   }
+
+  // 3. Subtle tabletop-stage foreground framing silhouettes at the extreme outer left/right flanks
+  //    (strictly outside the gameplay arena margin, low alpha so combat is never obstructed)
+  const wy = renderer.physics.waterY || WATER_Y;
+  const edgeFlanks = [
+    { x: 64, flip: false },
+    { x: W - 64, flip: true },
+  ];
+  for (const flank of edgeFlanks) {
+    const gy = renderer.physics.findTopGroundY(flank.x);
+    if (gy === null || gy > wy - 20) continue;
+    const biome = renderer.physics.getBiomeAt(flank.x, gy + 4);
+    const key =
+      biome === 'snow_ice'
+        ? assets.snowPine[0]
+        : biome === 'shallow_water'
+          ? assets.cattail[0]
+          : biome === 'glass'
+            ? assets.glassPrism[0]
+            : assets.fern[0] || assets.bush[0];
+    if (!key) continue;
+    const fg = renderer.scene.add
+      .image(flank.x, gy + 14, key)
+      .setOrigin(0.5, 0.94)
+      .setScale(0.72)
+      .setFlipX(flank.flip)
+      .setTint(bgTint)
+      .setAlpha(0.38)
+      .setDepth(35.5);
+    renderer.decorations.push({
+      x: flank.x,
+      y: gy,
+      texKey: key,
+      perchX: flank.x,
+      perchY: gy - 32,
+      sprite: fg,
+      anim: null,
+      destroyed: false,
+    });
+  }
 }
 
 /**
@@ -238,7 +340,7 @@ export function spawnBackgroundSceneryProps(renderer, rng) {
 export function getBirdPerches(renderer) {
   const perches = [];
   const perchablePattern =
-    /tree_|streetlamp|brick_pillar|signpost|fence|stump|bush|dry_shrub|ice_crystal|glass_prism/;
+    /tree_|streetlamp|brick_pillar|signpost|fence|stump|bush|dry_shrub|ice_crystal|glass_prism|landmark_/;
   for (let i = 0; i < renderer.decorations.length; i++) {
     const d = renderer.decorations[i];
     if (d.destroyed || !d.sprite || !d.texKey || !perchablePattern.test(d.texKey)) continue;

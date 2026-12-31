@@ -468,17 +468,87 @@ export function redrawFromContours(renderer, dirtyRect = null) {
     pushTopRun(curRun);
   }
 
-  // 3. Torn-paper crater edges on opaque biomes
+  // 3. Multi-layered torn-paper crater scars with biome-specific breakage details
   if (craterRuns.length > 0) {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const run of craterRuns) {
+      if (run.length < 2) continue;
+
+      // Layer A: Subtle scorched paper soot smudge radiating softly into terrain
       ctx.beginPath();
       renderer._traceOpenCurve(ctx, run, true);
-      ctx.strokeStyle = renderer.theme.tornEdge;
-      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = 'rgba(36, 22, 14, 0.22)';
+      ctx.lineWidth = 10.5;
       ctx.stroke();
+
+      // Layer B: Recessed cardboard underside bevel shadow
+      ctx.beginPath();
+      renderer._traceOpenCurve(ctx, run, true);
+      ctx.strokeStyle = 'rgba(48, 28, 16, 0.34)';
+      ctx.lineWidth = 5.6;
+      ctx.stroke();
+
+      // Layer C: Hand-ripped deckled white-paper core edge
+      ctx.beginPath();
+      for (let i = 0; i < run.length; i++) {
+        const p = run[i];
+        const deckle = Math.sin(p.x * 0.43 + p.y * 0.37) * 1.15;
+        const dx = p.x + deckle;
+        const dy = p.y - deckle * 0.65;
+        if (i === 0) ctx.moveTo(dx, dy);
+        else ctx.lineTo(dx, dy);
+      }
+      ctx.strokeStyle = renderer.theme.tornEdge || '#F3E9D6';
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      // Layer D: Crisp warm-cream torn fiber highlight filament
+      ctx.beginPath();
+      renderer._traceOpenCurve(ctx, run, true);
+      ctx.strokeStyle = 'rgba(255, 250, 238, 0.62)';
+      ctx.lineWidth = 1.15;
+      ctx.stroke();
+
+      // Layer E: Deterministic biome-specific breakage details along the torn lip
+      for (let i = 2; i < run.length - 2; i += 6) {
+        const p = run[i];
+        const b = renderer.physics.getBiomeAt ? renderer.physics.getBiomeAt(p.x, p.y + 4) : 'grass';
+        const hash = Math.sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453;
+        const frac = hash - Math.floor(hash);
+        if (b === 'concrete') {
+          // Protruding bent rebar stub + hairline fracture tick
+          const ang = (frac - 0.5) * 2.2;
+          ctx.strokeStyle = 'rgba(66, 72, 80, 0.72)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + Math.cos(ang) * 7.5, p.y + Math.sin(ang) * 7.5);
+          ctx.stroke();
+        } else if (b === 'brick') {
+          // Chipped half-brick tab along crater rim
+          ctx.fillStyle = frac > 0.5 ? '#B65C43' : '#9B4833';
+          ctx.fillRect(p.x - 4, p.y - 2.5, 8, 5);
+        } else if (b === 'snow_ice') {
+          // Frosted crystalline tooth shard
+          ctx.fillStyle = 'rgba(232, 249, 255, 0.82)';
+          ctx.beginPath();
+          ctx.moveTo(p.x - 3, p.y);
+          ctx.lineTo(p.x + 3, p.y);
+          ctx.lineTo(p.x, p.y + 5.5 + frac * 4);
+          ctx.closePath();
+          ctx.fill();
+        } else if (frac > 0.42) {
+          // Severed dangling paper rootlet / torn cardstock tuft
+          ctx.strokeStyle = 'rgba(84, 54, 34, 0.52)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.quadraticCurveTo(p.x + (frac - 0.5) * 8, p.y + 5, p.x + (frac - 0.5) * 10, p.y + 9 + frac * 5);
+          ctx.stroke();
+        }
+      }
     }
     ctx.restore();
   }
@@ -662,31 +732,33 @@ export function redrawFromContours(renderer, dirtyRect = null) {
 }
 
 /**
- * Renders distinct tactile surface crusts matching each biome!
+ * Renders distinct 2.5D stacked-cardstock surface crusts matching each biome:
+ * recessed ambient occlusion strip under overhang + layered biome crust + sunlit top deckle rim.
  */
 const BIOME_RIBBON_LAYERS = {
   dirt: [
+    [14.5, 2.5, 0.16, 0.4, 'rgba(42, 24, 12, 0.20)'],
     [11, 2.2, 0.16, 0.4, '#C99365'],
     [6, 1.5, 0.2, 1.1, '#DDB086'],
   ],
   shallow_water: [
-    [18, 2.5, 0.11, 0, 'rgba(46, 108, 130, 0.46)'],
-    [13, 2.2, 0.14, 0.5, '#5CA8BF'],
+    [20, 2.6, 0.11, 0, 'rgba(32, 74, 92, 0.34)'],
+    [13.5, 2.2, 0.14, 0.5, '#5CA8BF'],
     [8, 1.6, 0.18, 1.2, '#8AD1E3'],
   ],
   snow_ice: [
-    [22, 4.0, 0.11, 0, 'rgba(54, 96, 128, 0.25)'],
+    [23.5, 4.0, 0.11, 0, 'rgba(44, 78, 108, 0.28)'],
     [17, 3.8, 0.11, 0, '#B8E0F4'],
     [12.5, 3.2, 0.13, 0.5, '#E4F4FC'],
     [7.5, 2.2, 0.15, 1.0, '#FFFFFF'],
   ],
   concrete: [
-    [17, 0, 0, 0, 'rgba(42, 47, 54, 0.24)'],
+    [19.5, 0, 0, 0, 'rgba(34, 39, 46, 0.28)'],
     [13.5, 0, 0, 0, '#B9BFC6'],
     [7.5, 0, 0, 0, '#D5DBE0'],
   ],
   brick: [
-    [17, 0, 0, 0, 'rgba(54, 28, 18, 0.26)'],
+    [19.5, 0, 0, 0, 'rgba(48, 22, 14, 0.30)'],
     [13, 0, 0, 0, '#C9BEAD'],
     [7, 0, 0, 0, '#E5DDD0'],
   ],
@@ -694,6 +766,25 @@ const BIOME_RIBBON_LAYERS = {
 
 export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
   if (run.length < 2) return;
+
+  const drawSunlitDeckleRim = (color = 'rgba(255, 252, 244, 0.54)', width = 1.6) => {
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < run.length; i++) {
+      const p = run[i];
+      const jitter = Math.sin(p.x * 0.29) * 0.55;
+      const rx = p.x - p.nx * (1.0 + jitter);
+      const ry = p.y - p.ny * (1.0 + jitter);
+      if (i === 0) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+  };
 
   const fillRibbon = (baseDepth, waveAmp, waveFreq, phase, color) => {
     const inner = [];
@@ -761,14 +852,21 @@ export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
         ctx.stroke();
       }
     }
+    const rimCol =
+      biomeId === 'snow_ice'
+        ? 'rgba(255, 255, 255, 0.80)'
+        : biomeId === 'shallow_water'
+          ? 'rgba(235, 252, 255, 0.65)'
+          : 'rgba(255, 250, 238, 0.48)';
+    drawSunlitDeckleRim(rimCol, biomeId === 'snow_ice' ? 2.0 : 1.5);
     ctx.restore();
     return;
   }
 
-  // Lush Grass & High Grass (roots + layered scalloped paper grass)
+  // Lush Grass & High Grass (roots + 2.5D stacked scalloped paper grass + sunlit top cut rim)
   const isHigh = biomeId === 'high_grass';
   const depthBoost = isHigh ? 5 : 0;
-  ctx.strokeStyle = 'rgba(92, 60, 38, 0.32)';
+  ctx.strokeStyle = 'rgba(92, 60, 38, 0.30)';
   ctx.lineWidth = 1.6;
   ctx.lineCap = 'round';
   for (let i = 4; i < run.length - 4; i += 10) {
@@ -781,10 +879,11 @@ export function drawBiomeSurfaceRibbon(renderer, ctx, run, biomeId) {
     ctx.quadraticCurveTo(sx + sway * 0.6, sy + len * 0.5, sx + sway, sy + len);
     ctx.stroke();
   }
-  fillRibbon(17.5 + depthBoost, 3.3, 0.13, 0, 'rgba(40, 24, 14, 0.2)');
-  fillRibbon(14.4 + depthBoost, 3.2, 0.13, 0, renderer.theme.tornEdge);
-  fillRibbon(13 + depthBoost, 3.2, 0.13, 0.2, isHigh ? '#3C6E36' : renderer.theme.grassShade);
+  fillRibbon(19.5 + depthBoost, 3.4, 0.13, 0, 'rgba(34, 20, 12, 0.26)');
+  fillRibbon(14.8 + depthBoost, 3.2, 0.13, 0, renderer.theme.tornEdge);
+  fillRibbon(13.2 + depthBoost, 3.2, 0.13, 0.2, isHigh ? '#3C6E36' : renderer.theme.grassShade);
   fillRibbon(8.5 + depthBoost * 0.6, 2.4, 0.16, 1.0, isHigh ? '#528A48' : renderer.theme.grassTop);
+  drawSunlitDeckleRim('rgba(255, 253, 242, 0.56)', 1.65);
   ctx.restore();
 }
 

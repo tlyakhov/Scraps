@@ -2017,6 +2017,29 @@ test('sceneLightingTint softens midground scenery and lights Scraps dynamically 
   assert(((blastLit >> 16) & 0xff) > darkR + 40, 'nearby explosion flash adds warm bounce light');
 });
 
+test('Phase 2 biome Hero Landmarks are registered in manifest and authored as valid SVGs', () => {
+  if (typeof read !== 'function') return;
+  const manifest = JSON.parse(read('assets/manifest.json'));
+  const terrain = manifest.field?.terrain || {};
+  const expected = [
+    'landmark_windmill',
+    'landmark_alpine_chalet',
+    'landmark_lighthouse',
+    'landmark_brick_arch',
+    'landmark_greenhouse',
+  ];
+  for (const key of expected) {
+    const urls = terrain[key];
+    assert(Array.isArray(urls) && urls.length >= 1, `manifest exposes terrain landmark ${key}`);
+    for (const url of urls) {
+      const svg = read(url);
+      assert(svg.includes('<svg') && svg.includes('</svg>'), `${url} is a valid SVG file`);
+      assert(svg.includes('linearGradient'), `${url} uses studio cardstock gradient shading`);
+    }
+  }
+  assertEqual(terrain.landmark_windmill.length, 2, 'windmill landmark has 2 rotating sail frames');
+});
+
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
   const res = suite.run();

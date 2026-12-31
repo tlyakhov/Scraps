@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 128" width="104" height="128">
+  <defs>
+    <linearGradient id="baBrick" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#C97358"/>
+      <stop offset="52%" stop-color="#B05B42"/>
+      <stop offset="100%" stop-color="#843F2C"/>
+    </linearGradient>
+    <linearGradient id="baStone" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#EFE5D4"/>
+      <stop offset="52%" stop-color="#D8CBB6"/>
+      <stop offset="100%" stop-color="#B4A58E"/>
+    </linearGradient>
+    <linearGradient id="baRoof" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#6B7B85"/>
+      <stop offset="52%" stop-color="#4F5E68"/>
+      <stop offset="100%" stop-color="#35414A"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(2.5,3)" opacity="0.20">
+    <path d="M18,124 L18,46 L86,46 L86,124 L67,124 L67,92 Q52,78 37,92 L37,124 Z" fill="#26170E"/>
+    <polygon points="14,48 52,14 90,48" fill="#26170E"/>
+  </g>
+  <!-- Main brick clock-arch body with open archway cutout -->
+  <path d="M18,124 L18,46 L86,46 L86,124 L67,124 L67,92 Q52,76 37,92 L37,124 Z" fill="url(#baBrick)"/>
+  <!-- Subtle offset brick patches -->
+  <rect x="23" y="56" width="13" height="6" rx="1" fill="#C97A5E" opacity="0.6"/>
+  <rect x="68" y="64" width="13" height="6" rx="1" fill="#9A4A35" opacity="0.55"/>
+  <rect x="22" y="96" width="11" height="6" rx="1" fill="#9A4A35" opacity="0.5"/>
+  <rect x="70" y="102" width="12" height="6" rx="1" fill="#C97A5E" opacity="0.55"/>
+  <!-- Stone cornice ledges -->
+  <rect x="14" y="43" width="76" height="7" rx="2" fill="url(#baStone)"/>
+  <rect x="15" y="118" width="24" height="6" rx="1.5" fill="url(#baStone)"/>
+  <rect x="65" y="118" width="24" height="6" rx="1.5" fill="url(#baStone)"/>
+  <!-- Slate roof spire -->
+  <polygon points="16,44 52,12 88,44" fill="url(#baRoof)"/>
+  <polygon points="52,12 52,44 16,44" fill="#FFFDF6" opacity="0.14"/>
+  <circle cx="52" cy="11" r="3" fill="#E8C16F"/>
+  <!-- Cut-paper clock medallion -->
+  <circle cx="52" cy="64" r="13.5" fill="url(#baStone)"/>
+  <circle cx="52" cy="64" r="10.5" fill="#FFF9EC"/>
+  <path d="M52,64 L52,56 M52,64 L58,66" fill="none" stroke="#4D3628" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="52" cy="64" r="1.8" fill="#B05B42"/>
+  <!-- Dotted stitch trim on arch -->
+  <path d="M35,92 Q52,74 69,92" fill="none" stroke="#F6EBD8" stroke-width="1.3" stroke-dasharray="3,2.4" opacity="0.72"/>
+</svg>

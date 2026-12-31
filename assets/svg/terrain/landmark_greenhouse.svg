@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 106" width="118" height="106">
+  <defs>
+    <linearGradient id="ghGlass" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#E6FAFF" stop-opacity="0.88"/>
+      <stop offset="52%" stop-color="#A8E2F2" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#6BBDD8" stop-opacity="0.78"/>
+    </linearGradient>
+    <linearGradient id="ghFrame" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#F6F9FA"/>
+      <stop offset="52%" stop-color="#D2E0E6"/>
+      <stop offset="100%" stop-color="#9EB3BE"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(2.5,3)" opacity="0.16">
+    <path d="M16,102 L16,56 Q16,16 59,16 Q102,16 102,56 L102,102 Z" fill="#26170E"/>
+  </g>
+  <!-- Interior miniature paper-plant silhouettes visible inside the conservatory -->
+  <path d="M34,88 Q28,66 38,52 Q46,66 42,88 Z" fill="#6BA17A" opacity="0.72"/>
+  <path d="M76,88 Q70,62 82,46 Q90,64 84,88 Z" fill="#5A916B" opacity="0.72"/>
+  <path d="M52,88 Q48,60 59,40 Q70,60 66,88 Z" fill="#7AB387" opacity="0.78"/>
+  <!-- Translucent faceted crystal glass conservatory dome -->
+  <path d="M16,88 L16,56 Q16,16 59,16 Q102,16 102,56 L102,88 Z" fill="url(#ghGlass)"/>
+  <!-- Diagonal glass specular facet -->
+  <polygon points="28,28 48,18 32,86 18,86" fill="#FFFFFF" opacity="0.34"/>
+  <polygon points="56,18 68,20 50,86 42,86" fill="#FFFFFF" opacity="0.22"/>
+  <!-- White paper mullion ribs & arch -->
+  <rect x="35" y="24" width="3" height="64" fill="url(#ghFrame)" opacity="0.88"/>
+  <rect x="57.5" y="16" width="3" height="72" fill="url(#ghFrame)" opacity="0.88"/>
+  <rect x="80" y="24" width="3" height="64" fill="url(#ghFrame)" opacity="0.88"/>
+  <rect x="16" y="54" width="86" height="3.2" fill="url(#ghFrame)" opacity="0.88"/>
+  <!-- Stone conservatory plinth base -->
+  <rect x="13" y="86" width="92" height="16" rx="2.5" fill="url(#ghFrame)"/>
+  <path d="M18,94 L100,94" fill="none" stroke="#FFFFFF" stroke-width="1.2" stroke-dasharray="3.2,2.5" opacity="0.7"/>
+  <!-- Finial spire -->
+  <polygon points="55,17 59,7 63,17" fill="url(#ghFrame)"/>
+</svg>

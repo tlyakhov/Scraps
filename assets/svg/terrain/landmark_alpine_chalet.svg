@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 112" width="118" height="112">
+  <defs>
+    <linearGradient id="chWall" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#BA8D63"/>
+      <stop offset="52%" stop-color="#9A6D48"/>
+      <stop offset="100%" stop-color="#6F4B30"/>
+    </linearGradient>
+    <linearGradient id="chRoof" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#6F8C96"/>
+      <stop offset="52%" stop-color="#536E7A"/>
+      <stop offset="100%" stop-color="#394E59"/>
+    </linearGradient>
+    <linearGradient id="chSnow" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="52%" stop-color="#E7F3FA"/>
+      <stop offset="100%" stop-color="#C2DCEA"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(2.5,3)" opacity="0.20">
+    <rect x="24" y="54" width="70" height="54" rx="3" fill="#26170E"/>
+    <polygon points="10,60 59,16 108,60" fill="#26170E"/>
+  </g>
+  <!-- Stone chimney -->
+  <rect x="76" y="18" width="13" height="28" rx="2" fill="#8C898A"/>
+  <rect x="74" y="15" width="17" height="5" rx="2" fill="#EBF5FC"/>
+  <!-- Timber chalet body -->
+  <rect x="24" y="52" width="70" height="56" rx="3" fill="url(#chWall)"/>
+  <!-- Horizontal timber plank bands -->
+  <rect x="24" y="66" width="70" height="2.2" fill="#5E3E26" opacity="0.24"/>
+  <rect x="24" y="80" width="70" height="2.2" fill="#5E3E26" opacity="0.24"/>
+  <rect x="24" y="94" width="70" height="2.2" fill="#5E3E26" opacity="0.24"/>
+  <!-- Cream attic gable inset -->
+  <polygon points="29,56 59,29 89,56" fill="#EFE4D0"/>
+  <!-- Warm glowing amber windows & wooden door -->
+  <rect x="33" y="69" width="15" height="15" rx="2.5" fill="#F4C76A"/>
+  <rect x="35" y="71" width="5" height="5" rx="1" fill="#FFF7D8" opacity="0.72"/>
+  <rect x="70" y="69" width="15" height="15" rx="2.5" fill="#F4C76A"/>
+  <rect x="72" y="71" width="5" height="5" rx="1" fill="#FFF7D8" opacity="0.72"/>
+  <path d="M52,108 L52,82 Q59,75 66,82 L66,108 Z" fill="#6F4B30"/>
+  <circle cx="62" cy="95" r="1.5" fill="#F2D28B"/>
+  <!-- A-frame steep roof + plush scalloped snow blanket -->
+  <polygon points="10,60 59,15 108,60 100,64 59,26 18,64" fill="url(#chRoof)"/>
+  <path d="M8,57 L59,11 L110,57 Q103,63 97,58 Q90,63 83,56 L59,34 L35,56 Q28,63 21,58 Q15,63 8,57 Z" fill="url(#chSnow)"/>
+  <!-- Stitched snow trim -->
+  <path d="M18,52 L59,16 L100,52" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-dasharray="3.2,2.6" opacity="0.8"/>
+  <!-- Small loft window -->
+  <circle cx="59" cy="45" r="5.5" fill="#F4C76A"/>
+  <circle cx="57.5" cy="43.5" r="2" fill="#FFF7DE" opacity="0.75"/>
+</svg>
