@@ -1247,8 +1247,16 @@ export class BattleScene extends Phaser.Scene {
       scale,
     } = this.sim.createExplosion(x, y, opts);
 
-    // 1b. Brief warm bounce-light flash for nearby Scraps & props (decays over ~0.35s)
-    this._explosionFlash = { x, y, radius: Math.max(180, blastRadius * 4.4), remaining: 0.35, duration: 0.35 };
+    // 1b. Brief warm bounce-light flash + reactive flinch for nearby surviving Scraps
+    const flashRadius = Math.max(180, blastRadius * 4.4);
+    this._explosionFlash = { x, y, radius: flashRadius, remaining: 0.35, duration: 0.35 };
+    for (let i = 0; i < this.characters.length; i++) {
+      const ch = this.characters[i];
+      if (!ch || !ch.alive || !ch.view?.rig?.triggerFlinch) continue;
+      if (Math.hypot(ch.x - x, (ch.y - 22) - y) < flashRadius) {
+        ch.view.rig.triggerFlinch(0.42);
+      }
+    }
 
     // 2. Phaser terrain crater visual paint, replay recording & bird startle
     this.carvedCraters.push({

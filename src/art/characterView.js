@@ -535,6 +535,7 @@ export class CharacterView {
     const weaponAimActive =
       s.isActive && this.weaponVisible && !s.isKnocked && !s.isTumbling && holster.visible;
     const terrainSitLift = this._computeQuadrupedTerrainSitLift(weaponAimActive);
+    this.rig.setHealthRatio(s.hp / Math.max(1, s.maxHp || CHARACTER_MAX_HP));
     this.rig.updateVisuals(dt, {
       x: renderX,
       y: renderY + yVisualOffset,
@@ -658,22 +659,36 @@ export class CharacterView {
     const tx = cx + Math.cos(ang) * dist;
     const ty = cy + Math.sin(ang) * dist;
 
-    this.aimGfx.lineStyle(2, 0x3a2a20, 0.35);
-    for (let i = 1; i <= 4; i++) {
-      const f0 = i / 5.5;
-      const f1 = (i + 0.45) / 5.5;
+    // Tactile braided craft-twine dashed aim line (warm umber under-dash + cream twine dash)
+    for (let i = 1; i <= 5; i++) {
+      const f0 = i / 6.4;
+      const f1 = (i + 0.48) / 6.4;
+      const x0 = cx + Math.cos(ang) * dist * f0;
+      const y0 = cy + Math.sin(ang) * dist * f0;
+      const x1 = cx + Math.cos(ang) * dist * f1;
+      const y1 = cy + Math.sin(ang) * dist * f1;
+      this.aimGfx.lineStyle(3.2, 0x3a2a20, 0.34);
       this.aimGfx.beginPath();
-      this.aimGfx.moveTo(cx + Math.cos(ang) * dist * f0, cy + Math.sin(ang) * dist * f0);
-      this.aimGfx.lineTo(cx + Math.cos(ang) * dist * f1, cy + Math.sin(ang) * dist * f1);
+      this.aimGfx.moveTo(x0, y0);
+      this.aimGfx.lineTo(x1, y1);
+      this.aimGfx.strokePath();
+      this.aimGfx.lineStyle(1.6, 0xfaf3e3, 0.82);
+      this.aimGfx.beginPath();
+      this.aimGfx.moveTo(x0, y0);
+      this.aimGfx.lineTo(x1, y1);
       this.aimGfx.strokePath();
     }
 
-    this.aimGfx.fillStyle(0xf9f3e6, 0.92);
-    this.aimGfx.fillCircle(tx, ty, AIM_RETICLE_RADIUS_PX);
-    this.aimGfx.lineStyle(2.0, s.team.accentHex, 1);
-    this.aimGfx.strokeCircle(tx, ty, AIM_RETICLE_RADIUS_PX);
+    // Layered cut-paper diamond reticle with cream core & team-colored center stitch
+    const r = AIM_RETICLE_RADIUS_PX;
+    this.aimGfx.fillStyle(0x2d1b10, 0.24);
+    this.aimGfx.fillCircle(tx + 1.5, ty + 2, r + 0.5);
+    this.aimGfx.fillStyle(0xf9f3e6, 0.94);
+    this.aimGfx.fillCircle(tx, ty, r);
+    this.aimGfx.lineStyle(2.1, s.team.accentHex, 1);
+    this.aimGfx.strokeCircle(tx, ty, r);
     this.aimGfx.fillStyle(s.team.accentHex, 1);
-    this.aimGfx.fillCircle(tx, ty, 2.5);
+    this.aimGfx.fillCircle(tx, ty, 2.7);
 
     // Live dig-tunnel preview when holding or charging the Paper Shovel
     if (weapon.kind === 'shovel') {

@@ -313,6 +313,20 @@ export class BattleEffectsPresenter {
       },
     });
 
+    // Layered cut-paper starburst + crisp expanding paper shockwave ring
+    const ring = this.scene.add.graphics().setDepth(RENDER_DEPTH.EXPLOSION_STAR - 0.1);
+    ring.lineStyle(3.2, 0xfaf3e3, 0.78);
+    ring.strokeCircle(x, y, Math.max(12, blastRadius * 0.42));
+    this.scene.tweens.add({
+      targets: ring,
+      scaleX: 2.15,
+      scaleY: 2.15,
+      alpha: 0,
+      duration: STARBURST_DURATION_MS * 0.9,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
+
     const confettiCount = Math.min(32, Math.round(10 + blastRadius * 0.3));
     this.spawnPaperConfetti(x, y, confettiCount, confettiColors);
     for (let i = 0; i < BLAST_SMOKE_COUNT; i++) {
@@ -329,15 +343,19 @@ export class BattleEffectsPresenter {
     for (let i = 0; i < count; i++) {
       const colStr = hexColors[Math.floor(Math.random() * hexColors.length)];
       const col = Phaser.Display.Color.HexStringToColor(colStr).color;
+      const baseScale = (0.6 + Math.random() * 0.6) / STARBURST_SCALE_DIV;
       const sp = this.scene.add
         .image(x, y, 'mod_fx_confetti_0')
         .setTint(col)
-        .setScale((0.6 + Math.random() * 0.6) / STARBURST_SCALE_DIV)
+        .setScale(baseScale)
         .setDepth(RENDER_DEPTH.CONFETTI);
       const ang = Math.random() * Math.PI * 2;
       const spd = 70 + Math.random() * 220;
       this.particles.push({
         sprite: sp,
+        baseScale,
+        flutterPhase: Math.random() * Math.PI * 2,
+        flutterSpeed: 7 + Math.random() * 8,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 95,
         rotSpeed: (Math.random() - 0.5) * 14,
@@ -424,6 +442,14 @@ export class BattleEffectsPresenter {
       p.sprite.x += p.vx * dt;
       p.sprite.y += p.vy * dt;
       p.sprite.rotation += p.rotSpeed * dt;
+      // 3D tumbling cut-paper flutter (width narrows as scrap turns edge-on)
+      if (p.baseScale) {
+        p.flutterPhase += p.flutterSpeed * dt;
+        p.sprite.setScale(
+          p.baseScale * (0.28 + 0.72 * Math.abs(Math.cos(p.flutterPhase))),
+          p.baseScale
+        );
+      }
       p.sprite.alpha = Math.min(1, p.life / 0.35);
     }
   }

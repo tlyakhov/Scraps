@@ -87,6 +87,50 @@ function ensureTeamCraftPatchTexture(scene, teamId) {
 }
 
 /**
+ * Ensures the diegetic low-HP craft masking-tape X bandage texture exists once per scene.
+ * Displayed automatically on a Scrap's torso whenever HP drops to <= 40%.
+ */
+function ensureMaskingTapeWearTexture(scene) {
+  const key = 'char_wear_tape';
+  if (scene.textures.exists(key)) return key;
+  makeCanvasTexture(scene, key, 34, 34, (ctx) => {
+    const drawStrip = (angle) => {
+      ctx.save();
+      ctx.translate(17, 17);
+      ctx.rotate(angle);
+      // Soft paper-lift shadow
+      ctx.fillStyle = 'rgba(38, 22, 12, 0.22)';
+      ctx.fillRect(-12, -2.5, 25, 7);
+      // Translucent warm masking tape strip with notched torn ends
+      ctx.beginPath();
+      ctx.moveTo(-13, -3.6);
+      ctx.lineTo(13, -3.6);
+      ctx.lineTo(11.5, -1.2);
+      ctx.lineTo(13.2, 1.2);
+      ctx.lineTo(12, 3.6);
+      ctx.lineTo(-12, 3.6);
+      ctx.lineTo(-13.2, 1.0);
+      ctx.lineTo(-11.5, -1.2);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(248, 238, 212, 0.90)';
+      ctx.fill();
+      // Subtle warm highlight filament
+      ctx.fillStyle = 'rgba(255, 253, 246, 0.55)';
+      ctx.fillRect(-10, -2.8, 20, 1.4);
+      ctx.restore();
+    };
+    drawStrip(0.68);
+    drawStrip(-0.68);
+    // Tiny cute coral craft cross-stitch dot at the center
+    ctx.fillStyle = 'rgba(214, 90, 71, 0.65)';
+    ctx.beginPath();
+    ctx.arc(17, 17, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  return key;
+}
+
+/**
  * Modular multi-component Paper-Cutout Scrap Rig.
  * Supports distinct species proportions and TWO locomotion models:
  *  - BIPEDAL (Kangaroo, Sloth, Bear): upright body + articulated legs + opposing swinging arms!
@@ -134,8 +178,10 @@ export class CharacterRig {
     this.animators = [];
     this.allSprites = []; // Tracked for crisp full-silhouette white hit flash & live scene lighting!
     this.hitFlashTimer = 0;
+    this.flinchTimer = 0;
     this._isFlashingWhite = false;
     this._sceneTint = 0xffffff;
+    this._lowHpWearVisible = false;
 
     // 0. Subtle diorama paper-lift backdrop shadow (separates Scrap cleanly from terrain behind it)
     const shadowKey = ensurePaperLiftShadowTexture(scene);
@@ -305,6 +351,19 @@ export class CharacterRig {
       this.container.add(patchImg);
     }
 
+    // 4b. Diegetic low-HP masking-tape X bandage (shown automatically when HP <= 40%)
+    const wearKey = ensureMaskingTapeWearTexture(scene);
+    const wx = this.rig.bodyPos[0] - (this.locomotion === 'bipedal' ? 4 : 6) - this.pivotX;
+    const wy = this.rig.bodyPos[1] + (this.locomotion === 'bipedal' ? 2 : 0) - this.pivotY;
+    this.wearTapeSprite = scene.add
+      .image(wx, wy, wearKey)
+      .setOrigin(0.5, 0.5)
+      .setScale(0.66)
+      .setVisible(false);
+    this.wearTapeBaseY = wy;
+    this.allSprites.push(this.wearTapeSprite);
+    this.container.add(this.wearTapeSprite);
+
     // 5. Articulated Head Sub-Container
     const hp = this.rig.headPos;
     this.headBaseX = hp[0] - this.pivotX;
@@ -423,6 +482,23 @@ export class CharacterRig {
   }
 
   /**
+   * Triggers a brief reactive flinch (shock face + subtle head duck) when a nearby blast goes off.
+   */
+  triggerFlinch(duration = 0.42) {
+    this.flinchTimer = Math.max(this.flinchTimer, duration);
+  }
+
+  /**
+   * Updates diegetic low-HP craft wear (shows torn masking-tape X bandage when HP <= 40%).
+   */
+  setHealthRatio(hpRatio) {
+    const show = Number.isFinite(hpRatio) && hpRatio > 0 && hpRatio <= 0.4;
+    if (this._lowHpWearVisible === show) return;
+    this._lowHpWearVisible = show;
+    if (this.wearTapeSprite) this.wearTapeSprite.setVisible(show);
+  }
+
+  /**
    * Applies live time-of-day & nearby-lamp scene lighting tint to all Scrap parts
    * (dirty-checked; seamlessly paused while a crisp white damage flash is active).
    */
@@ -492,7 +568,7 @@ export class CharacterRig {
       terrainSitLift = 0,
     }
   ) {
-    // 0. White damage flash decay (2-3 frames crisp white silhouette!)
+    // 0. White damage flash & nearby-blast flinch decay
     if (this.hitFlashTimer > 0) {
       this.hitFlashTimer -= dt;
       if (this.hitFlashTimer <= 0) {
@@ -500,15 +576,18 @@ export class CharacterRig {
         this._applyWhiteFlash(false);
       }
     }
+    if (this.flinchTimer > 0) {
+      this.flinchTimer = Math.max(0, this.flinchTimer - dt);
+    }
 
-    // 1. Face animation state priority: HURT > SHOOT > SHOCK > IDLE (with periodic blink)
+    // 1. Face animation state priority: HURT > SHOOT > SHOCK/FLINCH > IDLE (with periodic blink)
     if (hurtActive) {
       this.setFaceState('hurt');
       this.faceAnimator.update(dt);
     } else if (mode === 'shoot') {
       this.setFaceState('shoot');
       this.faceAnimator.update(dt);
-    } else if (mode === 'tumble' || mode === 'jump') {
+    } else if (mode === 'tumble' || mode === 'jump' || this.flinchTimer > 0) {
       this.setFaceState('shock');
       this.faceAnimator.update(dt);
     } else {
@@ -819,12 +898,17 @@ export class CharacterRig {
     if (this.neckSprite) {
       this.neckSprite.y = this.neckBaseY + idleBreath * 1.3 + squashDropY;
     }
+    if (this.wearTapeSprite) {
+      this.wearTapeSprite.y = this.wearTapeBaseY + idleBreath * 1.1 + squashDropY;
+    }
     for (let i = 0; i < this.backParts.length; i++) {
       this.backParts[i].y = this.backPartBaseYs[i] + squashDropY;
     }
 
-    this.headGroup.y = this.headBaseY + idleBreath * 1.6 + squashDropY * 1.15;
-    this.headGroup.rotation = headRot;
+    const flinchDuck = this.flinchTimer > 0 ? Math.min(1, this.flinchTimer / 0.25) * 2.8 : 0;
+    const aimGlance = canAimPosture ? Math.max(-0.14, Math.min(0.14, aimAngle * 0.16)) : 0;
+    this.headGroup.y = this.headBaseY + idleBreath * 1.6 + squashDropY * 1.15 + flinchDuck;
+    this.headGroup.rotation = headRot + aimGlance + (this.flinchTimer > 0 ? -0.1 : 0);
     if (this.capeSprite) {
       // Dynamic billowing cape lift when walking, jumping, or tumbling!
       const capeSway =

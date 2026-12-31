@@ -6,16 +6,30 @@
   <polygon points="44,37 50,4 64,6 63,40" fill="url(#pg9)"/>
   <polygon points="50,4 57,5 55,39 44,37" fill="#FFFDF6" opacity="0.22"/>
   <polygon points="44,34 41,28 46,22 43,16 48,10 47,5 52,4 53,10 49,36" fill="#9A6237"/>
+  <!-- Glued cut-paper neck spots with micro drop shadows -->
+  <g transform="translate(1.0,1.2)" opacity="0.20">
+    <polygon points="51,21 60,20 61,27 51,28" fill="#26170E"/>
+    <polygon points="52,10 60,9 61,15 52,16" fill="#26170E"/>
+  </g>
   <polygon points="51,21 60,20 61,27 51,28" fill="#9A6237"/>
-  <polygon points="52,10 60,9 61,15 52,16" fill="#9A6237"/>
+  <polygon points="52,10 60,9 61,15 52,16" fill="#A66B3D"/>
   <defs><linearGradient id="pg10" x1="12%" y1="6%" x2="88%" y2="94%"><stop offset="0%" stop-color="#EDC97D"/><stop offset="52%" stop-color="#E8BB5E"/><stop offset="100%" stop-color="#BA944A"/></linearGradient></defs>
   <g transform="translate(1.8,2.4)" opacity="0.22">
     <path d="M7,41 L16,32 L60,32 L68,41 L66,55 L56,59 L16,59 L5,53 Z" fill="#26170E"/>
   </g>
   <path d="M7,41 L16,32 L60,32 L68,41 L66,55 L56,59 L16,59 L5,53 Z" fill="url(#pg10)"/>
   <polygon points="16,32 60,32 68,41 7,41" fill="#FFFDF6" opacity="0.24"/>
+  <!-- Layered cut-paper giraffe patches with warm micro drop shadows & craft stitch accent -->
+  <g transform="translate(1.1,1.4)" opacity="0.22">
+    <polygon points="16,38 27,36 29,44 17,46" fill="#26170E"/>
+    <polygon points="36,43 47,41 49,49 37,51" fill="#26170E"/>
+    <polygon points="13,48 23,48 22,55 12,54" fill="#26170E"/>
+    <polygon points="53,36 62,36 63,43 54,44" fill="#26170E"/>
+  </g>
   <polygon points="16,38 27,36 29,44 17,46" fill="#9A6237"/>
-  <polygon points="36,43 47,41 49,49 37,51" fill="#9A6237"/>
-  <polygon points="13,48 23,48 22,55 12,54" fill="#9A6237"/>
-  <path d="M14,55 Q37,58 60,55" fill="none" stroke="#FFF5DF" stroke-width="1.4" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.55"/>
+  <polygon points="36,43 47,41 49,49 37,51" fill="#A66B3D"/>
+  <polygon points="13,48 23,48 22,55 12,54" fill="#8D5830"/>
+  <polygon points="53,36 62,36 63,43 54,44" fill="#9A6237"/>
+  <path d="M18,41 L26,40 M38,46 L46,45" fill="none" stroke="#F8E7C8" stroke-width="1.1" stroke-dasharray="2.4,2.2" stroke-linecap="round" opacity="0.62"/>
+  <path d="M14,55 Q37,58 60,55" fill="none" stroke="#FFF5DF" stroke-width="1.4" stroke-dasharray="3.0,2.5" stroke-linecap="round" opacity="0.58"/>
 </svg>

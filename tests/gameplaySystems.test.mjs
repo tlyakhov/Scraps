@@ -2040,6 +2040,30 @@ test('Phase 2 biome Hero Landmarks are registered in manifest and authored as va
   assertEqual(terrain.landmark_windmill.length, 2, 'windmill landmark has 2 rotating sail frames');
 });
 
+test('Phase 3 CharacterRig toggles diegetic low-HP masking-tape wear and reactive flinch cleanly', () => {
+  withMockCharacterAssets(() => {
+    const scene = createMockTransformScene();
+    const rig = new CharacterRig(scene, {
+      species: 'kangaroo',
+      teamId: 'teamA',
+      accessories: { hat: 'none', outfit: 'none', neckwear: 'none', extra: 'none' },
+    });
+
+    assert(rig.liftShadow !== null, 'CharacterRig builds paper-lift diorama shadow behind silhouette');
+    assert(rig.wearTapeSprite !== null, 'CharacterRig creates diegetic low-HP masking-tape wear sprite');
+    assertEqual(rig.wearTapeSprite.visible, false, 'masking-tape wear is hidden at full health');
+
+    rig.setHealthRatio(0.35);
+    assertEqual(rig.wearTapeSprite.visible, true, 'masking-tape wear appears when HP <= 40%');
+
+    rig.setHealthRatio(0.85);
+    assertEqual(rig.wearTapeSprite.visible, false, 'masking-tape wear hides again when healed above 40%');
+
+    rig.triggerFlinch(0.4);
+    assert(rig.flinchTimer >= 0.39, 'triggerFlinch arms reactive nearby-blast flinch timer');
+  });
+});
+
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
   const res = suite.run();
