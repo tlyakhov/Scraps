@@ -346,18 +346,32 @@ for (let m = 0; m < numMatches; m++) {
   sim.ai = neuralAi;
 
   const origFinalize = sim._finalizeActiveTurnLog.bind(sim);
+  const lastStepByTeam = {};
   sim._finalizeActiveTurnLog = () => {
     const entry = sim._activeTurnEntry;
-    if (entry && neuralAi._activeStep && neuralAi._activeStep.teamId === entry.teamId) {
-      // Minimal sparse HP-delta shaping (dominantly driven by terminal win/loss!)
-      let r = -0.015;
-      r += (entry.enemyDamage || 0) / 140.0;
-      r -= (entry.selfDamage || 0) / 90.0;
-      r -= (entry.friendlyDamage || 0) / 100.0;
-      r += (entry.kills || 0) * 0.35;
-      if (entry.timedOut) r -= 0.4;
-      neuralAi._activeStep.reward = Number(r.toFixed(4));
-      neuralAi._activeStep = null;
+    if (entry) {
+      // Defensive survival credit assignment: penalize the opposing team's last move
+      // if it left a character exposed to heavy counter-damage, death, or drowning!
+      for (const [tid, prevStep] of Object.entries(lastStepByTeam)) {
+        if (tid === entry.teamId || !prevStep) continue;
+        const dmgTaken = entry.enemyDamage || 0;
+        const lostChars = entry.kills || 0;
+        if (dmgTaken > 0 || lostChars > 0) {
+          const survPen = dmgTaken / 115.0 + lostChars * 0.65;
+          prevStep.reward = Number((prevStep.reward - survPen).toFixed(4));
+        }
+      }
+      if (neuralAi._activeStep && neuralAi._activeStep.teamId === entry.teamId) {
+        let r = -0.01;
+        r += (entry.enemyDamage || 0) / 180.0;
+        r -= (entry.selfDamage || 0) / 75.0;
+        r -= (entry.friendlyDamage || 0) / 85.0;
+        r += (entry.kills || 0) * 0.40;
+        if (entry.timedOut) r -= 0.4;
+        neuralAi._activeStep.reward = Number(r.toFixed(4));
+        lastStepByTeam[entry.teamId] = neuralAi._activeStep;
+        neuralAi._activeStep = null;
+      }
     }
     origFinalize();
   };

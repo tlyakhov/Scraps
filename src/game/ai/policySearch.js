@@ -17,7 +17,7 @@ import { GRAVITY, CHARACTER_RADIUS } from '../constants.js';
 import { WEAPON_CONFIG } from '../../sim/weapons/weaponTables.js';
 import { computeChargedWeaponSpeed, computeBoomerangAccel } from '../../data/physicsConstants.js';
 import { angleBinResToAim, powerBinResToValue, wrapAngle, worldToGoalCell } from './neuralConfig.js';
-import { encodeBattleState } from './stateEncoder.js';
+import { encodeBattleState, rayClear } from './stateEncoder.js';
 import { planRouteToGoalCell } from './terrainTraverser.js';
 
 function clamp(v, lo, hi) {
@@ -207,13 +207,36 @@ function predictPhysicsOutcome(scene, shooter, weapon, aim, power, targetPoint, 
 }
 
 /**
- * AlphaZero Negamax Evaluation (`-V_theta(s'_nextEnemy)`):
- * Evaluates a hypothetical post-turn state `s'` from the next opposing actor's
- * perspective (since the opponent moves next!). Exact `+1 / -1` on terminal wipeouts.
- * Cover, underground shelter, self-preservation, and endgame survival all emerge
- * purely from minimizing the opponent's learned win probability `V_theta(s'_enemy)`.
+ * Checks pure terrain physics: if a blast hits a character at `(gx, gy)` pushing them
+ * horizontally in `pushDir`, is there a water drop-off within knockback distance?
  */
-export function evaluateNegamaxPostTurnValue(scene, shooter, policy, endX, endY, hpDeltas) {
+function wouldKnockIntoWater(scene, gx, gy, pushDir) {
+  const terrain = scene.terrainPhysics;
+  const W = scene.worldW || 1920;
+  const wy = scene.waterY || 960;
+  if (wy - gy < 55) return true;
+  if (!terrain) return false;
+  const dir = pushDir >= 0 ? 1 : -1;
+  for (let d = 28; d <= 92; d += 22) {
+    const nx = gx + dir * d;
+    if (nx < 24 || nx > W - 24) return true;
+    const landY = terrain.findGroundNear ? terrain.findGroundNear(nx, gy, 40, 140) : null;
+    const topY = landY !== null ? landY : (terrain.findTopGroundY ? terrain.findTopGroundY(nx) : null);
+    if (topY === null || topY >= wy - 24) return true;
+  }
+  return false;
+}
+
+/**
+ * 2-Ply AlphaZero Counter-Shot Minimax Evaluation (`-V_theta(s'_enemy) - counterRisk`):
+ * Evaluates a hypothetical post-turn state `s'` from the next opposing actor's
+ * perspective AND simulates the opponent's immediate neural/LOS counter-shot physics
+ * (reusing the exact same `oppEnc` forward pass — zero extra CNN/Transformer calls!).
+ *
+ * Character preservation, water-edge avoidance, underground shelter, and cover
+ * retreats emerge directly from whether the opponent can kill or drown our Scrap next turn.
+ */
+export function evaluateNegamaxPostTurnValue(scene, shooter, policy, endX, endY, hpDeltas, enableCounterPly = true, defenseWeight = 1.0) {
   const chars = scene.characters || [];
   const saved = chars.map((c) => ({ c, x: c.x, y: c.y, hp: c.hp, alive: c.alive }));
   try {
@@ -235,16 +258,85 @@ export function evaluateNegamaxPostTurnValue(scene, shooter, policy, endX, endY,
     if (survivingEnemies.length === 0 && myAlive > 0) return 1.0;
     if (myAlive === 0) return -1.0;
 
-    // Evaluate from the nearest surviving enemy's perspective (next turn threat)
+    // Pick highest-threat surviving enemy (nearest with LOS, else nearest overall)
+    const sx = endX;
+    const sy = endY - 22;
     let threatEnemy = survivingEnemies[0];
-    let bestD = Math.hypot(threatEnemy.x - endX, threatEnemy.y - endY);
-    for (let i = 1; i < survivingEnemies.length; i++) {
-      const d = Math.hypot(survivingEnemies[i].x - endX, survivingEnemies[i].y - endY);
-      if (d < bestD) { bestD = d; threatEnemy = survivingEnemies[i]; }
+    let bestThreatScore = Infinity;
+    for (let i = 0; i < survivingEnemies.length; i++) {
+      const e = survivingEnemies[i];
+      const ex = e.centerX ?? e.x;
+      const ey = e.centerY ?? e.y - 22;
+      const d = Math.hypot(ex - sx, ey - sy);
+      const hasLos = rayClear(scene, ex, ey, sx, sy, 16);
+      const effD = hasLos ? d * 0.55 : d;
+      if (effD < bestThreatScore) { bestThreatScore = effD; threatEnemy = e; }
     }
 
     const oppObs = encodeBattleState(scene, threatEnemy, { isRetreatPhase: false });
-    return -policy.evaluateValue(oppObs);
+    const oppEnc = policy.encode(oppObs);
+    const vNegamax = -oppEnc.value;
+
+    if (!enableCounterPly) return vNegamax;
+
+    // Zero-extra-pass 2nd ply: simulate the opponent's immediate counter-shot from `oppEnc`!
+    const ex = threatEnemy.centerX ?? threatEnemy.x;
+    const ey = threatEnemy.centerY ?? threatEnemy.y - 22;
+    let worstCounterDmg = 0;
+    let knocksToWater = false;
+
+    const oppAct = policy.sampleFromEncoded(oppEnc, oppObs, {
+      temperature: 0.04, targetTemp: 0.04, weaponTemp: 0.05, angleTemp: 0.04, powerTemp: 0.04, topP: 0.25,
+    });
+    const oppW = threatEnemy.weapons?.[oppAct.weaponIdx];
+    if (oppW && !oppW.utility) {
+      const oppAim = angleBinResToAim(oppAct.angleBin, oppAct.angleResidual, 0);
+      const oppPwr = powerBinResToValue(oppAct.powerBin, oppAct.powerResidual, 0);
+      const oppTargetPt = oppW.kind === 'airstrike' ? { x: endX, y: endY } : null;
+      const oppOut = predictPhysicsOutcome(scene, threatEnemy, oppW, oppAim, oppPwr, oppTargetPt, ex, ey);
+      const hitSelf = oppOut.hpDeltas.get(shooter) || 0;
+      if (hitSelf > worstCounterDmg) {
+        worstCounterDmg = hitSelf;
+        if (hitSelf >= 14 && (oppW.knockback || 0) >= 240) {
+          knocksToWater = wouldKnockIntoWater(scene, endX, endY, endX - ex);
+        }
+      }
+    }
+
+    // Pure physics LOS counter-check: every enemy has infinite wind-proof Slingshot x2 (48 dmg) on clear LOS
+    const directLos = rayClear(scene, ex, ey, sx, sy, 16);
+    if (directLos) {
+      const slingDmg = 46;
+      if (slingDmg > worstCounterDmg) worstCounterDmg = slingDmg;
+      if (wouldKnockIntoWater(scene, endX, endY, endX - ex)) knocksToWater = true;
+    }
+
+    // Also check if another surviving enemy has direct LOS to our exposed Scrap
+    for (let i = 0; i < survivingEnemies.length; i++) {
+      const e = survivingEnemies[i];
+      if (e === threatEnemy) continue;
+      const ox = e.centerX ?? e.x;
+      const oy = e.centerY ?? e.y - 22;
+      if (rayClear(scene, ox, oy, sx, sy, 18)) {
+        worstCounterDmg = Math.max(worstCounterDmg, 46);
+        if (wouldKnockIntoWater(scene, endX, endY, endX - ox)) knocksToWater = true;
+        break;
+      }
+    }
+
+    // Translate physical counter-turn character loss / drown / HP damage into win-value risk
+    // Calibrated in [-1, 1] win-value units so character survival outweighs equal raw damage (~1.4x)
+    // without paralyzing decisive offensive shots when safe cover or lethal finishes exist.
+    const selfHp = shooter.hp || 100;
+    const willLoseChar = knocksToWater || worstCounterDmg >= selfHp;
+    const lastSurvivorMult = myAlive <= 1 ? 1.5 : 1.0;
+    const counterPenalty =
+      ((worstCounterDmg / Math.max(50, shooter.maxHp || 100)) * 0.30 +
+        (willLoseChar ? 0.44 : 0)) *
+      lastSurvivorMult *
+      defenseWeight;
+
+    return vNegamax - counterPenalty;
   } finally {
     for (let i = 0; i < saved.length; i++) {
       const s = saved[i];
@@ -383,16 +475,21 @@ export function selectBestNeuralPlan(scene, character, policy, obs, profile, all
   if (maxGoals >= 3) {
     const W = scene.worldW || 1920;
     const wy = scene.waterY || 960;
-    // Also include a distant enemy sector cell if reachable on the terrain graph (lets V_negamax evaluate cross-map/underground targets!)
     const enemies = obs.entities.filter((e) => e.isEnemy);
     if (enemies.length > 0) {
       const farthest = enemies.reduce((a, b) =>
         Math.hypot(b.x - character.x, b.y - character.y) > Math.hypot(a.x - character.x, a.y - character.y) ? b : a
       );
       const farCell = worldToGoalCell(farthest.x, farthest.y, W, wy);
-      if (obs.goalMask[farCell] > 0.5 && !goalCells.includes(farCell)) {
-        goalCells.push(farCell);
-      }
+      if (obs.goalMask[farCell] > 0.5 && !goalCells.includes(farCell)) goalCells.push(farCell);
+
+      // Also include an inland / defensive step away from the nearest enemy or water cliff
+      const nearest = enemies.reduce((a, b) =>
+        Math.hypot(b.x - character.x, b.y - character.y) < Math.hypot(a.x - character.x, a.y - character.y) ? b : a
+      );
+      const awayDir = nearest.x >= character.x ? -1 : 1;
+      const inlandCell = worldToGoalCell(clamp(character.x + awayDir * 165, 80, W - 80), character.y - 16, W, wy);
+      if (obs.goalMask[inlandCell] > 0.5 && !goalCells.includes(inlandCell)) goalCells.push(inlandCell);
     }
   }
 
@@ -472,34 +569,61 @@ export function selectBestNeuralPlan(scene, character, policy, obs, profile, all
       }
     }
 
-    // Pick best immediate post-shot retreat cell from the neural retreat heatmap (fast 1-pass check)
-    const retCells = topDistinctGoalCells(posEnc.retGoalLogits, posObs.goalMask, 2, posObs.selfGoalCell, 2);
-    const retCell = retCells[retCells.length > 1 ? 1 : 0] ?? posObs.selfGoalCell;
-    const savedX = character.x;
-    const savedY = character.y;
-    character.x = route.endX;
-    character.y = route.endY;
-    const retRoute = retCell === posObs.selfGoalCell
-      ? { endX: route.endX, endY: route.endY }
-      : planRouteToGoalCell(scene, character, posObs.mapGrid, retCell, 190);
-    character.x = savedX;
-    character.y = savedY;
+    // Pick the safest reachable post-shot retreat destination from `route.endX`
+    // (evaluated once per perch for the primary shot to keep neural inference ~3x faster)
+    const enableCounter = (profile.tier || 0) >= 3;
+    const W = scene.worldW || 1920;
+    const wy = scene.waterY || 960;
+    const retCandidates = [{ endX: route.endX, endY: route.endY }];
+    if (enableCounter) {
+      const retCells = topDistinctGoalCells(posEnc.retGoalLogits, posObs.goalMask, rIdx === 0 ? 2 : 1, posObs.selfGoalCell, 2);
+      const nearestE = posObs.entities.find((e) => e.isEnemy);
+      const awayRetDir = nearestE ? (nearestE.x >= route.endX ? -1 : 1) : (route.endX < W * 0.5 ? 1 : -1);
+      const awayRetCell = worldToGoalCell(clamp(route.endX + awayRetDir * 140, 70, W - 70), route.endY - 16, W, wy);
+      if (posObs.goalMask[awayRetCell] > 0.5 && !retCells.includes(awayRetCell)) retCells.push(awayRetCell);
+
+      const savedX = character.x;
+      const savedY = character.y;
+      character.x = route.endX;
+      character.y = route.endY;
+      const maxRet = rIdx === 0 ? 3 : 2;
+      for (let rcIdx = 0; rcIdx < retCells.length && retCandidates.length < maxRet; rcIdx++) {
+        if (retCells[rcIdx] === posObs.selfGoalCell) continue;
+        const rr = planRouteToGoalCell(scene, character, posObs.mapGrid, retCells[rcIdx], 195);
+        if (!retCandidates.some((x) => Math.abs(x.endX - rr.endX) < 32)) retCandidates.push(rr);
+      }
+      character.x = savedX;
+      character.y = savedY;
+    }
 
     // Multi-turn discounted destination value when routing toward a distant/underground waypoint (> 1 turn away)
     let farDestBonus = 0;
     if (route.stepsToGoal > 6 && route.reachable && Number.isFinite(route.destX)) {
       const turnsAway = Math.max(1, Math.ceil(route.stepsToGoal / 6));
-      const vDest = evaluateNegamaxPostTurnValue(scene, character, policy, route.destX, route.destY, new Map());
-      const vHere = evaluateNegamaxPostTurnValue(scene, character, policy, character.x, character.y, new Map());
+      const vDest = evaluateNegamaxPostTurnValue(scene, character, policy, route.destX, route.destY, new Map(), enableCounter);
+      const vHere = evaluateNegamaxPostTurnValue(scene, character, policy, character.x, character.y, new Map(), enableCounter);
       const discDelta = Math.pow(0.92, turnsAway) * vDest - vHere;
       if (discDelta > 0) farDestBonus = 0.45 * discDelta;
     }
 
+    let bestRetSpot = retCandidates[0];
     for (let i = 0; i < refinedList.length; i++) {
       const { cand, outcome } = refinedList[i];
-      const vNegamax = evaluateNegamaxPostTurnValue(scene, character, policy, retRoute.endX, retRoute.endY, outcome.hpDeltas);
-      // Pure AlphaZero Negamax value + discounted multi-turn destination gain + tiny tie-break on net damage
-      const score = vNegamax + farDestBonus + 0.002 * (outcome.enemyDmg - outcome.friendlyDmg * 1.8);
+      let bestRetVal = -Infinity;
+      if (i === 0) {
+        for (let rrIdx = 0; rrIdx < retCandidates.length; rrIdx++) {
+          const rr = retCandidates[rrIdx];
+          const v2 = evaluateNegamaxPostTurnValue(scene, character, policy, rr.endX, rr.endY, outcome.hpDeltas, enableCounter);
+          if (v2 > bestRetVal) {
+            bestRetVal = v2;
+            bestRetSpot = rr;
+          }
+        }
+      } else {
+        bestRetVal = evaluateNegamaxPostTurnValue(scene, character, policy, bestRetSpot.endX, bestRetSpot.endY, outcome.hpDeltas, enableCounter);
+      }
+      // 2-ply survival/win value leads; proportional physical HP swing keeps offense decisive when safe
+      const score = bestRetVal + farDestBonus + 0.0020 * (outcome.enemyDmg - outcome.friendlyDmg * 2.5);
       if (score > bestValue) {
         bestValue = score;
         bestOverall = { ...cand, route: route.dir !== 0 ? route : null };
@@ -566,7 +690,7 @@ export function selectBestNeuralRetreat(scene, character, policy, obs, profile) 
       if (effD < 85) mineDeltas.set(character, (mineDeltas.get(character) || 0) + 56 * (1 - effD / 92));
     }
 
-    const v = evaluateNegamaxPostTurnValue(scene, character, policy, r.endX, r.endY, mineDeltas);
+    const v = evaluateNegamaxPostTurnValue(scene, character, policy, r.endX, r.endY, mineDeltas, true, 1.8);
     const selfMineDmg = mineDeltas.get(character) || 0;
     const score = v - 0.012 * selfMineDmg;
     if (score > bestVal) {

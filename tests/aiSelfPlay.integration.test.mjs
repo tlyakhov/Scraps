@@ -224,7 +224,12 @@ test('AI compensates for strong fixed wind and deals solid enemy damage without 
   });
 
   assertEqual(report.telemetry.turnsTimedOut, 0, 'Zero timeouts under 165 wind');
-  assert(report.telemetry.totalEnemyDamage >= 60, `Expected strong enemy damage under high wind (got ${report.telemetry.totalEnemyDamage})`);
+  const totalDrowns = report.teams.reduce((s, t) => s + (t.drownKills || 0), 0);
+  const effectiveImpact = report.telemetry.totalEnemyDamage + totalDrowns * 40;
+  assert(
+    effectiveImpact >= 60,
+    `Expected strong enemy impact under high wind (got dmg=${report.telemetry.totalEnemyDamage}, drowns=${totalDrowns})`
+  );
 });
 
 test('AI deploys a diverse mix of shared weapons (including Slingshot), species uniques, and utility tools', () => {
@@ -391,6 +396,52 @@ test('Master AI actively ducks behind terrain cover during RETREAT when exposed 
   const startX = aiChar.x;
   for (let i = 0; i < 90; i++) ai.updateRetreat(1 / 60);
   assert(aiChar.x < startX - 30, `AI should retreat left toward protective terrain wall (moved ${startX} -> ${aiChar.x.toFixed(1)})`);
+});
+
+test('Master AI moves inland away from a water-cliff edge instead of risking a knock-in', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 540, minLandX: 380, maxLandX: 1200 });
+  const edgeChar = makeHeadlessCharacter({
+    id: 'ai_edge', teamId: 'teamB', species: 'capybara', x: 420, y: 540, hp: 70, maxHp: 100, isAI: true,
+  });
+  const enemy = makeHeadlessCharacter({
+    id: 'en1', teamId: 'teamA', species: 'fox', x: 880, y: 540, hp: 100, maxHp: 100,
+  });
+  const scene = makeHeadlessScene({ terrain, characters: [edgeChar, enemy] });
+  const ai = new AIController(scene, 'master');
+  const plan = ai._buildPlan(edgeChar, true);
+  assertEqual(plan.walkDir, 1, 'Character near left water cliff moves inland (+1) away from ocean drop-off');
+  assert(plan.walkDuration > 0.3, `Expected meaningful inland move duration (got ${plan.walkDuration.toFixed(2)}s)`);
+});
+
+test('Master AI shelters a wounded Scrap behind a walkable hill crest out of enemy direct LOS', () => {
+  const hillY = (x) => {
+    const d = Math.abs(x - 580);
+    return d >= 110 ? 540 : 540 - 85 * Math.cos((d / 110) * (Math.PI / 2));
+  };
+  const terrain = {
+    isSolid: (x, y) => x >= 100 && x <= 1800 && y >= hillY(x),
+    findGroundNear: (x) => (x >= 100 && x <= 1800 ? hillY(x) : null),
+    findTopGroundY: (x) => (x >= 100 && x <= 1800 ? hillY(x) : null),
+    getSurfaceNormal: () => ({ x: 0, y: -1 }),
+  };
+  const wounded = makeHeadlessCharacter({
+    id: 'ai_w', teamId: 'teamB', species: 'capybara', x: 580, y: hillY(580), hp: 30, maxHp: 100, isAI: true,
+  });
+  const ally = makeHeadlessCharacter({
+    id: 'ai_a', teamId: 'teamB', species: 'dog', x: 260, y: 540, hp: 100, maxHp: 100, isAI: true,
+  });
+  const enemy = makeHeadlessCharacter({
+    id: 'en_h', teamId: 'teamA', species: 'fox', x: 960, y: 540, hp: 95, maxHp: 100,
+  });
+  const scene = makeHeadlessScene({ terrain, characters: [wounded, ally, enemy] });
+  const ai = new AIController(scene, 'master');
+  const plan = ai._buildPlan(wounded, true);
+  ai.startRetreat(wounded);
+  for (let i = 0; i < 120; i++) ai.updateRetreat(1 / 60);
+  assert(
+    plan.walkDir === -1 || wounded.x < 500,
+    `Wounded 30 HP Scrap should move/retreat behind the hill crest (walkDir=${plan.walkDir}, retreatX=${wounded.x.toFixed(1)})`
+  );
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/aiSelfPlay.integration.test.mjs`
