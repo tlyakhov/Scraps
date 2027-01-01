@@ -15,13 +15,29 @@
 
 import { GRAVITY, CHARACTER_RADIUS } from '../constants.js';
 import { WEAPON_CONFIG } from '../../sim/weapons/weaponTables.js';
-import { computeChargedWeaponSpeed, computeBoomerangAccel } from '../../data/physicsConstants.js';
+import {
+  computeChargedWeaponSpeed,
+  computeBoomerangAccel,
+  invertChargeRangeRatio,
+} from '../../data/physicsConstants.js';
 import { angleBinResToAim, powerBinResToValue, wrapAngle, worldToGoalCell } from './neuralConfig.js';
 import { encodeBattleState, rayClear } from './stateEncoder.js';
 import { planRouteToGoalCell } from './terrainTraverser.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+/**
+ * Remaps a power ratio predicted by the pre-trained SCRP v4 policy weights
+ * (which were trained against the legacy `v ~ p^1.5` speed curve, where range ~ p^3)
+ * into the current linear-ballistic-range charge ratio producing the same launch speed.
+ */
+function remapNeuralPowerToCharge(legacyPower, scatter = 0) {
+  const p = clamp(legacyPower, 0, 1);
+  // Legacy normalized ballistic range was (p^1.5)^2 = p^3
+  const charge = invertChargeRangeRatio(p * p * p);
+  return clamp(charge + scatter, 0.05, 1.0);
 }
 
 /**
@@ -291,7 +307,9 @@ export function evaluateNegamaxPostTurnValue(scene, shooter, policy, endX, endY,
     const oppW = threatEnemy.weapons?.[oppAct.weaponIdx];
     if (oppW && !oppW.utility) {
       const oppAim = angleBinResToAim(oppAct.angleBin, oppAct.angleResidual, 0);
-      const oppPwr = powerBinResToValue(oppAct.powerBin, oppAct.powerResidual, 0);
+      const oppPwr = remapNeuralPowerToCharge(
+        powerBinResToValue(oppAct.powerBin, oppAct.powerResidual, 0)
+      );
       const oppTargetPt = oppW.kind === 'airstrike' ? { x: endX, y: endY } : null;
       const oppOut = predictPhysicsOutcome(scene, threatEnemy, oppW, oppAim, oppPwr, oppTargetPt, ex, ey);
       const hitSelf = oppOut.hpDeltas.get(shooter) || 0;
@@ -426,7 +444,8 @@ export function selectBestNeuralPlan(scene, character, policy, obs, profile, all
 
   const buildCand = (act, da = 0, dp = 0, sx = character.centerX ?? character.x, sy = character.centerY ?? character.y - 22) => {
     const aim = angleBinResToAim(act.angleBin, act.angleResidual, da);
-    const power = powerBinResToValue(act.powerBin, act.powerResidual, dp);
+    const rawPower = powerBinResToValue(act.powerBin, act.powerResidual, 0);
+    const power = remapNeuralPowerToCharge(rawPower, dp);
     const chosenEnt = act.targetEntitySlot >= 0 ? obs.entities[act.targetEntitySlot] : null;
     const enemyEnt = chosenEnt && chosenEnt.isEnemy ? chosenEnt : obs.entities.find((e) => e.isEnemy);
     const w = character.weapons[act.weaponIdx];

@@ -291,7 +291,13 @@ export const TURN_CONFIG = Object.freeze({
   AIM_RATE_RAD_PER_SEC: 1.65,
   CHARGE_START_RATIO: 0.0,
   CHARGE_RATE_PER_SEC: 0.46,
-  CHARGE_POWER_EXPONENT: 1.5,
+  // Ballistic horizontal range scales as v^2 / g, so linear range precision requires v ~ sqrt(r(p))
+  // (effective exponent 0.5) paired with a smooth quick-tap cushion on [0, CHARGE_TAP_BLEND_END]
+  // so brief spacebar taps still drop explosives right beside the firing Scrap.
+  CHARGE_POWER_EXPONENT: 0.5,
+  CHARGE_TAP_THRESHOLD: 0.042,
+  CHARGE_TAP_BLEND_END: 0.12,
+  CHARGE_TAP_SLOPE: 0.0018,
   SUDDEN_DEATH_RISE_STEP_PX: 26,
   SUDDEN_DEATH_MIN_WATER_Y_FRAC: 0.28,
   WATER_RISE_LERP_RATE: 2.5,
@@ -392,11 +398,76 @@ export const COMBAT_CONFIG = Object.freeze({
 });
 
 /**
+ * Computes the normalized ballistic range ratio `r(p)` in `[0, 1]` for a weapon charge
+ * `powerRatio` in `[0, 1]`.
+ *
+ * Designed as a C1-smooth, strictly monotonic piecewise curve:
+ *  - `[0, p0]` (quick spacebar tap <= ~90ms): gentle positive slope `eps` so quick taps
+ *    still drop explosives right beside the firing Scrap.
+ *  - `[p0, p1]` (~90ms to ~260ms): quadratic Hermite knee bridging smoothly from `eps` to `m`.
+ *  - `[p1, 1]` (normal aiming through full map): exact linear slope `m` so equal increments
+ *    of hold time add equal pixels of horizontal ballistic range at short, medium, and far distances.
+ *
+ * @param {number} powerRatio - Normalized charge bar fill in `[0, 1]`.
+ * @returns {number} Normalized ballistic range fraction in `[0, 1]`.
+ */
+export function computeChargeRangeRatio(powerRatio) {
+  const p = Math.max(0, Math.min(1, Number.isFinite(powerRatio) ? powerRatio : 0));
+  const p0 = TURN_CONFIG.CHARGE_TAP_THRESHOLD;
+  const p1 = TURN_CONFIG.CHARGE_TAP_BLEND_END;
+  const eps = TURN_CONFIG.CHARGE_TAP_SLOPE;
+  const mid = 0.5 * (p0 + p1);
+  // Solve r(1) = 1 for the constant linear slope m on [p1, 1]
+  const m = (1 - eps * mid) / (1 - mid);
+
+  if (p <= p0) {
+    return eps * p;
+  }
+  if (p < p1) {
+    const dp = p - p0;
+    const span = p1 - p0;
+    return eps * p + ((m - eps) * dp * dp) / (2 * span);
+  }
+  return Math.min(1, 1 - m * (1 - p));
+}
+
+/**
+ * Exact closed-form inverse of `computeChargeRangeRatio`, mapping a target normalized
+ * ballistic range ratio `rangeRatio` in `[0, 1]` back to the required charge ratio `p` in `[0, 1]`.
+ *
+ * @param {number} rangeRatio - Target normalized ballistic range fraction in `[0, 1]`.
+ * @returns {number} Charge bar ratio `p` in `[0, 1]`.
+ */
+export function invertChargeRangeRatio(rangeRatio) {
+  const r = Math.max(0, Math.min(1, Number.isFinite(rangeRatio) ? rangeRatio : 0));
+  const p0 = TURN_CONFIG.CHARGE_TAP_THRESHOLD;
+  const p1 = TURN_CONFIG.CHARGE_TAP_BLEND_END;
+  const eps = TURN_CONFIG.CHARGE_TAP_SLOPE;
+  const mid = 0.5 * (p0 + p1);
+  const m = (1 - eps * mid) / (1 - mid);
+  const r0 = eps * p0;
+  const r1 = 1 - m * (1 - p1);
+
+  if (r <= r0) {
+    return eps > 0 ? r / eps : 0;
+  }
+  if (r >= r1) {
+    return Math.min(1, 1 - (1 - r) / m);
+  }
+  // Invert quadratic Hermite transition: (a/2) * u^2 + eps * u - (r - r0) = 0, u = p - p0
+  const a = (m - eps) / (p1 - p0);
+  const disc = Math.max(0, eps * eps + 2 * a * (r - r0));
+  return p0 + (-eps + Math.sqrt(disc)) / a;
+}
+
+/**
  * Maps a normalized charge ratio `powerRatio` in `[0, 1]` to a charged weapon's launch speed.
  *
- * Uses a convex power curve $v = v_{\min} + (v_{\max} - v_{\min}) \cdot p^{1.5}$ so quick
- * taps drop explosives right beside the firing Scrap with fine close-range control, while
- * full charge (`p = 1`) preserves end-to-end map range (`weapon.maxSpeed`).
+ * Because ballistic horizontal range is quadratic in launch speed ($R = v^2 \sin(2\theta)/g$),
+ * interpolating $v^2$ linearly against `computeChargeRangeRatio(p)`:
+ *   $v(p) = \sqrt{v_{\min}^2 + (v_{\max}^2 - v_{\min}^2) \cdot r(p)}$
+ * delivers linear distance control across short, medium, and full-map shots while preserving
+ * right-at-feet minimum-charge drops and exact `weapon.maxSpeed` at full charge (`p = 1`).
  *
  * @param {{ minSpeed?: number, maxSpeed?: number }} weapon
  * @param {number} powerRatio
@@ -405,9 +476,10 @@ export const COMBAT_CONFIG = Object.freeze({
 export function computeChargedWeaponSpeed(weapon, powerRatio) {
   const minSpeed = weapon?.minSpeed ?? 0;
   const maxSpeed = weapon?.maxSpeed ?? minSpeed;
-  const clamped = Math.max(0, Math.min(1, Number.isFinite(powerRatio) ? powerRatio : 0));
-  const curved = Math.pow(clamped, TURN_CONFIG.CHARGE_POWER_EXPONENT);
-  return minSpeed + (maxSpeed - minSpeed) * curved;
+  const r = computeChargeRangeRatio(powerRatio);
+  const minSq = minSpeed * minSpeed;
+  const maxSq = maxSpeed * maxSpeed;
+  return Math.sqrt(minSq + (maxSq - minSq) * r);
 }
 
 /**

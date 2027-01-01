@@ -11,6 +11,8 @@ import {
   COMBAT_CONFIG,
   UTILITY_CONFIG,
   getWeaponsForSpecies,
+  computeChargeRangeRatio,
+  invertChargeRangeRatio,
   computeChargedWeaponSpeed,
   computeBoomerangAccel,
   computeShovelDigSteps,
@@ -172,6 +174,44 @@ test('computeChargedWeaponSpeed is strictly monotonically increasing on [0, 1]',
     const s = computeChargedWeaponSpeed(rocket, i / 20);
     assert(s > prev, `Speed increases at p=${i / 20}`);
     prev = s;
+  }
+});
+
+test('computeChargedWeaponSpeed gives equal ballistic range increments across close, mid, and far charge bands', () => {
+  const rocket = SHARED_WEAPONS[0];
+  const rangeAt = (p) => {
+    const v = computeChargedWeaponSpeed(rocket, p);
+    return (v * v) / GRAVITY;
+  };
+  const r25 = rangeAt(0.25);
+  const r50 = rangeAt(0.50);
+  const r75 = rangeAt(0.75);
+  const r100 = rangeAt(1.00);
+
+  const dMid = r50 - r25;
+  const dUpper = r75 - r50;
+  const dFar = r100 - r75;
+  assertNear(dMid, dUpper, 0.5, 'Mid band (25%->50%) equals upper band (50%->75%) ballistic range');
+  assertNear(dUpper, dFar, 0.5, 'Upper band (50%->75%) equals far band (75%->100%) ballistic range');
+  assert(dFar / r100 < 0.30, `Top 25% of charge stays linear (${((dFar / r100) * 100).toFixed(1)}% of max range)`);
+  assert(r50 / r100 > 0.42 && r50 / r100 < 0.52, `Half charge reaches ~45-50% of max range (got ${((r50 / r100) * 100).toFixed(1)}%)`);
+});
+
+test('computeChargeRangeRatio is C1-smooth across quick-tap cushion knots', () => {
+  const h = 1e-4;
+  for (const knot of [TURN_CONFIG.CHARGE_TAP_THRESHOLD, TURN_CONFIG.CHARGE_TAP_BLEND_END]) {
+    const leftSlope = (computeChargeRangeRatio(knot) - computeChargeRangeRatio(knot - h)) / h;
+    const rightSlope = (computeChargeRangeRatio(knot + h) - computeChargeRangeRatio(knot)) / h;
+    assertNear(leftSlope, rightSlope, 0.02, `Derivative is continuous across knot p=${knot}`);
+  }
+});
+
+test('invertChargeRangeRatio cleanly inverts computeChargeRangeRatio across [0, 1]', () => {
+  for (let i = 0; i <= 50; i++) {
+    const p = i / 50;
+    const r = computeChargeRangeRatio(p);
+    const inv = invertChargeRangeRatio(r);
+    assertNear(inv, p, 1e-5, `Inverse round-trip at p=${p}`);
   }
 });
 
