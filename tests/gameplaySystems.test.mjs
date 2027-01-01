@@ -57,7 +57,12 @@ import {
   computeConstantSizeHudLayout,
   computeDraftsmanAimMetrics,
 } from '../src/art/characterView.js';
-import { applyPaperThicknessRim } from '../src/art/assetPixelUtils.js';
+import {
+  applyPaperThicknessRim,
+  nextPowerOfTwo,
+  computeMipmapCanvasLayout,
+} from '../src/art/assetPixelUtils.js';
+import { computeTerrainZoomCachePlan } from '../src/art/terrain/TerrainZoomRenderer.js';
 import {
   computeBackgroundPropTint,
   computeCharacterSceneTint,
@@ -2115,6 +2120,85 @@ test('Draftsman protractor aim instrument clears Scrap silhouette, hides when ho
 
   const zoomedIn = computeDraftsmanAimMetrics({ weaponKind: 'rocket', camZoom: 2.5 });
   assert(zoomedIn.strokeScale < idle.strokeScale, 'zooming in thins strokeScale to stay crisp');
+});
+
+test('computeMipmapCanvasLayout packs non-POT sprites into power-of-two mipmap canvases cleanly', () => {
+  assertEqual(nextPowerOfTwo(1), 2);
+  assertEqual(nextPowerOfTwo(64), 64);
+  assertEqual(nextPowerOfTwo(65), 128);
+  assertEqual(nextPowerOfTwo(154), 256);
+
+  const exactPot = computeMipmapCanvasLayout(128, 64);
+  assertEqual(exactPot.padded, false, 'exact power-of-two texture requires no padding');
+  assertEqual(exactPot.pow2W, 128);
+  assertEqual(exactPot.pow2H, 64);
+
+  const nonPot = computeMipmapCanvasLayout(152, 100);
+  assertEqual(nonPot.padded, true, 'non-POT SVG sprite gets power-of-two mipmap container');
+  assertEqual(nonPot.pow2W, 256);
+  assertEqual(nonPot.pow2H, 128);
+  assertEqual(nonPot.padX, 1, '1px transparent gutter prevents WebGL REPEAT wrap bleed');
+  assertEqual(nonPot.padY, 1);
+  assertEqual(nonPot.origW, 152, 'original __BASE frame width stays untouched');
+  assertEqual(nonPot.origH, 100, 'original __BASE frame height stays untouched');
+});
+
+test('computeTerrainZoomCachePlan activates HD vector terrain on zoom, reuses overscan, and caps VRAM', () => {
+  const normal = computeTerrainZoomCachePlan({
+    camZoom: 1.0,
+    viewRect: { x: 200, y: 100, width: 1280, height: 720 },
+    worldW: 1920,
+    worldH: 1080,
+    terrainVersion: 1,
+  });
+  assertEqual(normal.active, false, 'HD zoom overlay stays inactive at normal 1x zoom');
+
+  const zoomed = computeTerrainZoomCachePlan({
+    camZoom: 4.0,
+    viewRect: { x: 600, y: 300, width: 320, height: 180 },
+    worldW: 1920,
+    worldH: 1080,
+    terrainVersion: 1,
+  });
+  assertEqual(zoomed.active, true, 'HD zoom overlay activates cleanly at 4x zoom');
+  assertEqual(zoomed.needsRedraw, true, 'initial zoomed frame triggers vector rasterization');
+  assert(zoomed.hdScale >= 2.5, `zoomed terrain scales up cleanly (got ${zoomed.hdScale})`);
+  assert(zoomed.texW <= 1440 && zoomed.texH <= 864, 'HD texture stays bounded within VRAM cap');
+
+  // Small camera pan inside overscan margin reuses cached texture at zero redraw cost!
+  const smallPan = computeTerrainZoomCachePlan({
+    camZoom: 4.05,
+    viewRect: { x: 612, y: 308, width: 320, height: 180 },
+    worldW: 1920,
+    worldH: 1080,
+    terrainVersion: 1,
+    cachedPlan: zoomed,
+  });
+  assertEqual(smallPan.active, true);
+  assertEqual(smallPan.needsRedraw, false, 'small pan inside overscan reuses cached HD vector texture');
+
+  // Crater carving bumps terrainVersion -> forces immediate crisp vector redraw!
+  const afterCrater = computeTerrainZoomCachePlan({
+    camZoom: 4.05,
+    viewRect: { x: 612, y: 308, width: 320, height: 180 },
+    worldW: 1920,
+    worldH: 1080,
+    terrainVersion: 2,
+    cachedPlan: zoomed,
+  });
+  assertEqual(afterCrater.needsRedraw, true, 'terrain crater update invalidates and redraws HD cache');
+
+  // Large zoom-in jump (> 12%) triggers fresh higher-density vector sampling
+  const deepZoom = computeTerrainZoomCachePlan({
+    camZoom: 8.5,
+    viewRect: { x: 680, y: 350, width: 150, height: 85 },
+    worldW: 1920,
+    worldH: 1080,
+    terrainVersion: 2,
+    cachedPlan: afterCrater,
+  });
+  assertEqual(deepZoom.needsRedraw, true, 'deep zoom triggers higher-density vector redraw');
+  assert(deepZoom.hdScale >= 6.0, `8.5x zoom renders at high vector density (got ${deepZoom.hdScale})`);
 });
 
 // Standalone execution when invoked directly via `jsc -m tests/gameplaySystems.test.mjs`

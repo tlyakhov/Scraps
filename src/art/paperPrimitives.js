@@ -1,5 +1,7 @@
 'use strict';
 
+import { computeMipmapCanvasLayout } from './assetPixelUtils.js';
+
 let cachedGrainCanvas = null;
 
 function mixHexColor(hex, targetHex, t) {
@@ -222,14 +224,32 @@ export function getLegAngles(pose) {
   }
 }
 
-export function makeCanvasTexture(scene, key, w, h, drawFn) {
+export function makeCanvasTexture(scene, key, w, h, drawFn, opts = null) {
   if (scene.textures.exists(key)) {
     scene.textures.remove(key);
   }
-  const tex = scene.textures.createCanvas(key, w, h);
+  const wantMipmap = !!(opts && opts.mipmap);
+  const layout = wantMipmap ? computeMipmapCanvasLayout(w, h) : null;
+  const texW = layout ? layout.pow2W : w;
+  const texH = layout ? layout.pow2H : h;
+  const tex = scene.textures.createCanvas(key, texW, texH);
   const ctx = tex.getContext();
-  ctx.clearRect(0, 0, w, h);
-  drawFn(ctx, w, h);
+  ctx.clearRect(0, 0, texW, texH);
+  if (layout && layout.padded) {
+    ctx.save();
+    ctx.translate(layout.padX, layout.padY);
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
+    drawFn(ctx, w, h);
+    ctx.restore();
+    const baseFrame = tex.get('__BASE');
+    if (baseFrame && typeof baseFrame.setSize === 'function') {
+      baseFrame.setSize(w, h, layout.padX, layout.padY);
+    }
+  } else {
+    drawFn(ctx, w, h);
+  }
   tex.refresh();
   return tex;
 }

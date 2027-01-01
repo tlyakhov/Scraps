@@ -25,6 +25,7 @@ const config = {
   render: {
     antialias: true, // Keep smooth LINEAR texture filtering on SVGs & paper sprites
     antialiasGL: false, // Disable 4x WebGL MSAA on backbuffer (art is already pre-AA'd -> 2x-4x GPU boost!)
+    mipmapFilter: 'LINEAR_MIPMAP_LINEAR', // Full trilinear mipmaps for crisp small-scale Scraps & props!
     powerPreference: 'high-performance',
     clearBeforeRender: false, // Sky board covers 100% of screen every frame
   },

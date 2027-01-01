@@ -13,6 +13,7 @@ import {
   computeSpriteWorldPoint,
   buildAssetManifestPlan,
   measureCharacterCollisionHullOnContext,
+  createMipmapReadyCanvas,
 } from './assetPixelUtils.js';
 
 export {
@@ -358,6 +359,26 @@ class ModularAssetRegistry {
   }
 
   /**
+   * Registers a discrete sprite canvas as a power-of-two WebGL texture so Phaser 4
+   * generates trilinear mipmaps (`LINEAR_MIPMAP_LINEAR`) while cropping `__BASE` back
+   * to the exact original artwork bounds (`origW x origH`) so origins & hitboxes never shift.
+   */
+  _registerMipmappedCanvas(scene, key, srcCanvas) {
+    if (scene.textures.exists(key)) {
+      scene.textures.remove(key);
+    }
+    const packed = createMipmapReadyCanvas(srcCanvas);
+    const tex = scene.textures.addCanvas(key, packed.canvas);
+    if (packed.padded && tex) {
+      const baseFrame = tex.get('__BASE');
+      if (baseFrame && typeof baseFrame.setSize === 'function') {
+        baseFrame.setSize(packed.origW, packed.origH, packed.padX, packed.padY);
+      }
+    }
+    return tex;
+  }
+
+  /**
    * Uploads all rasterized canvases into Phaser in smooth time-sliced batches (~7ms/frame)
    * so WebGL texture creation never stalls the loading progress animation.
    */
@@ -368,10 +389,7 @@ class ModularAssetRegistry {
 
     for (let i = 0; i < entries.length; i++) {
       const [key, canvas] = entries[i];
-      if (scene.textures.exists(key)) {
-        scene.textures.remove(key);
-      }
-      scene.textures.addCanvas(key, canvas);
+      this._registerMipmappedCanvas(scene, key, canvas);
 
       if (nowMs() - sliceStart >= FRAME_SLICE_BUDGET_MS || i === entries.length - 1) {
         this._emitProgress({
@@ -389,10 +407,7 @@ class ModularAssetRegistry {
 
   registerAllInPhaser(scene) {
     for (const [key, canvas] of this.canvasCache.entries()) {
-      if (scene.textures.exists(key)) {
-        scene.textures.remove(key);
-      }
-      scene.textures.addCanvas(key, canvas);
+      this._registerMipmappedCanvas(scene, key, canvas);
     }
   }
 

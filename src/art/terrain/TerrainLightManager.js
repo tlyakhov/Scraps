@@ -244,6 +244,9 @@ export function setLightingTint(renderer, tintHex, timeOfDayMeta = null) {
   for (let i = 0; i < renderer.mainTiles.length; i++) {
     renderer.mainTiles[i].sprite.setTint(tintHex);
   }
+  if (renderer.hdZoomSprite && typeof renderer.hdZoomSprite.setTint === 'function') {
+    renderer.hdZoomSprite.setTint(tintHex);
+  }
   if (renderer.glassDisplay && !renderer.glassIsShader && typeof renderer.glassDisplay.setTint === 'function') {
     renderer.glassDisplay.setTint(tintHex);
   }

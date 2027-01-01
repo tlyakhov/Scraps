@@ -14,6 +14,54 @@ export const HULL_CANVAS_SIZE = 128 + HULL_PAD_PX * 2;
 export const PAPER_GRAIN_SIZE = 128;
 
 /**
+ * Returns the smallest power-of-two integer `>= Math.max(2, Math.ceil(n))`.
+ */
+export function nextPowerOfTwo(n) {
+  const safe = Math.max(2, Math.ceil(Number.isFinite(n) ? n : 2));
+  let p = 2;
+  while (p < safe) p <<= 1;
+  return p;
+}
+
+/**
+ * Computes power-of-two mipmap packing metrics for a discrete sprite texture so Phaser 4
+ * WebGL automatically generates full trilinear mipmap pyramids (`LINEAR_MIPMAP_LINEAR`),
+ * eliminating small-scale downscale fuzziness while preserving exact `__BASE` frame bounds.
+ * Leaves a 1px transparent gutter whenever padding occurs so WebGL REPEAT wrap never bleeds.
+ */
+export function computeMipmapCanvasLayout(origW, origH) {
+  const w = Math.max(2, Math.round(origW || 2));
+  const h = Math.max(2, Math.round(origH || 2));
+  const isPow2W = (w & (w - 1)) === 0;
+  const isPow2H = (h & (h - 1)) === 0;
+  if (isPow2W && isPow2H) {
+    return { origW: w, origH: h, pow2W: w, pow2H: h, padX: 0, padY: 0, padded: false };
+  }
+  const pow2W = nextPowerOfTwo(w + 2);
+  const pow2H = nextPowerOfTwo(h + 2);
+  const padX = pow2W >= w + 2 ? 1 : 0;
+  const padY = pow2H >= h + 2 ? 1 : 0;
+  return { origW: w, origH: h, pow2W, pow2H, padX, padY, padded: true };
+}
+
+/**
+ * Copies `srcCanvas` into a power-of-two mipmap-ready canvas (or reuses `srcCanvas` when
+ * already power-of-two) for crisp trilinear WebGL downscaling.
+ */
+export function createMipmapReadyCanvas(srcCanvas) {
+  const layout = computeMipmapCanvasLayout(srcCanvas.width, srcCanvas.height);
+  if (!layout.padded || typeof document === 'undefined') {
+    return { canvas: srcCanvas, ...layout };
+  }
+  const pot = document.createElement('canvas');
+  pot.width = layout.pow2W;
+  pot.height = layout.pow2H;
+  const ctx = pot.getContext('2d');
+  ctx.drawImage(srcCanvas, layout.padX, layout.padY, layout.origW, layout.origH);
+  return { canvas: pot, ...layout };
+}
+
+/**
  * Scans a rasterized RGBA buffer from the top down to find the highest visually solid
  * horizontal span wide enough for a perched bird's feet, ignoring faint drop shadows.
  */

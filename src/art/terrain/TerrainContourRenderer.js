@@ -180,6 +180,16 @@ export function syncTilesFromBackingCanvases(renderer, dirtyRect = null) {
 
 
 export function updateTileFrustumCulling(renderer) {
+  // When the zoom-adaptive vector terrain overlay covers the viewport, hide 1x tiles
+  // so no blurry low-res edge pixels peek behind the vector contour and zero overdraw occurs!
+  if (renderer.hdZoomActive && renderer.hdZoomSprite && renderer.hdZoomSprite.visible) {
+    for (let i = 0; i < renderer.mainTiles.length; i++) {
+      const mt = renderer.mainTiles[i];
+      if (mt.sprite.visible) mt.sprite.setVisible(false);
+    }
+    return;
+  }
+
   const wv = renderer.scene.cameras?.main?.worldView;
   const hasView = !!(wv && wv.width > 1 && wv.height > 1);
   const vL = hasView ? wv.x - 24 : -Infinity;
@@ -266,11 +276,238 @@ export function findLedgeAt(renderer, x, y) {
 }
 
 
+/**
+ * Classifies Marching Squares contour loops intersecting `boundsRect` (or the whole map
+ * when null) into contiguous untouched top-surface runs, floating-ledge runs, and crater runs.
+ * Shared by both the 1x backing canvas and the zoom-adaptive HD vector terrain overlay.
+ */
+export function extractVisibleContourRuns(renderer, contours, boundsRect = null) {
+  const isOnOutcrop = (x, y) => {
+    for (const r of renderer.physics.solidOutcrops) {
+      const dx = (x - r.cx) / (r.rx * 1.08);
+      const dy = (y - r.cy) / (r.ry * 1.08);
+      if (dx * dx + dy * dy < 1.0) return true;
+    }
+    return false;
+  };
+
+  const mainTopRuns = [];
+  const ledgeTopRuns = [];
+  const craterRuns = [];
+
+  for (const loop of contours) {
+    const n = loop.length;
+    if (n < 4) continue;
+
+    if (boundsRect) {
+      let lMinX = Infinity;
+      let lMaxX = -Infinity;
+      let lMinY = Infinity;
+      let lMaxY = -Infinity;
+      for (let i = 0; i < n; i++) {
+        const p = loop[i];
+        if (p.x < lMinX) lMinX = p.x;
+        if (p.x > lMaxX) lMaxX = p.x;
+        if (p.y < lMinY) lMinY = p.y;
+        if (p.y > lMaxY) lMaxY = p.y;
+      }
+      if (
+        lMaxX < boundsRect.x0 - 32 ||
+        lMinX > boundsRect.x1 + 32 ||
+        lMaxY < boundsRect.y0 - 32 ||
+        lMinY > boundsRect.y1 + 32
+      ) {
+        continue;
+      }
+    }
+
+    const flags = new Uint8Array(n); // 0 = cliff, 1 = untouched top surface, 2 = blasted crater
+    const normals = new Array(n);
+
+    for (let i = 0; i < n; i++) {
+      const prev = loop[(i - 1 + n) % n];
+      const next = loop[(i + 1) % n];
+      const p = loop[i];
+      const tx = next.x - prev.x;
+      const ty = next.y - prev.y;
+      const tLen = Math.hypot(tx, ty) || 1;
+      const nx = ty / tLen;
+      const ny = -tx / tLen;
+      normals[i] = { x: nx, y: ny };
+
+      if (p.y > (renderer.physics.waterY || WATER_Y) + 14) {
+        flags[i] = 0;
+        continue;
+      }
+      const initVal = renderer.physics.sampleInitialField(p.x, p.y);
+      if (initVal > 5.5) {
+        flags[i] = 2;
+      } else if (
+        ny < -0.34 &&
+        Math.abs(initVal) < 7.5 &&
+        !isOnOutcrop(p.x, p.y) &&
+        !renderer.physics.isPointOnWoodBarrier(p.x, p.y, 8)
+      ) {
+        flags[i] = 1;
+      }
+    }
+
+    // Collect contiguous crater runs
+    let cStart = -1;
+    for (let i = 0; i < n; i++) {
+      if (flags[i] !== 2) { cStart = i; break; }
+    }
+    if (cStart === -1) {
+      craterRuns.push(loop.map((p, i) => ({ x: p.x, y: p.y, nx: normals[i].x, ny: normals[i].y })));
+    } else {
+      let cur = [];
+      for (let step = 1; step <= n; step++) {
+        const i = (cStart + step) % n;
+        if (flags[i] === 2) {
+          cur.push({ x: loop[i].x, y: loop[i].y, nx: normals[i].x, ny: normals[i].y });
+        } else {
+          if (cur.length >= 2) craterRuns.push(cur);
+          cur = [];
+        }
+      }
+      if (cur.length >= 2) craterRuns.push(cur);
+    }
+
+    // Collect contiguous top-surface runs without chopping at biome seams
+    let startTop = -1;
+    for (let i = 0; i < n; i++) {
+      if (flags[i] !== 1) { startTop = i; break; }
+    }
+    if (startTop === -1) startTop = 0;
+    let curRun = [];
+    const pushTopRun = (run) => {
+      if (run.length < 2) return;
+      const mid = run[Math.floor(run.length * 0.5)];
+      const ledge = renderer._findLedgeAt(mid.x, mid.y + 4);
+      if (ledge) {
+        if (ledge.biome !== 'glass') {
+          ledgeTopRuns.push({ biome: ledge.biome || 'grass', pts: run });
+        }
+      } else {
+        let minX = Infinity;
+        let maxX = -Infinity;
+        for (let k = 0; k < run.length; k++) {
+          if (run[k].x < minX) minX = run[k].x;
+          if (run[k].x > maxX) maxX = run[k].x;
+        }
+        mainTopRuns.push({ pts: run, minX, maxX });
+      }
+    };
+
+    for (let step = 1; step <= n; step++) {
+      const i = (startTop + step) % n;
+      if (flags[i] === 1) {
+        curRun.push({ x: loop[i].x, y: loop[i].y, nx: normals[i].x, ny: normals[i].y });
+      } else {
+        pushTopRun(curRun);
+        curRun = [];
+      }
+    }
+    pushTopRun(curRun);
+  }
+
+  return { mainTopRuns, ledgeTopRuns, craterRuns };
+}
+
+/**
+ * Renders the 5-layer torn-paper crater scars & biome-specific breakage details on any
+ * Canvas2D context (1x backing canvas or HD zoomed vector overlay).
+ */
+export function paintCraterScars(renderer, ctx, craterRuns) {
+  if (!craterRuns || craterRuns.length === 0) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const run of craterRuns) {
+    if (run.length < 2) continue;
+
+    // Layer A: Subtle scorched paper soot smudge radiating softly into terrain
+    ctx.beginPath();
+    renderer._traceOpenCurve(ctx, run, true);
+    ctx.strokeStyle = 'rgba(36, 22, 14, 0.22)';
+    ctx.lineWidth = 10.5;
+    ctx.stroke();
+
+    // Layer B: Recessed cardboard underside bevel shadow
+    ctx.beginPath();
+    renderer._traceOpenCurve(ctx, run, true);
+    ctx.strokeStyle = 'rgba(48, 28, 16, 0.34)';
+    ctx.lineWidth = 5.6;
+    ctx.stroke();
+
+    // Layer C: Hand-ripped deckled white-paper core edge
+    ctx.beginPath();
+    for (let i = 0; i < run.length; i++) {
+      const p = run[i];
+      const deckle = Math.sin(p.x * 0.43 + p.y * 0.37) * 1.15;
+      const dx = p.x + deckle;
+      const dy = p.y - deckle * 0.65;
+      if (i === 0) ctx.moveTo(dx, dy);
+      else ctx.lineTo(dx, dy);
+    }
+    ctx.strokeStyle = renderer.theme.tornEdge || '#F3E9D6';
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    // Layer D: Crisp warm-cream torn fiber highlight filament
+    ctx.beginPath();
+    renderer._traceOpenCurve(ctx, run, true);
+    ctx.strokeStyle = 'rgba(255, 250, 238, 0.62)';
+    ctx.lineWidth = 1.15;
+    ctx.stroke();
+
+    // Layer E: Deterministic biome-specific breakage details along the torn lip
+    for (let i = 2; i < run.length - 2; i += 6) {
+      const p = run[i];
+      const b = renderer.physics.getBiomeAt ? renderer.physics.getBiomeAt(p.x, p.y + 4) : 'grass';
+      const hash = Math.sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453;
+      const frac = hash - Math.floor(hash);
+      if (b === 'concrete') {
+        const ang = (frac - 0.5) * 2.2;
+        ctx.strokeStyle = 'rgba(66, 72, 80, 0.72)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + Math.cos(ang) * 7.5, p.y + Math.sin(ang) * 7.5);
+        ctx.stroke();
+      } else if (b === 'brick') {
+        ctx.fillStyle = frac > 0.5 ? '#B65C43' : '#9B4833';
+        ctx.fillRect(p.x - 4, p.y - 2.5, 8, 5);
+      } else if (b === 'snow_ice') {
+        ctx.fillStyle = 'rgba(232, 249, 255, 0.82)';
+        ctx.beginPath();
+        ctx.moveTo(p.x - 3, p.y);
+        ctx.lineTo(p.x + 3, p.y);
+        ctx.lineTo(p.x, p.y + 5.5 + frac * 4);
+        ctx.closePath();
+        ctx.fill();
+      } else if (frac > 0.42) {
+        ctx.strokeStyle = 'rgba(84, 54, 34, 0.52)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.quadraticCurveTo(p.x + (frac - 0.5) * 8, p.y + 5, p.x + (frac - 0.5) * 10, p.y + 9 + frac * 5);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+
 export function redrawFromContours(renderer, dirtyRect = null) {
   const W = renderer.physics.width;
   const H = renderer.physics.height;
   const contours = renderer.physics.extractContours();
   const clipPath = renderer._buildSmoothContourPath(contours);
+  renderer._cachedContours = contours;
+  renderer._cachedClipPath = clipPath;
+  renderer._terrainGeometryVersion = (renderer._terrainGeometryVersion || 0) + 1;
 
   // Clamp optional dirty rect to valid pixel bounds
   let dRect = null;
@@ -340,218 +577,14 @@ export function redrawFromContours(renderer, dirtyRect = null) {
 
   ctx.drawImage(renderer.interiorCanvas, rx0, ry0, rw, rh, rx0, ry0, rw, rh);
 
-  const isOnOutcrop = (x, y) => {
-    for (const r of renderer.physics.solidOutcrops) {
-      const dx = (x - r.cx) / (r.rx * 1.08);
-      const dy = (y - r.cy) / (r.ry * 1.08);
-      if (dx * dx + dy * dy < 1.0) return true;
-    }
-    return false;
-  };
-
-  const mainTopRuns = []; // unified contiguous untouched top-surface runs (NOT split at biome seams!)
-  const ledgeTopRuns = []; // { biome, pts }
-  const craterRuns = [];
-
-  for (const loop of contours) {
-    const n = loop.length;
-    if (n < 4) continue;
-
-    // Skip contour loops completely outside the dirty rect on incremental crater redraws!
-    if (dRect) {
-      let lMinX = Infinity;
-      let lMaxX = -Infinity;
-      let lMinY = Infinity;
-      let lMaxY = -Infinity;
-      for (let i = 0; i < n; i++) {
-        const p = loop[i];
-        if (p.x < lMinX) lMinX = p.x;
-        if (p.x > lMaxX) lMaxX = p.x;
-        if (p.y < lMinY) lMinY = p.y;
-        if (p.y > lMaxY) lMaxY = p.y;
-      }
-      if (lMaxX < rx0 - 32 || lMinX > rx1 + 32 || lMaxY < ry0 - 32 || lMinY > ry1 + 32) {
-        continue;
-      }
-    }
-
-    const flags = new Uint8Array(n); // 0 = cliff, 1 = untouched top surface, 2 = blasted crater
-    const normals = new Array(n);
-
-    for (let i = 0; i < n; i++) {
-      const prev = loop[(i - 1 + n) % n];
-      const next = loop[(i + 1) % n];
-      const p = loop[i];
-      const tx = next.x - prev.x;
-      const ty = next.y - prev.y;
-      const tLen = Math.hypot(tx, ty) || 1;
-      const nx = ty / tLen;
-      const ny = -tx / tLen;
-      normals[i] = { x: nx, y: ny };
-
-      if (p.y > (renderer.physics.waterY || WATER_Y) + 14) {
-        flags[i] = 0;
-        continue;
-      }
-      const initVal = renderer.physics.sampleInitialField(p.x, p.y);
-      if (initVal > 5.5) {
-        flags[i] = 2;
-      } else if (
-        ny < -0.34 &&
-        Math.abs(initVal) < 7.5 &&
-        !isOnOutcrop(p.x, p.y) &&
-        !renderer.physics.isPointOnWoodBarrier(p.x, p.y, 8)
-      ) {
-        flags[i] = 1;
-      }
-    }
-
-    // Collect contiguous crater runs
-    const collectCraterRuns = () => {
-      let startIdx = -1;
-      for (let i = 0; i < n; i++) {
-        if (flags[i] !== 2) { startIdx = i; break; }
-      }
-      if (startIdx === -1) {
-        craterRuns.push(loop.map((p, i) => ({ x: p.x, y: p.y, nx: normals[i].x, ny: normals[i].y })));
-        return;
-      }
-      let cur = [];
-      for (let step = 1; step <= n; step++) {
-        const i = (startIdx + step) % n;
-        if (flags[i] === 2) {
-          cur.push({ x: loop[i].x, y: loop[i].y, nx: normals[i].x, ny: normals[i].y });
-        } else {
-          if (cur.length >= 2) craterRuns.push(cur);
-          cur = [];
-        }
-      }
-      if (cur.length >= 2) craterRuns.push(cur);
-    };
-    collectCraterRuns();
-
-    // Collect contiguous top-surface runs without hard-chopping them at biome seams!
-    let startTop = -1;
-    for (let i = 0; i < n; i++) {
-      if (flags[i] !== 1) { startTop = i; break; }
-    }
-    if (startTop === -1) startTop = 0;
-    let curRun = [];
-    const pushTopRun = (run) => {
-      if (run.length < 2) return;
-      const mid = run[Math.floor(run.length * 0.5)];
-      const ledge = renderer._findLedgeAt(mid.x, mid.y + 4);
-      if (ledge) {
-        if (ledge.biome !== 'glass') {
-          ledgeTopRuns.push({ biome: ledge.biome || 'grass', pts: run });
-        }
-      } else {
-        let minX = Infinity;
-        let maxX = -Infinity;
-        for (let k = 0; k < run.length; k++) {
-          if (run[k].x < minX) minX = run[k].x;
-          if (run[k].x > maxX) maxX = run[k].x;
-        }
-        mainTopRuns.push({ pts: run, minX, maxX });
-      }
-    };
-
-    for (let step = 1; step <= n; step++) {
-      const i = (startTop + step) % n;
-      if (flags[i] === 1) {
-        curRun.push({ x: loop[i].x, y: loop[i].y, nx: normals[i].x, ny: normals[i].y });
-      } else {
-        pushTopRun(curRun);
-        curRun = [];
-      }
-    }
-    pushTopRun(curRun);
-  }
+  const { mainTopRuns, ledgeTopRuns, craterRuns } = extractVisibleContourRuns(
+    renderer,
+    contours,
+    dRect
+  );
 
   // 3. Multi-layered torn-paper crater scars with biome-specific breakage details
-  if (craterRuns.length > 0) {
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (const run of craterRuns) {
-      if (run.length < 2) continue;
-
-      // Layer A: Subtle scorched paper soot smudge radiating softly into terrain
-      ctx.beginPath();
-      renderer._traceOpenCurve(ctx, run, true);
-      ctx.strokeStyle = 'rgba(36, 22, 14, 0.22)';
-      ctx.lineWidth = 10.5;
-      ctx.stroke();
-
-      // Layer B: Recessed cardboard underside bevel shadow
-      ctx.beginPath();
-      renderer._traceOpenCurve(ctx, run, true);
-      ctx.strokeStyle = 'rgba(48, 28, 16, 0.34)';
-      ctx.lineWidth = 5.6;
-      ctx.stroke();
-
-      // Layer C: Hand-ripped deckled white-paper core edge
-      ctx.beginPath();
-      for (let i = 0; i < run.length; i++) {
-        const p = run[i];
-        const deckle = Math.sin(p.x * 0.43 + p.y * 0.37) * 1.15;
-        const dx = p.x + deckle;
-        const dy = p.y - deckle * 0.65;
-        if (i === 0) ctx.moveTo(dx, dy);
-        else ctx.lineTo(dx, dy);
-      }
-      ctx.strokeStyle = renderer.theme.tornEdge || '#F3E9D6';
-      ctx.lineWidth = 3.2;
-      ctx.stroke();
-
-      // Layer D: Crisp warm-cream torn fiber highlight filament
-      ctx.beginPath();
-      renderer._traceOpenCurve(ctx, run, true);
-      ctx.strokeStyle = 'rgba(255, 250, 238, 0.62)';
-      ctx.lineWidth = 1.15;
-      ctx.stroke();
-
-      // Layer E: Deterministic biome-specific breakage details along the torn lip
-      for (let i = 2; i < run.length - 2; i += 6) {
-        const p = run[i];
-        const b = renderer.physics.getBiomeAt ? renderer.physics.getBiomeAt(p.x, p.y + 4) : 'grass';
-        const hash = Math.sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453;
-        const frac = hash - Math.floor(hash);
-        if (b === 'concrete') {
-          // Protruding bent rebar stub + hairline fracture tick
-          const ang = (frac - 0.5) * 2.2;
-          ctx.strokeStyle = 'rgba(66, 72, 80, 0.72)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x + Math.cos(ang) * 7.5, p.y + Math.sin(ang) * 7.5);
-          ctx.stroke();
-        } else if (b === 'brick') {
-          // Chipped half-brick tab along crater rim
-          ctx.fillStyle = frac > 0.5 ? '#B65C43' : '#9B4833';
-          ctx.fillRect(p.x - 4, p.y - 2.5, 8, 5);
-        } else if (b === 'snow_ice') {
-          // Frosted crystalline tooth shard
-          ctx.fillStyle = 'rgba(232, 249, 255, 0.82)';
-          ctx.beginPath();
-          ctx.moveTo(p.x - 3, p.y);
-          ctx.lineTo(p.x + 3, p.y);
-          ctx.lineTo(p.x, p.y + 5.5 + frac * 4);
-          ctx.closePath();
-          ctx.fill();
-        } else if (frac > 0.42) {
-          // Severed dangling paper rootlet / torn cardstock tuft
-          ctx.strokeStyle = 'rgba(84, 54, 34, 0.52)';
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.quadraticCurveTo(p.x + (frac - 0.5) * 8, p.y + 5, p.x + (frac - 0.5) * 10, p.y + 9 + frac * 5);
-          ctx.stroke();
-        }
-      }
-    }
-    ctx.restore();
-  }
+  paintCraterScars(renderer, ctx, craterRuns);
 
   // 4. Smoothly cross-faded biome top-surface crusts (matching interior S-curve seams pixel-for-pixel!)
   if (mainTopRuns.length > 0) {

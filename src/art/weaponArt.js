@@ -391,7 +391,7 @@ const WEAPON_RECIPES = [
 
 export function generateWeaponAndProjectileTextures(scene) {
   for (const [key, w, h, layers] of WEAPON_RECIPES) {
-    makeCanvasTexture(scene, key, w, h, (ctx) => drawPaperRecipe(ctx, layers));
+    makeCanvasTexture(scene, key, w, h, (ctx) => drawPaperRecipe(ctx, layers), { mipmap: true });
   }
 }
 

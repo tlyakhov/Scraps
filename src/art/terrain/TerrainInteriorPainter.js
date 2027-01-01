@@ -675,6 +675,7 @@ export function bakeInteriorCanvas(renderer) {
 
   // 3. Sculpted Bedrock layer just above the water smoothly fading upward into the biome patterns!
   const bedrockCanvas = renderer._bakeBedrockCanvas(createSeededRng(renderer.physics.seed + 515));
+  renderer.bedrockCanvas = bedrockCanvas;
   ctx.drawImage(bedrockCanvas, 0, renderer.bedrockMask.offsetY);
 
   // 4. Floating island ledges keep their own clean per-ledge biome interior (well above bedrock!)

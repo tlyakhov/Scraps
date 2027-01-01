@@ -56,6 +56,10 @@ import {
   setLightsExtinguished,
   setLightingTint,
 } from './terrain/TerrainLightManager.js';
+import {
+  updateTerrainZoomOverlay,
+  destroyTerrainZoomOverlay,
+} from './terrain/TerrainZoomRenderer.js';
 
 export class TerrainArtRenderer {
   constructor(scene, physics, theme) {
@@ -97,6 +101,15 @@ export class TerrainArtRenderer {
     this._lastAppliedTintHex = -1;
     this._lastLightsExtinguishedTint = null;
     this._pendingDirtyRect = null;
+    this.paintedBarriers = [];
+    this.bedrockCanvas = null;
+    this.hdZoomActive = false;
+    this.hdZoomTex = null;
+    this.hdZoomSprite = null;
+    this._hdZoomPlan = null;
+    this._cachedContours = null;
+    this._cachedClipPath = null;
+    this._terrainGeometryVersion = 0;
 
     this._initCanvases();
   }
@@ -249,6 +262,7 @@ export class TerrainArtRenderer {
         this.lightAnimators[i].update(dt);
       }
     }
+    updateTerrainZoomOverlay(this);
     this._updateTileFrustumCulling();
     // Frustum-cull the cropped GlassTerrainShader whenever the glass strip is off-screen
     if (this.glassDisplay && this.glassBounds) {
@@ -267,13 +281,11 @@ export class TerrainArtRenderer {
   }
 
   /**
-   * Paints a tactile paper-cutout wooden plank barrier directly onto the terrain
-   * interior canvas (so craters blast chunks out of it naturally!) and refreshes contours.
+   * Draws a single wooden plank barrier in vector coordinates onto any 2D context
+   * (shared between 1x `interiorCanvas` and the zoom-adaptive HD vector overlay).
    */
-  paintWoodenBarrier(barrier) {
-    if (!barrier || !this.interiorCanvas) return;
+  _drawWoodenBarrierVector(ctx, barrier) {
     const { cx, cy, angle, length, thickness } = barrier;
-    const ctx = this.interiorCanvas.getContext('2d');
     const pad = 6;
     const hw = length * 0.5 + pad;
     const hh = thickness * 0.5 + pad;
@@ -325,6 +337,21 @@ export class TerrainArtRenderer {
     }
 
     ctx.restore();
+  }
+
+  /**
+   * Paints a tactile paper-cutout wooden plank barrier directly onto the terrain
+   * interior canvas (so craters blast chunks out of it naturally!) and refreshes contours.
+   */
+  paintWoodenBarrier(barrier) {
+    if (!barrier || !this.interiorCanvas) return;
+    this.paintedBarriers.push({ ...barrier });
+    const { cx, cy, angle, length, thickness } = barrier;
+    const ctx = this.interiorCanvas.getContext('2d');
+    const pad = 6;
+    const hw = length * 0.5 + pad;
+    const hh = thickness * 0.5 + pad;
+    this._drawWoodenBarrierVector(ctx, barrier);
 
     // If built overlapping a translucent glass biome, carve the glass mask out so the wood stays opaque!
     if (this.glassMaskCanvas) {
@@ -469,6 +496,11 @@ export class TerrainArtRenderer {
 
   destroy() {
     this._pendingDirtyRect = null;
+    destroyTerrainZoomOverlay(this);
+    this.paintedBarriers = [];
+    this.bedrockCanvas = null;
+    this._cachedContours = null;
+    this._cachedClipPath = null;
     if (this.shadowSprite) this.shadowSprite.destroy();
     if (this.mainSprite) this.mainSprite.destroy();
     for (let i = 0; i < this.mainTiles.length; i++) {
