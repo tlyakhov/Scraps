@@ -358,7 +358,7 @@ export class BattleEffectsPresenter {
         flutterSpeed: 7 + Math.random() * 8,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 95,
-        rotSpeed: (Math.random() - 0.5) * 14,
+        rotSpeed: (Math.random() - 0.5) * 9,
         life: FX_CONFIG.CONFETTI_BASE_LIFE_SEC + Math.random() * FX_CONFIG.CONFETTI_EXTRA_LIFE_SEC,
         gravity: FX_CONFIG.CONFETTI_GRAVITY,
         drag: FX_CONFIG.CONFETTI_DRAG,
@@ -438,7 +438,9 @@ export class BattleEffectsPresenter {
         continue;
       }
       p.vy += p.gravity * dt;
-      p.vx *= Math.pow(p.drag, dt * 60);
+      const dragPow = Math.pow(p.drag, dt * 60);
+      p.vx *= dragPow;
+      p.rotSpeed *= Math.pow(0.975, dt * 60);
       p.sprite.x += p.vx * dt;
       p.sprite.y += p.vy * dt;
       p.sprite.rotation += p.rotSpeed * dt;

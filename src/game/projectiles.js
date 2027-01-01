@@ -247,6 +247,24 @@ export class WeaponSystem {
           );
         }
 
+        // Launch angular velocity scales physically with throw speed: gentle drops barely
+        // rotate, fast throws carry natural wrist-flick tumble, and boomerangs maintain
+        // steady gyroscopic spin in their initial throw direction across apex reversal.
+        const throwDir = Math.cos(angle) >= 0 ? 1 : -1;
+        let initialOmega;
+        if (weapon.kind === 'boomerang') {
+          const gyroScale = Math.min(1, Math.max(0.12, speed / 340));
+          initialOmega = throwDir * WEAPON_CONFIG.BOOMERANG_SPIN_SPEED * gyroScale;
+        } else if (weapon.id === 'rocket') {
+          initialOmega = 0;
+        } else {
+          const maxSpin = weapon.bounces
+            ? WEAPON_CONFIG.BOUNCY_MAX_LAUNCH_SPIN
+            : WEAPON_CONFIG.DEFAULT_MAX_LAUNCH_SPIN;
+          const speedSpin = Math.min(maxSpin, speed / WEAPON_CONFIG.LAUNCH_SPIN_SPEED_DIV);
+          initialOmega = throwDir * speedSpin;
+        }
+
         this._spawnProjectile({
           owner: character,
           weaponId: weapon.id,
@@ -270,12 +288,8 @@ export class WeaponSystem {
           emberCount: weapon.emberCount ?? 0,
           orientToVelocity: weapon.id === 'rocket',
           immediateImpact: muzzle.immediateImpact,
-          spinSpeed:
-            weapon.kind === 'boomerang'
-              ? WEAPON_CONFIG.BOOMERANG_SPIN_SPEED
-              : weapon.bounces
-                ? WEAPON_CONFIG.BOUNCY_SPIN_SPEED
-                : WEAPON_CONFIG.DEFAULT_SPIN_SPEED,
+          initialOmega,
+          angularDamping: weapon.kind === 'boomerang' ? 0.06 : weapon.bounces ? 0.22 : 0.14,
           boomerangAccel:
             weapon.kind === 'boomerang'
               ? computeBoomerangAccel(angle, character.facing, clampedPower)
@@ -339,7 +353,8 @@ export class WeaponSystem {
           knockback: plane.weapon.knockback,
           upwardBoost: plane.weapon.upwardBoost,
           bounces: false,
-          spinSpeed: 5,
+          initialOmega: plane.dir * (2.2 + Math.random() * 1.4),
+          angularDamping: 0.15,
         });
       }
 
@@ -403,7 +418,9 @@ export class WeaponSystem {
           p.fuseText.setPosition(pose.x, pose.y - 24);
         }
       } else {
-        const r = lerpAngle(p.prevRot ?? (p.simRot || 0), p.simRot ?? pose.angle, alpha);
+        const r = p.orientToVelocity
+          ? lerpAngle(p.prevRot ?? (p.simRot || 0), p.simRot ?? pose.angle, alpha)
+          : pose.angle;
         p.sprite.setRotation(r);
         if (p.fuseText && p.fuse !== null && p.fuse !== undefined) {
           p.fuseText.setText(`${Math.max(1, Math.ceil(p.fuse))}`);

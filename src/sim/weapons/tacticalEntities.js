@@ -16,6 +16,7 @@ import {
 import {
   RigidBody,
   CircleShape,
+  BoxShape,
   CAT_MINE,
   CAT_WALKER,
   CAT_DEBRIS,
@@ -111,17 +112,19 @@ export function dropMine(ws, character, weapon) {
 
   const body = new RigidBody({
     label: 'weapon_mine',
-    shape: new CircleShape(6),
+    // Flat saucer hull matching the rendered proj_mine trapezoid so mines settle flat on slopes
+    shape: new BoxShape(18, 9),
     x: mx,
     y: my,
     vx: character.facing * 48,
     vy: -65,
+    omega: character.facing * 1.35,
     mass: 1.35,
-    restitution: 0.28,
-    staticFriction: 0.85,
-    dynamicFriction: 0.65,
-    linearDamping: 0.1,
-    angularDamping: 0.4,
+    restitution: 0.18,
+    staticFriction: 0.92,
+    dynamicFriction: 0.78,
+    linearDamping: 0.14,
+    angularDamping: 1.4,
     category: CAT_MINE,
     mask: CAT_TERRAIN | CAT_DEBRIS | CAT_MINE,
     allowSleep: true,

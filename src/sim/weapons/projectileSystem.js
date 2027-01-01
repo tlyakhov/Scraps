@@ -25,7 +25,7 @@ import {
 } from '../../physics/index.js';
 import { COMPONENT } from '../../ecs/world.js';
 import { sfx } from '../../audio/sfx.js';
-import { WEAPON_CONFIG, WEAPON_TEX_MAP } from './weaponTables.js';
+import { WEAPON_CONFIG, WEAPON_TEX_MAP, WEAPON_ROLL_RADIUS_MAP } from './weaponTables.js';
 
 export function resolveMuzzleSpawn(ws, originX, originY, angle, dist, bounces) {
   const cos = Math.cos(angle);
@@ -65,11 +65,18 @@ export function spawnProjectile(ws, cfg) {
     cfg.weaponId === 'ember' ? 0.85 : 0.76
   );
 
+  const initialAngle = cfg.orientToVelocity ? Math.atan2(cfg.vy || 0, cfg.vx || 1) : (cfg.initialAngle ?? 0);
+  const initialOmega = Number.isFinite(cfg.initialOmega) ? cfg.initialOmega : 0;
+  const rollRadius = cfg.rollRadius ?? WEAPON_ROLL_RADIUS_MAP[cfg.weaponId] ?? 10.0;
+  if (sprite?.setRotation) sprite.setRotation(initialAngle);
+
   const p = {
     ...cfg,
     sprite,
     fuseText,
     body: null,
+    simRot: initialAngle,
+    prevRot: initialAngle,
     age: 0,
     trailTimer: 0,
     alive: true,
@@ -78,16 +85,20 @@ export function spawnProjectile(ws, cfg) {
   const body = new RigidBody({
     label: `proj_${cfg.weaponId}`,
     shape: new CircleShape(4.5),
+    rollRadius,
     x: cfg.x,
     y: cfg.y,
+    angle: initialAngle,
     vx: cfg.vx,
     vy: cfg.vy,
+    omega: initialOmega,
     mass: 0.6,
     bullet: true,
     windScale: cfg.windFactor ?? 0,
     gravityScale: cfg.gravityFactor ?? 1,
     restitution: cfg.restitution ?? 0.55,
     linearDamping: 0,
+    angularDamping: cfg.angularDamping ?? (cfg.bounces ? 0.22 : 0.14),
     category: CAT_PROJECTILE,
     mask: CAT_TERRAIN,
     allowSleep: false,
@@ -177,6 +188,12 @@ export function updateBallisticProjectile(ws, p, dt) {
         if (dot < 0) {
           b.setVelocity((b.vx - 2 * dot * dx) * 0.5, (b.vy - 2 * dot * dy) * 0.5);
           b.setPosition(sc.centerX + dx * (CHARACTER_RADIUS + 7), sc.centerY + dy * (CHARACTER_RADIUS + 7));
+          // Couple tangential spin along the Scrap contact surface
+          const tx = -dy;
+          const ty = dx;
+          const vt = b.vx * tx + b.vy * ty;
+          const rRoll = Math.max(4, b.rollRadius || 10);
+          b.omega = Math.max(-14, Math.min(14, b.omega * 0.5 + (vt / rRoll) * 0.5));
           p.x = b.x;
           p.y = b.y;
           sfx.playBounce(0.6);
@@ -189,10 +206,11 @@ export function updateBallisticProjectile(ws, p, dt) {
   }
 
   if (p.orientToVelocity) {
-    p.simRot = Math.atan2(p.vy, p.vx);
-  } else if (p.spinSpeed) {
-    p.simRot = (p.simRot ?? (p.sprite?.rotation || 0)) + p.spinSpeed * dt * (p.vx >= 0 ? 1 : -1);
+    if (Math.hypot(p.vx, p.vy) > 6) {
+      p.simRot = Math.atan2(p.vy, p.vx);
+    }
   } else if (b) {
+    // True rigid-body rotational kinematics (launch torque, air damping, & terrain rolling)
     p.simRot = b.angle;
   }
 
@@ -255,7 +273,8 @@ export function detonateProjectile(ws, p) {
           upwardBoost: 190,
           bounces: false,
           fromBouncyParent: true,
-          spinSpeed: 10,
+          initialOmega: (Math.cos(spread) >= 0 ? 1 : -1) * (3.2 + (spd / 240) * 3.2),
+          angularDamping: 0.16,
         });
       }
       return;
@@ -295,7 +314,8 @@ export function detonateProjectile(ws, p) {
           bounces: true,
           restitution: 0.28,
           fuse: 0.65 + Math.random() * 0.65,
-          spinSpeed: 9,
+          initialOmega: (Math.cos(a) >= 0 ? 1 : -1) * (2.2 + (spd / 200) * 3.4),
+          angularDamping: 0.28,
         });
       }
       return;

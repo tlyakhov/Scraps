@@ -122,6 +122,10 @@ export class RigidBody {
     this.dynamicFriction = opts.dynamicFriction ?? 0.45;
     this.linearDamping = opts.linearDamping ?? 0.08;
     this.angularDamping = opts.angularDamping ?? 0.25;
+    // Visual rolling radius for no-slip angular velocity coupling (omega = v_t / rollRadius)
+    this.rollRadius = Number.isFinite(opts.rollRadius) && opts.rollRadius > 0
+      ? opts.rollRadius
+      : this.shape.boundingRadius;
     this.gravityScale = opts.gravityScale ?? 1.0;
     this.windScale = opts.windScale ?? 0.0;
     this.waterDrag = opts.waterDrag ?? 4.8;

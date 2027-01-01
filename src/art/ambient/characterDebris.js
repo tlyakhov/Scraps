@@ -177,12 +177,16 @@ export class CharacterDebrisSystem {
         const popScale = rp.kind === 'hat' || rp.kind === 'extra' ? 1.35 : 0.75;
         vx = baseVx * 0.5 + dx * (55 + Math.random() * 85) * lightness + (Math.random() - 0.5) * 65;
         vy = Math.min(-30, baseVy * 0.3) - (35 + Math.random() * 95) * popScale * lightness;
-        omega = (Math.random() - 0.5) * 9 * lightness;
+        omega = Math.max(-7.5, Math.min(7.5, (Math.random() - 0.5) * 6.5 * lightness));
       } else {
         const burst = (85 + Math.random() * 130) * lightness;
         vx = baseVx + dx * burst + (Math.random() - 0.5) * 85;
         vy = baseVy + dy * burst * 0.62 - (95 + Math.random() * 140) * lightness;
-        omega = (vx >= 0 ? 1 : -1) * (3.0 + Math.random() * 6.0) * lightness + (Math.random() - 0.5) * 3.5;
+        const speedScale = Math.min(1.2, Math.hypot(vx, vy) / 240);
+        const rawOmega =
+          (vx >= 0 ? 1 : -1) * (1.8 + Math.random() * 3.8) * Math.min(1.4, lightness) * speedScale +
+          (Math.random() - 0.5) * 2.2;
+        omega = Math.max(-9.0, Math.min(9.0, rawOmega));
       }
 
       const shape = buildShapeForPart(rp);
@@ -213,7 +217,7 @@ export class CharacterDebrisSystem {
         staticFriction: 0.78,
         dynamicFriction: 0.56,
         linearDamping: 0.08,
-        angularDamping: 0.28,
+        angularDamping: 0.45,
         waterDrag: 4.2,
         waterSinkSpeed: 18 + Math.min(20, mass * 9) + Math.random() * 8,
         waterFlutter: 26,

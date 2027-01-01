@@ -1,7 +1,7 @@
 'use strict';
 
 import { RigidBody, BODY_FLAGS, CAT_TERRAIN, CAT_ALL } from './body.js';
-import { CircleShape } from './shapes.js';
+import { CircleShape, SHAPE_CIRCLE } from './shapes.js';
 import { SpatialHashGrid } from './broadphase.js';
 import { collideBodies, collideBodyWithTerrain } from './narrowphase.js';
 import { SequentialImpulseSolver } from './solver.js';
@@ -345,6 +345,21 @@ export class PhysicsWorld {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       if (b.invInertia > 0) {
+        // Biome-scaled rolling resistance for grounded circular bodies so they decelerate
+        // naturally on rough terrain (grass/dirt) while still rolling smoothly on ice/concrete.
+        if (b.grounded && b.shape.type === SHAPE_CIRCLE) {
+          const groundFric = b.groundBiome?.friction ?? 0.85;
+          const rollResist = Math.max(0.05, groundFric * 0.95);
+          const rollDamp = Math.max(0, 1 - rollResist * dt);
+          b.omega *= rollDamp;
+          const tx = -b.groundNormalY;
+          const ty = b.groundNormalX;
+          const vt = b.vx * tx + b.vy * ty;
+          const vn = b.vx * b.groundNormalX + b.vy * b.groundNormalY;
+          const vtDamped = vt * rollDamp;
+          b.vx = b.groundNormalX * vn + tx * vtDamped;
+          b.vy = b.groundNormalY * vn + ty * vtDamped;
+        }
         b.angle += b.omega * dt;
       }
 
@@ -562,19 +577,79 @@ export class PhysicsWorld {
           return;
         }
 
-        // Elastic/biome-scaled bounce off terrain surface
+        // Physically accurate Coulomb-clamped disk bounce & no-slip rolling coupling.
+        // Outward normal n = (nx, ny); clockwise surface tangent t = (-ny, nx) in Y-down coords.
         if (dotN < 0) {
           const bounceMult = biome?.bounceMult ?? 1.0;
           const rest = clamp(b.restitution * bounceMult, 0.05, 0.92);
-          b.vx = (b.vx - 2 * dotN * norm.x) * rest;
-          b.vy = (b.vy - 2 * dotN * norm.y) * rest;
-          const fric = biome?.friction ?? 0.9;
-          const tangScale = fric < 0.4 ? 0.96 : 0.88;
-          b.vx *= tangScale;
-          b.omega = (b.vx / Math.max(4, b.shape.boundingRadius || 5)) * 0.45;
+          const fric = clamp(biome?.friction ?? 0.9, 0.08, 1.25);
+          const tx = -norm.y;
+          const ty = norm.x;
+          const vt = b.vx * tx + b.vy * ty;
+          const rollR = Math.max(4, b.rollRadius || b.shape.boundingRadius || 5);
+
+          // Micro-bounce threshold prevents infinite tiny chatter hops when rolling along terrain
+          const isRollingContact = impactSpeed < 24;
+          const vnNew = isRollingContact ? 0 : impactSpeed * rest;
+          const jn = impactSpeed + vnNew;
+
+          // Contact-point tangential slip velocity for a solid disk (I = 0.5 * m * R^2):
+          //   v_slip = v_t - omega * R
+          // Unclamped no-slip tangential impulse per unit mass is j_t = -v_slip / 3,
+          // clamped by the Coulomb friction cone |j_t| <= mu * j_n.
+          let vtNew = vt;
+          let omegaNew = b.omega;
+          if (b.invInertia > 0) {
+            const vSlip = vt - b.omega * rollR;
+            const maxJt = fric * jn;
+            const jt = clamp(-vSlip / 3, -maxJt, maxJt);
+            vtNew = vt + jt;
+            omegaNew = b.omega - (2 * jt) / rollR;
+          } else {
+            const tangScale = fric < 0.4 ? 0.96 : 0.88;
+            vtNew = vt * tangScale;
+          }
+
+          // Biome-scaled rolling resistance & impact energy loss along the surface
+          const tangDrag = isRollingContact
+            ? (fric < 0.4 ? 0.985 : 0.90)
+            : (fric < 0.4 ? 0.94 : 0.76);
+          vtNew *= tangDrag;
+
+          if (b.invInertia > 0) {
+            if (isRollingContact) {
+              // When rolling gently on ground, converge smoothly toward exact no-slip omega = v_t / R
+              const rollTarget = vtNew / rollR;
+              const blend = clamp(fric * 0.8, 0.14, 0.94);
+              omegaNew = omegaNew + (rollTarget - omegaNew) * blend;
+              // Clean rest stop when nearly motionless on flat/moderate ground
+              if (Math.abs(vtNew) < 5 && norm.y < -0.5) {
+                vtNew *= 0.45;
+                omegaNew = vtNew / rollR;
+                if (Math.abs(vtNew) < 1.5) {
+                  vtNew = 0;
+                  omegaNew = 0;
+                }
+              }
+            } else {
+              // Damp omega alongside tangential drag & cap extreme visual strobe speeds
+              omegaNew *= tangDrag;
+            }
+            b.omega = clamp(omegaNew, -16, 16);
+          }
+
+          b.vx = norm.x * vnNew + tx * vtNew;
+          b.vy = norm.y * vnNew + ty * vtNew;
+
+          // Flush separation on rolling contact eliminates micro-hop chatter on flat/sloped terrain
+          const pushOut = isRollingContact ? 0.15 : 2.2;
+          b.x = nx + norm.x * pushOut;
+          b.y = ny + norm.y * pushOut;
+          b.updateAABB();
+          break;
         }
-        b.x = nx + norm.x * 2.6;
-        b.y = ny + norm.y * 2.6;
+        b.x = nx + norm.x * 2.2;
+        b.y = ny + norm.y * 2.2;
         b.updateAABB();
         break;
       }
@@ -584,6 +659,9 @@ export class PhysicsWorld {
     }
 
     if (b.invInertia > 0) {
+      if (b.angularDamping > 0) {
+        b.omega *= Math.max(0, 1 - b.angularDamping * dt);
+      }
       b.angle += b.omega * dt;
     }
     b.updateAABB();
@@ -629,7 +707,11 @@ export class PhysicsWorld {
         b.wake();
         b.applyImpulse(jx, jy);
         if (b.invInertia > 0) {
-          b.omega += (nx >= 0 ? 1 : -1) * (3.5 + falloff * 7.5);
+          // Scale blast torque by rotational inertia so heavier bodies tumble naturally
+          // while clamping runaway angular speeds on overlapping explosions.
+          const inertiaScale = clamp(1 / Math.sqrt(Math.max(0.5, b.inertia / 45)), 0.35, 1.35);
+          const deltaOmega = (nx >= 0 ? 1 : -1) * (2.4 + falloff * 5.6) * inertiaScale;
+          b.omega = clamp(b.omega + deltaOmega, -14, 14);
         }
         affected.push({ body: b, dist, falloff });
       } else {

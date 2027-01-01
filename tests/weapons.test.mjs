@@ -728,6 +728,136 @@ test('Releasing Grappling Hook early preserves live spring-swing velocity', () =
   assert(character.vy <= -110, `Upward sling momentum preserved/boosted (vy=${character.vy.toFixed(1)})`);
 });
 
+// ---- Physically Accurate Rotational Kinematics ----
+
+test('Slow-rolling grenade matches no-slip rolling angular velocity and stops spinning at rest', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 500 });
+  const character = makeHeadlessCharacter({ x: 300, y: 500, facing: 1, aimAngle: -0.1 });
+  const scene = makeHeadlessScene({ terrain, characters: [character] });
+  const weapons = new WeaponSystem(scene);
+  character.selectWeaponById('grenade');
+
+  // Spawn a grenade gently rolling along the ground at 32 px/s
+  const proj = weapons._spawnProjectile({
+    owner: character,
+    weaponId: 'grenade',
+    statWeaponId: 'grenade',
+    kind: 'projectile',
+    x: 340,
+    y: 494,
+    vx: 32,
+    vy: 0,
+    windFactor: 0,
+    gravityFactor: 1,
+    damage: 50,
+    blastRadius: 82,
+    craterRadius: 62,
+    knockback: 510,
+    upwardBoost: 265,
+    bounces: true,
+    restitution: 0.56,
+    fuse: 5.0,
+    initialOmega: 0.3,
+  });
+
+  // Step ~0.25s while rolling slowly — omega should track vx / rollRadius (not fake 6 rad/s!)
+  stepWeaponAndPhysics(scene, weapons, 16);
+  assert(proj.alive && proj.body, 'Grenade still rolling before fuse expires');
+  const expectedRollOmega = proj.body.vx / proj.body.rollRadius;
+  assert(
+    Math.abs(proj.body.omega) < 3.5,
+    `Slow-rolling grenade spins slowly (omega=${proj.body.omega.toFixed(2)} rad/s, vx=${proj.body.vx.toFixed(1)} px/s)`
+  );
+  assertNear(
+    proj.body.omega,
+    expectedRollOmega,
+    0.75,
+    `Rolling omega matches v_t / rollRadius (${expectedRollOmega.toFixed(2)} rad/s)`
+  );
+  assertNear(proj.simRot, proj.body.angle, 1e-6, 'Rendered simRot follows physics body.angle');
+
+  // Step until grenade comes to rest on flat ground — spin must drop to ~0
+  stepWeaponAndPhysics(scene, weapons, 140);
+  assert(proj.alive && proj.body, 'Grenade still alive before 5s fuse');
+  assert(
+    Math.abs(proj.body.vx) < 2 && Math.abs(proj.body.omega) < 0.1,
+    `Resting grenade stops spinning cleanly (vx=${proj.body.vx.toFixed(2)}, omega=${proj.body.omega.toFixed(3)})`
+  );
+});
+
+test('Minimum-charge grenade drop launches with gentle spin rather than high fixed spin', () => {
+  const character = makeHeadlessCharacter({ x: 500, y: 500, facing: 1, aimAngle: -0.75 });
+  const scene = makeHeadlessScene({ characters: [character] });
+  const weapons = new WeaponSystem(scene);
+  character.selectWeaponById('grenade');
+
+  weapons.fireWeapon(character, TURN_CONFIG.CHARGE_START_RATIO);
+  const proj = weapons.projectiles[0];
+  assert(proj && proj.body, 'Grenade spawned');
+  assert(
+    Math.abs(proj.body.omega) < 0.5,
+    `Minimum-charge drop has gentle launch spin (omega=${proj.body.omega.toFixed(3)} rad/s)`
+  );
+});
+
+test('Boomerang preserves gyroscopic spin direction when looping back in mid-air', () => {
+  const character = makeHeadlessCharacter({ species: 'dog', x: 500, y: 500, facing: 1, aimAngle: -1.1 });
+  const scene = makeHeadlessScene({ characters: [character] });
+  const weapons = new WeaponSystem(scene);
+  character.selectWeaponById('boomerang_bone');
+
+  weapons.fireWeapon(character, 0.25);
+  const proj = weapons.projectiles[0];
+  assert(proj && proj.body, 'Boomerang spawned');
+  const initialSign = Math.sign(proj.body.omega);
+  assert(initialSign > 0, `Rightward boomerang spins clockwise (omega=${proj.body.omega.toFixed(2)})`);
+
+  let reversedVx = false;
+  for (let i = 0; i < 180 && proj.alive; i++) {
+    stepWeaponAndPhysics(scene, weapons, 1);
+    if (proj.alive && proj.body && proj.body.vx < -20) {
+      reversedVx = true;
+      assert(
+        Math.sign(proj.body.omega) === initialSign,
+        `Spin direction stays constant after reversal (vx=${proj.body.vx.toFixed(1)}, omega=${proj.body.omega.toFixed(2)})`
+      );
+      break;
+    }
+  }
+  assert(reversedVx, 'Boomerang reversed horizontal direction in mid-air');
+});
+
+test('Left-facing Paper Rocket initializes rotation cleanly on spawn without 1-frame snap', () => {
+  const character = makeHeadlessCharacter({ x: 500, y: 500, facing: -1, aimAngle: -0.25 });
+  const scene = makeHeadlessScene({ characters: [character] });
+  const weapons = new WeaponSystem(scene);
+  character.selectWeaponById('rocket');
+
+  weapons.fireWeapon(character, 0.5);
+  const proj = weapons.projectiles[0];
+  const expectedAngle = Math.atan2(proj.vy, proj.vx);
+  assertNear(proj.simRot, expectedAngle, 1e-4, 'simRot initialized to launch angle');
+  assertNear(proj.prevRot, expectedAngle, 1e-4, 'prevRot initialized to launch angle (no 1-frame flip)');
+});
+
+test('Dropped proximity mine settles flat on terrain instead of rolling away like a marble', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 500 });
+  const character = makeHeadlessCharacter({ species: 'dog', x: 500, y: 500, facing: 1 });
+  const scene = makeHeadlessScene({ terrain, characters: [character] });
+  const weapons = new WeaponSystem(scene);
+  character.selectWeaponById('squeaky_mine');
+
+  weapons.fireWeapon(character, 0.5);
+  const mine = weapons.mines[0];
+  assert(mine && mine.body, 'Mine spawned');
+  stepWeaponAndPhysics(scene, weapons, 120);
+  assert(
+    Math.abs(mine.body.omega) < 0.2 && Math.abs(mine.body.vx) < 5,
+    `Mine settles calmly on flat ground (vx=${mine.body.vx.toFixed(2)}, omega=${mine.body.omega.toFixed(3)})`
+  );
+  assert(Math.abs(mine.body.x - character.x) < 120, `Mine stays near drop site (dx=${(mine.body.x - character.x).toFixed(1)}px)`);
+});
+
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
   const res = suite.run();
   if (res.failed > 0) throw new Error(`${res.failed} test(s) failed in ${suite.name}`);

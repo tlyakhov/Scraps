@@ -25,10 +25,39 @@ export const WEAPON_CONFIG = Object.freeze({
   WALKER_HOP_VX: 162,
   WALKER_HOP_VY: -205,
   BOOMERANG_RETURN_ACCEL: COMBAT_CONFIG.BOOMERANG_RETURN_ACCEL,
-  BOOMERANG_SPIN_SPEED: 14,
-  BOUNCY_SPIN_SPEED: 6,
-  DEFAULT_SPIN_SPEED: 4,
+  BOOMERANG_SPIN_SPEED: 12.5,
+  BOUNCY_MAX_LAUNCH_SPIN: 5.5,
+  DEFAULT_MAX_LAUNCH_SPIN: 4.0,
+  LAUNCH_SPIN_SPEED_DIV: 165,
   PROJECTILE_MIN_POWER: 0.0,
+});
+
+/**
+ * Visual rolling radii (in world px, matching scaled projectile sprites) so bouncy
+ * projectiles roll without slipping (`omega = v_t / rollRadius`) against terrain.
+ */
+export const WEAPON_ROLL_RADIUS_MAP = Object.freeze({
+  grenade: 10.5,
+  yuzu_cluster: 10.0,
+  yuzu_wedge: 7.5,
+  hot_spring: 10.0,
+  melon_mortar: 12.0,
+  acorn: 8.5,
+  boomerang_bone: 11.0,
+  yarn_bomb: 10.0,
+  catnip_napalm: 9.5,
+  ember: 6.0,
+  pouch_cluster: 10.0,
+  outback_boomerang: 11.0,
+  moss_boulder: 11.5,
+  canopy_mortar: 12.0,
+  shell_ricochet: 11.5,
+  burrow_mortar: 11.5,
+  ember_lantern: 9.5,
+  leaf_boomerang: 10.5,
+  honeycomb_cluster: 10.0,
+  timber_geyser: 10.0,
+  pinecone_mortar: 10.0,
 });
 
 export const WEAPON_TEX_MAP = {

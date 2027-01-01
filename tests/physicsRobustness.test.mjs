@@ -505,6 +505,35 @@ test('Snow/ice biome causes rigid bodies to slide much farther than high-frictio
   assert(iceDist > grassDist * 2.0, `Ice slide (${iceDist.toFixed(1)}px) > 2x grass slide (${grassDist.toFixed(1)}px)`);
 });
 
+test('Explosion angular impulse scales inversely with rotational inertia and clamps runaway spin', () => {
+  const world = new PhysicsWorld({ gravity: 0, waterY: 900 });
+  const light = world.addBody(new RigidBody({ x: 260, y: 200, mass: 0.4, shape: new CircleShape(8) }));
+  const heavy = world.addBody(new RigidBody({ x: 260, y: 200, mass: 4.0, shape: new BoxShape(36, 28) }));
+
+  world.applyExplosion(200, 200, 140, { force: 340 });
+  assert(
+    Math.abs(light.omega) > Math.abs(heavy.omega),
+    `Light body spins faster than heavy body (${light.omega.toFixed(2)} vs ${heavy.omega.toFixed(2)})`
+  );
+
+  // Repeated overlapping blasts must stay bounded instead of accelerating into extreme spin
+  for (let i = 0; i < 6; i++) world.applyExplosion(200, 200, 140, { force: 400 });
+  assert(Math.abs(light.omega) <= 14.01, `Clamped angular speed <= 14 rad/s (got ${light.omega.toFixed(2)})`);
+});
+
+test('Grounded CircleShape decelerates smoothly on rough grass due to rolling resistance', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 400, biome: BIOME_DEFINITIONS.grass });
+  const world = new PhysicsWorld({ gravity: GRAVITY, waterY: 900, terrain });
+  const ball = world.addBody(
+    new RigidBody({ x: 200, y: 389, vx: 60, vy: 0, omega: 6, shape: new CircleShape(10), angularDamping: 0.25 })
+  );
+  for (let i = 0; i < 180; i++) world.stepFixed(1 / 60);
+  assert(
+    Math.abs(ball.vx) < 15 && Math.abs(ball.omega) < 1.5,
+    `Rolling circle slows cleanly on grass (vx=${ball.vx.toFixed(2)}, omega=${ball.omega.toFixed(2)})`
+  );
+});
+
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
   const res = suite.run();
   if (res.failed > 0) throw new Error(`${res.failed} test(s) failed in ${suite.name}`);
