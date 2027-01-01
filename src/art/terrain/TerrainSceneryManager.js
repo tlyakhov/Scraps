@@ -16,6 +16,18 @@ import {
 } from '../modularAssetLoader.js';
 import { getBackgroundPropBaseTint } from '../sceneLightingTint.js';
 
+export const SCENERY_DENSITY_CONFIG = Object.freeze({
+  LANDMARK_SCALE_MULT: 1.0,
+  LANDMARK_MIN_COUNT: 1,
+  LANDMARK_MAX_COUNT: 2,
+  LANDMARK_MIN_GAP_PX: 130,
+  LANDMARK_PAIR_GAP_PX: 520,
+  LARGE_BASE_COUNT: 12,
+  LARGE_MIN_GAP_PX: 96,
+  SMALL_BASE_COUNT: 21,
+  SMALL_MIN_GAP_PX: 54,
+});
+
 export function spawnBackgroundSceneryProps(renderer, rng) {
   const W = renderer.physics.width;
   const scaleCount = Math.max(0.7, W / 2880);
@@ -131,14 +143,20 @@ export function spawnBackgroundSceneryProps(renderer, rng) {
   };
 
   // 0. Curated Hero Landmarks (1-2 memorable biome focal points spaced widely across the map)
-  const landmarkCount = Math.max(1, Math.min(3, Math.round(2 * scaleCount)));
+  const landmarkCount = Math.max(
+    SCENERY_DENSITY_CONFIG.LANDMARK_MIN_COUNT,
+    Math.min(
+      SCENERY_DENSITY_CONFIG.LANDMARK_MAX_COUNT,
+      Math.round(SCENERY_DENSITY_CONFIG.LANDMARK_SCALE_MULT * scaleCount)
+    )
+  );
   const landmarkXs = [];
   for (let i = 0; i < landmarkCount; i++) {
     let pt = null;
     for (let tries = 0; tries < 24; tries++) {
-      const cand = pickValidSpot(110);
+      const cand = pickValidSpot(SCENERY_DENSITY_CONFIG.LANDMARK_MIN_GAP_PX);
       if (!cand) break;
-      if (landmarkXs.some((lx) => Math.abs(lx - cand.x) < 420)) continue;
+      if (landmarkXs.some((lx) => Math.abs(lx - cand.x) < SCENERY_DENSITY_CONFIG.LANDMARK_PAIR_GAP_PX)) continue;
       pt = cand;
       break;
     }
@@ -186,10 +204,10 @@ export function spawnBackgroundSceneryProps(renderer, rng) {
     }
   }
 
-  // 1. Large landmark biome props (trees, snow pines, streetlamps, brick pillars, glass spires, cattails)
-  const largeCount = Math.round(24 * scaleCount);
+  // 1. Large biome props (trees, snow pines, streetlamps, brick pillars, glass spires, cattails)
+  const largeCount = Math.round(SCENERY_DENSITY_CONFIG.LARGE_BASE_COUNT * scaleCount);
   for (let i = 0; i < largeCount; i++) {
-    const pt = pickValidSpot(58);
+    const pt = pickValidSpot(SCENERY_DENSITY_CONFIG.LARGE_MIN_GAP_PX);
     if (!pt) continue;
     const r = rng();
     const flip = rng() < 0.5;
@@ -238,9 +256,9 @@ export function spawnBackgroundSceneryProps(renderer, rng) {
   }
 
   // 2. Smaller ground-cover biome foliage & accents
-  const smallCount = Math.round(42 * scaleCount);
+  const smallCount = Math.round(SCENERY_DENSITY_CONFIG.SMALL_BASE_COUNT * scaleCount);
   for (let i = 0; i < smallCount; i++) {
-    const pt = pickValidSpot(30);
+    const pt = pickValidSpot(SCENERY_DENSITY_CONFIG.SMALL_MIN_GAP_PX);
     if (!pt) continue;
     const r = rng();
     const flip = rng() < 0.5;

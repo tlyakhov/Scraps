@@ -21,7 +21,7 @@ export function spawnLandscapeLights(renderer, rng) {
   const wy = renderer.physics.waterY || WATER_Y;
   const margin = Math.max(150, Math.round(W * 0.065));
   const usableW = Math.max(300, W - margin * 2);
-  const sectorCount = Math.max(6, Math.min(11, Math.round(W / 310)));
+  const sectorCount = Math.max(4, Math.min(6, Math.round(W / 600)));
   const sectorW = usableW / sectorCount;
 
   const lampFrames = {
@@ -48,7 +48,7 @@ export function spawnLandscapeLights(renderer, rng) {
   };
 
   const placeFixtureAt = (x, y, slope, biome, forcedKind = null, forcedFlip = null) => {
-    if (renderer.lights.length >= 16) return;
+    if (renderer.lights.length >= 8) return;
     const kind = forcedKind || pickLightKind(biome);
     const frames = lampFrames[kind];
     if (!frames || !frames.length) return;
@@ -167,7 +167,7 @@ export function spawnLandscapeLights(renderer, rng) {
 
   // 2. Add a light fixture on each elevated floating ledge not already closely lit!
   for (const ledge of renderer.physics.floatingLedges) {
-    if (renderer.lights.length >= 16) break;
+    if (renderer.lights.length >= 8) break;
     const lx = Math.round(ledge.lx + (rng() - 0.5) * ledge.lw * 0.55);
     // Scan specifically around the ledge's height rather than the ground far below
     let ly = null;

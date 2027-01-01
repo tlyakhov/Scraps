@@ -616,8 +616,8 @@ export function realizeWfcTerrain(terrain, wfcResult, biomePalette, rng) {
     }
   }
 
-  // Ensure every floating platform & large island has good nighttime visibility if WFC rolled sparse lights
-  const minDesiredLights = Math.max(5, Math.min(10, Math.round(W / 380)));
+  // Ensure every floating platform & large island has clean nighttime visibility without clutter
+  const minDesiredLights = Math.max(4, Math.min(6, Math.round(W / 620)));
   if (terrain.wfcLights.length < minDesiredLights) {
     for (let c = 2; c < gridCols - 2 && terrain.wfcLights.length < minDesiredLights; c += 2) {
       if (colSurfRow[c] === -1) continue;
