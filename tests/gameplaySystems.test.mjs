@@ -2163,7 +2163,21 @@ test('computeTerrainZoomCachePlan activates HD vector terrain on zoom, reuses ov
   assertEqual(zoomed.active, true, 'HD zoom overlay activates cleanly at 4x zoom');
   assertEqual(zoomed.needsRedraw, true, 'initial zoomed frame triggers vector rasterization');
   assert(zoomed.hdScale >= 2.5, `zoomed terrain scales up cleanly (got ${zoomed.hdScale})`);
-  assert(zoomed.texW <= 1440 && zoomed.texH <= 864, 'HD texture stays bounded within VRAM cap');
+  assert(zoomed.texW <= 1600 && zoomed.texH <= 960, 'HD texture stays bounded within VRAM cap');
+  assertNear(zoomed.scaleX * zoomed.worldSpanW, zoomed.texW, 1e-6, 'exact horizontal world-to-canvas mapping prevents position drift');
+  assertNear(zoomed.scaleY * zoomed.worldSpanH, zoomed.texH, 1e-6, 'exact vertical world-to-canvas mapping prevents position drift');
+
+  // Wide viewport at modest zoom that cannot reach >= 1.15x inside VRAM cap stays on 1x tiles (zero squish!)
+  const wideModest = computeTerrainZoomCachePlan({
+    camZoom: 1.3,
+    viewRect: { x: 0, y: 0, width: 1500, height: 900 },
+    worldW: 1920,
+    worldH: 1080,
+    terrainVersion: 1,
+    maxTexW: 1600,
+    maxTexH: 960,
+  });
+  assertEqual(wideModest.active, false, 'falls back cleanly to 1x tiles instead of squishing when view exceeds VRAM cap');
 
   // Small camera pan inside overscan margin reuses cached texture at zero redraw cost!
   const smallPan = computeTerrainZoomCachePlan({

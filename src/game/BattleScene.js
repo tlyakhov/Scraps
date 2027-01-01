@@ -1618,10 +1618,11 @@ export class BattleScene extends Phaser.Scene {
       perf?.markEndSpike('terrain.flushDirtyRedraw', tFlush);
     }
 
-    // Update camera zoom & scroll BEFORE rendering Scraps so zoom-invariant
-    // name/HP HUD tags read the exact current frame's zoom with zero 1-frame lag!
+    // Update camera zoom & scroll BEFORE rendering Scraps & HD vector terrain overlay
+    // so both name/HP HUD tags and zoomed terrain read exact current-frame camera state!
     perf?.begin('render.camera');
     this._updateCamera(renderDt);
+    this.terrainArt?.syncZoomOverlay?.();
     perf?.end('render.camera');
 
     if (this.terrainPhysics && this.physicsWorld) {

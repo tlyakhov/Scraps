@@ -252,6 +252,14 @@ export class TerrainArtRenderer {
   }
 
 
+  /**
+   * Synchronizes the zoom-adaptive HD vector terrain overlay immediately after camera
+   * scroll/zoom settles for the current frame (eliminating 1-frame camera lag).
+   */
+  syncZoomOverlay() {
+    updateTerrainZoomOverlay(this);
+  }
+
   update(dt) {
     this.elapsedTime += dt;
     for (let i = 0; i < this.animators.length; i++) {
@@ -262,7 +270,6 @@ export class TerrainArtRenderer {
         this.lightAnimators[i].update(dt);
       }
     }
-    updateTerrainZoomOverlay(this);
     this._updateTileFrustumCulling();
     // Frustum-cull the cropped GlassTerrainShader whenever the glass strip is off-screen
     if (this.glassDisplay && this.glassBounds) {

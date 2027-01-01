@@ -187,7 +187,7 @@ export function paintSoilInterior(renderer, ctx, minX, maxX, H) {
 
   ctx.save();
   // Broad watercolor/gouache tonal washes across wide spans so hills have organic warmth
-  for (let wx = Math.floor(minX / 360) * 360; wx <= maxX + 360; wx += 360) {
+  for (let wx = Math.floor((minX - 360) / 360) * 360; wx <= maxX + 360; wx += 360) {
     const cy = 440 + Math.abs(Math.sin(wx * 0.005)) * 280;
     const rad = 220 + Math.abs(Math.cos(wx * 0.009)) * 120;
     const wash = ctx.createRadialGradient(wx, cy, 20, wx, cy, rad);
@@ -211,9 +211,9 @@ export function paintSoilInterior(renderer, ctx, minX, maxX, H) {
       pts.push([x, y]);
     }
     ctx.beginPath();
-    ctx.moveTo(minX, H);
+    ctx.moveTo(pts[0][0], H);
     for (let i = 0; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.lineTo(maxX, H);
+    ctx.lineTo(pts[pts.length - 1][0], H);
     ctx.closePath();
     ctx.fillStyle = band % 2 === 0 ? 'rgba(54, 33, 18, 0.11)' : 'rgba(255, 245, 225, 0.055)';
     ctx.fill();
@@ -269,26 +269,49 @@ export function paintBiomeInteriorStyle(renderer, ctx, biome, clipPath, x0, x1, 
   const gradSpec = BIOME_INTERIOR_GRADS[biome];
   if (gradSpec) fillVGrad(ctx, minX, gradSpec[0], H, spanW, H, gradSpec[1]);
 
+  const worldSeed = (renderer.physics.seed || 1337) >>> 0;
+  const forEachWorldColumn = (colW, fn) => {
+    const startCol = Math.floor(minX / colW);
+    const endCol = Math.floor(maxX / colW);
+    for (let col = startCol; col <= endCol; col++) {
+      const colX = col * colW;
+      const colRng = createSeededRng((worldSeed ^ Math.imul(col + 1024, 73856093)) >>> 0);
+      fn(colX, colW, colRng);
+    }
+  };
+
   if (biome === 'dirt') {
+    const startX = Math.floor(minX / 28) * 28;
     for (let b = 0; b < 5; b++) {
       ctx.fillStyle = b % 2 === 0 ? 'rgba(84, 42, 18, 0.14)' : 'rgba(246, 224, 194, 0.08)';
       ctx.beginPath();
-      ctx.moveTo(minX, H);
-      for (let x = minX; x <= maxX; x += 28) ctx.lineTo(x, 420 + b * 145 + Math.sin(x * 0.009 + b) * 22);
-      ctx.lineTo(maxX, H);
+      ctx.moveTo(startX, H);
+      for (let x = startX; x <= maxX + 28; x += 28) ctx.lineTo(x, 420 + b * 145 + Math.sin(x * 0.009 + b) * 22);
+      ctx.lineTo(maxX + 28, H);
       ctx.closePath();
       ctx.fill();
     }
-    for (let i = 0; i < Math.round(spanW * 0.4); i++) {
-      ctx.fillStyle = rng() < 0.5 ? 'rgba(65, 36, 18, 0.22)' : 'rgba(235, 206, 174, 0.22)';
-      ctx.beginPath();
-      ctx.ellipse(minX + rng() * spanW, 220 + rng() * (H - 220), 2 + rng() * 3.5, 1.5 + rng() * 2.2, rng() * 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    forEachWorldColumn(128, (colX, colW, colRng) => {
+      for (let i = 0; i < 48; i++) {
+        ctx.fillStyle = colRng() < 0.5 ? 'rgba(65, 36, 18, 0.22)' : 'rgba(235, 206, 174, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(
+          colX + colRng() * colW,
+          220 + colRng() * (H - 220),
+          2 + colRng() * 3.5,
+          1.5 + colRng() * 2.2,
+          colRng() * 3,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    });
   } else if (biome === 'shallow_water') {
     ctx.strokeStyle = 'rgba(110, 178, 194, 0.16)';
     ctx.lineWidth = 4;
-    for (let x = minX; x < maxX; x += 36) {
+    const startX = Math.floor(minX / 36) * 36;
+    for (let x = startX; x <= maxX + 36; x += 36) {
       ctx.beginPath();
       ctx.moveTo(x, 220);
       ctx.quadraticCurveTo(x + 14, H * 0.55, x - 8, H);
@@ -296,7 +319,8 @@ export function paintBiomeInteriorStyle(renderer, ctx, biome, clipPath, x0, x1, 
     }
   } else if (biome === 'snow_ice') {
     ctx.fillStyle = 'rgba(240, 250, 255, 0.15)';
-    for (let x = minX - 240; x < maxX + 240; x += 72) {
+    const startX = Math.floor((minX - 240) / 72) * 72;
+    for (let x = startX; x <= maxX + 240; x += 72) {
       ctx.beginPath();
       ctx.moveTo(x, 140);
       ctx.lineTo(x + 42, 140);
@@ -307,14 +331,17 @@ export function paintBiomeInteriorStyle(renderer, ctx, biome, clipPath, x0, x1, 
     }
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
     ctx.lineWidth = 1.6;
-    for (let i = 0; i < Math.round(spanW * 0.04); i++) {
-      const cx = minX + rng() * spanW, cy = 240 + rng() * (H - 300);
-      ctx.beginPath();
-      ctx.moveTo(cx - 24, cy - 10);
-      ctx.lineTo(cx, cy + 4);
-      ctx.lineTo(cx + 22, cy - 14);
-      ctx.stroke();
-    }
+    forEachWorldColumn(128, (colX, colW, colRng) => {
+      for (let i = 0; i < 5; i++) {
+        const cx = colX + colRng() * colW;
+        const cy = 240 + colRng() * (H - 300);
+        ctx.beginPath();
+        ctx.moveTo(cx - 24, cy - 10);
+        ctx.lineTo(cx, cy + 4);
+        ctx.lineTo(cx + 22, cy - 14);
+        ctx.stroke();
+      }
+    });
   } else if (biome === 'concrete') {
     const panelW = 112, panelH = 74;
     // Per-panel subtle cast-cardstock tonal variation (quiet contrast behind Scraps)
@@ -345,21 +372,24 @@ export function paintBiomeInteriorStyle(renderer, ctx, biome, clipPath, x0, x1, 
         ctx.fill();
       }
     }
-    // Delicate weathered hairline fissures
+    // World-locked deterministic fissures & speckles (never shift on pan/zoom redraw!)
     ctx.strokeStyle = 'rgba(46, 52, 60, 0.22)';
     ctx.lineWidth = 1.1;
-    for (let i = 0; i < Math.round(spanW * 0.025); i++) {
-      const cx = minX + rng() * spanW, cy = 220 + rng() * (H - 260);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + (rng() - 0.5) * 28, cy + 12 + rng() * 18);
-      ctx.lineTo(cx + (rng() - 0.5) * 34, cy + 28 + rng() * 20);
-      ctx.stroke();
-    }
-    for (let i = 0; i < Math.round(spanW * 0.36); i++) {
-      ctx.fillStyle = rng() < 0.5 ? 'rgba(245, 248, 250, 0.13)' : 'rgba(42, 47, 54, 0.13)';
-      ctx.fillRect(minX + rng() * spanW, 180 + rng() * (H - 180), 2.1, 2.1);
-    }
+    forEachWorldColumn(128, (colX, colW, colRng) => {
+      for (let i = 0; i < 3; i++) {
+        const cx = colX + colRng() * colW;
+        const cy = 220 + colRng() * (H - 260);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + (colRng() - 0.5) * 28, cy + 12 + colRng() * 18);
+        ctx.lineTo(cx + (colRng() - 0.5) * 34, cy + 28 + colRng() * 20);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 44; i++) {
+        ctx.fillStyle = colRng() < 0.5 ? 'rgba(245, 248, 250, 0.13)' : 'rgba(42, 47, 54, 0.13)';
+        ctx.fillRect(colX + colRng() * colW, 180 + colRng() * (H - 180), 2.1, 2.1);
+      }
+    });
   } else if (biome === 'brick') {
     // Quieter weathered limestone mortar so characters read crisply over brick walls
     ctx.fillStyle = '#D5C6B2';

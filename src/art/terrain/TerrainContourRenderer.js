@@ -180,34 +180,26 @@ export function syncTilesFromBackingCanvases(renderer, dirtyRect = null) {
 
 
 export function updateTileFrustumCulling(renderer) {
-  // When the zoom-adaptive vector terrain overlay covers the viewport, hide 1x tiles
-  // so no blurry low-res edge pixels peek behind the vector contour and zero overdraw occurs!
-  if (renderer.hdZoomActive && renderer.hdZoomSprite && renderer.hdZoomSprite.visible) {
-    for (let i = 0; i < renderer.mainTiles.length; i++) {
-      const mt = renderer.mainTiles[i];
-      if (mt.sprite.visible) mt.sprite.setVisible(false);
-    }
-    return;
-  }
-
   const wv = renderer.scene.cameras?.main?.worldView;
   const hasView = !!(wv && wv.width > 1 && wv.height > 1);
   const vL = hasView ? wv.x - 24 : -Infinity;
   const vR = hasView ? wv.x + wv.width + 24 : Infinity;
   const vT = hasView ? wv.y - 24 : -Infinity;
   const vB = hasView ? wv.y + wv.height + 24 : Infinity;
+  const hdCoversMain = !!(renderer.hdZoomActive && renderer.hdZoomSprite && renderer.hdZoomSprite.visible);
 
   for (let i = 0; i < renderer.mainTiles.length; i++) {
     const mt = renderer.mainTiles[i];
     const st = renderer.shadowTiles[i];
-    const vis =
+    const inView =
       mt.hasSolid &&
       mt.x + mt.w >= vL &&
       mt.x <= vR &&
       mt.y + mt.h >= vT &&
       mt.y <= vB;
-    if (mt.sprite.visible !== vis) mt.sprite.setVisible(vis);
-    if (st.sprite.visible !== vis) st.sprite.setVisible(vis);
+    const mainVis = inView && !hdCoversMain;
+    if (mt.sprite.visible !== mainVis) mt.sprite.setVisible(mainVis);
+    if (st.sprite.visible !== inView) st.sprite.setVisible(inView);
   }
 }
 

@@ -27,15 +27,36 @@ import {
 export const TERRAIN_ZOOM_CONFIG = Object.freeze({
   ACTIVATE_ZOOM: 1.28,
   DEACTIVATE_ZOOM: 1.18,
+  MIN_EFFECTIVE_HD_SCALE: 1.15,
   OVERSCAN_FRAC: 0.18,
   MIN_OVERSCAN_PX: 24,
   ZOOM_DRIFT_REDRAW_FRAC: 0.12,
   MAX_HD_SCALE: 8.0,
-  MAX_TEX_W: 1440,
-  MAX_TEX_H: 864,
-  TEX_SIZE_QUANT_PX: 64,
+  MAX_TEX_W: 1600,
+  MAX_TEX_H: 960,
   HD_OVERLAY_DEPTH: 20.05,
 });
+
+/**
+ * Computes the exact live camera worldView rectangle directly from `(scrollX, scrollY, zoom, width, height)`
+ * so the HD zoom overlay NEVER reads a 1-frame-stale `cam.worldView` after camera zoom/pan!
+ */
+export function computeLiveCameraWorldRect(cam) {
+  if (!cam) return null;
+  const zoom = Math.max(0.05, cam.zoom || 1);
+  const w = cam.width || 1280;
+  const h = cam.height || 720;
+  const viewW = w / zoom;
+  const viewH = h / zoom;
+  const halfW = w * 0.5;
+  const halfH = h * 0.5;
+  return {
+    x: (cam.scrollX || 0) + halfW - halfW / zoom,
+    y: (cam.scrollY || 0) + halfH - halfH / zoom,
+    width: viewW,
+    height: viewH,
+  };
+}
 
 /**
  * Pure cache planner for the zoom-adaptive HD vector terrain overlay.
@@ -103,15 +124,20 @@ export function computeTerrainZoomCachePlan({
   const worldSpanW = Math.max(2, x1 - x0);
   const worldSpanH = Math.max(2, y1 - y0);
 
-  // Target native screen pixel density, cleanly bounded by max texture dimensions
+  // Target native screen pixel density, NEVER exceeding maxTexW / maxTexH!
+  // If the visible world span is too wide to achieve >= 1.15x density inside the VRAM cap,
+  // stay cleanly on the 1x tiles instead of mis-scaling or clipping the canvas!
   const maxScaleW = maxTexW / worldSpanW;
   const maxScaleH = maxTexH / worldSpanH;
-  const hdScale = Math.max(
-    1.1,
-    Math.min(TERRAIN_ZOOM_CONFIG.MAX_HD_SCALE, safeZoom, maxScaleW, maxScaleH)
-  );
-  const texW = Math.max(2, Math.min(maxTexW, Math.ceil(worldSpanW * hdScale)));
-  const texH = Math.max(2, Math.min(maxTexH, Math.ceil(worldSpanH * hdScale)));
+  const hdScale = Math.min(TERRAIN_ZOOM_CONFIG.MAX_HD_SCALE, safeZoom, maxScaleW, maxScaleH);
+  if (hdScale < TERRAIN_ZOOM_CONFIG.MIN_EFFECTIVE_HD_SCALE) {
+    return { active: false, needsRedraw: false };
+  }
+  const texW = Math.max(2, Math.min(maxTexW, Math.round(worldSpanW * hdScale)));
+  const texH = Math.max(2, Math.min(maxTexH, Math.round(worldSpanH * hdScale)));
+  // Exact inverse of `setDisplaySize(worldSpanW, worldSpanH)` -> 0.000000 px world alignment error!
+  const scaleX = texW / worldSpanW;
+  const scaleY = texH / worldSpanH;
 
   return {
     active: true,
@@ -125,6 +151,8 @@ export function computeTerrainZoomCachePlan({
     worldSpanW,
     worldSpanH,
     hdScale,
+    scaleX,
+    scaleY,
     texW,
     texH,
   };
@@ -148,8 +176,7 @@ function paintVectorWoodenBarriers(renderer, ctx, x0, y0, x1, y1) {
  * Paints crisp vector procedural biome interiors for `[x0..x1, y0..y1]` directly at `hdScale`.
  */
 function paintHdVectorInterior(renderer, ctx, plan) {
-  const { x0, y0, x1, y1, worldSpanW, worldSpanH, hdScale, texW, texH } = plan;
-  const H = renderer.physics.height;
+  const { x0, y0, x1, y1, worldSpanW, worldSpanH } = plan;
 
   // 1. Start with the pre-baked interior as base so fossils/corrugated windows/bedrock preserve seamlessly
   if (renderer.interiorCanvas) {
@@ -160,18 +187,17 @@ function paintHdVectorInterior(renderer, ctx, plan) {
     );
   }
 
-  // 2. Re-paint procedural vector biome patterns (bricks, concrete panels, soil strata, dirt, snow)
-  //    strictly inside the zoomed world slice so every seam & brick edge is vector-crisp!
+  // 2. Re-paint procedural vector biome patterns using fixed world-grid deterministic cells
+  //    (zero pan/zoom flicker — identical pebbles, bricks, strata & cracks at every zoom!)
   const zones = renderer.opaqueBlendZones || [];
   const F = renderer.biomeBlendHalfW || 24;
   if (zones.length === 1) {
     const z = zones[0];
     if (z.biome !== 'glass') {
-      const rng = createSeededRng((renderer.physics.seed + 777 + Math.floor(x0 / 64) * 13) >>> 0);
+      const rng = createSeededRng((renderer.physics.seed + 777) >>> 0);
       renderer._paintBiomeInteriorStyle(ctx, z.biome, null, x0 - 4, x1 + 4, rng);
     }
   } else if (zones.length > 1) {
-    // Only overpaint crisp interior where a single biome dominates (avoiding seam artifacts)
     for (let zi = 0; zi < zones.length; zi++) {
       const z = zones[zi];
       if (z.biome === 'glass') continue;
@@ -212,13 +238,14 @@ function paintHdVectorInterior(renderer, ctx, plan) {
   renderer._paintSolidOutcrops(ctx);
   paintVectorWoodenBarriers(renderer, ctx, x0, y0, x1, y1);
 
-  // 4. Screen-density cardstock paper grain (keeps fiber texture crisp instead of magnified!)
+  // 4. World-locked cardstock paper grain (fixed 0.5x world tile scale anchored at world (0,0)
+  //    so fibers NEVER swim or flicker when zooming or panning!)
   ctx.save();
-  ctx.scale(1 / hdScale, 1 / hdScale);
+  ctx.scale(0.5, 0.5);
   const grainPat = ctx.createPattern(getPaperGrainCanvas(), 'repeat');
   if (grainPat) {
     ctx.fillStyle = grainPat;
-    ctx.fillRect(x0 * hdScale, y0 * hdScale, texW, texH);
+    ctx.fillRect(x0 * 2, y0 * 2, worldSpanW * 2, worldSpanH * 2);
   }
   ctx.restore();
 }
@@ -231,9 +258,10 @@ export function updateTerrainZoomOverlay(renderer) {
   const cam = renderer.scene?.cameras?.main;
   if (!cam || !renderer._cachedContours || !renderer._cachedClipPath) return;
 
+  const liveRect = computeLiveCameraWorldRect(cam);
   const plan = computeTerrainZoomCachePlan({
     camZoom: cam.zoom,
-    viewRect: cam.worldView,
+    viewRect: liveRect,
     worldW: renderer.physics.width,
     worldH: renderer.physics.height,
     terrainVersion: renderer._terrainGeometryVersion || 0,
@@ -260,12 +288,10 @@ export function updateTerrainZoomOverlay(renderer) {
   const key = renderer.hdZoomTexKey || 'terrain_hd_zoom';
   renderer.hdZoomTexKey = key;
 
-  // Allocate or resize reusable HD canvas texture cleanly
-  if (
-    !renderer.hdZoomTex ||
-    renderer.hdZoomTex.width !== plan.texW ||
-    renderer.hdZoomTex.height !== plan.texH
-  ) {
+  // Allocate or resize reusable HD canvas texture cleanly (use exact canvas dimensions)
+  const curW = renderer.hdZoomTex?.canvas?.width || 0;
+  const curH = renderer.hdZoomTex?.canvas?.height || 0;
+  if (!renderer.hdZoomTex || curW !== plan.texW || curH !== plan.texH) {
     if (renderer.hdZoomSprite) {
       renderer.hdZoomSprite.destroy();
       renderer.hdZoomSprite = null;
@@ -287,7 +313,8 @@ export function updateTerrainZoomOverlay(renderer) {
   ctx.clearRect(0, 0, plan.texW, plan.texH);
 
   ctx.save();
-  ctx.scale(plan.hdScale, plan.hdScale);
+  // Exact mapping: world [x0..x1, y0..y1] -> canvas [0..texW, 0..texH] (0.000 px alignment error!)
+  ctx.scale(plan.scaleX, plan.scaleY);
   ctx.translate(-plan.x0, -plan.y0);
   ctx.clip(renderer._cachedClipPath, 'nonzero');
 
