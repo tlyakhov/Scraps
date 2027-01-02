@@ -6,8 +6,7 @@ import {
   WATER_Y,
   GRAVITY,
   MAX_WIND,
-  TURN_DURATION,
-  RETREAT_DURATION,
+  CTF_CONFIG,
   CHARACTER_MAX_HP,
   MAP_THEMES,
 } from './constants.js';
@@ -17,10 +16,10 @@ import { readJsonStorage, writeJsonStorage } from '../storage/storageAdapter.js'
 const STORAGE_KEY = 'scraps_match_rules_v1';
 
 export const MAP_SIZE_PRESETS = {
-  compact: { id: 'compact', label: 'Compact (1920×1080)', worldW: 1920, worldH: 1080 },
-  standard: { id: 'standard', label: 'Standard (2880×1340)', worldW: WORLD_W, worldH: WORLD_H },
-  large: { id: 'large', label: 'Large (3600×1560)', worldW: 3600, worldH: 1560 },
-  epic: { id: 'epic', label: 'Epic (4320×1760)', worldW: 4320, worldH: 1760 },
+  compact: { id: 'compact', label: 'Compact (3840×1200)', worldW: 3840, worldH: 1200 },
+  standard: { id: 'standard', label: 'Standard (5760×1340)', worldW: WORLD_W, worldH: WORLD_H },
+  large: { id: 'large', label: 'Large (6720×1480)', worldW: 6720, worldH: 1480 },
+  epic: { id: 'epic', label: 'Epic (7680×1600)', worldW: 7680, worldH: 1600 },
 };
 
 export const TERRAIN_ARCHETYPE_OPTIONS = [
@@ -82,11 +81,11 @@ export const DEFAULT_MATCH_RULES = {
   teamBDamageScale: 1.0,
   teamCDamageScale: 1.0,
   teamDDamageScale: 1.0,
-  spawnLayout: 'mixed', // 'mixed' | 'opposed'
-  teamASpread: 0.85, // 0.10 (clustered) .. 1.0 (full width)
-  teamBSpread: 0.85,
-  teamCSpread: 0.85,
-  teamDSpread: 0.85,
+  spawnLayout: 'opposed', // 'opposed' (CTF bases) | 'mixed'
+  teamASpread: 0.45, // 0.10 (clustered) .. 1.0 (full width)
+  teamBSpread: 0.45,
+  teamCSpread: 0.45,
+  teamDSpread: 0.45,
 
   // Diorama & Battlefield
   themeId: 'random', // 'random' | 'meadow' | 'autumn' | 'coastal'
@@ -98,9 +97,11 @@ export const DEFAULT_MATCH_RULES = {
   waterPct: 12, // % of battlefield height taken up by ocean water
   emptySpacePct: 46, // derived: 100 - terrainPct - waterPct
 
-  // Turn Flow & Physics Mechanics
-  turnDuration: TURN_DURATION, // 10..120s
-  retreatDuration: RETREAT_DURATION, // 0..10s
+  // Real-Time Capture the Flag & Physics Mechanics
+  targetScore: CTF_CONFIG.DEFAULT_TARGET_SCORE, // 1..10 flag captures to win
+  flagReturnTime: CTF_CONFIG.FLAG_AUTO_RETURN_SEC, // 5..60s dropped flag auto-return
+  classicCtfReturnRule: true, // Own flag must be at base to score a capture
+  cooldownScale: 1.0, // 0.4..2.0 weapon cooldown multiplier
   gravityScale: 1.0, // 0.3..2.0
   maxWind: MAX_WIND, // 0..350
   knockbackScale: 1.0, // 0.25..2.5
@@ -129,8 +130,8 @@ export const CUSTOM_MODE_PRESETS = [
       teamAStartHp: 200,
       teamBStartHp: 200,
       mapSize: 'compact',
-      turnDuration: 30,
-      retreatDuration: 2.0,
+      targetScore: 3,
+      cooldownScale: 0.7,
       spawnLayout: 'opposed',
       ammoMode: 'double',
     },
@@ -178,7 +179,7 @@ export const CUSTOM_MODE_PRESETS = [
       teamADamageScale: 0.65,
       teamBDamageScale: 0.65,
       suddenDeathTurn: 6,
-      retreatDuration: 1.5,
+      cooldownScale: 0.8,
       teamASpread: 0.65,
       teamBSpread: 0.65,
     },
@@ -200,7 +201,7 @@ export const CUSTOM_MODE_PRESETS = [
       teamBSpread: 0.78,
       teamCSpread: 0.78,
       teamDSpread: 0.78,
-      turnDuration: 35,
+      targetScore: 5,
       ammoMode: 'double',
     },
   },
@@ -217,7 +218,7 @@ export const CUSTOM_MODE_PRESETS = [
       spawnLayout: 'opposed',
       teamASpread: 0.9,
       teamBSpread: 0.9,
-      turnDuration: 35,
+      targetScore: 5,
       craterScale: 1.35,
       ammoMode: 'double',
       suddenDeathTurn: 16,
@@ -234,8 +235,8 @@ export const CUSTOM_MODE_PRESETS = [
       teamACharacterCount: 3,
       teamBCharacterCount: 3,
       biomeMix: 'wild_mix',
-      turnDuration: 30,
-      retreatDuration: 3.0,
+      targetScore: 2,
+      cooldownScale: 0.85,
       ammoMode: 'double',
       suddenDeathTurn: 16,
     },
@@ -277,7 +278,7 @@ export function normalizeMatchRules(raw = {}) {
   const ammoMode = ['standard', 'double', 'unlimited'].includes(src.ammoMode)
     ? src.ammoMode
     : 'standard';
-  const spawnLayout = src.spawnLayout === 'opposed' ? 'opposed' : 'mixed';
+  const spawnLayout = src.spawnLayout === 'mixed' ? 'mixed' : 'opposed';
   const rawDayTurns = Math.round(clamp(src.dayCycleTurns, 0, 12, DEFAULT_MATCH_RULES.dayCycleTurns));
   const dayCycleTurns = rawDayTurns === 1 ? 2 : rawDayTurns;
   const rawSd = Math.round(clamp(src.suddenDeathTurn, 0, 30, DEFAULT_MATCH_RULES.suddenDeathTurn));
@@ -319,8 +320,10 @@ export function normalizeMatchRules(raw = {}) {
     waterPct,
     emptySpacePct,
 
-    turnDuration: Math.round(clamp(src.turnDuration, 10, 120, TURN_DURATION)),
-    retreatDuration: Number(clamp(src.retreatDuration, 0, 10, RETREAT_DURATION).toFixed(1)),
+    targetScore: Math.round(clamp(src.targetScore, 1, 10, CTF_CONFIG.DEFAULT_TARGET_SCORE)),
+    flagReturnTime: Math.round(clamp(src.flagReturnTime, 5, 60, CTF_CONFIG.FLAG_AUTO_RETURN_SEC)),
+    classicCtfReturnRule: src.classicCtfReturnRule !== false,
+    cooldownScale: Number(clamp(src.cooldownScale, 0.4, 2.0, 1.0).toFixed(2)),
     gravityScale: Number(clamp(src.gravityScale, 0.3, 2.0, 1.0).toFixed(2)),
     maxWind: Math.round(clamp(src.maxWind, 0, 350, MAX_WIND)),
     knockbackScale: Number(clamp(src.knockbackScale, 0.25, 2.5, 1.0).toFixed(2)),

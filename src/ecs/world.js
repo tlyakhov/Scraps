@@ -35,6 +35,7 @@ export const COMPONENT = Object.freeze({
   LIFETIME: 'lifetime',
   RENDER_BINDING: 'renderBinding',
   CHARACTER_REF: 'characterRef',
+  FLAG: 'flag',
 });
 
 /**

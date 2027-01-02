@@ -66,6 +66,9 @@ export class GameOverUI {
 
   show({
     winnerSlot,
+    winReason = 'elimination',
+    scores = null,
+    targetScore = 3,
     activeSlotIds = null,
     slotConfigs,
     matchLog,
@@ -77,6 +80,9 @@ export class GameOverUI {
     this.nav.hideAirstrikeHint();
     this.nav.refreshMatchupSelectors();
     this.nav.syncTitleTrophyBadge();
+    this._lastWinReason = winReason;
+    this._lastScores = scores || {};
+    this._lastTargetScore = targetScore || 3;
 
     const slots =
       Array.isArray(activeSlotIds) && activeSlotIds.length > 0
@@ -163,7 +169,12 @@ export class GameOverUI {
         this.els.title.style.color = pal.colorDark;
       }
       if (this.els.sub) {
-        this.els.sub.textContent = `Outplayed ${othersText} on ${summary.themeName} (${summary.modeLabel}).`;
+        const scoreParts = slots.map((id) => `${slotConfigs?.[id]?.name || id} ${this._lastScores?.[id] ?? 0}`);
+        const reasonStr =
+          this._lastWinReason === 'flag_capture'
+            ? `Captured ${this._lastTargetScore} flags (${scoreParts.join(' – ')})`
+            : `Eliminated ${othersText} (${scoreParts.join(' – ')})`;
+        this.els.sub.textContent = `${reasonStr} on ${summary.themeName}.`;
       }
     } else {
       if (this.els.kicker) this.els.kicker.textContent = 'Mutual Confetti!';

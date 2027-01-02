@@ -19,6 +19,7 @@
 import {
   BATTLE_PHASE,
   COMBAT_CONFIG,
+  CTF_CONFIG,
   DAMAGE_CAUSE,
   TURN_CONFIG,
   getAllWeaponDisplayNames,
@@ -509,287 +510,57 @@ export class MatchSimulation {
   }
 
   /**
-   * Starts `BATTLE_PHASE.RETREAT` immediately on the host (shared by immediate post-shot
-   * retreat and post-grapple retreat).
-   */
-  _enterRetreatPhase() {
-    const host = this.host;
-    host._allowRetreatAfterShot = false;
-    this._setHostPhase(BATTLE_PHASE.RETREAT);
-    host.retreatTimer = host.retreatDuration;
-    if (host.activeCharacter?.isAI && typeof host.ai?.startRetreat === 'function') {
-      host.ai.startRetreat(host.activeCharacter);
-    }
-  }
-
-  /**
-   * Applies canonical post-shot phase and continuation-flag transitions shared by both
-   * live `BattleScene` and `HeadlessBattleSimulator`.
+   * Steps real-time wind drift, Capture the Flag state, and victory conditions
+   * (first team to `targetScore` flag captures OR sole surviving team by elimination).
    *
-   * All turn-ending weapons enter `RETREAT` immediately upon firing so players must
-   * scramble to cover while projectiles fly; Grappling Hook is the sole exception
-   * (waits in `FIRING` until the grapple swing completes before entering `RETREAT`).
-   *
-   * @param {object} weapon - Fired weapon definition.
-   * @param {object} result - Result returned by `WeaponSystem.fireWeapon()`.
-   * @param {{isTrainingMode?:boolean, onSyncWeapon?:()=>void, onStandardShot?:()=>void}} [options]
-   */
-  resolveWeaponShot(weapon, result, { isTrainingMode = false, onSyncWeapon = null, onStandardShot = null } = {}) {
-    const host = this.host;
-    const isGrapple = weapon?.kind === 'grapple' || !!result.asyncAction;
-    const canRetreatNow =
-      !isTrainingMode &&
-      !isGrapple &&
-      !!result.allowRetreat &&
-      host.retreatDuration > 0 &&
-      !!host.activeCharacter?.alive;
-
-    if (result.keepTurn) {
-      host._multiShotActive = false;
-      host._allowRetreatAfterShot = false;
-      if (result.asyncAction) {
-        host._resumePlayingAfterShot = true;
-        this._setHostPhase(BATTLE_PHASE.FIRING);
-      } else {
-        host._resumePlayingAfterShot = false;
-        host.activeCharacter.ensureValidWeapon();
-        onSyncWeapon?.();
-      }
-    } else if (result.isMultiShot) {
-      if (!host._multiShotActive) {
-        host._multiShotActive = true;
-        host.shotsRemainingThisTurn = (weapon?.shotsPerTurn || 2) - 1;
-        host.activeCharacter.consumeSelectedAmmo();
-        this._setHostPhase(BATTLE_PHASE.FIRING);
-        host._resumePlayingAfterShot = true;
-      } else {
-        host._multiShotActive = false;
-        host.shotsRemainingThisTurn = 0;
-        host._resumePlayingAfterShot = !!isTrainingMode;
-        if (canRetreatNow) {
-          this._enterRetreatPhase();
-          onStandardShot?.();
-        } else {
-          this._setHostPhase(BATTLE_PHASE.FIRING);
-          host._allowRetreatAfterShot = !isTrainingMode && !!result.allowRetreat;
-        }
-      }
-    } else {
-      host._multiShotActive = false;
-      host._resumePlayingAfterShot = !!isTrainingMode;
-      if (canRetreatNow) {
-        this._enterRetreatPhase();
-      } else {
-        host._allowRetreatAfterShot = isTrainingMode ? false : !!result.allowRetreat;
-        this._setHostPhase(BATTLE_PHASE.FIRING);
-      }
-      onStandardShot?.();
-    }
-  }
-
-  /**
-   * Canonical active-Scrap turn-ending damage rule: any damage taken by the active
-   * Scrap during `PLAYING`, `RETREAT`, or resumable `FIRING` cuts the turn/retreat short
-   * and transitions cleanly into `SETTLING`.
-   *
-   * @param {object} scrap
-   * @returns {{interrupted:boolean, wasRetreat:boolean}}
-   */
-  interruptActiveTurnOnDamage(character) {
-    const host = this.host;
-    if (host._turnEndedByDamage) {
-      return { interrupted: false, wasRetreat: false };
-    }
-    const wasPlaying = host.phase === BATTLE_PHASE.PLAYING;
-    const wasRetreat = host.phase === BATTLE_PHASE.RETREAT;
-    const wasFiringResumable =
-      host.phase === BATTLE_PHASE.FIRING &&
-      (host._resumePlayingAfterShot || host._allowRetreatAfterShot || host._multiShotActive);
-
-    if (!wasPlaying && !wasRetreat && !wasFiringResumable) {
-      return { interrupted: false, wasRetreat: false };
-    }
-
-    host._turnEndedByDamage = true;
-    host._multiShotActive = false;
-    host._resumePlayingAfterShot = false;
-    host._allowRetreatAfterShot = false;
-    host.shotsRemainingThisTurn = 0;
-
-    if (character) {
-      character.isCharging = false;
-      character.chargeRatio = 0;
-      character.setWeaponVisible?.(false);
-    }
-    host.ai?.cancel();
-
-    if (wasPlaying || wasRetreat) {
-      this._setHostPhase(BATTLE_PHASE.SETTLING);
-      host.settleTimer = TURN_CONFIG.SETTLE_AFTER_DAMAGE_SEC;
-    }
-    return { interrupted: true, wasRetreat };
-  }
-
-  /**
-   * Canonical early turn end (e.g., player/AI skips remainder of `PLAYING` or `RETREAT`).
-   *
-   * @param {{settleSec?:number}} [options]
-   * @returns {boolean} True if phase transitioned to `SETTLING`.
-   */
-  endTurnEarly({ settleSec = 0.55 } = {}) {
-    const host = this.host;
-    if (!host.matchRunning) return false;
-    if (host.phase === BATTLE_PHASE.PLAYING || host.phase === BATTLE_PHASE.RETREAT) {
-      if (host.activeCharacter) {
-        host.activeCharacter.isCharging = false;
-        host.activeCharacter.chargeRatio = 0;
-      }
-      host.ai?.cancel();
-      host._multiShotActive = false;
-      this._setHostPhase(BATTLE_PHASE.SETTLING);
-      host.settleTimer = settleSec;
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * Executes one fixed-timestep tick of the canonical 5-phase turn state machine
-   * (`TURN_INTRO` -> `PLAYING` -> `FIRING` -> `RETREAT` -> `SETTLING`), shared
-   * identically between `BattleScene` and `HeadlessBattleSimulator`.
+   * Shared verbatim by live `BattleScene` and headless `HeadlessBattleSimulator`.
    *
    * @param {number} dt - Fixed timestep delta in seconds.
-   * @param {object} [hooks={}] - Optional host presentation/telemetry hooks.
+   * @param {object} [hooks={}]
    */
-  stepTurnStateMachine(dt, hooks = {}) {
+  stepRealTimeMatch(dt, hooks = {}) {
     const host = this.host;
-    const isTrainingMode = !!hooks.isTrainingMode;
+    if (!host.matchRunning || host.phase !== BATTLE_PHASE.LIVE) return;
 
-    switch (host.phase) {
-      case BATTLE_PHASE.TURN_INTRO:
-        host.introTimer -= dt;
-        if (host.introTimer <= 0) {
-          this._setHostPhase(BATTLE_PHASE.PLAYING);
-          if (host.activeCharacter?.alive && host.activeCharacter.isAI) {
-            host.ai.startTurn(host.activeCharacter);
-          }
-          hooks.onPhaseChanged?.();
-        }
-        return;
+    host.matchTimeSec = (host.matchTimeSec || 0) + dt;
 
-      case BATTLE_PHASE.PLAYING: {
-        if (!host.activeCharacter || !host.activeCharacter.alive) {
-          host.ai.cancel();
-          this._setHostPhase(BATTLE_PHASE.SETTLING);
-          host.settleTimer = TURN_CONFIG.SETTLE_AFTER_DEATH_SEC;
-          hooks.onPhaseChanged?.();
-          return;
-        }
-
-        if (!isTrainingMode) {
-          host.turnTimer = Math.max(0, host.turnTimer - dt);
-          hooks.onTurnTimerTick?.(host.turnTimer);
-
-          if (host.turnTimer <= 0) {
-            host.activeCharacter.isCharging = false;
-            host.activeCharacter.chargeRatio = 0;
-            host.ai.cancel();
-            hooks.onTurnTimeout?.();
-            this._setHostPhase(BATTLE_PHASE.SETTLING);
-            host.settleTimer = TURN_CONFIG.SETTLE_AFTER_TIMEOUT_SEC;
-            hooks.onPhaseChanged?.();
-            return;
-          }
-        }
-
-        if (host.activeCharacter.isAI) {
-          host.ai.update(dt);
-        } else {
-          hooks.onHumanPlayingInput?.(dt);
-        }
-
-        hooks.onPlayingTick?.(dt);
-        return;
+    // 1. Periodic smooth wind shifting (skipped when wind is fixed in tests/training)
+    if (!hooks.fixedWind && (host.maxWind || 0) > 0) {
+      host.windShiftTimer = (host.windShiftTimer ?? CTF_CONFIG.WIND_SHIFT_INTERVAL_SEC) - dt;
+      if (host.windShiftTimer <= 0) {
+        host.windShiftTimer = CTF_CONFIG.WIND_SHIFT_INTERVAL_SEC;
+        host.targetWind = Math.round((Math.random() * 2 - 1) * host.maxWind);
       }
-
-      case BATTLE_PHASE.FIRING:
-        hooks.onFiringInput?.();
-
-        if (!host.weapons.hasActiveProjectiles()) {
-          if (
-            host._resumePlayingAfterShot &&
-            host.activeCharacter?.alive &&
-            (isTrainingMode || host.turnTimer > 1)
-          ) {
-            host._resumePlayingAfterShot = false;
-            this._setHostPhase(BATTLE_PHASE.PLAYING);
-            if (isTrainingMode) {
-              host.shotsRemainingThisTurn = 1;
-              host._multiShotActive = false;
-              host._turnEndedByDamage = false;
-            }
-            host.activeCharacter.ensureValidWeapon();
-            hooks.onResumePlaying?.();
-            if (host.activeCharacter.isAI) {
-              host.ai.startTurn(host.activeCharacter);
-            }
-            hooks.onPhaseChanged?.();
-          } else if (
-            !isTrainingMode &&
-            host._allowRetreatAfterShot &&
-            host.activeCharacter?.alive &&
-            host.retreatDuration > 0
-          ) {
-            this._enterRetreatPhase();
-            hooks.onPhaseChanged?.();
-          } else {
-            this._setHostPhase(BATTLE_PHASE.SETTLING);
-            host.settleTimer = TURN_CONFIG.SETTLE_AFTER_SHOT_SEC;
-            hooks.onPhaseChanged?.();
-          }
-        }
-        return;
-
-      case BATTLE_PHASE.RETREAT:
-        if (host.weapons.hasActiveProjectiles()) {
-          hooks.onFiringInput?.();
-        }
-        host.retreatTimer -= dt;
-        if (host.activeCharacter?.alive) {
-          if (host.activeCharacter.isAI) {
-            host.ai.updateRetreat?.(dt);
-          } else {
-            hooks.onHumanRetreatInput?.(dt);
-          }
-        }
-        if (host.retreatTimer <= 0 || !host.activeCharacter?.alive) {
-          this._setHostPhase(BATTLE_PHASE.SETTLING);
-          host.settleTimer = TURN_CONFIG.SETTLE_AFTER_RETREAT_SEC;
-          hooks.onPhaseChanged?.();
-        }
-        hooks.onRetreatTick?.(dt);
-        return;
-
-      case BATTLE_PHASE.SETTLING: {
-        const allSettled =
-          !host.weapons.hasActiveProjectiles() && host.characters.every((s) => s.isSettled());
-        if (allSettled) {
-          host.settleTimer -= dt;
-          if (host.settleTimer <= 0) {
-            if (typeof hooks.onBeginNextTurn === 'function') {
-              hooks.onBeginNextTurn();
-            } else {
-              host._beginNextTurn();
-            }
-          }
-        } else {
-          host.settleTimer = Math.max(host.settleTimer, TURN_CONFIG.SETTLE_MIN_REMAINING_SEC);
-        }
-        return;
+      if (Number.isFinite(host.targetWind)) {
+        const blend = 1 - Math.exp(-0.9 * dt);
+        host.wind = host.wind + (host.targetWind - host.wind) * blend;
+        if (Math.abs(host.targetWind - host.wind) < 0.5) host.wind = host.targetWind;
       }
-
-      default:
-        return;
+      if (host.physicsWorld) host.physicsWorld.wind = host.wind;
     }
+
+    // 2. Capture the Flag simulation tick (pickups, drops, returns, captures & respawns)
+    if (host.flagSystem && !hooks.isTrainingMode) {
+      const flagRes = host.flagSystem.step(dt, host.characters, host.terrainPhysics, host.waterY);
+      if (flagRes.winnerTeamId) {
+        this._setHostPhase(BATTLE_PHASE.GAME_OVER);
+        hooks.onGameOver?.(flagRes.winnerTeamId, 'flag_capture');
+        return;
+      }
+    }
+
+    // 3. Elimination fallback victory (if all opposing Scraps are eliminated, sole survivor wins!)
+    if (!hooks.isTrainingMode) {
+      const slots = host.activeSlotIds?.length ? host.activeSlotIds : ['teamA', 'teamB'];
+      const surv = evaluateTeamSurvival(host.characters, slots);
+      if (surv.isGameOver) {
+        this._setHostPhase(BATTLE_PHASE.GAME_OVER);
+        hooks.onGameOver?.(surv.isDraw ? 'draw' : surv.winnerSlot, surv.isDraw ? 'draw' : 'elimination');
+        return;
+      }
+    }
+
+    // 4. Real-time human controls + concurrent per-Scrap AI & CPU Team Leader AI
+    hooks.onLiveTick?.(dt);
   }
 }

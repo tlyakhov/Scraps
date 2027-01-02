@@ -298,90 +298,62 @@ export function buildArchitectureSuite() {
     assertEqual(HeadlessCharacter.prototype.exitRagdoll, CharacterEntity.prototype.exitRagdoll, 'shares exitRagdoll()');
   });
 
-  // --- Unified MatchSimulation Turn State Machine ---
-  runner.test('MatchSimulation drives full TURN_INTRO -> PLAYING -> FIRING -> RETREAT -> SETTLING cycle', () => {
-    const characterA = {
-      id: 'a0',
-      teamId: 'teamA',
-      alive: true,
-      isAI: false,
-      isCharging: false,
-      chargeRatio: 0,
-      ensureValidWeapon() {},
-      consumeSelectedAmmo() {},
-      setWeaponVisible() {},
-      isSettled: () => true,
-    };
-    const characterB = { ...characterA, id: 'b0', teamId: 'teamB' };
-    let hasProj = true;
-    let nextTurns = 0;
+  // --- Unified MatchSimulation Real-Time CTF Loop ---
+  runner.test('MatchSimulation drives real-time LIVE loop with CTF capture & elimination victory', () => {
+    const characterA = { id: 'a0', teamId: 'teamA', alive: true, x: 300, y: 500 };
+    const characterB = { id: 'b0', teamId: 'teamB', alive: true, x: 4800, y: 500 };
+    let overWinner = null;
+    let overReason = null;
+    let liveTicks = 0;
 
     const host = {
-      phase: BATTLE_PHASE.TURN_INTRO,
+      phase: BATTLE_PHASE.LIVE,
       matchRunning: true,
-      introTimer: 0.2,
-      turnTimer: 10,
-      retreatDuration: 3.0,
-      retreatTimer: 0,
-      settleTimer: 0,
-      shotsRemainingThisTurn: 1,
-      _multiShotActive: false,
-      _resumePlayingAfterShot: false,
-      _allowRetreatAfterShot: false,
-      _turnEndedByDamage: false,
-      activeCharacter: characterA,
+      matchTimeSec: 0,
+      maxWind: 100,
+      wind: 0,
+      targetWind: 0,
+      windShiftTimer: 1.0,
+      waterY: 1212,
+      activeSlotIds: ['teamA', 'teamB'],
       characters: [characterA, characterB],
-      weapons: { hasActiveProjectiles: () => hasProj },
-      ai: { startTurn() {}, update() {}, cancel() {}, startRetreat() {}, updateRetreat() {} },
-      _beginNextTurn() {
-        nextTurns += 1;
+      flagSystem: {
+        winner: null,
+        step() {
+          return { capturedBy: this.winner, winnerTeamId: this.winner };
+        },
       },
     };
     const sim = new MatchSimulation(host);
 
-    // 1. Actor rotation
-    const teamTurnIndex = { teamA: -1, teamB: -1 };
-    const pick1 = sim.selectNextTurnActor({
-      activeSlotIds: ['teamA', 'teamB'],
-      currentTeamId: null,
-      teamTurnIndex,
-      characters: host.characters,
-      initialTeamCounts: { teamA: 1, teamB: 1 },
+    // 1. Live ticks advance matchTimeSec and invoke onLiveTick
+    sim.stepRealTimeMatch(0.5, {
+      onLiveTick: () => { liveTicks += 1; },
+      onGameOver: (w, r) => { overWinner = w; overReason = r; },
     });
-    assertEqual(pick1.gameOver, false);
-    assertEqual(pick1.nextTeamId, 'teamA');
-    assertEqual(pick1.nextCharacter, characterA);
+    assertEqual(host.phase, BATTLE_PHASE.LIVE, 'stays in LIVE phase while match ongoing');
+    assertEqual(liveTicks, 1, 'invokes onLiveTick in real time');
+    assertNear(host.matchTimeSec, 0.5, 1e-6, 'advances matchTimeSec');
 
-    // 2. TURN_INTRO -> PLAYING
-    sim.stepTurnStateMachine(0.25);
-    assertEqual(host.phase, BATTLE_PHASE.PLAYING, 'transitions TURN_INTRO -> PLAYING');
+    // 2. Flag capture target reached -> immediate GAME_OVER with flag_capture reason
+    host.flagSystem.winner = 'teamA';
+    sim.stepRealTimeMatch(0.1, {
+      onGameOver: (w, r) => { overWinner = w; overReason = r; },
+    });
+    assertEqual(host.phase, BATTLE_PHASE.GAME_OVER, 'transitions LIVE -> GAME_OVER on flag victory');
+    assertEqual(overWinner, 'teamA', 'reports flag-capturing winner');
+    assertEqual(overReason, 'flag_capture', 'reports flag_capture reason');
 
-    // 3. Fire standard weapon -> enters RETREAT immediately while projectiles fly
-    sim.resolveWeaponShot({ id: 'rocket', kind: 'rocket' }, { fired: true, allowRetreat: true });
-    assertEqual(host.phase, BATTLE_PHASE.RETREAT, 'standard weapon enters RETREAT immediately on fire');
-    assertNear(host.retreatTimer, 3.0, 0.001, 'sets retreatTimer immediately from retreatDuration');
-
-    // 4. Grappling Hook exception: waits in FIRING until grapple completes, then enters RETREAT
-    host.phase = BATTLE_PHASE.PLAYING;
-    sim.resolveWeaponShot(
-      { id: 'grappling_hook', kind: 'grapple' },
-      { fired: true, allowRetreat: true, asyncAction: true }
-    );
-    assertEqual(host.phase, BATTLE_PHASE.FIRING, 'grappling hook stays in FIRING while swinging');
-    hasProj = false;
-    sim.stepTurnStateMachine(0.05);
-    assertEqual(host.phase, BATTLE_PHASE.RETREAT, 'grappling hook transitions FIRING -> RETREAT after completion');
-    assertNear(host.retreatTimer, 3.0, 0.001, 'sets retreatTimer after grapple completes');
-
-    // 5. Active Scrap takes damage during RETREAT -> immediately interrupts to SETTLING
-    const dmgRes = sim.interruptActiveTurnOnDamage(characterA);
-    assertEqual(dmgRes.interrupted, true, 'damage interrupts active retreat');
-    assertEqual(dmgRes.wasRetreat, true, 'reports wasRetreat accurately');
-    assertEqual(host.phase, BATTLE_PHASE.SETTLING, 'transitions RETREAT -> SETTLING on damage');
-
-    // 6. Settling timer expires -> calls _beginNextTurn
-    sim.stepTurnStateMachine(2.0);
-    assertEqual(nextTurns, 1, 'advances cleanly to next turn once settled');
+    // 3. Elimination fallback: if all opposing Scraps die, surviving team wins by default
+    host.phase = BATTLE_PHASE.LIVE;
+    host.flagSystem.winner = null;
+    characterB.alive = false;
+    sim.stepRealTimeMatch(0.1, {
+      onGameOver: (w, r) => { overWinner = w; overReason = r; },
+    });
+    assertEqual(host.phase, BATTLE_PHASE.GAME_OVER, 'transitions LIVE -> GAME_OVER on elimination');
+    assertEqual(overWinner, 'teamA', 'sole surviving team wins by default');
+    assertEqual(overReason, 'elimination', 'reports elimination reason');
   });
 
   return runner;

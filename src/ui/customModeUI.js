@@ -44,14 +44,14 @@ export class CustomModeUI {
         cmWaterLbl: 'cm-water-lbl', cmTerrainPctVal: 'cm-terrain-pct-val', cmWaterPctVal: 'cm-water-pct-val',
         cmEmptyPctVal: 'cm-empty-pct-val', cmBarTerrain: 'cm-bar-terrain', cmBarWater: 'cm-bar-water',
         cmBarEmpty: 'cm-bar-empty', cmTeamCount: 'cm-team-count', btnCmAiDemo: 'btn-cm-ai-demo',
-        cmSpawnLayout: 'cm-spawn-layout', cmTurnTime: 'cm-turn-time', cmTurnTimeVal: 'cm-turn-time-val',
-        cmRetreatTime: 'cm-retreat-time', cmRetreatTimeVal: 'cm-retreat-time-val', cmMaxWind: 'cm-max-wind',
+        cmSpawnLayout: 'cm-spawn-layout', cmTargetScore: 'cm-target-score', cmTargetScoreVal: 'cm-target-score-val',
+        cmFlagReturn: 'cm-flag-return', cmFlagReturnVal: 'cm-flag-return-val',
+        cmCooldownScale: 'cm-cooldown-scale', cmCooldownScaleVal: 'cm-cooldown-scale-val', cmMaxWind: 'cm-max-wind',
         cmMaxWindVal: 'cm-max-wind-val', cmGravity: 'cm-gravity', cmGravityVal: 'cm-gravity-val',
         cmKnockback: 'cm-knockback', cmKnockbackVal: 'cm-knockback-val', cmCrater: 'cm-crater',
         cmCraterVal: 'cm-crater-val', cmFallDmg: 'cm-fall-dmg', cmFallDmgVal: 'cm-fall-dmg-val',
         cmMovement: 'cm-movement', cmMovementVal: 'cm-movement-val', cmAmmoMode: 'cm-ammo-mode',
         cmDayTurns: 'cm-day-turns', cmDayTurnsVal: 'cm-day-turns-val', cmStartTime: 'cm-start-time',
-        cmSuddenDeath: 'cm-sudden-death', cmSuddenDeathVal: 'cm-sudden-death-val',
         btnReset: 'btn-cm-reset', btnSave: 'btn-cm-save', btnLaunch: 'btn-cm-launch',
       }),
       cmTeamSlots,
@@ -154,8 +154,9 @@ export class CustomModeUI {
     }
 
     bindVal(this.els.cmSpawnLayout, 'spawnLayout');
-    bindVal(this.els.cmTurnTime, 'turnDuration', Number);
-    bindVal(this.els.cmRetreatTime, 'retreatDuration', Number);
+    bindVal(this.els.cmTargetScore, 'targetScore', Number);
+    bindVal(this.els.cmFlagReturn, 'flagReturnTime', Number);
+    bindVal(this.els.cmCooldownScale, 'cooldownScale', (v) => Number(v) / 100);
     bindVal(this.els.cmMaxWind, 'maxWind', Number);
     bindVal(this.els.cmGravity, 'gravityScale', (v) => Number(v) / 100);
     bindVal(this.els.cmKnockback, 'knockbackScale', (v) => Number(v) / 100);
@@ -165,7 +166,6 @@ export class CustomModeUI {
     bindVal(this.els.cmAmmoMode, 'ammoMode');
     bindVal(this.els.cmDayTurns, 'dayCycleTurns', Number);
     bindVal(this.els.cmStartTime, 'startDayPhase', Number);
-    bindVal(this.els.cmSuddenDeath, 'suddenDeathTurn', Number);
 
     this.els.btnReset?.addEventListener('click', () => {
       this.draft = matchConfigStore.resetDefaults();
@@ -292,11 +292,19 @@ export class CustomModeUI {
     }
     this.els.cmSpawnLayout.value = r.spawnLayout;
 
-    this.els.cmTurnTime.value = String(r.turnDuration);
-    this.els.cmTurnTimeVal.textContent = `${r.turnDuration}s`;
-    this.els.cmRetreatTime.value = String(r.retreatDuration);
-    this.els.cmRetreatTimeVal.textContent =
-      r.retreatDuration <= 0 ? '0s (None)' : `${r.retreatDuration.toFixed(1)}s`;
+    if (this.els.cmTargetScore) {
+      this.els.cmTargetScore.value = String(r.targetScore ?? 3);
+      this.els.cmTargetScoreVal.textContent = `${r.targetScore ?? 3} Flags`;
+    }
+    if (this.els.cmFlagReturn) {
+      this.els.cmFlagReturn.value = String(r.flagReturnTime ?? 15);
+      this.els.cmFlagReturnVal.textContent = `${r.flagReturnTime ?? 15}s`;
+    }
+    if (this.els.cmCooldownScale) {
+      const cdPct = Math.round((r.cooldownScale ?? 1.0) * 100);
+      this.els.cmCooldownScale.value = String(cdPct);
+      this.els.cmCooldownScaleVal.textContent = `${cdPct}%`;
+    }
     this.els.cmMaxWind.value = String(r.maxWind);
     this.els.cmMaxWindVal.textContent = r.maxWind === 0 ? '0 (Calm)' : `${r.maxWind}`;
 
@@ -320,9 +328,5 @@ export class CustomModeUI {
       Math.abs(opt.phase - r.startDayPhase) < Math.abs(best.phase - r.startDayPhase) ? opt : best
     );
     this.els.cmStartTime.value = String(closestTime.phase);
-
-    this.els.cmSuddenDeath.value = String(r.suddenDeathTurn);
-    this.els.cmSuddenDeathVal.textContent =
-      r.suddenDeathTurn === 0 ? 'Off' : `Turn ${r.suddenDeathTurn}+`;
   }
 }

@@ -6,8 +6,7 @@ import {
   WATER_Y,
   GRAVITY,
   MAX_WIND,
-  TURN_DURATION,
-  RETREAT_DURATION,
+  CTF_CONFIG,
   TEAMS,
   TEAM_SLOT_IDS,
   MAP_THEMES,
@@ -49,7 +48,11 @@ import { BattleEffectsPresenter } from '../art/battleEffects.js';
 import { TerrainPhysics } from './terrainPhysics.js';
 import { Character } from './character.js';
 import { WeaponSystem } from './projectiles.js';
-import { AIController, loadPolicyWeights } from './ai.js';
+import { AIController, TeamAIManager, loadPolicyWeights } from './ai.js';
+import { normalizeAiStrategy, SQUAD_STRATEGY_PRESETS } from './ai/ctfStrategies.js';
+import { FlagSystem } from '../sim/FlagSystem.js';
+import { FlagArtRenderer } from '../art/flagArt.js';
+import { SIM_EVENTS } from '../ecs/eventBus.js';
 import { BattleInputController } from './inputController.js';
 import { TestCaseController } from '../modes/TestCaseController.js';
 import { TrainingModeController } from '../modes/TrainingModeController.js';
@@ -91,10 +94,6 @@ const BATTLE_SCENE_FLAG_BITS = createFlagBits([
   'TRAINING_MODE',
   'EDITOR_MODE',
   'CUSTOM_MODE',
-  'ALLOW_RETREAT_AFTER_SHOT',
-  'RESUME_PLAYING_AFTER_SHOT',
-  'MULTI_SHOT_ACTIVE',
-  'TURN_ENDED_BY_DAMAGE',
 ]);
 
 export const BATTLE_SCENE_FLAGS = Object.freeze({
@@ -103,15 +102,6 @@ export const BATTLE_SCENE_FLAGS = Object.freeze({
     BATTLE_SCENE_FLAG_BITS.MATCH_RUNNING |
     BATTLE_SCENE_FLAG_BITS.TRAINING_MODE |
     BATTLE_SCENE_FLAG_BITS.EDITOR_MODE,
-  SHOT_CONTINUATION_MASK:
-    BATTLE_SCENE_FLAG_BITS.ALLOW_RETREAT_AFTER_SHOT |
-    BATTLE_SCENE_FLAG_BITS.RESUME_PLAYING_AFTER_SHOT |
-    BATTLE_SCENE_FLAG_BITS.MULTI_SHOT_ACTIVE,
-  TURN_SHOT_STATE_MASK:
-    BATTLE_SCENE_FLAG_BITS.ALLOW_RETREAT_AFTER_SHOT |
-    BATTLE_SCENE_FLAG_BITS.RESUME_PLAYING_AFTER_SHOT |
-    BATTLE_SCENE_FLAG_BITS.MULTI_SHOT_ACTIVE |
-    BATTLE_SCENE_FLAG_BITS.TURN_ENDED_BY_DAMAGE,
 });
 
 /**
@@ -164,8 +154,15 @@ export class BattleScene extends Phaser.Scene {
     this.targetWaterY = WATER_Y;
     this.gravity = GRAVITY;
     this.maxWind = MAX_WIND;
-    this.turnDuration = TURN_DURATION;
-    this.retreatDuration = RETREAT_DURATION;
+    this.matchTimeSec = 0;
+    this.windShiftTimer = CTF_CONFIG.WIND_SHIFT_INTERVAL_SEC;
+    this.targetWind = 0;
+    this.flagSystem = null;
+    this.flagArt = null;
+    this.aiManager = null;
+    this._flagEventUnsubs = [];
+    this.humanTeamId = null;
+    this.switchCooldown = 0;
     this.terrainSeed = 0;
     this.terrainSpec = { layout: 'random', craters: [] };
     this.carvedCraters = [];
@@ -582,6 +579,22 @@ export class BattleScene extends Phaser.Scene {
       this.characterDebris.destroy();
       this.characterDebris = null;
     }
+    if (this.flagArt) {
+      this.flagArt.destroy();
+      this.flagArt = null;
+    }
+    if (this.flagSystem) {
+      this.flagSystem.clear();
+      this.flagSystem = null;
+    }
+    if (this.aiManager) {
+      this.aiManager.destroy();
+      this.aiManager = null;
+    }
+    if (this._flagEventUnsubs?.length) {
+      for (const u of this._flagEventUnsubs) u();
+      this._flagEventUnsubs = [];
+    }
     if (this.physicsWorld) {
       this.physicsWorld.destroy();
       this.physicsWorld = null;
@@ -608,8 +621,9 @@ export class BattleScene extends Phaser.Scene {
     this.targetWaterY = this.waterY;
     this.gravity = metrics.gravity;
     this.maxWind = rules.maxWind;
-    this.turnDuration = rules.turnDuration;
-    this.retreatDuration = rules.retreatDuration;
+    this.matchTimeSec = 0;
+    this.windShiftTimer = CTF_CONFIG.WIND_SHIFT_INTERVAL_SEC;
+    this.targetWind = 0;
 
     this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
 
@@ -692,9 +706,15 @@ export class BattleScene extends Phaser.Scene {
       teamSpecs.push({ slotId, count: tr.count, spread: tr.spread });
     }
 
-    const teamSpawns = this.terrainPhysics.findMultiTeamSpawnPoints(teamSpecs, {
-      spawnLayout: rules.spawnLayout,
-    });
+    // Place opposed team base flags and spawn squads clustered around their home flags
+    const flagBases = this.terrainPhysics.findTeamFlagBases(activeSlots);
+    const teamSpawns =
+      rules.spawnLayout === 'mixed'
+        ? this.terrainPhysics.findMultiTeamSpawnPoints(teamSpecs, { spawnLayout: 'mixed' })
+        : this.terrainPhysics.findTeamBaseSpawns(teamSpecs, flagBases);
+
+    this.humanTeamId =
+      activeSlots.find((id) => this.slotConfigs[id] && !this.slotConfigs[id].isAI) || null;
 
     this.characters = [];
     for (const slotId of activeSlots) {
@@ -724,24 +744,41 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    this._initMatchTelemetry(this.lastMatchSetup?.modeLabel || 'Standard Deathmatch');
+    this._initMatchTelemetry(this.lastMatchSetup?.modeLabel || 'Capture the Flag');
     characterVoices.preloadSpecies(this.characters.map((s) => s.species));
 
+    // Initialize Capture the Flag system & paper-cutout flag art
+    this.flagSystem = new FlagSystem({
+      ecs: this.ecs,
+      events: this.events,
+      targetScore: rules.targetScore,
+      autoReturnSec: rules.flagReturnTime,
+      classicReturnRule: rules.classicCtfReturnRule,
+    });
+    const teamMetaMap = {};
+    for (const slotId of activeSlots) {
+      teamMetaMap[slotId] = {
+        name: this.slotConfigs[slotId]?.name || TEAMS[slotId]?.name || slotId,
+        colorHex: TEAMS[slotId]?.color || '#D65A47',
+      };
+    }
+    this.flagSystem.initFlags(activeSlots, flagBases, teamMetaMap);
+    this.flagArt = new FlagArtRenderer(this);
+    this._bindFlagPresentationEvents();
+
     this.weapons = new WeaponSystem(this);
+    this.aiManager = new TeamAIManager(this);
+    this.aiManager.initForMatch(this.characters, this.slotConfigs, this.humanTeamId);
     const defaultAiCfg =
       activeSlots.map((id) => this.slotConfigs[id]).find((c) => c?.isAI) || this.slotConfigs.teamB;
     this.ai = new AIController(this, defaultAiCfg?.aiSkill || 'medium');
 
-    this.turnNumber = 0;
-    this.currentTeamId = null;
+    this.turnNumber = 1;
+    this.currentTeamId = this.humanTeamId || activeSlots[0] || 'teamA';
     this.activeCharacter = null;
-    this.turnTimer = this.turnDuration;
-    this.lastTickSecond = 6;
-    this.retreatTimer = 0;
-    this.settleTimer = 0;
-    this.introTimer = 0;
-    this.shotsRemainingThisTurn = 1;
-    this.wind = 0;
+    this.wind = this.maxWind > 0 ? Math.round((Math.random() * 2 - 1) * this.maxWind * 0.65) : 0;
+    this.targetWind = this.wind;
+    if (this.physicsWorld) this.physicsWorld.wind = this.wind;
     this.matchStats = {
       turns: 0,
       themeName: this.theme.name,
@@ -763,168 +800,231 @@ export class BattleScene extends Phaser.Scene {
         initialTeamCounts: this._initialTeamCounts,
       });
       this.matchRunning = true;
-      this._beginNextTurn();
+      this._startLiveMatch();
     } else {
       achievementStore.endMatchTracking();
       this.matchRunning = false;
-      this.phase = 'TITLE';
+      this.phase = BATTLE_PHASE.TITLE;
       this.emitHudState();
     }
   }
 
-  _beginNextTurn() {
-    if (this.isTrainingMode && this.activeTrainingScenario) {
-      let player = this.characters.find((s) => s.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID && s.alive);
-      if (!player) {
-        this._respawnTrainingCharacter('player');
-        player = this.characters.find((s) => s.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID && s.alive);
-      }
-      const dummyAlive = this.characters.some((s) => s.teamId === TRAINING_CONFIG.DUMMY_TEAM_ID && s.alive);
-      if (!dummyAlive && !this._trainingDummyRespawnEvent) {
-        this._respawnTrainingCharacter('dummy');
-      }
-      if (!player) return;
-
-      this.currentTeamId = TRAINING_CONFIG.PLAYER_TEAM_ID;
-      if (this.activeCharacter && this.activeCharacter !== player) this.activeCharacter.setActive(false);
-      this.activeCharacter = player;
-      this.activeCharacter.ensureValidWeapon();
-      this.activeCharacter.setActive(true);
-
-      this.wind = Number.isFinite(Number(this.activeTrainingScenario.wind))
-        ? Math.round(Number(this.activeTrainingScenario.wind))
-        : 0;
-      this.turnNumber++;
-      this.matchStats.turns = this.turnNumber;
-      this.turnTimer = TURN_DURATION;
-      this.lastTickSecond = 6;
-      this.shotsRemainingThisTurn = 1;
-      this._turnEndedByDamage = false;
-      this.manualCamTimer = 0;
-
-      this.phase = BATTLE_PHASE.TURN_INTRO;
-      this.introTimer = this.turnNumber === 1 ? TRAINING_CONFIG.INTRO_DURATION_SEC : 0.15;
-      if (this.turnNumber === 1) {
-        sfx.playTurnStart();
-        characterVoices.play(player.species, 'turnStart', {
-          entityId: player.id,
-          delaySec: 0.15,
+  _bindFlagPresentationEvents() {
+    this._flagEventUnsubs = [
+      this.events.on(SIM_EVENTS.FLAG_PICKED_UP, ({ flag, carrier }) => {
+        sfx.playBeep(760);
+        this.spawnDamageNumber(carrier.x, carrier.y - 54, '⚑ FLAG TAKEN!', flag.colorHex);
+        this.hudCallbacks?.onCtfBanner?.({
+          kicker: 'FLAG TAKEN!',
+          message: `${carrier.name} grabbed ${flag.teamName}'s flag!`,
+          color: TEAMS[carrier.teamId]?.color || '#D65A47',
         });
+        this.emitHudState();
+      }),
+      this.events.on(SIM_EVENTS.FLAG_DROPPED, ({ flag, x, y }) => {
+        sfx.playBeep(440);
+        this.spawnDamageNumber(x, y - 48, '⚑ FLAG DROPPED!', flag.colorHex);
+        this.emitHudState();
+      }),
+      this.events.on(SIM_EVENTS.FLAG_RETURNED, ({ flag, reason }) => {
+        sfx.playBeep(620);
+        const msg =
+          reason === 'water'
+            ? `${flag.teamName}'s flag washed back to base!`
+            : reason === 'timeout'
+              ? `${flag.teamName}'s flag returned to base!`
+              : `${flag.teamName}'s flag was recovered!`;
+        this.hudCallbacks?.onCtfBanner?.({
+          kicker: 'FLAG RETURNED',
+          message: msg,
+          color: flag.colorHex,
+        });
+        this.emitHudState();
+      }),
+      this.events.on(SIM_EVENTS.FLAG_CAPTURED, ({ scoringTeam, carrier, score, targetScore }) => {
+        sfx.playVictory(scoringTeam === this.humanTeamId);
+        const col = TEAMS[scoringTeam]?.color || '#D65A47';
+        const teamName = this.slotConfigs[scoringTeam]?.name || scoringTeam;
+        this.spawnPaperConfetti(carrier.x, carrier.y - 36, 28, [col, '#F2B44E', '#FAF6EC']);
+        this.spawnDamageNumber(carrier.x, carrier.y - 62, `⚑ CAPTURE! (${score}/${targetScore})`, col);
+        this.hudCallbacks?.onCtfBanner?.({
+          kicker: `⚑ FLAG CAPTURED — ${score} / ${targetScore}`,
+          message: `${carrier.name} scored for ${teamName}!`,
+          color: col,
+        });
+        this.emitHudState();
+      }),
+    ];
+  }
+
+  _startLiveMatch() {
+    this.phase = BATTLE_PHASE.LIVE;
+    this.matchTimeSec = 0;
+    this.manualCamTimer = 0;
+    this.actionReplay?.beginTurn();
+
+    if (this.isTrainingMode && this.activeTrainingScenario) {
+      const player = this.characters.find((s) => s.teamId === TRAINING_CONFIG.PLAYER_TEAM_ID && s.alive);
+      if (player) {
+        this._setControlledCharacter(player);
+        this.cameras.main.centerOn(player.x, player.y - 45);
       }
       this.emitHudState();
       return;
     }
 
-    const next = this.sim.selectNextTurnActor({
-      activeSlotIds: this.activeSlotIds,
-      currentTeamId: this.currentTeamId,
-      teamTurnIndex: this.teamTurnIndex,
-      characters: this.characters,
-      initialTeamCounts: this._initialTeamCounts,
-    });
-    if (next.gameOver) {
-      this._triggerGameOver(next.winnerSlot);
-      return;
+    const initialTarget =
+      (this.humanTeamId && this.characters.find((c) => c.teamId === this.humanTeamId && c.alive)) ||
+      this.characters.find((c) => c.alive) ||
+      null;
+    if (initialTarget) {
+      this._setControlledCharacter(initialTarget);
+      this.cameras.main.centerOn(initialTarget.x, initialTarget.y - 45);
     }
-
-    const slotCfg = this.slotConfigs[next.nextTeamId];
-    achievementStore.onTurnStart(next.nextTeamId);
-    const fixedWind =
-      this.activeTestCase && this.turnNumber === 0 && this._testCaseFixedWind !== null
-        ? this._testCaseFixedWind
-        : null;
-    const sd = this.sim.activateTurnActor(next.nextTeamId, next.nextCharacter, {
-      fixedWind,
-      aiSkill: slotCfg.aiSkill || 'medium',
-    });
-    const nextCharacter = next.nextCharacter;
-    this.matchStats.turns = this.turnNumber;
-    this.actionReplay?.beginTurn();
-    if (sd.rose) {
-      this.spawnDamageNumber(this.worldW * 0.5, this.targetWaterY - 40, 'SUDDEN DEATH! WATER RISING!', '#2E6F8E');
-    }
-    this.lastTickSecond = 6;
-    this.manualCamTimer = 0;
-    this.phase = 'TURN_INTRO';
-    this.introTimer = this.activeTestCase && this.turnNumber === 1 ? 0.55 : 1.15;
-
     sfx.playTurnStart();
-    characterVoices.play(nextCharacter.species, 'turnStart', {
-      entityId: nextCharacter.id,
-      delaySec: 0.17,
-    });
-    if (this.hudCallbacks?.onTurnBanner) {
-      this.hudCallbacks.onTurnBanner({
-        slotId: this.currentTeamId,
-        teamPalette: TEAMS[this.currentTeamId],
-        teamName: slotCfg.name,
-        isAI: nextCharacter.isAI,
-        aiSkill: slotCfg.aiSkill,
-        characterName: nextCharacter.name,
-        speciesLabel: nextCharacter.speciesCfg.label,
-      });
-    }
     this.emitHudState();
   }
 
+  _setControlledCharacter(nextChar) {
+    if (this.activeCharacter && this.activeCharacter !== nextChar) {
+      this.activeCharacter.isCharging = false;
+      this.activeCharacter.chargeRatio = 0;
+      this.activeCharacter.setActive(false);
+    }
+    this.activeCharacter = nextChar || null;
+    if (nextChar) {
+      this.aiManager?.onHumanTakeover(nextChar);
+      nextChar.ensureValidWeapon();
+      nextChar.setActive(true);
+      this.currentTeamId = nextChar.teamId;
+      this.manualCamTimer = 0;
+      this.events.emit(SIM_EVENTS.ACTIVE_CHARACTER_SWITCHED, { character: nextChar });
+    }
+  }
+
+  /**
+   * Cycles active player control to the next living teammate Scrap (or any living Scrap
+   * when spectating an AI-vs-AI match). The previously controlled Scrap seamlessly resumes
+   * its assigned CPU AI strategy.
+   */
+  switchActiveCharacter(delta = 1) {
+    if (!this.matchRunning || this.phase !== BATTLE_PHASE.LIVE) return false;
+    if (this.switchCooldown > 0) return false;
+    const pool = this.humanTeamId
+      ? this.characters.filter((c) => c.teamId === this.humanTeamId && c.alive)
+      : this.characters.filter((c) => c.alive);
+    if (pool.length <= 1) return false;
+    const curIdx = pool.indexOf(this.activeCharacter);
+    const nextIdx = (curIdx + delta + pool.length) % pool.length;
+    this.switchCooldown = CTF_CONFIG.SWITCH_COOLDOWN_SEC;
+    this._setControlledCharacter(pool[nextIdx]);
+    sfx.playWeaponSwitch();
+    this.emitHudState();
+    return true;
+  }
+
+  selectHumanCharacterByIndex(index) {
+    if (!this.matchRunning || this.phase !== BATTLE_PHASE.LIVE) return false;
+    const pool = this.humanTeamId
+      ? this.characters.filter((c) => c.teamId === this.humanTeamId)
+      : this.characters;
+    const target = pool[index];
+    if (!target || !target.alive || target === this.activeCharacter) return false;
+    this._setControlledCharacter(target);
+    sfx.playWeaponSwitch();
+    this.emitHudState();
+    return true;
+  }
+
+  selectCharacterById(characterId) {
+    if (!this.matchRunning || this.phase !== BATTLE_PHASE.LIVE) return false;
+    const target = this.characters.find((c) => c.id === characterId && c.alive);
+    if (!target) return false;
+    if (this.humanTeamId && target.teamId !== this.humanTeamId) return false;
+    if (target === this.activeCharacter) return true;
+    this._setControlledCharacter(target);
+    sfx.playWeaponSwitch();
+    this.emitHudState();
+    return true;
+  }
+
+  /**
+   * Sets the real-time CPU strategy directive for a Scrap (called from Tactical Pause UI).
+   */
+  setCharacterStrategy(characterId, strategyId) {
+    const target = this.characters?.find((c) => c.id === characterId);
+    if (!target) return false;
+    const norm = normalizeAiStrategy(strategyId);
+    target.aiStrategy = norm;
+    this.events.emit(SIM_EVENTS.STRATEGY_CHANGED, {
+      character: target,
+      teamId: target.teamId,
+      strategy: norm,
+      source: 'human',
+    });
+    this.emitHudState();
+    return true;
+  }
+
+  /**
+   * Applies a quick squad strategy preset across all Scraps on the human team.
+   */
+  applySquadPreset(presetId) {
+    const preset = SQUAD_STRATEGY_PRESETS.find((p) => p.id === presetId);
+    if (!preset || !this.humanTeamId) return false;
+    const allies = (this.characters || []).filter((c) => c.teamId === this.humanTeamId);
+    for (let i = 0; i < allies.length; i++) {
+      allies[i].aiStrategy = preset.roles[i % preset.roles.length];
+    }
+    this.emitHudState();
+    return true;
+  }
+
   selectActiveWeapon(index) {
-    if (!this.matchRunning || this.phase !== 'PLAYING') return;
+    if (!this.matchRunning || this.phase !== BATTLE_PHASE.LIVE) return;
     if (!this.activeCharacter || this.activeCharacter.isAI) return;
     if (this.activeCharacter.isCharging) return;
-    if (this.shotsRemainingThisTurn === 1 && this._multiShotActive) return;
 
     if (this.activeCharacter.selectWeapon(index, true)) {
       this.emitHudState();
     }
   }
 
-  endTurnEarly() {
-    if (this.sim.endTurnEarly({ settleSec: 0.55 })) {
-      this.emitHudState();
-    }
-  }
-
-  fireActiveWeapon(powerRatio, targetPoint = null) {
-    if (!this.activeCharacter || !this.activeCharacter.alive) return false;
-    const weapon = this.activeCharacter.getSelectedWeapon();
-    const result = this.weapons.fireWeapon(this.activeCharacter, powerRatio, targetPoint);
+  /**
+   * Fires the currently selected weapon for ANY Scrap (player-controlled or concurrent CPU AI).
+   */
+  fireCharacterWeapon(character, powerRatio, targetPoint = null) {
+    if (!character || !character.alive) return false;
+    const weapon = character.getSelectedWeapon();
+    const result = this.weapons.fireWeapon(character, powerRatio, targetPoint);
     if (!result.fired) return false;
 
-    this.manualCamTimer = 0;
-    this.fx?.clearAirstrikeReticle();
+    if (character === this.activeCharacter) {
+      this.manualCamTimer = 0;
+      this.fx?.clearAirstrikeReticle();
+    }
 
     if (weapon?.utility) {
-      achievementStore.recordUtilityUsed(this.activeCharacter.teamId, weapon.kind);
+      achievementStore.recordUtilityUsed(character.teamId, weapon.kind);
     }
 
     if (this.matchTelemetry && !weapon?.utility) {
       this.matchTelemetry.totalShots += 1;
-      this.matchTelemetry.activeShotTeamId = this.activeCharacter.teamId;
-      this.matchTelemetry.activeShotCredited = false;
-      const tLog = this.matchLog?.[this.activeCharacter.teamId];
+      const tLog = this.matchLog?.[character.teamId];
       if (tLog) tLog.shotsFired = (tLog.shotsFired || 0) + 1;
-      const scStat = this.matchTelemetry.characterStats[this.activeCharacter.id];
+      const scStat = this.matchTelemetry.characterStats[character.id];
       if (scStat) scStat.shotsFired += 1;
     }
 
-    this.sim.resolveWeaponShot(weapon, result, {
-      isTrainingMode: this.isTrainingMode,
-      onSyncWeapon: () => {
-        this.activeCharacter.selectWeapon(this.activeCharacter.selectedWeaponIndex, false);
-      },
-      onStandardShot: () => {
-        if (!this.isTrainingMode) {
-          this.time.delayedCall(TURN_CONFIG.WEAPON_HIDE_DELAY_MS, () => {
-            if (this.phase === BATTLE_PHASE.FIRING || this.phase === BATTLE_PHASE.RETREAT) {
-              this.activeCharacter?.setWeaponVisible(false);
-            }
-          });
-        }
-      },
-    });
-
-    this.emitHudState();
+    character.ensureValidWeapon();
+    if (character === this.activeCharacter) {
+      this.emitHudState();
+    }
     return true;
+  }
+
+  fireActiveWeapon(powerRatio, targetPoint = null) {
+    return this.fireCharacterWeapon(this.activeCharacter, powerRatio, targetPoint);
   }
 
   recordTeamDamage(attackerSlot, amount) {
@@ -994,34 +1094,19 @@ export class BattleScene extends Phaser.Scene {
         amount,
       });
     }
-
-    // Any damage taken by the active Scrap automatically ends its turn (or retreat / multi-shot)!
-    if (victim && victim === this.activeCharacter) {
-      this._handleActiveCharacterTurnEndingDamage(victim, amount, hitSource);
-    }
-  }
-
-  _formatTurnEndDamageNotice(character, amount, hitSource, wasRetreat) {
-    return formatTurnEndDamageNotice(character, amount, hitSource, wasRetreat);
-  }
-
-  _handleActiveCharacterTurnEndingDamage(character, amount, hitSource = null) {
-    const { interrupted, wasRetreat } = this.sim.interruptActiveTurnOnDamage(character);
-    if (!interrupted) return;
-    this.fx?.clearAirstrikeReticle();
-
-    const notice = this._formatTurnEndDamageNotice(character, amount, hitSource, wasRetreat);
-    if (this.hudCallbacks?.onTurnEndNotice) {
-      this.hudCallbacks.onTurnEndNotice(notice);
-    }
-    this.emitHudState();
   }
 
   recordCharacterElimination(victim, fromWater) {
     if (!this.matchRunning) return;
     lofiMusic.notifyElimination();
-    if (fromWater && victim === this.activeCharacter) {
-      this._handleActiveCharacterTurnEndingDamage(victim, 0, { cause: DAMAGE_CAUSE.WATER });
+    // Immediately drop or return any flag carried by the eliminated Scrap!
+    this.flagSystem?.handleCarrierEliminated(victim, { drowned: fromWater, waterY: this.waterY });
+    // Auto-switch player control if their active Scrap was eliminated
+    if (victim === this.activeCharacter && !this.isTrainingMode) {
+      const nextAlive = this.humanTeamId
+        ? this.characters.find((c) => c.teamId === this.humanTeamId && c.alive && c !== victim)
+        : this.characters.find((c) => c.alive && c !== victim);
+      this._setControlledCharacter(nextAlive || null);
     }
     if (this.isTrainingMode && this.activeTrainingScenario) {
       if (victim.teamId === TRAINING_CONFIG.DUMMY_TEAM_ID) {
@@ -1109,13 +1194,14 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  _triggerGameOver(winnerSlot) {
+  _triggerGameOver(winnerSlot, winReason = 'elimination') {
     this.matchRunning = false;
-    this.phase = 'GAME_OVER';
+    this.phase = BATTLE_PHASE.GAME_OVER;
     this.demoSpeed = 1.0;
     this.simLoop?.setTimeScale(1.0);
     if (this.activeCharacter) this.activeCharacter.setActive(false);
-    this.ai.cancel();
+    this.ai?.cancel();
+    this._lastWinReason = winReason;
 
     const slots = this.activeSlotIds?.length ? this.activeSlotIds : ['teamA', 'teamB'];
     const slotTeamIds = {};
@@ -1167,10 +1253,13 @@ export class BattleScene extends Phaser.Scene {
 
     const gameOverPayload = {
       winnerSlot,
+      winReason: this._lastWinReason || 'elimination',
+      scores: this.flagSystem ? this.flagSystem.getAllScores() : {},
+      targetScore: this.flagSystem ? this.flagSystem.targetScore : (this.rules?.targetScore || 3),
       activeSlotIds: [...slots],
       slotConfigs: slotConfigsSnapshot,
       matchLog: matchLogSnapshot,
-      stats: { ...this.matchStats },
+      stats: { ...this.matchStats, matchTimeSec: Math.round(this.matchTimeSec || 0) },
       matchSummary,
       matchTrophies,
       hasReplay: !!winningClip,
@@ -1366,7 +1455,7 @@ export class BattleScene extends Phaser.Scene {
       teamHealthRatios,
       lowestTeamAliveCount,
       suddenDeathActive,
-      turnTimer: this.turnTimer ?? this.turnDuration ?? TURN_DURATION,
+      matchTimeSec: this.matchTimeSec || 0,
     });
   }
 
@@ -1597,7 +1686,7 @@ export class BattleScene extends Phaser.Scene {
 
     if (this.matchRunning) {
       perf?.begin('sim.turn');
-      this._updateTurnStateMachine(fixedDt);
+      this._updateRealTimeMatch(fixedDt);
       perf?.end('sim.turn');
       // Record the post-tick decoupled simulation frame into the rolling ~10s Action Replay buffer
       perf?.begin('sim.replayRec');
@@ -1631,6 +1720,9 @@ export class BattleScene extends Phaser.Scene {
         this.characters[i].render(renderDt, alpha, time);
       }
       perf?.end('render.characters');
+      if (this.flagArt && this.flagSystem) {
+        this.flagArt.update(renderDt, this.flagSystem, this.wind);
+      }
       if (this.characterDebris) {
         perf?.begin('render.debris');
         this.characterDebris.render(renderDt, alpha);
@@ -1765,43 +1857,36 @@ export class BattleScene extends Phaser.Scene {
     perf?.end('atmo.cloudsWater');
   }
 
-  _updateTurnStateMachine(dt) {
-    this.sim.stepTurnStateMachine(dt, {
+  _updateRealTimeMatch(dt) {
+    if (this.switchCooldown > 0) this.switchCooldown = Math.max(0, this.switchCooldown - dt);
+
+    // Ensure human player controls a living Scrap if any teammate survives
+    if (!this.isTrainingMode && this.humanTeamId && (!this.activeCharacter || !this.activeCharacter.alive)) {
+      const nextAlive = this.characters.find((c) => c.teamId === this.humanTeamId && c.alive);
+      if (nextAlive) this._setControlledCharacter(nextAlive);
+    } else if (!this.isTrainingMode && !this.humanTeamId && (!this.activeCharacter || !this.activeCharacter.alive)) {
+      const anyAlive = this.characters.find((c) => c.alive);
+      if (anyAlive) this._setControlledCharacter(anyAlive);
+    }
+
+    const fixedWind = this.isTrainingMode || (this.activeTestCase && this._testCaseFixedWind !== null);
+    this.sim.stepRealTimeMatch(dt, {
       isTrainingMode: this.isTrainingMode,
-      onPhaseChanged: () => this.emitHudState(),
-      onTurnTimerTick: (turnTimer) => {
-        const secCeil = Math.ceil(turnTimer);
-        if (
-          secCeil <= TURN_CONFIG.URGENT_TICK_START_SEC &&
-          secCeil > 0 &&
-          secCeil < this.lastTickSecond
-        ) {
-          this.lastTickSecond = secCeil;
-          sfx.playBeep(secCeil === 1 ? 940 : 660);
+      fixedWind,
+      onGameOver: (winnerSlot, reason) => {
+        this._triggerGameOver(winnerSlot, reason);
+      },
+      onLiveTick: (stepDt) => {
+        const humanControlled =
+          this.activeCharacter && this.activeCharacter.alive && !this.activeCharacter.isAI
+            ? this.activeCharacter
+            : null;
+        if (humanControlled || this.isAllAIMatch()) {
+          this.inputController.handleHumanControls(stepDt);
         }
-      },
-      onTurnTimeout: () => {
-        this.fx?.clearAirstrikeReticle();
-      },
-      onHumanPlayingInput: (stepDt) => {
-        this.inputController.handleHumanControls(stepDt, true);
-      },
-      onPlayingTick: (stepDt) => {
-        this._throttledHudSync(stepDt);
-      },
-      onFiringInput: () => {
-        this.inputController.handleFiringInput();
-      },
-      onResumePlaying: () => {
-        this.activeCharacter.selectWeapon(this.activeCharacter.selectedWeaponIndex, false);
-        if (this.isTrainingMode) {
-          this.activeCharacter.setWeaponVisible(true);
+        if (!this.isTrainingMode && this.aiManager) {
+          this.aiManager.update(stepDt, humanControlled);
         }
-      },
-      onHumanRetreatInput: (stepDt) => {
-        this.inputController.handleHumanControls(stepDt, false);
-      },
-      onRetreatTick: (stepDt) => {
         this._throttledHudSync(stepDt);
       },
     });
@@ -1832,37 +1917,28 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
+    // In real-time CTF, keep the camera smoothly locked on the player's active Scrap
+    // (or flag carrier when spectating an all-CPU match) so simultaneous AI projectiles never yank focus.
     let focusX = this.camTargetX;
     let focusY = this.camTargetY;
-    // During RETREAT, keep the camera focused on the retreating active character so the
-    // player can steer/jump safely while projectiles fly; pan to remaining projectiles in SETTLING.
-    const keepOnRetreating =
-      this.phase === BATTLE_PHASE.RETREAT && this.activeCharacter && this.activeCharacter.alive;
-    const proj = keepOnRetreating ? null : this.weapons?.getFocusObject();
-    const flyingCharacter = !proj && !keepOnRetreating
-      ? this.characters.find((s) => s.alive && (s.isRagdoll || ((s.isKnocked || s.isTumbling) && !s.grounded)))
-      : null;
-    if (proj) {
-      focusX = proj.x;
-      focusY = proj.y;
-    } else if (flyingCharacter) {
-      focusX = flyingCharacter.x;
-      focusY = flyingCharacter.y + CAMERA_CONFIG.FLYING_CHARACTER_Y_OFFSET;
-    } else if (this.activeCharacter && this.activeCharacter.alive) {
-      focusX = this.activeCharacter.x;
-      // Blend toward character center when zoomed closely in so the Scrap stays centered vertically
+    let followTarget = this.activeCharacter && this.activeCharacter.alive ? this.activeCharacter : null;
+    if (!this.humanTeamId) {
+      const carrier = this.characters.find((c) => c.alive && c.carryingFlag);
+      if (carrier) followTarget = carrier;
+    }
+    if (followTarget) {
+      focusX = followTarget.x;
       const closeupBlend = Math.max(0, Math.min(1, (cam.zoom - 1.5) / 2.5));
       const yOffset =
         CAMERA_CONFIG.ACTIVE_CHARACTER_Y_OFFSET +
         (CAMERA_CONFIG.CLOSEUP_CHARACTER_Y_OFFSET - CAMERA_CONFIG.ACTIVE_CHARACTER_Y_OFFSET) * closeupBlend;
-      focusY = this.activeCharacter.y + yOffset;
+      focusY = followTarget.y + yOffset;
     }
 
     this.camTargetX = focusX;
     this.camTargetY = focusY;
 
-    const lerpRate = proj ? CAMERA_CONFIG.FOLLOW_PROJECTILE_LERP : CAMERA_CONFIG.FOLLOW_CHARACTER_LERP;
-    const lerp = Math.min(1, dt * lerpRate);
+    const lerp = Math.min(1, dt * CAMERA_CONFIG.FOLLOW_CHARACTER_LERP);
     cam.scrollX += (focusX - cam.width / 2 - cam.scrollX) * lerp;
     cam.scrollY += (focusY - cam.height / 2 - cam.scrollY) * lerp;
   }
@@ -1891,6 +1967,7 @@ export class BattleScene extends Phaser.Scene {
         maxHp: Math.max(1, this._initialTeamMaxHp?.[slotId] || 400),
         alive,
         total: Math.max(1, this._initialTeamCounts?.[slotId] || 4),
+        score: this.flagSystem ? this.flagSystem.getScore(slotId) : 0,
       };
     });
     const bySlot = Object.fromEntries(teams.map((t) => [t.slotId, t]));
@@ -1899,15 +1976,56 @@ export class BattleScene extends Phaser.Scene {
       if (this.slotConfigs[slotId]) slotConfigsSnap[slotId] = { ...this.slotConfigs[slotId] };
     }
 
+    const squadTeamId = this.humanTeamId || slots[0] || 'teamA';
+    const squad = this.characters
+      .filter((c) => c.teamId === squadTeamId)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        species: c.species,
+        speciesLabel: c.speciesCfg.label,
+        hp: c.hp,
+        maxHp: c.maxHp,
+        alive: c.alive,
+        aiStrategy: c.aiStrategy,
+        carryingFlag: Boolean(c.carryingFlag),
+        fireCooldown: c.fireCooldown || 0,
+        fireCooldownMax: c.fireCooldownMax || 0,
+        isControlled: c === this.activeCharacter && !c.isAI,
+        isFocused: c === this.activeCharacter,
+      }));
+
+    const cam = this.cameras?.main;
+    const camView = cam?.worldView;
+    const minimapEntities = this.characters
+      .filter((c) => c.alive)
+      .map((c) => ({
+        id: c.id,
+        teamId: c.teamId,
+        color: TEAMS[c.teamId]?.color || '#D65A47',
+        x: c.x,
+        y: c.y,
+        carryingFlag: Boolean(c.carryingFlag),
+        isControlled: c === this.activeCharacter,
+      }));
+
     this.hudCallbacks.onStateUpdate({
       phase: this.phase,
-      turnNumber: this.turnNumber,
-      turnTimer: this.turnTimer,
-      retreatTimer: this.retreatTimer,
-      wind: this.wind,
+      matchTimeSec: this.matchTimeSec || 0,
+      wind: Math.round(this.wind || 0),
       maxWind: Math.max(1, this.maxWind || MAX_WIND),
       activeSlotIds: [...slots],
       teams,
+      scores: this.flagSystem ? this.flagSystem.getAllScores() : {},
+      targetScore: this.flagSystem ? this.flagSystem.targetScore : (this.rules?.targetScore || CTF_CONFIG.DEFAULT_TARGET_SCORE),
+      flags: this.flagSystem ? this.flagSystem.getSnapshot() : [],
+      humanTeamId: this.humanTeamId,
+      squad,
+      worldW: this.worldW || WORLD_W,
+      worldH: this.worldH || WORLD_H,
+      waterY: this.waterY || WATER_Y,
+      minimapEntities,
+      cameraRect: camView ? { x: camView.x, y: camView.y, w: camView.width, h: camView.height } : null,
       teamAHp: bySlot.teamA?.hp ?? 0,
       teamBHp: bySlot.teamB?.hp ?? 0,
       maxTeamHp: 400,
@@ -1932,6 +2050,11 @@ export class BattleScene extends Phaser.Scene {
             species: this.activeCharacter.species,
             speciesLabel: this.activeCharacter.speciesCfg.label,
             hp: this.activeCharacter.hp,
+            maxHp: this.activeCharacter.maxHp,
+            carryingFlag: Boolean(this.activeCharacter.carryingFlag),
+            aiStrategy: this.activeCharacter.aiStrategy,
+            fireCooldown: this.activeCharacter.fireCooldown || 0,
+            fireCooldownMax: this.activeCharacter.fireCooldownMax || 0,
             weapons: this.activeCharacter.weapons.map((w) => ({ ...w })),
             selectedWeaponIndex: this.activeCharacter.selectedWeaponIndex,
             surfaceBiome: this.terrainPhysics
@@ -1954,8 +2077,4 @@ defineBitmaskAccessors(BattleScene.prototype, 'stateFlags', {
   isTrainingMode: BATTLE_SCENE_FLAGS.TRAINING_MODE,
   isEditorMode: BATTLE_SCENE_FLAGS.EDITOR_MODE,
   isCustomMode: BATTLE_SCENE_FLAGS.CUSTOM_MODE,
-  _allowRetreatAfterShot: BATTLE_SCENE_FLAGS.ALLOW_RETREAT_AFTER_SHOT,
-  _resumePlayingAfterShot: BATTLE_SCENE_FLAGS.RESUME_PLAYING_AFTER_SHOT,
-  _multiShotActive: BATTLE_SCENE_FLAGS.MULTI_SHOT_ACTIVE,
-  _turnEndedByDamage: BATTLE_SCENE_FLAGS.TURN_ENDED_BY_DAMAGE,
 });

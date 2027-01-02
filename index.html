@@ -168,8 +168,8 @@
       <!-- Right Teams Stack (teamB/teamD prepended by hud.js) + Utility Buttons -->
       <div id="hud-stack-right" class="hud-team-stack right-stack">
         <div class="hud-utils">
-          <button id="btn-pause" class="icon-btn" title="Pause match (Esc)">Pause</button>
-          <button id="btn-skip" class="icon-btn" title="Skip current turn (Tab)">Skip Turn</button>
+          <button id="btn-pause" class="icon-btn" title="Pause match &amp; set Squad AI Orders (Esc / P)">Pause &amp; Orders</button>
+          <button id="btn-skip" class="icon-btn" title="Switch active Scrap (Tab / E)">Switch Scrap</button>
           <button id="btn-newmap" class="icon-btn" title="Start a fresh match on a new random map">New Map</button>
           <button id="btn-perf-toggle" class="icon-btn hidden" hidden title="Toggle live game-loop performance profiler (F3)">Perf</button>
         </div>
@@ -212,8 +212,14 @@
       </div>
     </aside>
 
-    <!-- Bottom 8-Weapon Paper Arsenal Bar -->
+    <!-- Bottom Real-Time CTF Squad Strip, Live Minimap & Arsenal Bar -->
     <div class="hud-bottom">
+      <div class="hud-tactical-row">
+        <div id="hud-squad-strip" class="hud-squad-strip"></div>
+        <div id="hud-minimap-wrap" class="paper-card hud-minimap-wrap" title="Live Battlefield Map — click to pan camera">
+          <canvas id="hud-minimap-canvas" width="288" height="68"></canvas>
+        </div>
+      </div>
       <div class="hud-info-pills">
         <div id="surface-biome-pill" class="surface-biome-pill">
           <span id="surface-biome-icon">🌿</span>
@@ -228,6 +234,7 @@
         <div class="active-character-badge">
           <span id="active-species" class="badge-species">CAPYBARA</span>
           <span id="active-name" class="badge-name teamA">Biscuit</span>
+          <div class="active-cd-track" title="Weapon Reload Cooldown"><div id="active-cd-fill" class="active-cd-fill" style="width: 100%"></div></div>
         </div>
         <div id="weapon-slots" class="weapon-slots"></div>
       </div>
@@ -237,9 +244,9 @@
         <span><kbd>Enter</kbd> Jump</span>
         <span><kbd>Q</kbd> Backflip</span>
         <span><kbd>Space</kbd> Hold &amp; Fire</span>
-        <span><kbd>1</kbd>–<kbd>8</kbd> Weapons</span>
-        <span><kbd>Esc</kbd> Pause</span>
-        <span>Drag Pan • Scroll Zoom</span>
+        <span><kbd>Tab</kbd> / <kbd>E</kbd> Switch Scrap</span>
+        <span><kbd>1</kbd>–<kbd>9</kbd> Weapons</span>
+        <span><kbd>Esc</kbd> / <kbd>P</kbd> Pause &amp; Orders</span>
       </div>
     </div>
   </div>
@@ -257,7 +264,7 @@
       <div class="main-menu-stack">
         <button id="btn-open-deathmatch" class="primary-btn main-menu-btn">
           <span class="menu-icon-badge"><img src="assets/svg/ui/menu_deathmatch.svg" alt="" class="menu-btn-icon" aria-hidden="true" /></span>
-          <span class="menu-btn-label">Standard Deathmatch</span>
+          <span class="menu-btn-label">Capture the Flag</span>
         </button>
         <button id="btn-open-training" class="secondary-btn training-open-btn main-menu-btn">
           <span class="menu-icon-badge"><img src="assets/svg/ui/menu_training.svg" alt="" class="menu-btn-icon" aria-hidden="true" /></span>
@@ -300,8 +307,8 @@
       <div class="tape tape-tr"></div>
       <div class="tm-header">
         <div style="text-align: left;">
-          <div class="title-kicker">Classic 45-Second Turn Artillery</div>
-          <h2>Standard Deathmatch</h2>
+          <div class="title-kicker">Real-Time Squad Capture the Flag • First to 3 Captures</div>
+          <h2>Capture the Flag</h2>
         </div>
         <button id="btn-close-deathmatch" class="secondary-btn">Back to Title</button>
       </div>
@@ -753,9 +760,9 @@
           <div id="cm-team-slots-grid" class="custom-grid-2"></div>
         </div>
 
-        <!-- Section 3: Turn Flow, Physics & Extra Gameplay Mechanics -->
+        <!-- Section 3: CTF Rules, Physics & Extra Gameplay Mechanics -->
         <div class="custom-section">
-          <h3>Turn Timers, Physics &amp; Gameplay Mechanics</h3>
+          <h3>Capture the Flag, Cooldowns &amp; Physics</h3>
           <div id="cm-rules-grid" class="custom-grid-3"></div>
         </div>
       </div>
@@ -1204,14 +1211,15 @@
     </div>
   </div>
 
-  <!-- Pause Modal (Escape) -->
+  <!-- Pause & Tactical Squad Orders Modal (Escape / P) -->
   <div id="pause-modal" class="modal-backdrop hidden">
-    <div class="paper-card pause-card">
+    <div class="paper-card pause-card pause-tactical-card">
       <div class="tape tape-tl"></div>
       <div class="tape tape-tr"></div>
-      <div class="title-kicker">Match Paused</div>
-      <h2>Take a Breather</h2>
-      <p class="title-sub">Press <strong>Esc</strong> anytime to jump right back into the diorama.</p>
+      <div class="title-kicker">Tactical Pause</div>
+      <h2>Match Paused</h2>
+      <p class="title-sub">Set AI strategies for your squad or press <strong>Esc</strong> / <strong>P</strong> to resume.</p>
+      <div id="pause-tactical-panel" class="pause-tactical-panel hidden"></div>
       <div class="pause-actions">
         <button id="btn-resume" class="primary-btn">Resume Match</button>
         <button id="btn-pause-settings" class="secondary-btn">Settings</button>

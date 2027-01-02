@@ -20,6 +20,7 @@ const SUITE_MODULES = [
   './physicsRobustness.test.mjs',
   './wfcTerrain.test.mjs',
   './weapons.test.mjs',
+  './ctf.test.mjs',
   './aiBehaviors.test.mjs',
   './fieldNavigation.test.mjs',
   './gameplaySystems.test.mjs',

@@ -62,7 +62,11 @@ export function populateAccessorySelect(sel, items, includeDefault = false) {
 export function mountHudTeamPanels() {
   const mkPanel = (m) => `
     <div id="hud-panel-${m.id}" class="paper-card team-panel ${m.side}${m.hidden ? ' hidden' : ''}">
-      <div class="team-header"><span id="hud-${m.lo}-name" class="team-tag ${m.id}">${m.name}</span><div id="${m.lo}-pips" class="team-pips"></div></div>
+      <div class="team-header">
+        <span id="hud-${m.lo}-name" class="team-tag ${m.id}">${m.name}</span>
+        <span id="hud-${m.lo}-score" class="team-flag-score ${m.id}">⚑ 0/3</span>
+        <div id="${m.lo}-pips" class="team-pips"></div>
+      </div>
       <div class="hp-track"><div id="${m.lo}-hp-fill" class="hp-fill ${m.id}" style="width: 100%"></div></div>
     </div>`;
   const left = document.getElementById('hud-stack-left');
@@ -106,20 +110,20 @@ export function mountCustomModeControls() {
       </div>`).join('');
   }
   const rulesGrid = document.getElementById('cm-rules-grid');
-  if (rulesGrid && !document.getElementById('cm-turn-time')) {
+  if (rulesGrid && !document.getElementById('cm-target-score')) {
     const specs = [
-      ['cm-turn-time', 'Turn Time', '45s', 10, 120, 5, 45],
-      ['cm-retreat-time', 'Retreat Time', '3.0s', 0, 10, 0.5, 3.0],
+      ['cm-target-score', 'Flag Captures to Win', '3', 1, 10, 1, 3],
+      ['cm-flag-return', 'Dropped Flag Auto-Return', '15s', 5, 60, 5, 15],
+      ['cm-cooldown-scale', 'Weapon Cooldown Pace', '100%', 40, 200, 10, 100],
       ['cm-max-wind', 'Max Wind', '185', 0, 350, 5, 185],
       ['cm-gravity', 'Gravity', '100%', 30, 200, 5, 100],
       ['cm-knockback', 'Knockback Force', '100%', 25, 250, 5, 100],
       ['cm-crater', 'Crater Size', '100%', 25, 200, 5, 100],
       ['cm-fall-dmg', 'Fall Damage', '100%', 0, 250, 10, 100],
       ['cm-movement', 'Walk &amp; Jump Agility', '100%', 50, 200, 5, 100],
-      ['select', 'cm-ammo-mode', 'Weapon Arsenal Ammo', '<option value="standard">Standard Ammo</option><option value="double">Double Unique Ammo (2×)</option><option value="unlimited">Unlimited Everything (∞)</option>'],
-      ['cm-day-turns', 'Day / Night Cycle', '4 Turns', 0, 12, 1, 4],
+      ['select', 'cm-ammo-mode', 'Weapon Arsenal Ammo', '<option value="standard">Standard Ammo (Refills on Capture)</option><option value="double">Double Unique Ammo (2×)</option><option value="unlimited">Unlimited Everything (∞)</option>'],
+      ['cm-day-turns', 'Day / Night Cycle Speed', '4', 0, 12, 1, 4],
       ['select', 'cm-start-time', 'Starting Time of Day', ''],
-      ['cm-sudden-death', 'Sudden Death Water Rise', 'Off', 0, 30, 2, 0],
     ];
     rulesGrid.innerHTML = specs.map((s) => s[0] === 'select'
       ? `<div class="tm-field"><label for="${s[1]}">${s[2]}</label><select id="${s[1]}" class="paper-select-sm">${s[3]}</select></div>`

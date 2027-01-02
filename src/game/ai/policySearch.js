@@ -43,7 +43,7 @@ function remapNeuralPowerToCharge(legacyPower, scatter = 0) {
 /**
  * Pure physics forward rollout matching `PhysicsWorld._stepBulletBody` & `resolveMuzzleSpawn`.
  */
-function rolloutShotPhysics(scene, shooter, weapon, worldAngle, powerRatio, startX, startY) {
+export function rolloutShotPhysics(scene, shooter, weapon, worldAngle, powerRatio, startX, startY) {
   const terrain = scene.terrainPhysics;
   const W = scene.worldW || 1920;
   const wy = scene.waterY || 960;
@@ -588,34 +588,8 @@ export function selectBestNeuralPlan(scene, character, policy, obs, profile, all
       }
     }
 
-    // Pick the safest reachable post-shot retreat destination from `route.endX`
-    // (evaluated once per perch for the primary shot to keep neural inference ~3x faster)
     const enableCounter = (profile.tier || 0) >= 3;
-    const W = scene.worldW || 1920;
-    const wy = scene.waterY || 960;
-    const retCandidates = [{ endX: route.endX, endY: route.endY }];
-    if (enableCounter) {
-      const retCells = topDistinctGoalCells(posEnc.retGoalLogits, posObs.goalMask, rIdx === 0 ? 2 : 1, posObs.selfGoalCell, 2);
-      const nearestE = posObs.entities.find((e) => e.isEnemy);
-      const awayRetDir = nearestE ? (nearestE.x >= route.endX ? -1 : 1) : (route.endX < W * 0.5 ? 1 : -1);
-      const awayRetCell = worldToGoalCell(clamp(route.endX + awayRetDir * 140, 70, W - 70), route.endY - 16, W, wy);
-      if (posObs.goalMask[awayRetCell] > 0.5 && !retCells.includes(awayRetCell)) retCells.push(awayRetCell);
-
-      const savedX = character.x;
-      const savedY = character.y;
-      character.x = route.endX;
-      character.y = route.endY;
-      const maxRet = rIdx === 0 ? 3 : 2;
-      for (let rcIdx = 0; rcIdx < retCells.length && retCandidates.length < maxRet; rcIdx++) {
-        if (retCells[rcIdx] === posObs.selfGoalCell) continue;
-        const rr = planRouteToGoalCell(scene, character, posObs.mapGrid, retCells[rcIdx], 195);
-        if (!retCandidates.some((x) => Math.abs(x.endX - rr.endX) < 32)) retCandidates.push(rr);
-      }
-      character.x = savedX;
-      character.y = savedY;
-    }
-
-    // Multi-turn discounted destination value when routing toward a distant/underground waypoint (> 1 turn away)
+    // Multi-turn discounted destination value when routing toward a distant/underground waypoint
     let farDestBonus = 0;
     if (route.stepsToGoal > 6 && route.reachable && Number.isFinite(route.destX)) {
       const turnsAway = Math.max(1, Math.ceil(route.stepsToGoal / 6));
@@ -625,24 +599,10 @@ export function selectBestNeuralPlan(scene, character, policy, obs, profile, all
       if (discDelta > 0) farDestBonus = 0.45 * discDelta;
     }
 
-    let bestRetSpot = retCandidates[0];
     for (let i = 0; i < refinedList.length; i++) {
       const { cand, outcome } = refinedList[i];
-      let bestRetVal = -Infinity;
-      if (i === 0) {
-        for (let rrIdx = 0; rrIdx < retCandidates.length; rrIdx++) {
-          const rr = retCandidates[rrIdx];
-          const v2 = evaluateNegamaxPostTurnValue(scene, character, policy, rr.endX, rr.endY, outcome.hpDeltas, enableCounter);
-          if (v2 > bestRetVal) {
-            bestRetVal = v2;
-            bestRetSpot = rr;
-          }
-        }
-      } else {
-        bestRetVal = evaluateNegamaxPostTurnValue(scene, character, policy, bestRetSpot.endX, bestRetSpot.endY, outcome.hpDeltas, enableCounter);
-      }
-      // 2-ply survival/win value leads; proportional physical HP swing keeps offense decisive when safe
-      const score = bestRetVal + farDestBonus + 0.0020 * (outcome.enemyDmg - outcome.friendlyDmg * 2.5);
+      const vVal = evaluateNegamaxPostTurnValue(scene, character, policy, route.endX, route.endY, outcome.hpDeltas, enableCounter);
+      const score = vVal + farDestBonus + 0.0020 * (outcome.enemyDmg - outcome.friendlyDmg * 2.5);
       if (score > bestValue) {
         bestValue = score;
         bestOverall = { ...cand, route: route.dir !== 0 ? route : null };
@@ -664,58 +624,4 @@ export function selectBestNeuralPlan(scene, character, policy, obs, profile, all
   }
 
   return bestOverall;
-}
-
-/**
- * Selects the post-shot retreat route by evaluating top neural `retGoalLogits`
- * waypoints through pure AlphaZero Negamax `-V_theta(s'_enemy)`.
- */
-export function selectBestNeuralRetreat(scene, character, policy, obs, profile) {
-  const enc = policy.encode(obs);
-  const kGoals = Math.max(1, profile.goalCandidates || 1);
-
-  if (kGoals <= 1) {
-    const act = policy.sampleFromEncoded(enc, obs, { temperature: profile.temperature, goalTemp: profile.goalTemp, topP: profile.topP });
-    return planRouteToGoalCell(scene, character, obs.mapGrid, act.retGoalCell, 200);
-  }
-
-  // Evaluate top distinct neural retreat goals + immediate left/right retreat cells via Negamax -V_theta
-  const cells = topDistinctGoalCells(enc.retGoalLogits, obs.goalMask, Math.max(3, kGoals), obs.selfGoalCell, 2);
-  const W = scene.worldW || 1920;
-  const wy = scene.waterY || 960;
-  for (const dx of [-130, 130]) {
-    const c = worldToGoalCell(clamp(character.x + dx, 60, W - 60), character.y - 16, W, wy);
-    if (obs.goalMask[c] > 0.5 && !cells.includes(c)) cells.push(c);
-  }
-
-  const activeMines = (scene.weapons?.mines || []).filter((m) => m && m.alive);
-  let bestRoute = { dir: 0, duration: 0, jump: false, targetX: character.x, endX: character.x, endY: character.y };
-  let bestVal = -Infinity;
-
-  for (let i = 0; i < cells.length; i++) {
-    const r = cells[i] === obs.selfGoalCell
-      ? { dir: 0, duration: 0, jump: false, targetX: character.x, endX: character.x, endY: character.y }
-      : planRouteToGoalCell(scene, character, obs.mapGrid, cells[i], 210);
-
-    const mineDeltas = new Map();
-    const minX = Math.min(character.x, r.endX);
-    const maxX = Math.max(character.x, r.endX);
-    for (let m = 0; m < activeMines.length; m++) {
-      const mx = activeMines[m].x;
-      const my = activeMines[m].y;
-      const crossesMine = mx > minX + 4 && mx < maxX - 4 && Math.abs(my - r.endY) < 48;
-      const dEnd = Math.hypot(mx - r.endX, my - (r.endY - 22));
-      const effD = crossesMine ? 0 : dEnd;
-      if (effD < 85) mineDeltas.set(character, (mineDeltas.get(character) || 0) + 56 * (1 - effD / 92));
-    }
-
-    const v = evaluateNegamaxPostTurnValue(scene, character, policy, r.endX, r.endY, mineDeltas, true, 1.8);
-    const selfMineDmg = mineDeltas.get(character) || 0;
-    const score = v - 0.012 * selfMineDmg;
-    if (score > bestVal) {
-      bestVal = score;
-      bestRoute = r;
-    }
-  }
-  return bestRoute;
 }

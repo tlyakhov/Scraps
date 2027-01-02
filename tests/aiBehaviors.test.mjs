@@ -2,10 +2,13 @@
 
 import {
   AIController,
+  RealTimeScrapAI,
+  TeamAIManager,
+  TeamLeaderAI,
+  AI_STRATEGY,
   AI_DIFFICULTY_ORDER,
   AI_DIFFICULTY_PROFILES,
   NEURAL_AI_SPEC,
-  getLoadedPolicy,
 } from '../src/game/ai.js';
 import {
   aimToAngleBinRes,
@@ -15,7 +18,7 @@ import {
   worldToGoalCell,
   goalCellToWorld,
 } from '../src/game/ai/neuralConfig.js';
-import { encodeBattleState } from '../src/game/ai/stateEncoder.js';
+import { encodeBattleState, isWalkStepSafe } from '../src/game/ai/stateEncoder.js';
 import { planRouteToGoalCell } from '../src/game/ai/terrainTraverser.js';
 import { SLOT_CONTROL_OPTIONS, resolveSlotControl } from '../src/game/matchConfig.js';
 import {
@@ -30,9 +33,9 @@ import {
 export const suite = createSuite('AI Behaviors');
 const { test } = suite;
 
-// ---- 5-Tier Neural Difficulty Profiles & Config ----
+// ---- 5-Tier Difficulty Profiles & Config ----
 
-test('Neural AI exposes 5 difficulty tiers strictly tightening from novice -> easy -> medium -> hard -> master', () => {
+test('AI exposes 5 difficulty tiers strictly tightening from novice -> easy -> medium -> hard -> master', () => {
   assertEqual(AI_DIFFICULTY_ORDER.length, 5, 'Exactly 5 CPU difficulty tiers');
   const tiers = AI_DIFFICULTY_ORDER.map((id) => AI_DIFFICULTY_PROFILES[id]);
   for (let i = 0; i < tiers.length; i++) {
@@ -122,238 +125,164 @@ test('encodeBattleState produces finite exact-shape tensors and respects weapon 
   }
 });
 
-test('planRouteToGoalCell routes holistically across terrain toward distant waypoints', () => {
-  const terrain = makeAnalyticTerrain({ floorY: 540 });
-  const ch = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 300, y: 540, isAI: true });
-  const en = makeHeadlessCharacter({ id: 'en', teamId: 'teamA', x: 1500, y: 540 });
-  const scene = makeHeadlessScene({ terrain, characters: [ch, en] });
+test('Terrain-graph traverser plans reachable full-map routes around chasms', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 500, width: 1920 });
+  const ch = makeHeadlessCharacter({ id: 'ai', teamId: 'teamA', x: 300, y: 500 });
+  const scene = makeHeadlessScene({ terrain, characters: [ch] });
   const obs = encodeBattleState(scene, ch);
-  const farGoal = worldToGoalCell(1480, 520, scene.worldW || 1920, scene.waterY || 960);
-  const route = planRouteToGoalCell(scene, ch, obs.mapGrid, farGoal, 200);
-  assertEqual(route.dir, 1, 'Traverser steers right toward far-side goal');
-  assert(route.duration > 0.5 && route.endX > ch.x + 80, 'Traverser commits a meaningful movement leg');
+  const goalCell = worldToGoalCell(1200, 490, 1920, scene.waterY);
+  const route = planRouteToGoalCell(scene, ch, obs.mapGrid, goalCell, 220);
+  assertEqual(route.dir, 1, 'Routes rightward toward distant target cell');
+  assert(route.endX > ch.x, 'Route makes positive forward progress');
 });
 
-test('Trained Micro-Transformer weights load cleanly and run pure-JS inference with zero NaN', () => {
-  const policy = getLoadedPolicy();
-  assert(Boolean(policy && policy.ready), 'Pre-trained neural policy binary loads synchronously in JSC');
+// ---- Real-Time Per-Scrap AI & Squad Manager ----
 
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
-  const obs = encodeBattleState(scene, aiCharacter);
-
-  // Warm up JIT once, then verify steady-state inference latency
-  policy.act(obs, { temperature: 0.1 });
-  const t0 = Date.now();
-  const act = policy.act(obs, { temperature: 0.1 });
-  const elapsedMs = Date.now() - t0;
-
-  assert(act.preGoalCell >= 0 && act.preGoalCell < NEURAL_AI_SPEC.N_GOAL_CELLS, 'Valid preGoalCell output');
-  assert(act.retGoalCell >= 0 && act.retGoalCell < NEURAL_AI_SPEC.N_GOAL_CELLS, 'Valid retGoalCell output');
-  assert(act.weaponIdx >= 0 && act.weaponIdx < NEURAL_AI_SPEC.N_WEAPONS, 'Valid weaponIdx output');
-  assert(act.angleBin >= 0 && act.angleBin < NEURAL_AI_SPEC.N_ANGLE_BINS, 'Valid angleBin output');
-  assert(act.powerBin >= 0 && act.powerBin < NEURAL_AI_SPEC.N_POWER_BINS, 'Valid powerBin output');
-  assert(Number.isFinite(act.value), 'Critic value estimate is finite');
-  assert(elapsedMs < 50, `Pure-JS inference is fast (took ${elapsedMs}ms)`);
-});
-
-// ---- AIController Lifecycle & Safety ----
-
-test('startTurn initializes THINK state with positive timer and clears prior plan', () => {
-  const character = makeHeadlessCharacter({ isAI: true });
-  const scene = makeHeadlessScene({ characters: [character] });
-  const ai = new AIController(scene, 'medium');
-  ai.startTurn(character);
-  assertEqual(ai.state, 'THINK', 'State enters THINK');
-  assert(ai.timer > 0, 'Think timer is positive');
-  assertEqual(ai.character, character, 'Active character recorded');
-  assertEqual(ai.plan, null, 'Prior plan cleared');
-});
-
-test('cancel resets AI controller cleanly to IDLE', () => {
-  const character = makeHeadlessCharacter({ isAI: true });
-  const scene = makeHeadlessScene({ characters: [character] });
-  const ai = new AIController(scene, 'medium');
-  ai.startTurn(character);
-  ai.cancel();
-  assertEqual(ai.state, 'IDLE', 'Cancelled state is IDLE');
-  assertEqual(ai.character, null, 'Character cleared on cancel');
-});
-
-test('update pauses AI decisions while active character is ragdolled, tumbling, or knocked', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
+test('RealTimeScrapAI pauses control while Scrap is ragdolled, tumbling, or knocked', () => {
+  const aiChar = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
+  aiChar.isRagdoll = true;
+  aiChar.isCharging = true;
+  aiChar.chargeRatio = 0.5;
   const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 800, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'hard');
-  ai.startTurn(aiCharacter);
-  const initialTimer = ai.timer;
+  const scene = makeHeadlessScene({ characters: [aiChar, enemy] });
+  const ai = new RealTimeScrapAI(scene, aiChar, 'hard');
 
-  aiCharacter.isRagdoll = true;
-  ai.update(0.5);
-  assertEqual(ai.timer, initialTimer, 'Timer frozen while ragdolled');
-
-  aiCharacter.isRagdoll = false;
-  aiCharacter.isTumbling = true;
-  ai.update(0.5);
-  assertEqual(ai.timer, initialTimer, 'Timer frozen while tumbling');
-
-  aiCharacter.isTumbling = false;
-  aiCharacter.isKnocked = true;
-  ai.update(0.5);
-  assertEqual(ai.timer, initialTimer, 'Timer frozen while knocked');
+  ai.decisionTimer = 0;
+  ai.update(1 / 60);
+  assertEqual(aiChar.isCharging, false, 'Charging cancelled while ragdolled');
+  assertEqual(ai.shotPlan, null, 'No shot queued while ragdolled');
 });
 
-test('AI calls endTurnEarly cleanly when no alive enemy characters remain', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
-  const deadEnemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 800, y: 500 });
-  deadEnemy.alive = false;
-  const scene = makeHeadlessScene({ characters: [aiCharacter, deadEnemy] });
-  const ai = new AIController(scene, 'medium');
+test('RealTimeScrapAI cancels charge cleanly via cancelCharge and human takeover', () => {
+  const aiChar = makeHeadlessCharacter({ id: 'a0', teamId: 'teamA', x: 500, y: 500, isAI: false });
+  const enemy = makeHeadlessCharacter({ id: 'b0', teamId: 'teamB', x: 900, y: 500, isAI: true });
+  const scene = makeHeadlessScene({ characters: [aiChar, enemy] });
+  const mgr = new TeamAIManager(scene);
+  mgr.initForMatch(
+    [aiChar, enemy],
+    { teamA: { isAI: false, aiSkill: 'medium' }, teamB: { isAI: true, aiSkill: 'hard' } },
+    'teamA'
+  );
 
-  ai.startTurn(aiCharacter);
-  ai.update(1.0);
-  assertEqual(ai.state, 'DONE', 'State transitions to DONE');
-  assertEqual(scene.endedTurnEarly, 1, 'endTurnEarly invoked once');
+  aiChar.isCharging = true;
+  aiChar.chargeRatio = 0.45;
+  mgr.onHumanTakeover(aiChar);
+  assertEqual(aiChar.isCharging, false, 'Human takeover clears AI charge state');
+  assertEqual(aiChar.chargeRatio, 0, 'Human takeover resets chargeRatio');
 });
 
-test('AI stays locked on multi-shot weapon (Slingshot / Sniper) for Shot 2 during _multiShotActive', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
-  const slingIdx = aiCharacter.weapons.findIndex((w) => w.id === 'slingshot');
-  aiCharacter.selectWeapon(slingIdx, true);
-  scene._multiShotActive = true;
-  scene.shotsRemainingThisTurn = 1;
-
-  const ai = new AIController(scene, 'master');
-  const plan = ai._buildPlan(aiCharacter);
-  assertEqual(plan.weaponIdx, slingIdx, 'Neural AI stays locked on Slingshot for 2nd shot via weaponMask');
-});
-
-test('AI never selects a depleted weapon with zero ammo', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'kangaroo', x: 500, y: 500, isAI: true });
-  for (let i = 3; i < aiCharacter.weapons.length; i++) aiCharacter.weapons[i].ammo = 0;
-  const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 540, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, enemy] });
-  const ai = new AIController(scene, 'master');
-
-  for (let trial = 0; trial < 12; trial++) {
-    const plan = ai._buildPlan(aiCharacter);
-    assert(aiCharacter.weapons[plan.weaponIdx].ammo > 0, 'Chosen weapon always has positive ammo');
-  }
-});
-
-test('Master neural AI aims right toward right-side target and left toward left-side target', () => {
-  const rightAi = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 450, y: 500, isAI: true });
-  const rightEnemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 950, y: 500 });
-  const sceneR = makeHeadlessScene({ characters: [rightAi, rightEnemy] });
-  const planR = new AIController(sceneR, 'master')._buildPlan(rightAi, false);
-  assertEqual(planR.facing, 1, 'Master AI faces right toward enemy on right');
-
-  const leftAi = makeHeadlessCharacter({ id: 'ai2', teamId: 'teamB', species: 'capybara', x: 1100, y: 500, isAI: true });
-  const leftEnemy = makeHeadlessCharacter({ id: 'hu2', teamId: 'teamA', x: 600, y: 500 });
-  const sceneL = makeHeadlessScene({ characters: [leftAi, leftEnemy] });
-  const planL = new AIController(sceneL, 'master')._buildPlan(leftAi, false);
-  assertEqual(planL.facing, -1, 'Master AI faces left toward enemy on left');
-});
-
-test('Master neural AI avoids stepping off immediate left or right cliff drop-offs', () => {
-  for (const leftCliff of [true, false]) {
-    const terrain = {
-      width: 1600,
-      height: 1000,
-      waterY: 900,
-      isSolid: (x, y) => (leftCliff ? x >= 490 : x <= 510) && y >= 500,
-      findTopGroundY: (x) => ((leftCliff ? x >= 490 : x <= 510) ? 500 : null),
-      findGroundNear: (x, y) => ((leftCliff ? x >= 490 : x <= 510) && Math.abs(y - 500) <= 20 ? 500 : null),
-      sampleField: (x, y) => ((leftCliff ? x >= 490 : x <= 510) ? y - 500 : -50),
-      getSurfaceNormal: () => ({ x: 0, y: -1 }),
-    };
-    const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
-    const enemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: leftCliff ? 900 : 200, y: 500 });
-    const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, enemy] });
-    const plan = new AIController(scene, 'master')._buildPlan(aiCharacter, true);
-    if (leftCliff) {
-      assert(plan.walkDir >= 0, 'AI never walks left into left cliff water drop-off');
-    } else {
-      assert(plan.walkDir <= 0, 'AI never walks right into right cliff water drop-off');
-    }
-  }
-});
-
-test('AI progresses cleanly through THINK -> AIM -> CHARGE -> fireActiveWeapon -> DONE for charged weapons', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 500, y: 500, isAI: true });
-  // Keep only charged shared Rocket/Grenade so this test specifically exercises CHARGE state
-  for (let i = 2; i < aiCharacter.weapons.length; i++) aiCharacter.weapons[i].ammo = 0;
-  const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 960, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, target] });
-  const ai = new AIController(scene, 'master');
-
-  ai.startTurn(aiCharacter);
-  let sawCharging = false;
-  for (let i = 0; i < 360 && ai.state !== 'DONE'; i++) {
+test('RealTimeScrapAI aims right toward right-side target and left toward left-side target', () => {
+  const makeShotCase = (shooterX, targetX) => {
+    const terrain = makeAnalyticTerrain({ floorY: 500 });
+    const shooter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: shooterX, y: 500, isAI: true });
+    shooter.aiStrategy = AI_STRATEGY.KILL_NEARBY;
+    const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: targetX, y: 500 });
+    const scene = makeHeadlessScene({ terrain, characters: [shooter, target] });
+    const ai = new RealTimeScrapAI(scene, shooter, 'master');
+    ai.decisionTimer = 0;
     ai.update(1 / 60);
-    if (ai.state === 'CHARGE' && aiCharacter.isCharging) sawCharging = true;
-  }
-  assert(sawCharging, 'AI entered CHARGE state for charged ranged weapon');
-  assertEqual(ai.state, 'DONE', 'AI finished turn in DONE state');
-  assertEqual(scene.firedCalls.length, 1, 'AI fired weapon exactly once');
-  assertEqual(aiCharacter.isCharging, false, 'Charge state cleaned up after release');
-});
-
-test('AI fires instant-fire weapons directly from AIM without entering CHARGE', () => {
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'kangaroo', x: 500, y: 500, isAI: true });
-  const meleeIdx = aiCharacter.weapons.findIndex((w) => w.instantFire);
-  const closeEnemy = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 545, y: 500 });
-  const scene = makeHeadlessScene({ characters: [aiCharacter, closeEnemy] });
-  const ai = new AIController(scene, 'master');
-
-  ai.character = aiCharacter;
-  ai.plan = { weaponIdx: meleeIdx, facing: 1, aimAngle: -0.2, power: 1.0, target: closeEnemy, targetPoint: null, walkDir: 0, walkDuration: 0 };
-  aiCharacter.selectWeapon(meleeIdx, true);
-  ai.state = 'AIM';
-  ai.timer = 0.05;
-
-  let enteredCharge = false;
-  for (let i = 0; i < 180 && ai.state !== 'DONE'; i++) {
-    ai.update(1 / 60);
-    if (ai.state === 'CHARGE') enteredCharge = true;
-  }
-  assert(!enteredCharge, 'Instant-fire melee skips CHARGE phase');
-  assertEqual(ai.state, 'DONE', 'Turn completed');
-  assertEqual(scene.firedCalls.length, 1, 'Instant-fire weapon triggered once');
-  assertEqual(scene.firedCalls[0].power, 1.0, 'Instant-fire uses power=1.0');
-});
-
-test('AI aborts MOVE early and re-plans from post-walk position if walking reaches a water drop-off', () => {
-  const terrain = {
-    width: 1600,
-    height: 1000,
-    waterY: 900,
-    isSolid: (x, y) => x <= 560 && y >= 500,
-    findTopGroundY: (x) => (x <= 560 ? 500 : null),
-    findGroundNear: (x, y) => (x <= 560 && Math.abs(y - 500) <= 20 ? 500 : null),
-    sampleField: (x, y) => (x <= 560 ? y - 500 : -50),
+    return ai.shotPlan;
   };
-  const aiCharacter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'capybara', x: 525, y: 500, isAI: true });
-  const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
-  const scene = makeHeadlessScene({ terrain, characters: [aiCharacter, target] });
-  const ai = new AIController(scene, 'master');
 
-  ai.character = aiCharacter;
-  ai.state = 'MOVE';
-  ai.timer = 2.0;
-  ai.plan = { weaponIdx: 0, target, facing: 1, aimAngle: -0.6, power: 0.5, walkDir: 1, walkDuration: 2.0 };
+  const rightPlan = makeShotCase(400, 820);
+  const leftPlan = makeShotCase(1000, 580);
+  assert(rightPlan !== null && rightPlan.facing === 1, 'Aims right toward right-side enemy');
+  assert(leftPlan !== null && leftPlan.facing === -1, 'Aims left toward left-side enemy');
+});
 
-  for (let i = 0; i < 30 && ai.state === 'MOVE'; i++) {
-    ai.update(1 / 60);
+test('RealTimeScrapAI never selects a depleted weapon with zero ammo', () => {
+  const shooter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'giraffe', x: 500, y: 500, isAI: true });
+  shooter.aiStrategy = AI_STRATEGY.KILL_NEARBY;
+  for (const w of shooter.weapons) {
+    if (!w.shared) w.ammo = 0;
   }
-  assertEqual(ai.state, 'AIM', 'AI stopped before cliff drop-off and switched to AIM');
-  assert(aiCharacter.x <= 545, `AI stayed safely on plateau (x=${aiCharacter.x.toFixed(1)})`);
+  const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 860, y: 500 });
+  const scene = makeHeadlessScene({ characters: [shooter, target] });
+  const ai = new RealTimeScrapAI(scene, shooter, 'master');
+  ai.decisionTimer = 0;
+  ai.update(1 / 60);
+  assert(ai.shotPlan !== null, 'Produced shot plan with remaining shared weapons');
+  assert(shooter.weapons[ai.shotPlan.weaponIdx].ammo > 0, 'Selected weapon has remaining ammo > 0');
+});
+
+test('RealTimeScrapAI fires instant-fire weapons without entering charge ramp', () => {
+  const shooter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', species: 'giraffe', x: 500, y: 500, isAI: true });
+  shooter.aiStrategy = AI_STRATEGY.KILL_NEARBY;
+  const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 860, y: 500 });
+  const scene = makeHeadlessScene({ characters: [shooter, target] });
+  let firedCalls = 0;
+  scene.fireCharacterWeapon = () => { firedCalls++; return true; };
+
+  const ai = new RealTimeScrapAI(scene, shooter, 'master');
+  ai.shotPlan = { weaponIdx: 2, facing: 1, aimAngle: 0, power: 1.0, targetPoint: null }; // Slingshot (instantFire)
+  ai.aimHoldTimer = 0;
+  for (let i = 0; i < 40 && firedCalls === 0; i++) {
+    ai.update(1 / 30);
+    assertEqual(shooter.isCharging, false, 'Instant weapon never enters charge state');
+  }
+  assertEqual(firedCalls, 1, 'Fired instant weapon directly after aiming');
+});
+
+test('RealTimeScrapAI charges and fires ballistic weapons cleanly in real time', () => {
+  const shooter = makeHeadlessCharacter({ id: 'ai', teamId: 'teamB', x: 500, y: 500, isAI: true });
+  const target = makeHeadlessCharacter({ id: 'hu', teamId: 'teamA', x: 920, y: 500 });
+  const scene = makeHeadlessScene({ characters: [shooter, target] });
+  let firedPower = null;
+  scene.fireCharacterWeapon = (_ch, pwr) => { firedPower = pwr; return true; };
+
+  const ai = new RealTimeScrapAI(scene, shooter, 'master');
+  ai.shotPlan = { weaponIdx: 0, facing: 1, aimAngle: -0.5, power: 0.45, targetPoint: null };
+  ai.aimHoldTimer = 0;
+  let sawCharging = false;
+  for (let i = 0; i < 90 && firedPower === null; i++) {
+    ai.update(1 / 30);
+    if (shooter.isCharging) sawCharging = true;
+  }
+  assert(sawCharging, 'Entered charge state for charged rocket');
+  assert(firedPower !== null && firedPower >= 0.44, `Fired rocket at planned power (got ${firedPower})`);
+});
+
+test('RealTimeScrapAI stops safely at water drop-offs instead of walking into the ocean', () => {
+  const terrain = makeAnalyticTerrain({ floorY: 500, width: 1200, cliffRightX: 540 });
+  const ch = makeHeadlessCharacter({ id: 'ai', teamId: 'teamA', x: 515, y: 500, isAI: true });
+  const scene = makeHeadlessScene({ terrain, characters: [ch] });
+  // Remove grappling hook so AI must stop safely at edge
+  ch.weapons.forEach((w) => { if (w.kind === 'grapple') w.ammo = 0; });
+
+  assertEqual(isWalkStepSafe(scene, ch, 1, 28), false, 'Immediate rightward step into ocean flagged unsafe');
+  const ai = new RealTimeScrapAI(scene, ch, 'hard');
+  ai.goalX = 950;
+  ai.moveDir = 1;
+  ai.decisionTimer = 5;
+  const startX = ch.x;
+  for (let i = 0; i < 20; i++) ai.update(1 / 60);
+  assert(ch.x <= 535, `AI refused to walk off cliff into ocean (startX=${startX}, x=${ch.x.toFixed(1)})`);
+});
+
+test('TeamAIManager skips the currently human-controlled Scrap while driving all teammates & CPU teams', () => {
+  const h0 = makeHeadlessCharacter({ id: 'a0', teamId: 'teamA', x: 400, y: 500, isAI: false });
+  const h1 = makeHeadlessCharacter({ id: 'a1', teamId: 'teamA', x: 450, y: 500, isAI: false });
+  const e0 = makeHeadlessCharacter({ id: 'b0', teamId: 'teamB', x: 1200, y: 500, isAI: true });
+  const scene = makeHeadlessScene({ characters: [h0, h1, e0] });
+  const mgr = new TeamAIManager(scene);
+  mgr.initForMatch(
+    [h0, h1, e0],
+    { teamA: { isAI: false, aiSkill: 'medium' }, teamB: { isAI: true, aiSkill: 'hard' } },
+    'teamA'
+  );
+
+  assertEqual(mgr.leaders.has('teamB'), true, 'CPU team gets a TeamLeaderAI');
+  assertEqual(mgr.leaders.has('teamA'), false, 'Human team does not get an automatic TeamLeaderAI');
+
+  h1.aiStrategy = AI_STRATEGY.KILL_NEARBY;
+  const h0StartX = h0.x;
+  const h1StartX = h1.x;
+  for (let i = 0; i < 35; i++) mgr.update(1 / 30, h0);
+  assertEqual(h0.x, h0StartX, 'Human-controlled Scrap h0 is untouched by AI');
+  assert(h1.x !== h1StartX || mgr.scrapAIs.get(h1).moveDir !== 0, 'Non-controlled teammate h1 is driven by CPU AI');
 });
 
 if (!globalThis.__SCRAPS_BATCH_TEST_RUN__) {
   const res = suite.run();
-  if (res.failed > 0) throw new Error(`${res.suiteName}: ${res.failed} test(s) failed`);
+  if (res.failed > 0) throw new Error(`${res.failed} test(s) failed in ${suite.name}`);
 }

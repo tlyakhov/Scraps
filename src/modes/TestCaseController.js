@@ -13,8 +13,6 @@ import {
   WATER_Y,
   GRAVITY,
   MAX_WIND,
-  TURN_DURATION,
-  RETREAT_DURATION,
   TEAMS,
   TEAM_SLOT_IDS,
   ALL_SPECIES_IDS,
@@ -83,8 +81,6 @@ export class TestCaseController {
     this.scene.targetWaterY = WATER_Y;
     this.scene.gravity = GRAVITY;
     this.scene.maxWind = MAX_WIND;
-    this.scene.turnDuration = TURN_DURATION;
-    this.scene.retreatDuration = RETREAT_DURATION;
     this.scene.cameras.main.setBounds(0, 0, this.scene.worldW, this.scene.worldH);
     this.scene.theme = this.scene._pickTheme(testCase.themeId || 'meadow');
 
@@ -207,18 +203,13 @@ export class TestCaseController {
 
     const firstTeam = this.scene.characters[0]?.teamId || this.scene.activeSlotIds[0] || 'teamA';
     const firstIdx = Math.max(0, this.scene.activeSlotIds.indexOf(firstTeam));
-    this.scene.turnNumber = 0;
-    this.scene.currentTeamId =
-      this.scene.activeSlotIds[(firstIdx - 1 + this.scene.activeSlotIds.length) % this.scene.activeSlotIds.length];
+    this.scene.turnNumber = 1;
+    this.scene.currentTeamId = firstTeam;
     this.scene.activeCharacter = null;
-    this.scene.turnTimer = TURN_DURATION;
-    this.scene.lastTickSecond = 6;
-    this.scene.retreatTimer = 0;
-    this.scene.settleTimer = 0;
-    this.scene.introTimer = 0;
-    this.scene.shotsRemainingThisTurn = 1;
     this.scene._testCaseFixedWind = Number.isFinite(Number(testCase.wind)) ? Math.round(Number(testCase.wind)) : 0;
     this.scene.wind = this.scene._testCaseFixedWind;
+    this.scene.targetWind = this.scene.wind;
+    this.scene.humanTeamId = firstTeam;
 
     this.scene.matchStats = {
       turns: 0,
@@ -236,7 +227,7 @@ export class TestCaseController {
     cam.centerOn(first ? first.x : WORLD_W / 2, first ? first.y - 45 : 740);
 
     this.scene.matchRunning = true;
-    this.scene._beginNextTurn();
+    this.scene._startLiveMatch();
   }
 
   reloadActiveTestCase() {

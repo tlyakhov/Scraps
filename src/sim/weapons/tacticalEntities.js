@@ -89,10 +89,7 @@ export function dropMine(ws, character, weapon) {
   const my = dropPos.y;
   const { sprite, indicator } = ws.fx.createMineView('proj_mine', mx, my);
 
-  const retreatArmSec =
-    Number.isFinite(ws.scene.retreatDuration) && ws.scene.retreatDuration > 0
-      ? ws.scene.retreatDuration
-      : WEAPON_CONFIG.MINE_ARM_TIME_SEC;
+  const armSec = WEAPON_CONFIG.MINE_ARM_TIME_SEC;
 
   const mine = {
     owner: character,
@@ -102,7 +99,7 @@ export function dropMine(ws, character, weapon) {
     body: null,
     x: mx,
     y: my,
-    armTimer: retreatArmSec,
+    armTimer: armSec,
     armed: false,
     triggered: false,
     triggerFuse: WEAPON_CONFIG.MINE_TRIGGER_FUSE_SEC,

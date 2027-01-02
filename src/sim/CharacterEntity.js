@@ -132,6 +132,15 @@ export class CharacterEntity {
 
     this.chargeRatio = 0;
 
+    // Real-time CTF combat cooldown, multi-shot, flag carrier, & strategy state
+    this.fireCooldown = 0;
+    this.fireCooldownMax = 0;
+    this.multiShotWeaponId = null;
+    this.multiShotRemaining = 0;
+    this.multiShotTimer = 0;
+    this.carryingFlag = null;
+    this.aiStrategy = opts.aiStrategy || 'go_for_flag';
+
     const ammoMode = opts.ammoMode || scene?.rules?.ammoMode || 'standard';
     this.weapons = getWeaponsForSpecies(this.species).map((w) => {
       const copy = { ...w };
@@ -139,6 +148,7 @@ export class CharacterEntity {
         if (ammoMode === 'unlimited') copy.ammo = Infinity;
         else if (ammoMode === 'double') copy.ammo = copy.ammo * 2;
       }
+      copy.maxAmmo = copy.ammo;
       return copy;
     });
     this.selectedWeaponIndex = Number.isFinite(opts.selectedWeaponIndex)
@@ -179,6 +189,7 @@ export class CharacterEntity {
   _onStepLandedNoRagdoll() {}
   _onStepTelemetryFx() {}
   _onAirborneKnockTick() {}
+  _onRespawnAtBase() {}
   _onDestroy() {}
 
   /**
@@ -257,6 +268,69 @@ export class CharacterEntity {
       this._pendingResetToRocket = false;
       this.selectedWeaponIndex = 0;
     }
+  }
+
+  /**
+   * Replenishes all finite special & utility weapon ammo back to starting capacity
+   * (called when a Scrap respawns at its team's flag after completing a capture).
+   */
+  refillAllAmmo() {
+    for (let i = 0; i < this.weapons.length; i++) {
+      const w = this.weapons[i];
+      if (Number.isFinite(w.maxAmmo)) {
+        w.ammo = w.maxAmmo;
+      }
+    }
+    this._pendingResetToRocket = false;
+  }
+
+  /**
+   * Returns whether this Scrap is currently eligible to fire a weapon in real time.
+   */
+  canFireNow() {
+    return this.alive && !this.isRagdoll && !this.isGrappling && this.fireCooldown <= 0;
+  }
+
+  /**
+   * Respawns a living Scrap back at its team's home flag with full health and refilled ammo
+   * after completing a flag capture.
+   *
+   * @param {number} x - Home flag world X.
+   * @param {number} y - Home flag ground Y.
+   */
+  respawnAt(x, y) {
+    if (this.isRagdoll && this.ragdoll) {
+      this.ragdoll.destroy();
+      this.ragdoll = null;
+      this.flags &= ~CHARACTER_FLAGS.CLEAR_ON_RAGDOLL_EXIT;
+    }
+    this.x = x;
+    this.y = y;
+    this.vx = 0;
+    this.vy = 0;
+    this.slideVx = 0;
+    this.hp = this.maxHp;
+    this.alive = true;
+    this.grounded = true;
+    this.isKnocked = false;
+    this.isSliding = false;
+    this.isTumbling = false;
+    this.isBackflipping = false;
+    this.isGrappling = false;
+    this.isCharging = false;
+    this.chargeRatio = 0;
+    this.fireCooldown = 0;
+    this.fireCooldownMax = 0;
+    this.multiShotWeaponId = null;
+    this.multiShotRemaining = 0;
+    this.multiShotTimer = 0;
+    this.fallStartY = y;
+    this.currentRotation = 0;
+    this.groundAngle = 0;
+    this.carryingFlag = null;
+    this.refillAllAmmo();
+    this.syncPreviousState();
+    this._onRespawnAtBase(x, y);
   }
 
   setActive(active) {
@@ -680,6 +754,14 @@ export class CharacterEntity {
     this.wasWalkingLastTick = this.isWalkingNow;
 
     if (this.launchGraceTimer > 0) this.launchGraceTimer = Math.max(0, this.launchGraceTimer - dt);
+    if (this.fireCooldown > 0) this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+    if (this.multiShotTimer > 0) {
+      this.multiShotTimer = Math.max(0, this.multiShotTimer - dt);
+      if (this.multiShotTimer <= 0 && this.multiShotRemaining > 0) {
+        this.multiShotRemaining = 0;
+        this.multiShotWeaponId = null;
+      }
+    }
     if (this.shootPoseTimer > 0) this.shootPoseTimer = Math.max(0, this.shootPoseTimer - dt);
     if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
     if (this.ragdollRecoveryTimer > 0) {

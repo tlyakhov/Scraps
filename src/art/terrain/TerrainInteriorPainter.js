@@ -828,12 +828,15 @@ export function computeGlassBounds(renderer, W, H) {
   }
   const x0 = Math.max(0, Math.floor(minX));
   const x1 = Math.min(W, Math.ceil(maxX));
+  const maxGlassW = 3840;
   if (x1 <= x0 + 8) {
-    return { x0: 0, y0: 0, x1: W, y1: H, w: W, h: H };
+    const cw = Math.min(W, maxGlassW);
+    return { x0: 0, y0: 0, x1: cw, y1: H, w: cw, h: H };
   }
-  // Also crop vertically above the highest solid terrain in [x0..x1] so empty sky never runs GlassShader!
-  const topSolidY = renderer.physics.getColumnMinY ? renderer.physics.getColumnMinY(x0, x1) : 0;
+  const clampedX1 = x1 - x0 > maxGlassW ? x0 + maxGlassW : x1;
+  // Also crop vertically above the highest solid terrain in [x0..clampedX1] so empty sky never runs GlassShader!
+  const topSolidY = renderer.physics.getColumnMinY ? renderer.physics.getColumnMinY(x0, clampedX1) : 0;
   const y0 = Math.max(0, Math.min(H - 64, Math.floor(topSolidY - 32)));
-  return { x0, y0, x1, y1: H, w: x1 - x0, h: H - y0 };
+  return { x0, y0, x1: clampedX1, y1: H, w: clampedX1 - x0, h: H - y0 };
 }
 

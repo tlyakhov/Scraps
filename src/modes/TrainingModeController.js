@@ -13,7 +13,6 @@ import {
   WATER_Y,
   GRAVITY,
   MAX_WIND,
-  TURN_DURATION,
   TEAMS,
   SPECIES_CONFIG,
   BATTLE_PHASE,
@@ -83,18 +82,16 @@ export class TrainingModeController {
     this.scene.rules = normalizeMatchRules({
       ...DEFAULT_MATCH_RULES,
       ammoMode: 'unlimited',
+      cooldownScale: 0.45,
       dayCycleTurns: 0,
-      retreatDuration: 0, // No retreat phase in Training Mode so players can fire weapons & tools immediately
       suddenDeathTurn: 0,
     });
-    this.scene.worldW = WORLD_W;
+    this.scene.worldW = 2880;
     this.scene.worldH = WORLD_H;
     this.scene.waterY = WATER_Y;
     this.scene.targetWaterY = WATER_Y;
     this.scene.gravity = GRAVITY;
     this.scene.maxWind = MAX_WIND;
-    this.scene.turnDuration = TURN_DURATION;
-    this.scene.retreatDuration = this.scene.rules.retreatDuration;
     this.scene.cameras.main.setBounds(0, 0, this.scene.worldW, this.scene.worldH);
     this.scene.theme = this.scene._pickTheme(scenario.themeId || 'meadow');
 
@@ -192,7 +189,7 @@ export class TrainingModeController {
     this.scene.turnNumber = 0;
     this.scene.currentTeamId = TRAINING_CONFIG.DUMMY_TEAM_ID;
     this.scene.activeCharacter = null;
-    this.scene.turnTimer = TURN_DURATION;
+    this.scene.matchTimeSec = 0;
     this.scene.lastTickSecond = 6;
     this.scene.retreatTimer = 0;
     this.scene.settleTimer = 0;
@@ -215,7 +212,7 @@ export class TrainingModeController {
     cam.centerOn(midX, midY);
 
     this.scene.matchRunning = true;
-    this.scene._beginNextTurn();
+    this.scene._startLiveMatch();
   }
 
   _createTrainingCharacter(role) {

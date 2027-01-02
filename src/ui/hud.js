@@ -4,7 +4,9 @@ import { getWeaponIconSvg } from '../art/weaponArt.js';
 import { TEAM_SLOT_IDS } from '../game/constants.js';
 import { teamStore } from '../game/teamStore.js';
 import { matchConfigStore } from '../game/matchConfig.js';
-import { formatTeamRole, byIds, TEAM_SLOT_META, mountHudTeamPanels } from './uiUtils.js';
+import { escapeHtml, formatTeamRole, byIds, TEAM_SLOT_META, mountHudTeamPanels } from './uiUtils.js';
+import { getAiStrategyMeta } from '../game/ai/ctfStrategies.js';
+import { TacticalPauseUI } from './tacticalPauseUI.js';
 import { SettingsUI } from './settingsUI.js';
 import { TrophiesUI } from './trophiesUI.js';
 import { TrainingUI } from './trainingUI.js';
@@ -73,7 +75,13 @@ export class PaperHUD {
     mountHudTeamPanels();
     const hudPanels = {};
     for (const m of TEAM_SLOT_META) {
-      hudPanels[m.id] = byIds({ card: `hud-panel-${m.id}`, name: `hud-${m.lo}-name`, pips: `${m.lo}-pips`, hpFill: `${m.lo}-hp-fill` });
+      hudPanels[m.id] = byIds({
+        card: `hud-panel-${m.id}`,
+        name: `hud-${m.lo}-name`,
+        score: `hud-${m.lo}-score`,
+        pips: `${m.lo}-pips`,
+        hpFill: `${m.lo}-hp-fill`,
+      });
     }
     this.els = {
       ...byIds({
@@ -84,7 +92,9 @@ export class PaperHUD {
         windPinwheel: 'wind-pinwheel', windLabel: 'wind-label', windFill: 'wind-fill',
         todCard: 'tod-card', todIcon: 'tod-icon', todLabel: 'tod-label',
         aiDemoCard: 'ai-demo-card', aiDemoSpeeds: 'ai-demo-speeds',
-        activeSpecies: 'active-species', activeName: 'active-name', weaponSlots: 'weapon-slots', weaponDesc: 'weapon-desc',
+        activeSpecies: 'active-species', activeName: 'active-name', activeCdFill: 'active-cd-fill',
+        weaponSlots: 'weapon-slots', weaponDesc: 'weapon-desc',
+        hudSquadStrip: 'hud-squad-strip', hudMinimapWrap: 'hud-minimap-wrap', hudMinimapCanvas: 'hud-minimap-canvas',
         surfaceBiomePill: 'surface-biome-pill', surfaceBiomeIcon: 'surface-biome-icon',
         surfaceBiomeName: 'surface-biome-name', surfaceBiomeEffect: 'surface-biome-effect',
         btnPause: 'btn-pause', btnResume: 'btn-resume', btnPauseReloadTc: 'btn-pause-reload-tc',
@@ -99,6 +109,7 @@ export class PaperHUD {
 
     this.nav = this._createNavigationBridge();
 
+    this.tacticalPauseUI = new TacticalPauseUI(scene);
     this.settingsUI = new SettingsUI(scene, this.nav);
     this.trophiesUI = new TrophiesUI(this.nav);
     this.teamManagerUI = new TeamManagerUI(scene, this.nav);
@@ -207,9 +218,27 @@ export class PaperHUD {
   _bindBattleControls() {
     this.els.btnSkip?.addEventListener('click', () => {
       this.els.btnSkip.blur();
-      if (this.scene.activeCharacter && !this.scene.activeCharacter.isAI) {
-        this.scene.endTurnEarly();
-      }
+      this.scene.switchActiveCharacter?.(1);
+    });
+
+    this.els.hudSquadStrip?.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-squad-char-id]');
+      if (!chip) return;
+      chip.blur();
+      this.scene.selectCharacterById?.(chip.dataset.squadCharId);
+    });
+
+    this.els.hudMinimapCanvas?.addEventListener('click', (e) => {
+      const canvas = this.els.hudMinimapCanvas;
+      const cam = this.scene?.cameras?.main;
+      if (!canvas || !cam || !this.scene?.worldW) return;
+      const rect = canvas.getBoundingClientRect();
+      const u = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      const v = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+      const wx = u * this.scene.worldW;
+      const wy = v * (this.scene.worldH || 1340);
+      this.scene.manualCamTimer = 3.5;
+      cam.centerOn(wx, wy);
     });
 
     this.els.btnNewMap?.addEventListener('click', () => {
@@ -299,7 +328,9 @@ export class PaperHUD {
 
   setPaused(isPaused) {
     this.els.pauseModal?.classList.toggle('hidden', !isPaused);
-    if (!isPaused) {
+    if (isPaused) {
+      this.tacticalPauseUI?.render();
+    } else {
       this.testCasesUI.hideModal();
       this.settingsUI.hideModal();
     }
@@ -331,6 +362,18 @@ export class PaperHUD {
   showGameOver(info) {
     this.actionReplayUI.hide();
     this.gameOverUI.show(info);
+  }
+
+  showCtfBanner({ kicker, message, color }) {
+    if (!this.els.turnBanner) return;
+    this.els.bannerTeam.textContent = kicker || 'CAPTURE THE FLAG';
+    this.els.bannerTeam.style.color = color || '#D65A47';
+    this.els.bannerName.textContent = message || '';
+    this.els.turnBanner.classList.add('show');
+    clearTimeout(this.bannerTimeout);
+    this.bannerTimeout = setTimeout(() => {
+      this.els.turnBanner.classList.remove('show');
+    }, 2200);
   }
 
   showTurnBanner({ teamPalette, teamName, isAI, characterName, speciesLabel }) {
@@ -384,17 +427,19 @@ export class PaperHUD {
       }
     }
 
-    const isHumanControl =
+    const canSwitch =
       !state.isTrainingMode &&
-      !state.isAllAIMatch &&
-      state.activeCharacter &&
-      !state.activeCharacter.isAI &&
-      (state.phase === 'PLAYING' || state.phase === 'RETREAT');
+      state.phase === 'LIVE' &&
+      Array.isArray(state.squad) &&
+      state.squad.filter((c) => c.alive).length > 1;
     if (this.els.btnSkip) {
-      this.els.btnSkip.disabled = !isHumanControl;
-      this.els.btnSkip.style.opacity = isHumanControl ? '1' : '0.45';
-      this.els.btnSkip.classList.toggle('hidden', !!state.isTrainingMode || !!state.isAllAIMatch);
+      this.els.btnSkip.disabled = !canSwitch;
+      this.els.btnSkip.style.opacity = canSwitch ? '1' : '0.45';
+      this.els.btnSkip.classList.toggle('hidden', !!state.isTrainingMode);
     }
+
+    this._renderSquadStrip(state);
+    this._renderMinimap(state);
 
     if (state.activeCharacter) {
       this._updateActiveCharacterDock(state.activeCharacter, state.phase);
@@ -439,6 +484,12 @@ export class PaperHUD {
       const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
       if (panel.hpFill) panel.hpFill.style.width = `${pct}%`;
       if (panel.pips) this._renderPips(panel.pips, alive, slotId, total);
+      if (panel.score) {
+        const sc = info?.score ?? state.scores?.[slotId] ?? 0;
+        const target = state.targetScore || 3;
+        panel.score.textContent = `⚑ ${sc}/${target}`;
+        panel.score.classList.toggle('hidden', !!state.isTrainingMode);
+      }
       panel.card.classList.toggle('active-turn', activeTurnSlot === slotId && alive > 0);
       panel.card.classList.toggle('eliminated', alive <= 0);
     }
@@ -448,20 +499,139 @@ export class PaperHUD {
     this.els.timerCard.classList.remove('urgent', 'retreat', 'training');
     if (state.isTrainingMode) {
       this.els.timerCard.classList.add('training');
-      this.els.timerLabel.textContent = state.phase === 'RETREAT' ? 'RETREAT' : 'DRILL';
-      this.els.timerValue.textContent =
-        state.phase === 'RETREAT' ? `${Math.max(0, Math.ceil(state.retreatTimer))}s` : '∞';
-    } else if (state.phase === 'RETREAT') {
-      this.els.timerCard.classList.add('retreat');
-      this.els.timerLabel.textContent = 'RETREAT';
-      this.els.timerValue.textContent = `${Math.max(0, Math.ceil(state.retreatTimer))}s`;
+      this.els.timerLabel.textContent = 'DRILL';
+      this.els.timerValue.textContent = '∞';
     } else {
-      const secs = Math.max(0, Math.ceil(state.turnTimer));
-      this.els.timerLabel.textContent = state.activeCharacter?.isAI ? 'CPU' : 'TURN';
-      this.els.timerValue.textContent = `${secs}`;
-      if (secs <= URGENT_TIMER_SECS && state.phase === 'PLAYING') {
-        this.els.timerCard.classList.add('urgent');
+      const secs = Math.max(0, Math.floor(state.matchTimeSec || 0));
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      this.els.timerLabel.textContent = 'CTF LIVE';
+      this.els.timerValue.textContent = `${m}:${String(s).padStart(2, '0')}`;
+    }
+  }
+
+  _renderSquadStrip(state) {
+    const strip = this.els.hudSquadStrip;
+    if (!strip) return;
+    if (state.isTrainingMode || !Array.isArray(state.squad) || state.squad.length === 0) {
+      strip.innerHTML = '';
+      strip.classList.add('hidden');
+      return;
+    }
+    strip.classList.remove('hidden');
+    const html = state.squad
+      .map((c, idx) => {
+        const meta = getAiStrategyMeta(c.aiStrategy);
+        const hpPct = c.alive ? Math.max(0, Math.min(100, Math.round((c.hp / Math.max(1, c.maxHp)) * 100))) : 0;
+        const cls = [
+          'squad-chip',
+          c.isFocused ? 'active' : '',
+          !c.alive ? 'ko' : '',
+          c.carryingFlag ? 'has-flag' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const tag = c.isControlled ? 'YOU' : `${meta.icon} ${meta.shortLabel}`;
+        return `<button type="button" class="${cls}" data-squad-char-id="${escapeHtml(c.id)}" ${!c.alive ? 'disabled' : ''} title="F${idx + 1} • ${escapeHtml(c.name)} (${escapeHtml(meta.label)})">
+          <span class="sq-key">F${idx + 1}</span>
+          <span class="sq-name">${escapeHtml(c.name)}${c.carryingFlag ? ' ⚑' : ''}</span>
+          <span class="sq-role">${tag}</span>
+          <span class="sq-hp"><i style="width:${hpPct}%"></i></span>
+        </button>`;
+      })
+      .join('');
+    strip.innerHTML = html;
+  }
+
+  _renderMinimap(state) {
+    const wrap = this.els.hudMinimapWrap;
+    const canvas = this.els.hudMinimapCanvas;
+    if (!wrap || !canvas) return;
+    if (state.isTrainingMode || state.phase === 'TITLE') {
+      wrap.classList.add('hidden');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const cw = canvas.width;
+    const ch = canvas.height;
+    const W = Math.max(1, state.worldW || 5760);
+    const H = Math.max(1, state.worldH || 1340);
+    const wy = state.waterY || 1212;
+
+    // Sky + ocean background
+    ctx.fillStyle = '#EFE7D4';
+    ctx.fillRect(0, 0, cw, ch);
+    const waterTop = Math.round((wy / H) * ch);
+    ctx.fillStyle = '#9BC8D8';
+    ctx.fillRect(0, waterTop, cw, ch - waterTop);
+
+    // Terrain skyline silhouette sampled directly from terrainPhysics column tops
+    const terrain = this.scene?.terrainPhysics;
+    if (terrain?.getColumnMinY) {
+      ctx.fillStyle = '#7C9D68';
+      ctx.beginPath();
+      ctx.moveTo(0, ch);
+      const step = 3;
+      for (let px = 0; px <= cw; px += step) {
+        const wx0 = (px / cw) * W;
+        const wx1 = Math.min(W - 1, wx0 + (step / cw) * W);
+        const topY = terrain.getColumnMinY(wx0, wx1);
+        const py = topY < wy ? (topY / H) * ch : waterTop + 2;
+        ctx.lineTo(px, py);
       }
+      ctx.lineTo(cw, ch);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Flags (home base rings + live flag beacons)
+    for (const f of state.flags || []) {
+      const bx = (f.baseX / W) * cw;
+      const by = (f.baseY / H) * ch;
+      ctx.strokeStyle = f.colorHex || '#D65A47';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(bx, by - 3, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const fx = (f.x / W) * cw;
+      const fy = (f.y / H) * ch;
+      ctx.fillStyle = f.colorHex || '#D65A47';
+      ctx.fillRect(fx - 1, fy - 11, 2, 11);
+      ctx.beginPath();
+      ctx.moveTo(fx + 1, fy - 11);
+      ctx.lineTo(fx + 9, fy - 8);
+      ctx.lineTo(fx + 1, fy - 5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Alive Scraps
+    for (const e of state.minimapEntities || []) {
+      const ex = (e.x / W) * cw;
+      const ey = (e.y / H) * ch;
+      ctx.fillStyle = e.color || '#D65A47';
+      ctx.beginPath();
+      ctx.arc(ex, ey - 2, e.isControlled ? 3.8 : 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      if (e.isControlled || e.carryingFlag) {
+        ctx.strokeStyle = e.carryingFlag ? '#F4C94E' : '#FAF6EC';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    // Current camera viewport box
+    if (state.cameraRect) {
+      const rx = (state.cameraRect.x / W) * cw;
+      const ry = (state.cameraRect.y / H) * ch;
+      const rw = (state.cameraRect.w / W) * cw;
+      const rh = (state.cameraRect.h / H) * ch;
+      ctx.strokeStyle = 'rgba(58, 42, 32, 0.72)';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(rx, ry, rw, rh);
     }
   }
 
@@ -514,7 +684,16 @@ export class PaperHUD {
       this.els.weaponDesc.innerHTML = `<strong>${selectedWeapon.name}</strong> (${tag}): ${selectedWeapon.desc}`;
     }
 
-    const showAirHint = !sc.isAI && phase === 'PLAYING' && selectedWeapon?.targetMap;
+    if (this.els.activeCdFill) {
+      const readyFrac =
+        sc.fireCooldown > 0 && sc.fireCooldownMax > 0
+          ? Math.max(0, Math.min(1, 1 - sc.fireCooldown / sc.fireCooldownMax))
+          : 1;
+      this.els.activeCdFill.style.width = `${Math.round(readyFrac * 100)}%`;
+      this.els.activeCdFill.classList.toggle('reloading', readyFrac < 0.99);
+    }
+
+    const showAirHint = !sc.isAI && phase === 'LIVE' && selectedWeapon?.targetMap;
     if (showAirHint) {
       switch (selectedWeapon.kind) {
         case 'barrier':
@@ -564,7 +743,7 @@ export class PaperHUD {
   }
 
   _renderWeapons(sc, phase) {
-    const canClick = !sc.isAI && phase === 'PLAYING';
+    const canClick = !sc.isAI && phase === 'LIVE';
     this.els.weaponSlots.innerHTML = '';
     sc.weapons.forEach((w, idx) => {
       const btn = document.createElement('button');

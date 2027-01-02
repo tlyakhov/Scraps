@@ -6,7 +6,7 @@ import {
   UTILITY_WEAPONS,
   GRAVITY,
   WORLD_W,
-  RETREAT_DURATION,
+  CTF_CONFIG,
   TURN_CONFIG,
   COMBAT_CONFIG,
   UTILITY_CONFIG,
@@ -108,7 +108,7 @@ test('All utility weapons end the player turn (keepTurn === false)', () => {
   }
 });
 
-test('Every weapon and utility tool grants the unified retreat window (allowRetreat === true)', () => {
+test('Every weapon and utility tool applies a real-time per-Scrap cooldown without retreat', () => {
   const checkedKinds = new Set();
   for (const sp of ALL_SPECIES_IDS) {
     const arsenal = getWeaponsForSpecies(sp);
@@ -129,7 +129,8 @@ test('Every weapon and utility tool grants the unified retreat window (allowRetr
             : null;
       const res = weapons.fireWeapon(character, 0.5, targetPoint);
       assertEqual(res.fired, true, `${w.id} (${w.kind}) fired cleanly`);
-      assertEqual(res.allowRetreat, true, `${w.id} (${w.kind}) must grant retreat time`);
+      assert(res.cooldownSec > 0 && character.fireCooldown > 0, `${w.id} (${w.kind}) applies real-time cooldown`);
+      assertEqual(res.allowRetreat, undefined, `${w.id} (${w.kind}) has no legacy retreat phase`);
     }
   }
   assert(
@@ -229,7 +230,7 @@ test('computeBoomerangAccel scales down cleanly at minimum charge', () => {
   assertNear(full, COMBAT_CONFIG.BOOMERANG_RETURN_ACCEL, 0.5, 'Full power accel');
 });
 
-test('All charged offensive weapons exceed WORLD_W at full power with zero wind', () => {
+test('All charged offensive weapons exceed half the 2x CTF battlefield width at full power', () => {
   const seen = new Set();
   for (const sp of ALL_SPECIES_IDS) {
     for (const w of getWeaponsForSpecies(sp)) {
@@ -238,7 +239,7 @@ test('All charged offensive weapons exceed WORLD_W at full power with zero wind'
       if (w.utility || w.instantFire || w.targetMap || !Number.isFinite(w.maxSpeed)) continue;
       const g = GRAVITY * (w.gravityFactor ?? 1);
       const maxRange = (w.maxSpeed * w.maxSpeed) / g;
-      assert(maxRange > WORLD_W, `${w.id} full-power range (${Math.round(maxRange)}px) > WORLD_W`);
+      assert(maxRange > WORLD_W * 0.45, `${w.id} full-power range (${Math.round(maxRange)}px) > 45% of 2x WORLD_W`);
     }
   }
 });
@@ -451,7 +452,7 @@ test('Airstrike spawns airplane with bombCount drop points centered around targe
   assertEqual(weapons.airplanes[0].dropXs.length, 5, 'Airplane carries 5 acorn bombs');
 });
 
-test('Proximity mine remains unarmed during retreat window and arms once retreat finishes', () => {
+test('Proximity mine remains unarmed during short fuse delay and arms cleanly in real time', () => {
   const character = makeHeadlessCharacter({ species: 'dog', x: 500, y: 500 });
   const scene = makeHeadlessScene({ characters: [character] });
   const weapons = new WeaponSystem(scene);
@@ -460,16 +461,16 @@ test('Proximity mine remains unarmed during retreat window and arms once retreat
   weapons.fireWeapon(character, 1.0);
   assertEqual(weapons.mines.length, 1, 'Mine placed');
   const mine = weapons.mines[0];
-  assertNear(mine.armTimer, RETREAT_DURATION, 0.05, 'Mine arm timer equals full retreat duration');
+  assertNear(mine.armTimer, CTF_CONFIG.MINE_ARM_DURATION_SEC, 0.05, 'Mine arm timer equals CTF_CONFIG.MINE_ARM_DURATION_SEC');
 
-  // Move scrap away and step 3s -> still unarmed
+  // Move scrap away and step 1.5s -> still unarmed
   character.x = 300;
-  stepWeaponAndPhysics(scene, weapons, 180);
-  assertEqual(mine.armed, false, 'Mine stays unarmed before retreat duration elapses');
+  stepWeaponAndPhysics(scene, weapons, 90);
+  assertEqual(mine.armed, false, 'Mine stays unarmed before arm delay elapses');
 
-  // Step 2.5 more seconds -> now armed!
-  stepWeaponAndPhysics(scene, weapons, 150);
-  assertEqual(mine.armed, true, 'Mine arms once retreat timer expires');
+  // Step 1.0 more second -> now armed!
+  stepWeaponAndPhysics(scene, weapons, 60);
+  assertEqual(mine.armed, true, 'Mine arms once arm delay expires');
 });
 
 test('Armed proximity mine triggers and detonates when a Scrap walks nearby', () => {
@@ -513,7 +514,7 @@ test('Walker bomb hops forward and detonates immediately when triggerActiveWalke
 
 // ---- Utility Weapons: Shovel, Wooden Barrier, Grappling Hook ----
 
-test('Shovel carves terrain scoops along aimed direction and ends turn', () => {
+test('Shovel carves terrain scoops along aimed direction and applies cooldown', () => {
   const terrain = makeAnalyticTerrain({ floorY: 500 });
   const character = makeHeadlessCharacter({ x: 500, y: 500, facing: 1, aimAngle: 0.65 });
   const scene = makeHeadlessScene({ terrain, characters: [character] });
@@ -522,7 +523,7 @@ test('Shovel carves terrain scoops along aimed direction and ends turn', () => {
 
   const res = weapons.fireWeapon(character, 1.0);
   assertEqual(res.fired, true, 'Shovel executed');
-  assertEqual(res.keepTurn, false, 'Shovel ends turn');
+  assert(res.cooldownSec > 0, 'Shovel applies real-time cooldown');
   assertEqual(terrain.craters.length, UTILITY_CONFIG.SHOVEL_DIG_MAX_STEPS, 'Full-charge shovel carves max configured dig scoops');
 });
 
@@ -577,7 +578,7 @@ test('Wooden Barrier builds solid cover when placed cleanly inside build range',
 
   const res = weapons.fireWeapon(character, 1.0, { x: 620, y: 440 });
   assertEqual(res.fired, true, 'Barrier built successfully');
-  assertEqual(res.keepTurn, false, 'Barrier ends turn');
+  assert(res.cooldownSec > 0, 'Barrier applies real-time cooldown');
   assert(terrain.isSolid(620, 440), 'Barrier geometry added to solid terrain');
 });
 
@@ -614,7 +615,7 @@ test('Grappling Hook launches parabolic hook, anchors into cliff wall, and begin
   const res = weapons.fireWeapon(character, 0.75);
   assertEqual(res.fired, true, 'Grapple fired');
   assertEqual(res.asyncAction, true, 'Grapple flagged asyncAction');
-  assertEqual(res.keepTurn, false, 'Grapple ends turn');
+  assert(res.cooldownSec > 0, 'Grapple applies real-time cooldown');
   assert(weapons.activeGrapple !== null, 'Active grapple created');
 
   stepWeaponAndPhysics(scene, weapons, 40);

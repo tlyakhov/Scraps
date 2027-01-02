@@ -83,7 +83,13 @@ export class BattleInputController {
         enter: KC.ENTER,
         backspace: KC.BACKSPACE,
         q: KC.Q,
+        e: KC.E,
+        p: KC.P,
         tab: KC.TAB,
+        f1: KC.F1,
+        f2: KC.F2,
+        f3: KC.F3,
+        f4: KC.F4,
         one: KC.ONE,
         two: KC.TWO,
         three: KC.THREE,
@@ -105,6 +111,13 @@ export class BattleInputController {
         return;
       }
       if (sc.matchRunning && sc.phase !== BATTLE_PHASE.TITLE && sc.phase !== BATTLE_PHASE.GAME_OVER) {
+        sc.togglePause();
+      }
+    });
+
+    kb.on('keydown-P', () => {
+      const sc = this.scene;
+      if (sc.matchRunning && sc.phase === BATTLE_PHASE.LIVE) {
         sc.togglePause();
       }
     });
@@ -222,9 +235,9 @@ export class BattleInputController {
 
   _handleCanvasClick(pointer) {
     const sc = this.scene;
-    if (sc.phase !== BATTLE_PHASE.PLAYING || !sc.activeCharacter || sc.activeCharacter.isAI) return;
+    if (sc.phase !== BATTLE_PHASE.LIVE || !sc.activeCharacter || sc.activeCharacter.isAI) return;
     const weapon = sc.activeCharacter.getSelectedWeapon();
-    if (!weapon || !weapon.targetMap) return;
+    if (!weapon || !weapon.targetMap || !sc.activeCharacter.canFireNow()) return;
     const worldPt = sc.cameras.main.getWorldPoint(pointer.x, pointer.y);
     sc.fireActiveWeapon(1.0, { x: worldPt.x, y: worldPt.y });
   }
@@ -312,28 +325,44 @@ export class BattleInputController {
     }
   }
 
-  handleHumanControls(dt, allowWeapons) {
+  handleHumanControls(dt) {
     const sc = this.scene;
     const s = sc.activeCharacter;
+
+    // Active Scrap switching (works even if active Scrap is airborne or ragdolled!)
+    if (!s || !s.isCharging) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.tab) || Phaser.Input.Keyboard.JustDown(this.keys.e)) {
+        sc.switchActiveCharacter?.(1);
+        return;
+      }
+      const fKeys = [this.keys.f1, this.keys.f2, this.keys.f3, this.keys.f4];
+      for (let i = 0; i < fKeys.length; i++) {
+        if (Phaser.Input.Keyboard.JustDown(fKeys[i])) {
+          sc.selectHumanCharacterByIndex?.(i);
+          return;
+        }
+      }
+    }
+
     if (!s || !s.alive || s.isRagdoll) {
       if (s?.isRagdoll) sc.fx?.clearAirstrikeReticle();
       return;
     }
 
-    if (allowWeapons && !s.isCharging) {
+    // Pressing Space while grappling releases the spring-swing early; or triggers active walker!
+    if (Phaser.Input.Keyboard.JustDown(this.keys.space)) {
+      if (sc.weapons?.releaseActiveGrapple(s)) return;
+      if (sc.weapons?.triggerActiveWalker(s)) return;
+    }
+
+    if (!s.isCharging) {
       for (let i = 0; i < INPUT_CONFIG.WEAPON_SLOT_KEYS.length; i++) {
         const keyObj = this.keys[INPUT_CONFIG.WEAPON_SLOT_KEYS[i]];
         if (Phaser.Input.Keyboard.JustDown(keyObj)) {
           sc.selectActiveWeapon(i);
         }
       }
-      if (Phaser.Input.Keyboard.JustDown(this.keys.tab)) {
-        sc.endTurnEarly();
-        return;
-      }
-    }
 
-    if (!s.isCharging) {
       const moveLeft = this.keys.left.isDown || this.keys.a.isDown;
       const moveRight = this.keys.right.isDown || this.keys.d.isDown;
       if (moveLeft && !moveRight) {
@@ -356,11 +385,6 @@ export class BattleInputController {
       }
     }
 
-    if (!allowWeapons) {
-      sc.fx?.clearAirstrikeReticle();
-      return;
-    }
-
     const aimUp = this.keys.up.isDown || this.keys.w.isDown;
     const aimDown = this.keys.down.isDown || this.keys.s.isDown;
     if (aimUp) s.adjustAim(-TURN_CONFIG.AIM_RATE_RAD_PER_SEC * dt);
@@ -369,6 +393,12 @@ export class BattleInputController {
     const weapon = s.getSelectedWeapon();
     sc.fx?.clearAirstrikeReticle();
     if (!weapon) return;
+
+    if (!s.canFireNow()) {
+      s.isCharging = false;
+      s.chargeRatio = 0;
+      return;
+    }
 
     if (weapon.targetMap) {
       this._handleTargetMapWeapon(s, weapon);

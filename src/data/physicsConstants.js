@@ -7,15 +7,31 @@
  * the browser engine and headless unit/AI-simulation suites share identical tuning.
  */
 
-export const WORLD_W = 2880;
+export const WORLD_W = 5760;
 export const WORLD_H = 1340;
 export const WATER_Y = 1212;
 
 export const GRAVITY = 520;
 export const MAX_WIND = 185;
 
-export const TURN_DURATION = 45; // seconds per turn
-export const RETREAT_DURATION = 3.0; // seconds after firing
+/**
+ * Real-time Capture the Flag (CTF) match, flag, and cooldown tuning constants.
+ */
+export const CTF_CONFIG = Object.freeze({
+  DEFAULT_TARGET_SCORE: 3,
+  FLAG_PICKUP_RADIUS_PX: 34,
+  FLAG_CAPTURE_RADIUS_PX: 40,
+  FLAG_RETURN_RADIUS_PX: 34,
+  FLAG_AUTO_RETURN_SEC: 15.0,
+  FLAG_POLE_HEIGHT_PX: 58,
+  WIND_SHIFT_INTERVAL_SEC: 25.0,
+  MINE_ARM_DURATION_SEC: 2.0,
+  DEFAULT_WEAPON_COOLDOWN_SEC: 1.85,
+  MULTI_SHOT_WINDOW_SEC: 2.2,
+  SWITCH_COOLDOWN_SEC: 0.12,
+  AI_DECISION_INTERVAL_SEC: 0.32,
+  LEADER_EVAL_INTERVAL_SEC: 2.0,
+});
 
 export const CHARACTER_RADIUS = 15;
 export const CHARACTER_WALK_SPEED = 129;
@@ -112,15 +128,11 @@ export function computeGroundedRigCenterY({
 }
 
 /**
- * Canonical battle state-machine phases.
+ * Canonical battle state-machine phases for real-time CTF.
  */
 export const BATTLE_PHASE = Object.freeze({
   TITLE: 'TITLE',
-  TURN_INTRO: 'TURN_INTRO',
-  PLAYING: 'PLAYING',
-  FIRING: 'FIRING',
-  RETREAT: 'RETREAT',
-  SETTLING: 'SETTLING',
+  LIVE: 'LIVE',
   GAME_OVER: 'GAME_OVER',
 });
 
@@ -159,6 +171,7 @@ export const RENDER_DEPTH = Object.freeze({
   TERRAIN_MAIN: 20,
   TERRAIN_GLASS: 21,
   CHARACTER_RIG: 30,
+  FLAG: 32,
   HELD_WEAPON: 33,
   FOREGROUND_LIGHTS: 34.5,
   WATER_MID: 36,
@@ -179,7 +192,7 @@ export const RENDER_DEPTH = Object.freeze({
  * Camera pan, zoom, and follow tuning constants.
  */
 export const CAMERA_CONFIG = Object.freeze({
-  MIN_ZOOM_FLOOR: 0.42,
+  MIN_ZOOM_FLOOR: 0.34,
   MAX_ZOOM: 4.0,
   MAX_ZOOM_CHAR_SCREEN_FRAC: 0.5, // At max zoom, a Scrap fills half the viewport height
   MAX_ZOOM_CHAR_WORLD_HEIGHT_PX: 48, // Representative full visual height (hull + ears) in world px

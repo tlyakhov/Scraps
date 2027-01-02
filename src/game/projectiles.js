@@ -16,6 +16,7 @@
 
 import {
   WORLD_W,
+  CTF_CONFIG,
   computeChargedWeaponSpeed,
   computeBoomerangAccel,
 } from './constants.js';
@@ -24,7 +25,7 @@ import { lerp, lerpAngle } from '../physics/index.js';
 import { EcsWorld } from '../ecs/world.js';
 import { EventBus, SIM_EVENTS } from '../ecs/eventBus.js';
 import { sfx } from '../audio/sfx.js';
-import { WEAPON_CONFIG } from '../sim/weapons/weaponTables.js';
+import { WEAPON_CONFIG, getWeaponCooldownSec } from '../sim/weapons/weaponTables.js';
 import {
   launchGrapplingHook,
   updateActiveGrapple,
@@ -65,24 +66,42 @@ export class WeaponSystem {
     this.projectiles = [];
     this.mines = [];
     this.airplanes = [];
-    this.activeGrapple = null;
+    this.activeGrapples = [];
+  }
+
+  get activeGrapple() {
+    return this.activeGrapples[0] || null;
+  }
+
+  set activeGrapple(val) {
+    if (!val) {
+      this.activeGrapples = [];
+    } else if (!this.activeGrapples.includes(val)) {
+      this.activeGrapples = [val];
+    }
+  }
+
+  getGrappleForOwner(owner) {
+    if (!owner) return this.activeGrapples[0] || null;
+    return this.activeGrapples.find((g) => g.owner === owner) || null;
   }
 
   hasActiveProjectiles() {
     return (
-      !!this.activeGrapple ||
+      this.activeGrapples.length > 0 ||
       this.projectiles.length > 0 ||
       this.airplanes.length > 0 ||
       this.mines.some((m) => m.triggered)
     );
   }
 
-  getFocusObject() {
-    if (this.activeGrapple) {
-      if (this.activeGrapple.phase === 'reeling' && this.activeGrapple.owner) {
-        return { x: this.activeGrapple.owner.x, y: this.activeGrapple.owner.centerY };
+  getFocusObject(preferredOwner = null) {
+    const ownedGrapple = preferredOwner ? this.getGrappleForOwner(preferredOwner) : this.activeGrapples[0];
+    if (ownedGrapple) {
+      if (ownedGrapple.phase === 'reeling' && ownedGrapple.owner) {
+        return { x: ownedGrapple.owner.x, y: ownedGrapple.owner.centerY };
       }
-      return { x: this.activeGrapple.hookX, y: this.activeGrapple.hookY };
+      return { x: ownedGrapple.hookX, y: ownedGrapple.hookY };
     }
     if (this.projectiles.length > 0) return this.projectiles[0];
     if (this.airplanes.length > 0) return this.airplanes[0];
@@ -96,7 +115,11 @@ export class WeaponSystem {
   _launchGrapplingHook(character, weapon, angle, powerRatio) { return launchGrapplingHook(this, character, weapon, angle, powerRatio); }
   _updateActiveGrapple(dt, terrain) { return updateActiveGrapple(this, dt, terrain); }
   _finishGrappleReel(g, earlyRelease = false) { return finishGrappleReel(this, g, earlyRelease); }
-  _cleanupGrapple() { return cleanupGrapple(this); }
+  _cleanupGrapple(g = null) { return cleanupGrapple(this, g); }
+  _cleanupGrappleForOwner(owner) {
+    const existing = this.getGrappleForOwner(owner);
+    if (existing) cleanupGrapple(this, existing);
+  }
   _buildWoodenBarrier(character, weapon, targetPoint, angle) { return buildWoodenBarrier(this, character, weapon, targetPoint, angle); }
   _executeMeleeSlam(character, weapon, angle) { return executeMeleeSlam(this, character, weapon, angle); }
   _launchAirstrike(character, weapon, targetX) { return launchAirstrike(this, character, weapon, targetX); }
@@ -110,9 +133,20 @@ export class WeaponSystem {
   _cleanupMine(m) { return cleanupMine(this, m); }
   _cleanupProjectile(p) { return cleanupProjectile(this, p); }
 
-  fireWeapon(character, powerRatio = 0.7, targetPoint = null) {
+  _applyWeaponCooldown(character, weapon, overrideSec = null) {
+    const scale = this.scene?.rules?.cooldownScale ?? 1.0;
+    const cd = overrideSec !== null ? overrideSec : getWeaponCooldownSec(weapon, scale);
+    character.fireCooldown = cd;
+    character.fireCooldownMax = Math.max(0.1, cd);
+    return cd;
+  }
+
+  fireWeapon(character, powerRatio = 0.7, targetPoint = null, opts = {}) {
     const weapon = character.getSelectedWeapon();
     if (!weapon || weapon.ammo <= 0) return { fired: false };
+    if (!opts.ignoreCooldown && typeof character.canFireNow === 'function' && !character.canFireNow()) {
+      return { fired: false, onCooldown: true };
+    }
 
     const angle = character.getWorldAimAngle();
     const muzzle = this._resolveMuzzleSpawn(
@@ -128,15 +162,19 @@ export class WeaponSystem {
     character.playShootAnim();
 
     switch (weapon.kind) {
-      case 'shovel':
+      case 'shovel': {
         this._executeShovelDig(character, weapon, angle, powerRatio);
         character.consumeSelectedAmmo();
-        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: false };
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, cooldownSec, asyncAction: false };
+      }
 
-      case 'grapple':
+      case 'grapple': {
         this._launchGrapplingHook(character, weapon, angle, powerRatio);
         character.consumeSelectedAmmo();
-        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: true };
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, cooldownSec, asyncAction: true };
+      }
 
       case 'barrier': {
         if (!targetPoint) return { fired: false };
@@ -146,13 +184,16 @@ export class WeaponSystem {
           return { fired: false };
         }
         character.consumeSelectedAmmo();
-        return { fired: true, keepTurn: !!weapon.keepTurn, allowRetreat: true, asyncAction: false };
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, cooldownSec, asyncAction: false };
       }
 
-      case 'melee':
+      case 'melee': {
         this._executeMeleeSlam(character, weapon, angle);
         character.consumeSelectedAmmo();
-        return { fired: true, allowRetreat: true };
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, cooldownSec };
+      }
 
       case 'airstrike': {
         const tx = targetPoint
@@ -160,20 +201,25 @@ export class WeaponSystem {
           : character.x + character.facing * WEAPON_CONFIG.AIRSTRIKE_DEFAULT_OFFSET_X;
         this._launchAirstrike(character, weapon, tx);
         character.consumeSelectedAmmo();
-        return { fired: true, allowRetreat: true };
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, cooldownSec };
       }
 
-      case 'mine':
+      case 'mine': {
         this._dropMine(character, weapon);
         character.consumeSelectedAmmo();
-        return { fired: true, allowRetreat: true };
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, cooldownSec };
+      }
 
-      case 'walker':
+      case 'walker': {
         this._spawnWalker(character, weapon);
         character.consumeSelectedAmmo();
-        return { fired: true, allowRetreat: true };
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, cooldownSec };
+      }
 
-      case 'spread':
+      case 'spread': {
         sfx.playLaunch(1.35);
         for (const offset of WEAPON_CONFIG.SPREAD_OFFSETS) {
           const a = angle + offset;
@@ -206,9 +252,11 @@ export class WeaponSystem {
           });
         }
         character.consumeSelectedAmmo();
-        return { fired: true, allowRetreat: true };
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, cooldownSec };
+      }
 
-      case 'dart':
+      case 'dart': {
         sfx.playLaunch(1.65);
         this._spawnProjectile({
           owner: character,
@@ -230,7 +278,30 @@ export class WeaponSystem {
           orientToVelocity: true,
           immediateImpact: muzzle.immediateImpact,
         });
-        return { fired: true, isMultiShot: true, allowRetreat: true };
+        const totalShots = weapon.shotsPerTurn || 1;
+        if (totalShots > 1) {
+          if (character.multiShotWeaponId === weapon.id && character.multiShotRemaining > 0) {
+            character.multiShotRemaining -= 1;
+          } else {
+            character.multiShotWeaponId = weapon.id;
+            character.multiShotRemaining = totalShots - 1;
+          }
+          if (character.multiShotRemaining > 0) {
+            character.multiShotTimer = CTF_CONFIG.MULTI_SHOT_WINDOW_SEC;
+            const shortCd = this._applyWeaponCooldown(
+              character,
+              weapon,
+              WEAPON_CONFIG.INTER_MULTISHOT_COOLDOWN_SEC
+            );
+            return { fired: true, isMultiShot: true, cooldownSec: shortCd };
+          }
+          character.multiShotWeaponId = null;
+          character.multiShotTimer = 0;
+        }
+        character.consumeSelectedAmmo();
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, isMultiShot: true, cooldownSec };
+      }
 
       default: {
         const clampedPower = Math.max(WEAPON_CONFIG.PROJECTILE_MIN_POWER, Math.min(1, powerRatio));
@@ -297,14 +368,19 @@ export class WeaponSystem {
         });
 
         character.consumeSelectedAmmo();
-        return { fired: true, allowRetreat: true };
+        const cooldownSec = this._applyWeaponCooldown(character, weapon);
+        return { fired: true, cooldownSec };
       }
     }
   }
 
-  triggerActiveWalker() {
+  triggerActiveWalker(owner = null) {
     for (const p of this.projectiles) {
-      if (p.kind === 'walker' && p.age > WEAPON_CONFIG.WALKER_MIN_DETONATE_AGE_SEC) {
+      if (
+        p.kind === 'walker' &&
+        (!owner || p.owner === owner) &&
+        p.age > WEAPON_CONFIG.WALKER_MIN_DETONATE_AGE_SEC
+      ) {
         this._detonateProjectile(p);
         return true;
       }
@@ -312,9 +388,10 @@ export class WeaponSystem {
     return false;
   }
 
-  releaseActiveGrapple() {
-    if (!this.activeGrapple || this.activeGrapple.phase !== 'reeling') return false;
-    this._finishGrappleReel(this.activeGrapple, true);
+  releaseActiveGrapple(owner = null) {
+    const g = this.getGrappleForOwner(owner);
+    if (!g || g.phase !== 'reeling') return false;
+    this._finishGrappleReel(g, true);
     return true;
   }
 

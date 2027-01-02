@@ -42,6 +42,12 @@ export const SIM_EVENTS = Object.freeze({
   MELEE_STRIKE: 'weapon:melee_strike',
   SHOVEL_DUG: 'utility:shovel_dug',
   SUDDEN_DEATH_RISE: 'match:sudden_death_rise',
+  FLAG_PICKED_UP: 'ctf:flag_picked_up',
+  FLAG_DROPPED: 'ctf:flag_dropped',
+  FLAG_RETURNED: 'ctf:flag_returned',
+  FLAG_CAPTURED: 'ctf:flag_captured',
+  STRATEGY_CHANGED: 'ai:strategy_changed',
+  ACTIVE_CHARACTER_SWITCHED: 'player:character_switched',
   MATCH_OVER: 'match:over',
 });
 

@@ -13,6 +13,8 @@ import {
   collectSpawnCandidates,
   findSpawnPoints,
   findMultiTeamSpawnPoints,
+  findTeamFlagBases,
+  findTeamBaseSpawns,
 } from './terrain/spawnPlanner.js';
 
 export const BIOME_TRANSITION_CELLS = 1;
@@ -1085,6 +1087,14 @@ export class TerrainPhysics {
 
   findMultiTeamSpawnPoints(teamSpecs = [], opts = {}) {
     return findMultiTeamSpawnPoints(this, teamSpecs, opts);
+  }
+
+  findTeamFlagBases(slotIds = ['teamA', 'teamB']) {
+    return findTeamFlagBases(this, slotIds);
+  }
+
+  findTeamBaseSpawns(teamSpecs = [], flagBases = {}) {
+    return findTeamBaseSpawns(this, teamSpecs, flagBases);
   }
 
   findTeamSpawnPoints(countA, countB, opts = {}) {

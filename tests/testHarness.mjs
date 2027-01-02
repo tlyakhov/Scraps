@@ -4,7 +4,7 @@ import {
   GRAVITY,
   WORLD_W,
   WATER_Y,
-  RETREAT_DURATION,
+  CTF_CONFIG,
   CHARACTER_HULL_CONFIG,
   getWeaponsForSpecies,
 } from '../src/game/constants.js';
@@ -92,6 +92,7 @@ export function makeAnalyticTerrain({
   wallX = null,
   wallWidth = 14,
   ceilingY = null,
+  cliffRightX = null,
   biome = BIOME_DEFINITIONS.grass,
 } = {}) {
   const surfYAt = (x) => floorY + (x - originX) * slope;
@@ -103,6 +104,7 @@ export function makeAnalyticTerrain({
     craters: [],
     barriers: [],
     sampleField(x, y) {
+      if (cliffRightX !== null && x > cliffRightX) return -100;
       let d = y - surfYAt(x);
       if (wallX !== null) {
         const halfWall = wallWidth * 0.5;
@@ -123,6 +125,7 @@ export function makeAnalyticTerrain({
     },
     isSolid(x, y) {
       if (x < 0 || x >= this.width || y < 0 || y >= this.height) return false;
+      if (cliffRightX !== null && x > cliffRightX) return false;
       for (const c of this.craters) {
         if (Math.hypot(x - c.cx, y - c.cy) <= c.r) return false;
       }
@@ -304,7 +307,7 @@ export function makeHeadlessCharacter({
   selectedWeaponIndex = 0,
 } = {}) {
   const hull = makeDefaultHull();
-  const weapons = getWeaponsForSpecies(species);
+  const weapons = getWeaponsForSpecies(species).map((w) => ({ ...w, maxAmmo: w.ammo }));
   const character = {
     id,
     teamId,
@@ -326,6 +329,10 @@ export function makeHeadlessCharacter({
     isGrappling: false,
     isCharging: false,
     chargeRatio: 0,
+    fireCooldown: 0,
+    fireCooldownMax: 0,
+    carryingFlag: null,
+    aiStrategy: 'go_for_flag',
     aimAngle,
     isAI,
     fallStartY: y,
@@ -339,6 +346,30 @@ export function makeHeadlessCharacter({
     },
     get centerY() {
       return this.y - this.hull.centerYOffset;
+    },
+    canFireNow() {
+      return this.alive && !this.isRagdoll && !this.isGrappling && this.fireCooldown <= 0;
+    },
+    refillAllAmmo() {
+      for (const w of this.weapons) {
+        if (Number.isFinite(w.maxAmmo)) w.ammo = w.maxAmmo;
+      }
+    },
+    respawnAt(nx, ny) {
+      this.x = nx;
+      this.y = ny;
+      this.vx = 0;
+      this.vy = 0;
+      this.hp = this.maxHp;
+      this.alive = true;
+      this.grounded = true;
+      this.isKnocked = false;
+      this.isTumbling = false;
+      this.isSliding = false;
+      this.isRagdoll = false;
+      this.carryingFlag = null;
+      this.fireCooldown = 0;
+      this.refillAllAmmo();
     },
     getSelectedWeapon() {
       return this.weapons[this.selectedWeaponIndex];
@@ -355,6 +386,9 @@ export function makeHeadlessCharacter({
     },
     getWorldAimAngle() {
       return this.facing === 1 ? this.aimAngle : Math.PI - this.aimAngle;
+    },
+    adjustAim(delta) {
+      this.aimAngle = Math.max(-1.42, Math.min(1.25, this.aimAngle + delta));
     },
     consumeSelectedAmmo() {
       const w = this.getSelectedWeapon();
@@ -450,7 +484,7 @@ export function makeHeadlessScene({
     waterY: terrain.waterY ?? WATER_Y,
     gravity,
     wind,
-    retreatDuration: rules.retreatDuration ?? RETREAT_DURATION,
+    flagSystem: null,
     rules,
     terrainPhysics: terrain,
     terrainArt: {

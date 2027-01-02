@@ -80,6 +80,7 @@ graphicsSettings.subscribe((preset) => {
 battleScene.setHudCallbacks({
   onStateUpdate: (state) => hud.updateState(state),
   onTurnBanner: (info) => hud.showTurnBanner(info),
+  onCtfBanner: (info) => hud.showCtfBanner(info),
   onTurnEndNotice: (info) => hud.showTurnEndNotice(info),
   onEditorUpdate: (info) => hud.updateEditorState(info),
   onReplayState: (info) => hud.updateReplayState(info),

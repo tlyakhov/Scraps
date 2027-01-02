@@ -118,6 +118,15 @@ export class Character extends CharacterEntity {
 
   _onPostDamageAudio(_dmg, impMag) {
     sfx.playHurt();
+  }
+
+  _onRespawnAtBase(x, y) {
+    this.view?.redrawTag();
+    this.view?.playSquash(0.84, 1.2, 180, 'Quad.easeOut');
+    this.scene.spawnSmokePuff?.(x, y - 16, 0.72, 0xfaf4e6);
+    this.scene.spawnPaperConfetti?.(x, y - 28, 16, [this.team?.color || '#D65A47', '#F2B44E', '#FAF6EC']);
+    characterVoices.play(this.species, 'victory', { entityId: this.id });
+  }
     if (impMag > COMBAT_CONFIG.KNOCK_VOICE_IMPULSE_THRESHOLD) {
       characterVoices.play(this.species, 'knockback', { entityId: this.id, force: true });
     } else {

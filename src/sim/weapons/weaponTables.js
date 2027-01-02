@@ -7,7 +7,7 @@
  * boomerangs, and projectile texture keys shared across ECS weapon systems.
  */
 
-import { RETREAT_DURATION, COMBAT_CONFIG } from '../../game/constants.js';
+import { CTF_CONFIG, COMBAT_CONFIG } from '../../game/constants.js';
 
 export const WEAPON_CONFIG = Object.freeze({
   SPAWN_MUZZLE_DIST: 24,
@@ -18,7 +18,7 @@ export const WEAPON_CONFIG = Object.freeze({
   AIRSTRIKE_SPEED: 560,
   AIRSTRIKE_BOMB_SPACING: 36,
   AIRSTRIKE_EXIT_MARGIN_X: 160,
-  MINE_ARM_TIME_SEC: RETREAT_DURATION,
+  MINE_ARM_TIME_SEC: CTF_CONFIG.MINE_ARM_DURATION_SEC,
   MINE_TRIGGER_FUSE_SEC: 1.25,
   WALKER_MIN_DETONATE_AGE_SEC: 0.25,
   WALKER_RUN_SPEED: 155,
@@ -30,7 +30,60 @@ export const WEAPON_CONFIG = Object.freeze({
   DEFAULT_MAX_LAUNCH_SPIN: 4.0,
   LAUNCH_SPIN_SPEED_DIV: 165,
   PROJECTILE_MIN_POWER: 0.0,
+  INTER_MULTISHOT_COOLDOWN_SEC: 0.36,
 });
+
+/**
+ * Computes the real-time per-Scrap reload cooldown (seconds) for any weapon or utility.
+ *
+ * @param {object} weapon
+ * @param {number} [cooldownScale=1.0]
+ * @returns {number}
+ */
+export function getWeaponCooldownSec(weapon, cooldownScale = 1.0) {
+  const scale = Math.max(0.25, Math.min(3.0, Number(cooldownScale) || 1.0));
+  if (!weapon) return CTF_CONFIG.DEFAULT_WEAPON_COOLDOWN_SEC * scale;
+  let base;
+  switch (weapon.kind) {
+    case 'melee':
+      base = 1.2;
+      break;
+    case 'shovel':
+      base = 1.25;
+      break;
+    case 'grapple':
+      base = 1.4;
+      break;
+    case 'dart':
+      base = 1.55;
+      break;
+    case 'spread':
+      base = 1.65;
+      break;
+    case 'boomerang':
+      base = 1.85;
+      break;
+    case 'barrier':
+      base = 2.15;
+      break;
+    case 'cluster':
+    case 'geyser':
+    case 'napalm':
+      base = 2.3;
+      break;
+    case 'mine':
+    case 'walker':
+      base = 2.5;
+      break;
+    case 'airstrike':
+      base = 3.0;
+      break;
+    default:
+      base = (weapon.craterRadius || 0) >= 60 ? 2.4 : 1.9;
+      break;
+  }
+  return base * scale;
+}
 
 /**
  * Visual rolling radii (in world px, matching scaled projectile sprites) so bouncy

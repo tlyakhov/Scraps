@@ -31,9 +31,7 @@ import { sfx } from '../../audio/sfx.js';
 import { WEAPON_CONFIG } from './weaponTables.js';
 
 export function launchGrapplingHook(ws, character, weapon, angle, powerRatio) {
-  if (ws.activeGrapple) {
-    ws._cleanupGrapple();
-  }
+  ws._cleanupGrappleForOwner(character);
 
   const clampedPower = Math.max(WEAPON_CONFIG.PROJECTILE_MIN_POWER, Math.min(1, powerRatio));
   const speed = computeChargedWeaponSpeed(weapon, clampedPower);
@@ -135,18 +133,25 @@ export function launchGrapplingHook(ws, character, weapon, angle, powerRatio) {
   const entityId = ws.ecs.createEntity('grapple');
   grapple.entityId = entityId;
   ws.ecs.addComponent(entityId, COMPONENT.GRAPPLE, grapple);
-  ws.activeGrapple = grapple;
+  ws.activeGrapples.push(grapple);
   ws.events.emit(SIM_EVENTS.GRAPPLE_FIRED, { character, weapon, grapple });
 }
 
 
 export function updateActiveGrapple(ws, dt, terrain) {
-  const g = ws.activeGrapple;
+  if (!ws.activeGrapples || ws.activeGrapples.length === 0) return;
+  for (let i = ws.activeGrapples.length - 1; i >= 0; i--) {
+    const g = ws.activeGrapples[i];
+    _stepSingleGrapple(ws, g, dt, terrain);
+  }
+}
+
+function _stepSingleGrapple(ws, g, dt, terrain) {
   if (!g) return;
 
   const owner = g.owner;
   if (!g.alive || !owner || !owner.alive) {
-    ws._cleanupGrapple();
+    ws._cleanupGrapple(g);
     return;
   }
 
@@ -184,7 +189,7 @@ export function updateActiveGrapple(ws, dt, terrain) {
         g.hookX > W + 80 ||
         g.hookY > wy + 30
       ) {
-        ws._cleanupGrapple();
+        ws._cleanupGrapple(g);
       }
       return;
     }
@@ -370,7 +375,7 @@ export function updateActiveGrapple(ws, dt, terrain) {
         }
 
         if (owner.y > wy + 8) {
-          ws._cleanupGrapple();
+          ws._cleanupGrapple(g);
           owner.die?.(true);
           return;
         }
@@ -399,7 +404,7 @@ export function updateActiveGrapple(ws, dt, terrain) {
     }
 
     default:
-      ws._cleanupGrapple();
+      ws._cleanupGrapple(g);
       return;
   }
 }
@@ -425,21 +430,25 @@ export function finishGrappleReel(ws, g, earlyRelease = false) {
     }
     sfx.playJump(false);
   }
-  ws._cleanupGrapple();
+  ws._cleanupGrapple(g);
 }
 
 
-export function cleanupGrapple(ws) {
-  const g = ws.activeGrapple;
-  if (!g) return;
-  if (g.owner) g.owner.isGrappling = false;
-  if (g.body && ws.scene.physicsWorld) {
-    ws.scene.physicsWorld.removeBody(g.body);
-    g.body = null;
+export function cleanupGrapple(ws, targetGrapple = null) {
+  if (!ws.activeGrapples || ws.activeGrapples.length === 0) return;
+  const list = targetGrapple ? [targetGrapple] : ws.activeGrapples.slice();
+  for (const g of list) {
+    if (!g) continue;
+    if (g.owner) g.owner.isGrappling = false;
+    if (g.body && ws.scene.physicsWorld) {
+      ws.scene.physicsWorld.removeBody(g.body);
+      g.body = null;
+    }
+    if (g.ropeGfx) g.ropeGfx.destroy();
+    if (g.hookSprite) g.hookSprite.destroy();
+    if (g?.entityId) ws.ecs.destroyEntity(g.entityId);
+    const idx = ws.activeGrapples.indexOf(g);
+    if (idx >= 0) ws.activeGrapples.splice(idx, 1);
   }
-  if (g.ropeGfx) g.ropeGfx.destroy();
-  if (g.hookSprite) g.hookSprite.destroy();
-  if (g?.entityId) ws.ecs.destroyEntity(g.entityId);
-  ws.activeGrapple = null;
 }
 

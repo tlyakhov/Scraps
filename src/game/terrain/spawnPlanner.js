@@ -288,3 +288,115 @@ export function findMultiTeamSpawnPoints(terrain, teamSpecs = [], opts = {}) {
   }
   return result;
 }
+
+/**
+ * Selects well-spaced open-sky home flag base positions for each participating team.
+ * For 2 teams, places `teamA` on the left base zone (~11% width) and `teamB` on the
+ * right base zone (~89% width). For 3-4 teams, distributes bases evenly across the map.
+ *
+ * @param {import('../terrainPhysics.js').TerrainPhysics} terrain
+ * @param {string[]} slotIds
+ * @returns {Record<string, { x: number, y: number }>}
+ */
+export function findTeamFlagBases(terrain, slotIds = ['teamA', 'teamB']) {
+  const slots = (slotIds || []).filter(Boolean);
+  const bases = {};
+  if (slots.length === 0) return bases;
+
+  const candidates = collectSpawnCandidates(terrain);
+  const surfaceCandidates = candidates.filter((c) => !c.isUnderground);
+  const pool = surfaceCandidates.length >= slots.length ? surfaceCandidates : candidates;
+
+  const W = terrain.width || 5760;
+  const minX = pool.length > 0 ? pool.reduce((m, c) => Math.min(m, c.x), Infinity) : Math.round(W * 0.08);
+  const maxX = pool.length > 0 ? pool.reduce((m, c) => Math.max(m, c.x), -Infinity) : Math.round(W * 0.92);
+  const span = Math.max(200, maxX - minX);
+  const chosen = [];
+
+  for (let i = 0; i < slots.length; i++) {
+    const slotId = slots[i];
+    // For 2 teams: anchors at 8% and 92% of playable terrain span so CTF runs cross the full 2x map
+    const frac = slots.length === 2
+      ? (i === 0 ? 0.08 : 0.92)
+      : (0.08 + (i / Math.max(1, slots.length - 1)) * 0.84);
+    const targetX = minX + span * frac;
+
+    let best = null;
+    let bestScore = Infinity;
+    for (const c of pool) {
+      if (chosen.some((p) => Math.abs(p.x - c.x) < Math.min(360, span * 0.25))) continue;
+      // Prefer flat, elevated dry spots well above water
+      const waterClear = Math.max(0, (terrain.waterY || 1212) - c.y);
+      const score = Math.abs(c.x - targetX) + (waterClear < 110 ? 180 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+
+    if (!best) {
+      const fx = Math.round(Math.max(140, Math.min(W - 140, targetX)));
+      const fy = terrain.findTopGroundY(fx) ?? Math.round((terrain.waterY || 1212) - 200);
+      best = { x: fx, y: fy };
+    }
+    chosen.push(best);
+    bases[slotId] = { x: best.x, y: best.y };
+  }
+  return bases;
+}
+
+/**
+ * Computes CTF squad spawn positions clustered near each team's home flag base.
+ *
+ * @param {import('../terrainPhysics.js').TerrainPhysics} terrain
+ * @param {Array<{ slotId: string, count: number, spread?: number }>} teamSpecs
+ * @param {Record<string, { x: number, y: number }>} flagBases
+ * @returns {Record<string, Array<{ x: number, y: number }>>}
+ */
+export function findTeamBaseSpawns(terrain, teamSpecs = [], flagBases = {}) {
+  const candidates = collectSpawnCandidates(terrain);
+  const surfacePool = candidates.filter((c) => !c.isUnderground);
+  const pool = surfacePool.length >= 8 ? surfacePool : candidates;
+  const used = [];
+  const result = {};
+
+  for (const spec of teamSpecs) {
+    if (!spec?.slotId) continue;
+    const count = Math.max(0, Math.round(spec.count || 0));
+    const base = flagBases[spec.slotId];
+    const pts = [];
+    const baseX = base?.x ?? Math.round((terrain.width || 5760) * 0.5);
+    const spreadPx = Math.max(140, Math.min(900, (spec.spread ?? 0.45) * 900));
+    const inwardDir = baseX < (terrain.width || 5760) * 0.5 ? 1 : -1;
+
+    for (let i = 0; i < count; i++) {
+      // Arrange squad slightly in front of and around their home flag
+      const offset = (i + 0.6) * (spreadPx / Math.max(1, count));
+      const targetX = Math.max(
+        100,
+        Math.min((terrain.width || 5760) - 100, baseX + inwardDir * (56 + offset * 0.72))
+      );
+
+      let best = null;
+      let bestDist = Infinity;
+      for (const c of pool) {
+        if (base && Math.hypot(c.x - base.x, c.y - base.y) < 34) continue;
+        if (used.some((u) => Math.hypot(u.x - c.x, u.y - c.y) < 42)) continue;
+        const d = Math.abs(c.x - targetX) + Math.abs(c.y - (base?.y ?? c.y)) * 0.18;
+        if (d < bestDist) {
+          bestDist = d;
+          best = c;
+        }
+      }
+      if (!best) {
+        const fx = Math.round(targetX);
+        const fy = terrain.findTopGroundY(fx) ?? (base?.y ?? Math.round((terrain.waterY || 1212) - 200));
+        best = { x: fx, y: fy };
+      }
+      used.push(best);
+      pts.push({ x: best.x, y: best.y });
+    }
+    result[spec.slotId] = pts;
+  }
+  return result;
+}

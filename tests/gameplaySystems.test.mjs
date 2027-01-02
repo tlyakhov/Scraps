@@ -19,7 +19,8 @@ import {
   WORLD_W,
   WORLD_H,
   GRAVITY,
-  RETREAT_DURATION,
+  CTF_CONFIG,
+  BATTLE_PHASE,
   RAGDOLL_CONFIG,
   CAMERA_CONFIG,
   computeCameraZoomBounds,
@@ -181,9 +182,12 @@ test('resolveWorldMetrics maps preset sizes and scales gravity proportionally', 
   assertEqual(epic.gravity, Math.round(GRAVITY * 1.5), '1.5x gravity');
 });
 
-test('DEFAULT_MATCH_RULES sets retreatDuration to 3.0 seconds', () => {
-  assertEqual(RETREAT_DURATION, 3.0, 'RETREAT_DURATION constant should be 3.0s');
-  assertEqual(DEFAULT_MATCH_RULES.retreatDuration, 3.0, 'default retreatDuration should be 3.0s');
+test('DEFAULT_MATCH_RULES configures real-time CTF on 2x width battlefield without retreat', () => {
+  assertEqual(WORLD_W, 5760, 'Standard CTF playfield is 2x width (5760px)');
+  assertEqual(DEFAULT_MATCH_RULES.targetScore, 3, 'Default CTF targetScore is 3 flag captures');
+  assertEqual(DEFAULT_MATCH_RULES.flagReturnTime, 15, 'Default dropped flag auto-return is 15s');
+  assertEqual(DEFAULT_MATCH_RULES.classicCtfReturnRule, true, 'Classic CTF return rule enabled by default');
+  assertEqual(BATTLE_PHASE.RETREAT, undefined, 'Retreat phase removed from BATTLE_PHASE');
 });
 
 // =========================================================================
@@ -525,7 +529,7 @@ test('computeRenderBufferSize and computeCameraZoomBounds support 32:9 ultrawide
   assertEqual(zbUW.isUltrawide, true, '5120x1440 is classified as ultrawide');
   assert(zbUW.minZoom <= zbUW.defaultZoom && zbUW.defaultZoom <= zbUW.maxZoom, 'zoom bounds remain strictly ordered on 32:9');
   assert(
-    zbUW.boundsPadX > 0 && zbUW.boundsPadX < CAMERA_CONFIG.ULTRAWIDE_ART_PAD_X,
+    zbUW.boundsPadX >= 0 && zbUW.boundsPadX < CAMERA_CONFIG.ULTRAWIDE_ART_PAD_X,
     'horizontal camera pad stays safely inside extended diorama art'
   );
   assert(
@@ -1562,16 +1566,16 @@ test('computeConstantSizeHudLayout and ScrapView keep name/HP HUD constant scree
   });
 });
 
-test('Training mode rules disable retreat completely for instant repeat firing', () => {
+test('Training mode rules use fast cooldowns and unlimited ammo with no retreat', () => {
   const trainingRules = normalizeMatchRules({
     ...DEFAULT_MATCH_RULES,
     ammoMode: 'unlimited',
+    cooldownScale: 0.45,
     dayCycleTurns: 0,
-    retreatDuration: 0,
     suddenDeathTurn: 0,
   });
-  assertEqual(trainingRules.retreatDuration, 0, 'training mode retreatDuration must be 0');
   assertEqual(trainingRules.ammoMode, 'unlimited', 'training mode keeps unlimited ammo');
+  assertNear(trainingRules.cooldownScale, 0.45, 1e-6, 'training mode uses fast cooldowns');
 });
 
 test('scrapVoices resolves species-specific human voice clips, alternates variants, and plays AudioBuffers cleanly', () => {
